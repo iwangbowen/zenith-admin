@@ -46,6 +46,7 @@ const IGNORED_PATHS = [
   'output/',
   'dist/',
   'packages/web/public/',
+  'packages/web/src/components/icons/generated/',
   'packages/server/drizzle/meta/',
 ];
 

@@ -32,7 +32,6 @@ export function CallWindow({ snapshot, self }: Readonly<{ snapshot: CallSnapshot
 
   if (snapshot.minimized) {
     return (
-      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 通话最小化浮窗的强调投影（最顶层浮动元素）
       <div
         style={{
           position: 'fixed',
@@ -43,6 +42,7 @@ export function CallWindow({ snapshot, self }: Readonly<{ snapshot: CallSnapshot
           background: 'var(--semi-color-bg-2)',
           border: '1px solid var(--semi-color-border)',
           borderRadius: 'var(--semi-border-radius-large)',
+          // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 通话最小化浮窗的强调投影（最顶层浮动元素）
           boxShadow: '0 8px 28px rgba(0,0,0,0.28)',
           padding: 12,
           display: 'flex',

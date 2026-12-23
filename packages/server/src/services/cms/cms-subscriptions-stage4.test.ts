@@ -41,10 +41,10 @@ describe('CMS Stage4 subscriptions', () => {
     expect(tasks).toContain('createMemberNotification');
     expect(tasks).toContain('subscriberCutoffId');
     expect(tasks).toContain('getPublicCmsSubscriptionNotificationContent');
-    expect(tasks).toContain('runWithCurrentUser({');
+    expect(tasks).toMatch(/runWithCurrentUser\(\s*\{/);
     expect(tasks).not.toContain('label: `会员 #${recipient.memberId}`');
-    expect(contents).toContain(
-      "if (content.status === 'published') notifications.push(await insertCmsSubscriptionNotificationOutbox(tx, content))",
+    expect(contents).toMatch(
+      /if \(content\.status === 'published'\)\s*notifications\.push\(await insertCmsSubscriptionNotificationOutbox\(tx, content\)\)/,
     );
   });
 });

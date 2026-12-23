@@ -16,6 +16,7 @@
     "output/**",
     "dist/**",
     "packages/*/dist/**",
-    "packages/web/public/**"
+    "packages/web/public/**",
+    "packages/web/src/components/icons/generated/**"
   ]
 }

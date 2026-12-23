@@ -100,7 +100,7 @@ describe('CMS page widgets', () => {
     expect(releases).toContain('buildCmsReleaseCandidate(release, deployment, ctx, guard)');
     const candidateBuilder = await source('cms-release-build.service.ts');
     expect(candidateBuilder).toContain('assertCmsReleaseDependencies(tx, release.siteId)');
-    expect(candidateBuilder).toContain('buildSiteStatic(release.siteId,');
+    expect(candidateBuilder).toMatch(/buildSiteStatic\(\s*release\.siteId,/);
     expect(channels).toContain("assertCmsWidgetSourcesMutable('channel'");
     expect(channels).toContain("assertCmsWidgetSourcesMutable('channel', [id], tx)");
     expect(channels).toContain('submitCmsWidgetChannelRefreshSideEffect([id])');

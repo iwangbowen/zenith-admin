@@ -64,7 +64,7 @@ function collectTables(): Array<{ table: string; file: string }> {
   const found: Array<{ table: string; file: string }> = [];
   for (const file of listSchemaFiles()) {
     const content = readFileSync(file, 'utf8');
-    for (const match of content.matchAll(/pgTable\('([a-z0-9_]+)'/g)) {
+    for (const match of content.matchAll(/pgTable\(\s*'([a-z0-9_]+)'/g)) {
       found.push({ table: match[1], file: file.slice(SCHEMA_DIR.length + 1) });
     }
   }

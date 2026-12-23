@@ -118,8 +118,8 @@ describe('CMS resource governance', () => {
   it('跨站复制覆盖内容的全部素材字段（不只是正文与扩展字段）', async () => {
     const dist = await readFile(new URL('./cms-distributions-sync.service.ts', import.meta.url), 'utf8');
     // 增量同步：整个 patch（含 coverImage/mediaData/externalLink/sourceUrl）先跨站登记
-    expect(dist).toContain(
-      'adoptCmsResourcesIntoSite(tx, rule.targetSiteId, { ...updatePatch(source, body), attachments: source.attachments })',
+    expect(dist).toMatch(
+      /adoptCmsResourcesIntoSite\(tx, rule\.targetSiteId, \{\s*\.\.\.updatePatch\(source, body\),\s*attachments: source\.attachments,?\s*\}\)/,
     );
     // 首次物化：六个字段都取自登记结果
     for (const field of [
@@ -134,7 +134,7 @@ describe('CMS resource governance', () => {
     }
     const contents = await readFile(new URL('./cms-contents-ops.service.ts', import.meta.url), 'utf8');
     expect(contents).toContain('adoptCmsResourcesIntoSite(db, targetSiteId, snapshot)');
-    expect(contents).toContain('createCmsContent({ ...snapshot, ...adopted,');
+    expect(contents).toMatch(/createCmsContent\(\{\s*\.\.\.snapshot,\s*\.\.\.adopted,/);
   });
 
   it('跨站登记走 insert-on-conflict + 补查，避免并发撞唯一索引', async () => {

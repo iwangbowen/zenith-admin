@@ -367,10 +367,10 @@ export default function TenantsPage() {
                 row
                 size="small"
                 data={[
-                  // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 租户状态文案为「正常 / 停用」，与通用启用 / 禁用语义不同
                   {
                     key: '状态',
                     value: (
+                      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 租户状态文案为「正常 / 停用」，与通用启用 / 禁用语义不同
                       <Tag color={stats.status === 'enabled' ? 'green' : 'grey'}>
                         {stats.status === 'enabled' ? '正常' : '停用'}
                       </Tag>

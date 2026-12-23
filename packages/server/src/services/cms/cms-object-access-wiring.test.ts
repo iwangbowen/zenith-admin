@@ -47,8 +47,8 @@ describe('CMS object-level access wiring', () => {
     const text =
       (await source('render-assets.ts')) + (await source('page-renderers.ts')) + (await source('site-router.ts'));
     expect(text).toContain("listCmsChannelTree({ siteId: site.id, status: 'enabled' }, { skipAccessCheck: true })");
-    expect(text).toContain(
-      'searchCmsContents({ siteId: site.id, keyword, page, pageSize: SEARCH_PAGE_SIZE, skipAccessCheck: true, trackKeyword: Boolean(track) })',
+    expect(text).toMatch(
+      /searchCmsContents\(\{\s*siteId: site\.id,\s*keyword,\s*page,\s*pageSize: SEARCH_PAGE_SIZE,\s*skipAccessCheck: true,\s*trackKeyword: Boolean\(track\),?\s*\}\)/,
     );
   });
 
