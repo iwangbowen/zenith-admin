@@ -225,7 +225,7 @@ MFA 当前落库类型包括 `totp`、`passkey`、`recovery_code`，接口实现
 - **`state` 双侧校验**：授权链接里的 `state` 由服务端签发并存入 Redis（10 分钟、单次消费，记录 provider / 意图 / 发起用户），前端在跳转前暂存于 sessionStorage；回调时 URL 里的 `state` 必须与暂存值一致，再由服务端消费比对。攻击者拿到合法 state 也无法让受害者浏览器完成登录（登录 CSRF），登录意图的 state 不能用于绑定，绑定意图的 state 只能由发起者本人完成。
 - **绑定不替换会话**：个人中心「绑定」走独立的 bind 意图，回调经 `POST /api/auth/oauth/bind` 关联到当前登录用户，不会登录成第三方身份对应的其他账号。
 - **不做隐式关联**：未绑定的第三方身份默认返回 `needBind`，需先用密码登录再在个人中心绑定。只有 provider 配置显式开启 `autoLinkByEmail`，且 provider 断言邮箱已验证（GitHub 取 `/user/emails` 的 `verified`，企业提供方以通讯录为准）、邮箱全库唯一命中、账号启用、且不持有平台超管角色，才会在登录时自动关联。
-- **复用 MFA 决策**：第三方登录与密码登录、企业 SSO 共用 `completeLoginWithMfa`（MFA 策略 / 新设备风控 / 密码过期 / 登录日志），命中时返回 `mfaRequired` 挑战。
+- **复用 MFA 决策**：第三方登录与密码登录、企业 SSO 共用 `completeLoginWithMfa`（MFA 策略 / 新设备风控 / 密码过期 / 会话并发 / 登录日志）；命中时返回 `mfaRequired` 挑战，强制 MFA 下未绑定因子同时返回 `enrollmentRequired`，通过 `POST /api/auth/mfa/enrollment/setup` 绑定因子后经 `POST /api/auth/mfa/verify` 完成登录。
 
 ### 企业身份源
 
@@ -233,11 +233,11 @@ MFA 当前落库类型包括 `totp`、`passkey`、`recovery_code`，接口实现
 
 安全边界（服务端强制，前端仅做展示裁剪）：
 
-- **归属由调用者决定**：`tenantId` 只有平台管理员可以指定（`null` 为平台级）；租户管理员创建 / 更新的身份源与同步源一律落到自身租户，显式传入其他归属返回 403。列表、详情、更新、删除、测试连接、目录搜索与同步全部按调用者租户作用域过滤，越界返回 404。
+- **归属由调用者决定**：`tenantId` 只有平台管理员可以指定（`null` 为平台级）；租户管理员创建 / 更新的身份源与同步源一律落到自身租户，显式传入其他归属返回 403。列表、详情、更新、删除、测试连接、目录搜索、同步与 SAML Metadata 导入导出全部按调用者租户作用域过滤，越界返回 404。
 - **默认角色不变式**：保存时校验默认角色归属目标租户且调用者可见；任何自动建号路径（SSO JIT、身份源同步、SCIM、通讯录同步）**永不授予平台保留角色**（`super_admin`），建号时再过滤一次已删除 / 禁用 / 越界 / 保留的角色。平台超管只能由平台管理员手动分配。
-- **不做隐式账号关联**：外部身份首次出现时不再按用户名匹配本地账号。只有身份源显式开启 `autoLinkByEmail`，且邮箱在身份源租户内唯一命中、账号启用、OIDC 断言 `email_verified`，才会在登录时关联既有账号；持有平台超管角色的账号在任何自动路径（登录关联、管理员同步、SCIM、通讯录同步）中都不会被关联或接管。未命中且未开启 JIT 时返回 403，需管理员先同步或绑定。邮箱统一小写比较；邮箱已存在但不可关联（未开启 `autoLinkByEmail`、未验证、账号禁用、平台超管或多命中）时登录直接返回 403，不会回退 JIT 创建重复邮箱账号；JIT 建号前预检用户名 / 邮箱冲突并返回 409，平台级（`tenant_id IS NULL`）与租户内账号均受唯一约束保护。
+- **不做隐式账号关联**：外部身份不按用户名匹配本地账号。只有身份源显式开启 `autoLinkByEmail`，且邮箱在身份源租户内唯一命中、账号启用、OIDC 断言 `email_verified`，才会在登录时关联既有账号；持有平台超管角色的账号在任何自动路径（登录关联、管理员同步、SCIM、通讯录同步）中都不会被关联或接管。未命中且未开启 JIT 时返回 403，需管理员先同步或绑定。邮箱统一小写比较；邮箱已存在但不可关联（未开启 `autoLinkByEmail`、未验证、账号禁用、平台超管或多命中）时登录直接返回 403，不会回退 JIT 创建重复邮箱账号；JIT 建号前预检用户名 / 邮箱冲突并返回 409，平台级（`tenant_id IS NULL`）与租户内账号均受唯一约束保护。
 - **同步覆盖邮箱受控**：管理员触发的目录同步允许按邮箱关联既有账号，但只有开启 `autoLinkByEmail` 的身份源才会用目录邮箱覆盖本地邮箱（邮箱是找回密码的凭证通道）。
-- **SSO 复用 MFA 决策**：LDAP / OIDC / SAML 登录在签发 token 前执行与密码登录相同的 `shouldRequireMfa`，命中时返回 `mfaRequired` 挑战（SAML 通过一次性票据带回前端），由 `POST /api/auth/mfa/verify` 完成。
+- **SSO 复用 MFA 决策**：LDAP / OIDC / SAML 登录在签发 token 前执行与密码登录相同的 `completeLoginWithMfa`（MFA 策略、新设备风控、密码过期、会话并发与登录日志）。命中时返回 `mfaRequired` 挑战（SAML 通过一次性票据带回前端）；强制 MFA 下未绑定因子的用户同时返回 `enrollmentRequired`，通过 `POST /api/auth/mfa/enrollment/setup` 获取绑定密钥与 `otpauth` 地址，再用 `POST /api/auth/mfa/verify` 完成绑定并登录。
 - **登录状态绑定浏览器与安全回跳**：OIDC `state` / SAML RelayState 在跳转前写入当前标签页 `sessionStorage`，企业回调页校验一致后才兑换，且 SAML 回调 URL 带回 `state` 供比对；登录后回跳地址仅接受站内相对路径（服务端授权链接与 LDAP 登录入参、前端登录 / 回调页均校验）。
 - **结构化认证审计**：登录日志 `login_logs` 记录 `auth_protocol`（`password` / `oidc` / `saml` / `ldap` / `ad` / `oauth`）、`identity_provider_id`、`identity_provider_name`（登录时快照）、`external_subject` 与 `idp_session_index`（OIDC `sid` / SAML SessionIndex）。字段随登录上下文穿透 MFA 挑战与会话冲突票据，最终签发时落日志；登录日志列表支持按 `authProtocol` 筛选并在详情中展示。
 - **SAML Metadata 导入导出与证书轮换**：`GET /api/identity-providers/{id}/saml/metadata` 生成 SP Metadata（Entity ID、ACS URL、`WantAssertionsSigned="true"`），便于登记到 IdP；`POST /api/identity-providers/{id}/saml/metadata/import` 接受 `metadataXml` 或 `metadataUrl` 二选一，解析 `EntityID`、`SingleSignOnService`（优先 HTTP-Redirect）与签名 `X509Certificate`，校验后覆盖 Issuer / SSO URL / 签名证书。XML 仅接受签名用途（或未声明用途）的证书并拒绝 DOCTYPE，大小上限 200KB；`samlCertificate` 支持保存多张 PEM，登录验签与连接测试按全部证书尝试，导入包含新旧证书的 Metadata 可在 IdP 轮换过渡期同时信任两张证书，轮换完成后再导入新 Metadata 收敛。导入接口受管理权限与租户作用域限制，写入审计并保留导入前快照。
