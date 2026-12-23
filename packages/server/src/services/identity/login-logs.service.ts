@@ -9,6 +9,7 @@ import { TtlCache } from '../../lib/ttl-cache';
 import type { JwtPayload } from '../../middleware/auth';
 import { formatDateTime, resolveStatsWindow } from '../../lib/datetime';
 import { getNicknameMap, findUsernamesByNickname } from '../../lib/user-nicknames';
+import { displayClientLabel } from '../../lib/request-helpers';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import type { loginLogContract } from '@zenith/shared/identity';
 import { localDate, localTime } from '../../lib/datetime-sql';
@@ -61,6 +62,8 @@ export async function listLoginLogs(q: QueryOutputOf<typeof loginLogContract.lis
       return rows.map((r) => ({
         ...r,
         nickname: nicknameMap.get(r.username) ?? null,
+        browser: displayClientLabel(r.browser),
+        os: displayClientLabel(r.os),
         createdAt: formatDateTime(r.createdAt),
       }));
     },
@@ -98,6 +101,9 @@ async function computeLoginLogStats(user: JwtPayload, daysRaw?: number) {
   };
 
   const loginDay = localDate(loginLogs.createdAt);
+  // 历史版本曾把无法识别的浏览器 / OS 写成 'Unknown'，与新数据（null）统一归为「未知」后再分组，避免同一含义拆成多个扇区
+  const browserLabel = sql<string>`case when lower(btrim(coalesce(${loginLogs.browser}, ''))) in ('', 'unknown') then '未知' else btrim(${loginLogs.browser}) end`;
+  const osLabel = sql<string>`case when lower(btrim(coalesce(${loginLogs.os}, ''))) in ('', 'unknown') then '未知' else btrim(${loginLogs.os}) end`;
   const [
     summaryRows,
     prevSummaryRows,
@@ -149,17 +155,17 @@ async function computeLoginLogStats(user: JwtPayload, daysRaw?: number) {
       .orderBy(desc(count()))
       .limit(10),
     db
-      .select({ browser: loginLogs.browser, cnt: count() })
+      .select({ browser: browserLabel, cnt: count() })
       .from(loginLogs)
-      .where(and(baseWhere, sql`${loginLogs.browser} is not null`))
-      .groupBy(loginLogs.browser)
+      .where(baseWhere)
+      .groupBy(browserLabel)
       .orderBy(desc(count()))
       .limit(10),
     db
-      .select({ os: loginLogs.os, cnt: count() })
+      .select({ os: osLabel, cnt: count() })
       .from(loginLogs)
-      .where(and(baseWhere, sql`${loginLogs.os} is not null`))
-      .groupBy(loginLogs.os)
+      .where(baseWhere)
+      .groupBy(osLabel)
       .orderBy(desc(count()))
       .limit(10),
     db
@@ -246,8 +252,8 @@ async function computeLoginLogStats(user: JwtPayload, daysRaw?: number) {
     })),
     ipStats: ipStats.map((r) => ({ ip: r.ip ?? '未知', count: r.cnt })),
     ipFailStats: ipFailStats.map((r) => ({ ip: r.ip ?? '未知', count: r.cnt })),
-    browserStats: browserStats.map((r) => ({ browser: r.browser ?? '未知', count: r.cnt })),
-    osStats: osStats.map((r) => ({ os: r.os ?? '未知', count: r.cnt })),
+    browserStats: browserStats.map((r) => ({ browser: displayClientLabel(r.browser), count: r.cnt })),
+    osStats: osStats.map((r) => ({ os: displayClientLabel(r.os), count: r.cnt })),
     hourlyStats: Array.from({ length: 24 }, (_, h) => ({ hour: h, count: hourlyMap.get(h) ?? 0 })),
     failReasonStats: failReasonStats.map((r) => ({ message: r.message ?? '未知原因', count: r.cnt })),
     locationStats: locationStats.map((r) => ({ location: r.location ?? '未知', count: r.cnt })),

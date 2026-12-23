@@ -9,9 +9,11 @@ import { afterEach, beforeEach, describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { REPORTED_CLIENT_LABEL_MAX_LENGTH } from '@zenith/shared/core';
 import {
+  displayClientLabel,
   getClientInfo,
   getClientIp,
   getRequestRoute,
+  normalizeClientLabel,
   parseUserAgent,
   resolveReportedClient,
   resolveRequestClient,
@@ -228,6 +230,23 @@ describe('resolveReportedClient', () => {
 
   it('截断上限与日志列宽（varchar 64）绑定，不各自漂移', () => {
     expect(REPORTED_CLIENT_LABEL_MAX_LENGTH).toBe(64);
+  });
+});
+
+describe('浏览器 / 操作系统标签归一', () => {
+  it('空值与历史 Unknown 落库归一为 null', () => {
+    expect(normalizeClientLabel('Unknown')).toBeNull();
+    expect(normalizeClientLabel(' unknown ')).toBeNull();
+    expect(normalizeClientLabel('')).toBeNull();
+    expect(normalizeClientLabel(null)).toBeNull();
+    expect(normalizeClientLabel('Chrome 120')).toBe('Chrome 120');
+  });
+
+  it('展示时未知统一为中文「未知」', () => {
+    expect(displayClientLabel('Unknown')).toBe('未知');
+    expect(displayClientLabel(null)).toBe('未知');
+    expect(displayClientLabel('')).toBe('未知');
+    expect(displayClientLabel('Windows 11')).toBe('Windows 11');
   });
 });
 

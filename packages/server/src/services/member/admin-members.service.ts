@@ -28,6 +28,7 @@ import { buildWhere, dateRangeConditions, keywordCondition, withPagination } fro
 import { pageOffset } from '../../lib/pagination';
 import { buildListResult } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
+import { displayClientLabel } from '../../lib/request-helpers';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { formatDateTime } from '../../lib/datetime';
 import { registerRevealSource } from '../../lib/data-mask/reveal';
@@ -454,8 +455,8 @@ function mapMemberLoginLog(r: LoginLogRowWithNickname) {
     memberNickname: r.memberNickname,
     ip: r.ip,
     location: r.location,
-    browser: r.browser,
-    os: r.os,
+    browser: displayClientLabel(r.browser),
+    os: displayClientLabel(r.os),
     userAgent: r.userAgent,
     status: r.status,
     message: r.message,

@@ -5,6 +5,7 @@ import { batchIterable } from '../../../lib/excel-export';
 import { buildLoginLogsWhere, type LoginLogListFilter } from '../login-logs.service';
 import { defineExport } from '../../../lib/export-center/registry';
 import { RETENTION_7_DAYS } from '../../../lib/export-center/presets';
+import { displayClientLabel } from '../../../lib/request-helpers';
 import type { ExportColumn } from '../../../lib/export-center/types';
 
 const EVENT_LABELS: Record<string, string> = { login: '登录', logout: '退出登录' };
@@ -40,8 +41,15 @@ export const loginLogsExportDefinition = defineExport<
   countRows: async (query) => db.$count(loginLogs, await buildLoginLogsWhere(query)),
   streamRows: async (query) => {
     const where = await buildLoginLogsWhere(query);
-    return batchIterable((limit, offset) =>
-      db.select().from(loginLogs).where(where).orderBy(desc(loginLogs.id)).limit(limit).offset(offset),
-    );
+    return batchIterable(async (limit, offset) => {
+      const rows = await db
+        .select()
+        .from(loginLogs)
+        .where(where)
+        .orderBy(desc(loginLogs.id))
+        .limit(limit)
+        .offset(offset);
+      return rows.map((r) => ({ ...r, browser: displayClientLabel(r.browser), os: displayClientLabel(r.os) }));
+    });
   },
 });

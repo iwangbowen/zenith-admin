@@ -35,6 +35,11 @@ function buildLoginLogStats(days: number) {
     return [...m.entries()].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count);
   };
 
+  const clientLabel = (value: string | null | undefined) => {
+    const trimmed = value?.trim();
+    return !trimmed || trimmed.toLowerCase() === 'unknown' ? '未知' : trimmed;
+  };
+
   const dailyMap = new Map<string, { date: string; count: number; successCount: number; failCount: number }>();
   for (const l of logs) {
     const date = l.createdAt.slice(0, 10);
@@ -72,8 +77,8 @@ function buildLoginLogStats(days: number) {
     )
       .slice(0, 10)
       .map((x) => ({ ip: x.key, count: x.count })),
-    browserStats: countBy(logs, (l) => l.browser).map((x) => ({ browser: x.key, count: x.count })),
-    osStats: countBy(logs, (l) => l.os).map((x) => ({ os: x.key, count: x.count })),
+    browserStats: countBy(logs, (l) => clientLabel(l.browser)).map((x) => ({ browser: x.key, count: x.count })),
+    osStats: countBy(logs, (l) => clientLabel(l.os)).map((x) => ({ os: x.key, count: x.count })),
     hourlyStats,
     failReasonStats: countBy(
       logs.filter((l) => l.status === 'fail'),

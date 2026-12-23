@@ -25,7 +25,7 @@ import {
 import { SessionRevokedException } from '../../lib/session-liveness';
 import type { JwtPayload } from '../../middleware/auth';
 import { formatDateTime, formatTimestamps } from '../../lib/datetime';
-import { parseUserAgent, resolveReportedClient } from '../../lib/request-helpers';
+import { normalizeClientLabel, parseUserAgent, resolveReportedClient } from '../../lib/request-helpers';
 import { buildWhere, dateRangeConditions, keywordCondition } from '../../lib/where-helpers';
 import { lookupIpLocation } from '../../lib/ip-location';
 import { clampSmallint, truncateVarchar } from '../../lib/sanitize';
@@ -148,8 +148,8 @@ export async function recordLoginLog(params: LoginLogParams) {
       userId,
       ip: truncateVarchar(ip, 64),
       location: ip ? truncateVarchar(lookupIpLocation(ip), 128) : null,
-      browser: truncateVarchar(browser, 64),
-      os: truncateVarchar(os, 64),
+      browser: truncateVarchar(normalizeClientLabel(browser), 64),
+      os: truncateVarchar(normalizeClientLabel(os), 64),
       userAgent: truncateVarchar(ua, 512),
       eventType,
       status,

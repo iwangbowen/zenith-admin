@@ -150,6 +150,17 @@ export function resolveReportedClient(
   };
 }
 
+/** 浏览器 / 操作系统标签归一：空值与历史版本写入的 'Unknown' 视为未知，返回 null */
+export function normalizeClientLabel(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  return !trimmed || trimmed.toLowerCase() === 'unknown' ? null : trimmed;
+}
+
+/** 浏览器 / 操作系统展示标签：未知统一显示为中文「未知」 */
+export function displayClientLabel(value: string | null | undefined): string {
+  return normalizeClientLabel(value) ?? '未知';
+}
+
 /**
  * 自报展示值收紧：去两端空白 → 截断到列宽。
  * 空串 / 纯空白视为未自报（回退解析），避免用空值把展示列清空；超长值直接截断而非报错，

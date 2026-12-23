@@ -31,7 +31,7 @@ import {
 import type { MemberJwtPayload } from '../../middleware/member-auth';
 import { currentMember } from '../../lib/member-context';
 import { formatDateTime } from '../../lib/datetime';
-import { resolveReportedClient } from '../../lib/request-helpers';
+import { normalizeClientLabel, resolveReportedClient } from '../../lib/request-helpers';
 import { lookupIpLocation } from '../../lib/ip-location';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { truncateVarchar } from '../../lib/sanitize';
@@ -184,8 +184,8 @@ export function recordMemberLoginLog(params: MemberLoginLogParams): void {
       memberId: params.memberId ?? null,
       ip: truncateVarchar(params.ip, 64),
       location: params.ip ? truncateVarchar(lookupIpLocation(params.ip), 128) : null,
-      browser: truncateVarchar(browser, 64),
-      os: truncateVarchar(os, 64),
+      browser: truncateVarchar(normalizeClientLabel(browser), 64),
+      os: truncateVarchar(normalizeClientLabel(os), 64),
       userAgent: truncateVarchar(params.ua, 512),
       status: params.status,
       message: truncateVarchar(params.message, 256),

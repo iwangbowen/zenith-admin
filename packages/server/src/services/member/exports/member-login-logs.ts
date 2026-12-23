@@ -5,6 +5,7 @@ import { buildLoginLogWhere } from '../admin-members.service';
 import { batchIterable } from '../../../lib/excel-export';
 import { defineExport } from '../../../lib/export-center/registry';
 import { RETENTION_7_DAYS } from '../../../lib/export-center/presets';
+import { displayClientLabel } from '../../../lib/request-helpers';
 import type { ExportColumn } from '../../../lib/export-center/types';
 
 const STATUS_LABELS: Record<string, string> = { success: '成功', fail: '失败' };
@@ -62,7 +63,11 @@ export const memberLoginLogsExportDefinition = defineExport<Query & Record<strin
         .orderBy(desc(memberLoginLogs.createdAt))
         .limit(limit)
         .offset(offset);
-      return rows;
+      return rows.map((r) => ({
+        ...r,
+        browser: displayClientLabel(r.browser),
+        os: displayClientLabel(r.os),
+      }));
     });
   },
 });
