@@ -203,6 +203,36 @@ const API_SCOPE_ROWS: Omit<ApiScope, 'usedByAppCount'>[] = [
     createdAt: SEED_DATE,
     updatedAt: SEED_DATE,
   },
+  {
+    id: 21,
+    code: 'roles',
+    name: 'Roles（角色）',
+    description: '读取用户在本系统的角色编码',
+    scopeGroup: 'user',
+    status: 'enabled',
+    createdAt: SEED_DATE,
+    updatedAt: SEED_DATE,
+  },
+  {
+    id: 22,
+    code: 'groups',
+    name: 'Groups（用户组）',
+    description: '读取用户所在的用户组编码',
+    scopeGroup: 'user',
+    status: 'enabled',
+    createdAt: SEED_DATE,
+    updatedAt: SEED_DATE,
+  },
+  {
+    id: 23,
+    code: 'tenant',
+    name: 'Tenant（租户）',
+    description: '读取用户所属租户信息',
+    scopeGroup: 'user',
+    status: 'enabled',
+    createdAt: SEED_DATE,
+    updatedAt: SEED_DATE,
+  },
 ];
 
 /** 引用计数由服务端按应用配置实时统计；种子与 Demo 初始态均为未被引用 */

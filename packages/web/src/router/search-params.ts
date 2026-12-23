@@ -29,15 +29,42 @@ export function validateOAuthCallbackSearch(search: Record<string, unknown>): OA
 
 export type OAuth2AuthorizeSearch = Partial<
   Record<
-    'client_id' | 'redirect_uri' | 'response_type' | 'scope' | 'state' | 'code_challenge' | 'code_challenge_method',
+    | 'client_id'
+    | 'redirect_uri'
+    | 'response_type'
+    | 'scope'
+    | 'state'
+    | 'nonce'
+    | 'prompt'
+    | 'max_age'
+    | 'login_hint'
+    | 'code_challenge'
+    | 'code_challenge_method',
     string
   >
 >;
 export function validateOAuth2AuthorizeSearch(search: Record<string, unknown>): OAuth2AuthorizeSearch {
   return pickStrings(
-    ['client_id', 'redirect_uri', 'response_type', 'scope', 'state', 'code_challenge', 'code_challenge_method'],
+    [
+      'client_id',
+      'redirect_uri',
+      'response_type',
+      'scope',
+      'state',
+      'nonce',
+      'prompt',
+      'max_age',
+      'login_hint',
+      'code_challenge',
+      'code_challenge_method',
+    ],
     search,
   );
+}
+
+export type OAuth2LogoutSearch = Partial<Record<'ticket', string>>;
+export function validateOAuth2LogoutSearch(search: Record<string, unknown>): OAuth2LogoutSearch {
+  return pickStrings(['ticket'], search);
 }
 
 export type PaymentLinkSearch = Partial<Record<'session', string>>;

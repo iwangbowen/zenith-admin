@@ -18,6 +18,7 @@ import {
   validateAdminSearchSearch,
   validateEnterpriseCallbackSearch,
   validateOAuth2AuthorizeSearch,
+  validateOAuth2LogoutSearch,
   validateOAuthCallbackSearch,
   validatePaymentLinkSearch,
   validateResetPasswordSearch,
@@ -26,6 +27,7 @@ import {
   EnterpriseCallbackRoute,
   LoginFormRoute,
   OAuth2AuthorizeRoute,
+  OAuth2LogoutRoute,
   OAuthCallbackRoute,
   PaymentLinkRoute,
   PublicAiChatRoute,
@@ -128,6 +130,13 @@ const oauth2AuthorizeRoute = createRoute({
   path: '/oauth2/authorize',
   validateSearch: validateOAuth2AuthorizeSearch,
   component: OAuth2AuthorizeRoute,
+});
+
+const oauth2LogoutRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/oauth2/logout',
+  validateSearch: validateOAuth2LogoutSearch,
+  component: OAuth2LogoutRoute,
 });
 
 const paymentLinkRoute = createRoute({
@@ -302,6 +311,7 @@ const routeTree = rootRoute.addChildren([
   oauthCallbackRoute,
   enterpriseCallbackRoute,
   oauth2AuthorizeRoute,
+  oauth2LogoutRoute,
   paymentLinkRoute,
   publicReportRoute,
   publicAiChatRoute,

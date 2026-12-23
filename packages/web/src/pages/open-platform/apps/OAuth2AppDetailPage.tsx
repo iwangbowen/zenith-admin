@@ -368,6 +368,17 @@ export default function OAuth2AppDetailPage() {
                 span: 2,
               },
               {
+                key: '登出后回跳 URL',
+                value: (
+                  <span style={{ whiteSpace: 'pre-wrap' }}>
+                    {app.postLogoutRedirectUris.length ? app.postLogoutRedirectUris.join('\n') : EMPTY_PLACEHOLDER}
+                  </span>
+                ),
+                span: 2,
+              },
+              { key: 'Back-Channel Logout', value: app.backchannelLogoutUri || EMPTY_PLACEHOLDER, span: 2 },
+              { key: '需要用户同意', value: app.requireConsent ? '是' : '否（自动同意）' },
+              {
                 key: 'IP 白名单',
                 value: (
                   <span style={{ whiteSpace: 'pre-wrap' }}>

@@ -5,6 +5,7 @@ import LoginPage from '@/pages/login/LoginPage';
 import {
   EnterpriseCallbackPage,
   OAuth2AuthorizePage,
+  OAuth2LogoutPage,
   OAuthCallbackPage,
   PaymentLinkPublicPage,
   PublicAiChatPage,
@@ -52,6 +53,14 @@ export function OAuth2AuthorizeRoute() {
   return (
     <Suspense fallback={routeFallback}>
       <OAuth2AuthorizePage />
+    </Suspense>
+  );
+}
+
+export function OAuth2LogoutRoute() {
+  return (
+    <Suspense fallback={routeFallback}>
+      <OAuth2LogoutPage />
     </Suspense>
   );
 }

@@ -229,6 +229,8 @@ describe('认证契约：声明与运行时行为必须一致', () => {
     // 5 分钟一次性票据（GETDEL），受 authRateLimit 约束，不接受任何身份声明。
     // 强制 MFA 绑定引导 1 个匿名端点（POST /api/auth/mfa/enrollment/setup）：仅接受已完成首因子校验的短期
     // challengeId，返回待绑定密钥，受 authRateLimit 约束，不接受身份声明。
+    // OIDC Provider 4 个匿名协议端点（Discovery / JWKS / logout 入口 / logout ticket 完成）：
+    // 均为 OAuth2/OIDC 标准公开协议元数据或一次性票据兑换，不返回用户凭据；授权同意接口仍要求登录态。
     // 存储浏览代理下载 1 个匿名端点（GET /api/files/browse-storage/content）：仅接受服务端签发的
     // 10 分钟 HMAC 令牌，令牌绑定 storageConfigId + objectKey + 下载/预览语义。
     const publicOps = operations.filter((op) => op.isDeclaredPublic);
@@ -241,7 +243,7 @@ describe('认证契约：声明与运行时行为必须一致', () => {
       '/api/member/marketing/campaigns',
       '/api/member/marketing/campaigns/{id}',
     ]);
-    expect(publicOps.length - publicMarketingOps.length).toBeLessThanOrEqual(75);
+    expect(publicOps.length - publicMarketingOps.length).toBeLessThanOrEqual(79);
   });
 });
 

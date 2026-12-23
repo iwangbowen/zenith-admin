@@ -1,11 +1,12 @@
 /**
- * OAuth2 授权同意页面（独立页面，不在 AdminLayout 内）
+ * OAuth2 / OIDC 授权同意页（独立页面，不套 AdminLayout）
  * 路由：/oauth2/authorize
- * 说明：
- *   - 未登录 → 跳转到 /login?redirect=当前URL
- *   - 已登录 → 展示应用信息和权限范围，用户选择同意/拒绝
+ * - 未登录：跳转 /login?redirect=当前完整授权 URL
+ * - prompt=none：不展示 UI，已授权直接签发，未登录/未同意按 OIDC 错误回跳
+ * - 已授权且非 prompt=consent：自动完成授权
+ * - prompt=login：跳转登录页重新认证后回到去掉 login 的授权 URL
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { Spin, Card, Avatar, Tag, Button, Space, Typography, Divider, Toast } from '@douyinfe/semi-ui';
 import { ShieldCheck, X } from 'lucide-react';
@@ -18,15 +19,52 @@ import { api } from '@/lib/contract-query';
 const { Title, Text, Paragraph } = Typography;
 const oauth2AuthorizeRoute = getRouteApi('/oauth2/authorize');
 
+function parsePromptList(prompt: string): string[] {
+  return prompt
+    .split(/\s+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function redirectWithOAuthError(redirectUri: string, state: string, error: string, description?: string): boolean {
+  if (!isSafeOAuthRedirectUri(redirectUri)) return false;
+  try {
+    const url = new URL(redirectUri);
+    url.searchParams.set('error', error);
+    if (description) url.searchParams.set('error_description', description);
+    if (state) url.searchParams.set('state', state);
+    globalThis.location.href = url.toString();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function buildAuthorizeUrlWithoutPromptLogin(): string {
+  const url = new URL(globalThis.location.href);
+  const prompt = url.searchParams.get('prompt');
+  if (prompt) {
+    const remaining = parsePromptList(prompt).filter((item) => item !== 'login');
+    if (remaining.length > 0) url.searchParams.set('prompt', remaining.join(' '));
+    else url.searchParams.delete('prompt');
+  }
+  return `${url.pathname}${url.search}`;
+}
+
 export default function OAuth2AuthorizePage() {
   const navigate = useNavigate();
   const search = oauth2AuthorizeRoute.useSearch();
+  const autoTriggeredRef = useRef(false);
 
   const clientId = search.client_id ?? '';
   const redirectUri = search.redirect_uri ?? '';
   const responseType = search.response_type ?? 'code';
   const scope = search.scope ?? 'openid';
   const state = search.state ?? '';
+  const nonce = search.nonce ?? '';
+  const prompt = search.prompt ?? '';
+  const maxAge = search.max_age ?? '';
+  const loginHint = search.login_hint ?? '';
   const codeChallenge = search.code_challenge ?? '';
   const codeChallengeMethod = search.code_challenge_method ?? '';
 
@@ -35,14 +73,68 @@ export default function OAuth2AuthorizePage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    // 检查是否已登录
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (!token) {
-      const returnUrl = globalThis.location.pathname + globalThis.location.search;
-      void navigate({ to: '/login', search: { redirect: returnUrl }, replace: true }).catch(() => {});
-      return;
+  const authorize = async (nextInfo: OAuth2AuthorizeInfo, auto: boolean) => {
+    if (autoTriggeredRef.current) return;
+    autoTriggeredRef.current = true;
+    setSubmitting(true);
+    const prompts = parsePromptList(prompt);
+    try {
+      const { redirectUrl } = await api(
+        oauth2AuthContract.authorize,
+        {
+          body: {
+            client_id: clientId,
+            redirect_uri: redirectUri,
+            response_type: 'code',
+            scope,
+            state: state || undefined,
+            nonce: nonce || undefined,
+            prompt: prompts.includes('none') ? 'none' : prompts.includes('consent') ? 'consent' : undefined,
+            max_age: maxAge ? Number(maxAge) : undefined,
+            code_challenge: codeChallenge,
+            code_challenge_method: 'S256',
+          },
+        },
+        { silent: true },
+      );
+      if (!isSafeOAuthRedirectUri(redirectUrl)) {
+        Toast.error('授权服务返回了不安全的跳转地址');
+        autoTriggeredRef.current = false;
+        setSubmitting(false);
+        return;
+      }
+      globalThis.location.href = redirectUrl;
+    } catch (err) {
+      autoTriggeredRef.current = false;
+      setSubmitting(false);
+      const message = err instanceof Error && err.message ? err.message : '授权失败，请稍后重试';
+      if (message === 'consent_required' || message === 'login_required') {
+        redirectWithOAuthError(redirectUri, state, message, message.replace('_', ' '));
+        return;
+      }
+      if (message.includes('重新登录') || message.includes('max_age')) {
+        const target = buildAuthorizeUrlWithoutPromptLogin();
+        void navigate({
+          to: '/login',
+          search: { redirect: target, username: loginHint || undefined },
+          replace: true,
+        });
+        return;
+      }
+      if (auto && prompts.includes('none')) {
+        redirectWithOAuthError(redirectUri, state, 'server_error', message);
+        return;
+      }
+      setError(message);
+      Toast.error(message);
+      void nextInfo;
     }
+  };
+
+  useEffect(() => {
+    autoTriggeredRef.current = false;
+    const token = localStorage.getItem(TOKEN_KEY);
+    const prompts = parsePromptList(prompt);
 
     if (!clientId || !redirectUri) {
       setError('缺少必要的授权参数（client_id / redirect_uri）');
@@ -59,10 +151,8 @@ export default function OAuth2AuthorizePage() {
       setLoading(false);
       return;
     }
-    // PKCE 是授权端点的硬性要求（OAuth 2.1）。参数缺失时必须在进入同意页之前拦下——
-    // 否则用户会看到一个可点击但注定失败的「同意授权」按钮。
     if (!codeChallenge) {
-      setError('授权请求缺少 code_challenge：本平台要求授权码流程必须使用 PKCE（S256）');
+      setError('授权请求缺少 code_challenge，平台要求授权码流程必须使用 PKCE（S256）');
       setLoading(false);
       return;
     }
@@ -72,8 +162,37 @@ export default function OAuth2AuthorizePage() {
       return;
     }
     if (!/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)) {
-      setError('code_challenge 格式无效：应为 base64url 编码的 SHA-256 摘要（43 个字符）');
+      setError('code_challenge 格式无效，应为 base64url 编码的 SHA-256 摘要（43 个字符）');
       setLoading(false);
+      return;
+    }
+    if (prompts.includes('none') && prompts.length > 1) {
+      setError('prompt=none 不能与其他 prompt 组合使用');
+      setLoading(false);
+      return;
+    }
+    if (!token) {
+      if (prompts.includes('none')) {
+        redirectWithOAuthError(redirectUri, state, 'login_required', 'User is not logged in');
+        return;
+      }
+      const target = prompts.includes('login')
+        ? buildAuthorizeUrlWithoutPromptLogin()
+        : `${globalThis.location.pathname}${globalThis.location.search}`;
+      void navigate({
+        to: '/login',
+        search: { redirect: target, username: loginHint || undefined },
+        replace: true,
+      });
+      return;
+    }
+    if (prompts.includes('login')) {
+      const target = buildAuthorizeUrlWithoutPromptLogin();
+      void navigate({
+        to: '/login',
+        search: { redirect: target, username: loginHint || undefined },
+        replace: true,
+      });
       return;
     }
 
@@ -83,53 +202,46 @@ export default function OAuth2AuthorizePage() {
         redirect_uri: redirectUri,
         response_type: responseType,
         scope,
+        state: state || undefined,
+        nonce: nonce || undefined,
+        prompt: prompt || undefined,
+        max_age: maxAge || undefined,
+        login_hint: loginHint || undefined,
       },
     })
-      .then(setInfo)
+      .then((authorizeInfo) => {
+        setInfo(authorizeInfo);
+        setLoading(false);
+        if (prompts.includes('none')) {
+          if (authorizeInfo.consentRequired) {
+            redirectWithOAuthError(redirectUri, state, 'consent_required', 'User consent is required');
+            return;
+          }
+          void authorize(authorizeInfo, true);
+          return;
+        }
+        if (!authorizeInfo.consentRequired && !prompts.includes('consent')) {
+          void authorize(authorizeInfo, true);
+        }
+      })
       .catch((err: Error) => {
         setError(err.message || '应用信息加载失败');
-      })
-      .finally(() => setLoading(false));
-  }, [clientId, redirectUri, responseType, scope, codeChallenge, codeChallengeMethod, navigate]);
+        setLoading(false);
+      });
+    // search 参数在一次页面加载期间不变；仅在首次进入时加载授权信息
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const handleApprove = async () => {
-    setSubmitting(true);
-    try {
-      const { redirectUrl } = await api(
-        oauth2AuthContract.authorize,
-        {
-          body: {
-            client_id: clientId,
-            redirect_uri: redirectUri,
-            response_type: 'code',
-            scope,
-            state: state || undefined,
-            code_challenge: codeChallenge,
-            code_challenge_method: 'S256',
-          },
-        },
-        { silent: true },
-      );
-      if (!isSafeOAuthRedirectUri(redirectUrl)) {
-        Toast.error('服务端返回了不安全的跳转地址');
-        return;
-      }
-      globalThis.location.href = redirectUrl;
-    } catch (err) {
-      // silent:true 关闭了拦截器提示，这里必须自行反馈，否则点击「同意授权」会毫无反应
-      Toast.error(err instanceof Error && err.message ? err.message : '授权失败，请稍后重试');
-    } finally {
-      setSubmitting(false);
-    }
+  const handleApprove = () => {
+    if (!info) return;
+    autoTriggeredRef.current = false;
+    void authorize(info, false);
   };
 
   const handleDeny = () => {
-    if (!isSafeOAuthRedirectUri(redirectUri)) {
-      Toast.error('拒绝跳转地址不安全');
-      return;
+    if (!redirectWithOAuthError(redirectUri, state, 'access_denied', 'User denied access')) {
+      setError('拒绝授权的跳转地址不安全');
     }
-    const stateParam = state ? `&state=${encodeURIComponent(state)}` : '';
-    globalThis.location.href = `${redirectUri}?error=access_denied&error_description=User%20denied%20access${stateParam}`;
   };
 
   if (loading) {
@@ -166,7 +278,6 @@ export default function OAuth2AuthorizePage() {
       }}
     >
       <Card style={{ width: '100%', maxWidth: 460, borderRadius: 'var(--semi-border-radius-large)' }}>
-        {/* 应用信息 */}
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
           {info.logoUrl ? (
             <Avatar src={info.logoUrl} size="extra-large" style={{ marginBottom: 12 }} />
@@ -195,7 +306,7 @@ export default function OAuth2AuthorizePage() {
         <Divider />
 
         <div style={{ margin: '16px 0' }}>
-          <Text strong>该应用请求以下权限：</Text>
+          <Text strong>该应用申请以下权限：</Text>
           <div style={{ marginTop: 12 }}>
             {info.scopeDetails.map((item) => (
               <div
@@ -234,7 +345,7 @@ export default function OAuth2AuthorizePage() {
             }}
           >
             <Text type="success" size="small">
-              ✓ 您之前已授权该应用相同的权限，确认即可继续
+              您已授权过相同权限，确认后即可继续
             </Text>
           </div>
         )}
@@ -243,7 +354,7 @@ export default function OAuth2AuthorizePage() {
 
         <div style={{ marginTop: 16, textAlign: 'center' }}>
           <Text type="tertiary" size="small">
-            授权后，{info.name} 将可以按上述权限访问您的账户信息。
+            授权即允许该应用按上述权限访问您的账户信息
           </Text>
         </div>
 

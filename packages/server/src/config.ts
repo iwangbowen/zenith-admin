@@ -263,6 +263,11 @@ const envSchema = z
     OAUTH_WECHAT_WORK_SECRET: z.string().default(''),
     OAUTH_CALLBACK_BASE_URL: z.string().default('http://localhost:5373'),
     SAML_ACS_BASE_URL: z.string().default(''),
+    // OIDC Provider / SAML IdP
+    OIDC_ISSUER: z.string().default(''),
+    OIDC_ID_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(600),
+    OIDC_KEY_PUBLISH_DAYS: z.coerce.number().int().min(1).default(30),
+    OIDC_BACKCHANNEL_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
     // WebRTC 音视频通话 ICE 服务器配置
     WEBRTC_STUN_URLS: z.string().default('stun:stun.l.google.com:19302'),
     WEBRTC_TURN_URLS: z.string().default(''),
@@ -628,6 +633,12 @@ export const config = {
     },
     callbackBaseUrl: env.OAUTH_CALLBACK_BASE_URL,
     samlAcsBaseUrl: env.SAML_ACS_BASE_URL || `http://localhost:${env.PORT}`,
+  },
+  oidc: {
+    issuer: (env.OIDC_ISSUER || `${env.PUBLIC_BASE_URL.replace(/\/+$/, '')}/api/oauth2`).replace(/\/+$/, ''),
+    idTokenTtlSeconds: env.OIDC_ID_TOKEN_TTL_SECONDS,
+    keyPublishDays: env.OIDC_KEY_PUBLISH_DAYS,
+    backchannelTimeoutMs: env.OIDC_BACKCHANNEL_TIMEOUT_MS,
   },
   webrtc: {
     stunUrls: env.WEBRTC_STUN_URLS.split(',')

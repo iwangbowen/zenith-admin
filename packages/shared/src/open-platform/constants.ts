@@ -10,7 +10,7 @@ export const OAUTH2_GRANT_TYPE_LABELS: Record<OAuth2GrantType, string> = {
   refresh_token: '刷新令牌',
 };
 
-export const OAUTH2_SCOPES = ['openid', 'profile', 'email', 'offline_access'] as const;
+export const OAUTH2_SCOPES = ['openid', 'profile', 'email', 'offline_access', 'roles', 'groups', 'tenant'] as const;
 
 export type OAuth2Scope = (typeof OAUTH2_SCOPES)[number];
 
@@ -19,6 +19,34 @@ export const OAUTH2_SCOPE_LABELS: Record<OAuth2Scope, string> = {
   profile: 'Profile（基本信息）',
   email: 'Email（邮箱）',
   offline_access: 'Offline Access（离线访问）',
+  roles: 'Roles（角色）',
+  groups: 'Groups（用户组）',
+  tenant: 'Tenant（租户）',
+};
+
+/** 仅用于用户身份登录的 OIDC scope；client_credentials 不得申请 */
+export const OIDC_IDENTITY_SCOPES = new Set<string>([
+  'openid',
+  'profile',
+  'email',
+  'offline_access',
+  'roles',
+  'groups',
+  'tenant',
+]);
+
+export const OIDC_PROMPT_VALUES = ['none', 'login', 'consent'] as const;
+
+export type OidcPromptValue = (typeof OIDC_PROMPT_VALUES)[number];
+
+export const OIDC_SIGNING_KEY_STATUSES = ['active', 'verifying', 'retired'] as const;
+
+export type OidcSigningKeyStatus = (typeof OIDC_SIGNING_KEY_STATUSES)[number];
+
+export const OIDC_SIGNING_KEY_STATUS_LABELS: Record<OidcSigningKeyStatus, string> = {
+  active: '签名中',
+  verifying: '轮换过渡',
+  retired: '已退役',
 };
 
 export const OAUTH2_SCOPE_OPTIONS: Array<{ value: OAuth2Scope; label: string }> = createLabelOptions(
@@ -31,6 +59,9 @@ export const OAUTH2_SCOPE_DESCRIPTIONS: Record<string, string> = {
   profile: '读取您的基本信息（昵称、头像）',
   email: '读取您的邮箱地址',
   offline_access: '允许在您离线时保持访问（续签令牌）',
+  roles: '读取您在本系统的角色编码',
+  groups: '读取您所在的用户组编码',
+  tenant: '读取您所属的租户信息',
 };
 
 export const OAUTH2_CODE_CHALLENGE_METHODS = ['S256'] as const;

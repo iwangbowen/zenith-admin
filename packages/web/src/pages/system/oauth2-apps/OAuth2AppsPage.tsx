@@ -1,15 +1,30 @@
 import { oauth2ClientSortFields } from '@zenith/shared/open-platform';
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { Button, Tag, Modal, Form, Toast, Typography, Checkbox, Banner, Row, Col, TextArea } from '@douyinfe/semi-ui';
+import {
+  Button,
+  Tag,
+  Modal,
+  Form,
+  Toast,
+  Typography,
+  Checkbox,
+  Banner,
+  Row,
+  Col,
+  TextArea,
+  Spin,
+} from '@douyinfe/semi-ui';
 import { enumValueOf } from '@zenith/shared/core';
 import {
   OAUTH2_GRANT_TYPE_LABELS,
   OAUTH2_GRANT_TYPES,
   OAUTH2_SCOPE_LABELS,
   OAUTH2_SCOPES,
+  OIDC_SIGNING_KEY_STATUS_LABELS,
   OPEN_APP_ENVIRONMENT_OPTIONS,
   oauth2ClientContract,
+  type OidcSigningKey,
 } from '@zenith/shared/open-platform';
 import type { OAuth2Client, OAuth2GrantType } from '@zenith/shared/open-platform';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -29,6 +44,8 @@ import {
   useOAuth2AppDetail,
   useOAuth2AppList,
   useOAuth2RatePlans,
+  useOidcSigningKeys,
+  useRotateOidcSigningKey,
   useRegenerateOAuth2AppSecret,
   useReviewOAuth2App,
   useSaveOAuth2App,
@@ -39,6 +56,8 @@ import { CreateButton } from '@/components/toolbar-controls';
 import { confirmDanger } from '@/utils/confirm';
 import { useListPage } from '@/hooks/useListPage';
 import { EditFormSheet } from '@/components/EditFormModal';
+import { AppModal } from '@/components/AppModal';
+import { ModalFooter } from '@/components/ModalFooter';
 
 const { Text, Paragraph } = Typography;
 
@@ -47,7 +66,10 @@ type FormValues = {
   description?: string;
   logoUrl?: string;
   redirectUris: string[];
+  postLogoutRedirectUris: string[];
+  backchannelLogoutUri?: string;
   allowedScopes: string[];
+  requireConsent: boolean;
   grantTypes: OAuth2GrantType[];
   isPublic: boolean;
   ratePlanId?: number | null;
@@ -91,6 +113,9 @@ export default function OAuth2AppsPage() {
   const [oneTimeSecret, setOneTimeSecret] = useState('');
   const [oneTimeClientId, setOneTimeClientId] = useState('');
   const [previousValidUntil, setPreviousValidUntil] = useState('');
+  const [signingKeysVisible, setSigningKeysVisible] = useState(false);
+  const signingKeysQuery = useOidcSigningKeys(signingKeysVisible);
+  const rotateSigningKeyMutation = useRotateOidcSigningKey();
 
   const ratePlans = useOAuth2RatePlans().data ?? [];
   const scopeOptions = useOAuth2ApiScopes().data ?? [];
@@ -106,6 +131,8 @@ export default function OAuth2AppsPage() {
       environment: 'production',
       allowedScopes: ['openid', 'profile'],
       grantTypes: ['authorization_code', 'refresh_token'],
+      postLogoutRedirectUris: [],
+      requireConsent: true,
     },
     // 记录里的 null 描述 / Logo / 套餐在表单中视为未填；授权类型按常量目录收窄
     toValues: (app) => ({
@@ -113,7 +140,10 @@ export default function OAuth2AppsPage() {
       description: app.description ?? undefined,
       logoUrl: app.logoUrl ?? undefined,
       redirectUris: app.redirectUris,
+      postLogoutRedirectUris: app.postLogoutRedirectUris,
+      backchannelLogoutUri: app.backchannelLogoutUri ?? undefined,
       allowedScopes: app.allowedScopes,
+      requireConsent: app.requireConsent,
       grantTypes: app.grantTypes.flatMap((type) => enumValueOf(OAUTH2_GRANT_TYPES, type) ?? []),
       isPublic: app.isPublic,
       ratePlanId: app.ratePlanId ?? undefined,
@@ -126,6 +156,7 @@ export default function OAuth2AppsPage() {
       ...values,
       ratePlanId: values.ratePlanId ?? null,
       signEnabled: values.signEnabled ?? false,
+      backchannelLogoutUri: values.backchannelLogoutUri ?? '',
     }),
     onSaved: (saved, { isEdit }) => {
       if (!isEdit && saved.clientSecret) {
@@ -311,6 +342,7 @@ export default function OAuth2AppsPage() {
         page={page}
         filters={['keyword', 'environment', 'reviewStatus']}
         create={canManage && <CreateButton onClick={appModal.openCreate} />}
+        actions={<Button onClick={() => setSigningKeysVisible(true)}>OIDC 签名密钥</Button>}
         actionTitle="应用操作"
       />
 
@@ -341,6 +373,33 @@ export default function OAuth2AppsPage() {
               label="回调 URL"
               placeholder="输入后回车添加"
               rules={[{ required: true, message: '至少填写一个回调 URL' }]}
+            />
+          </Col>
+        </Row>
+        <Row gutter={16}>
+          <Col span={24}>
+            <Form.TagInput
+              field="postLogoutRedirectUris"
+              label="登出后回跳 URL"
+              placeholder="输入后回车添加（OIDC RP-Initiated Logout 白名单）"
+            />
+          </Col>
+        </Row>
+        <Row gutter={16}>
+          <Col span={24}>
+            <Form.Input
+              field="backchannelLogoutUri"
+              label="Back-Channel Logout URL"
+              placeholder="https://app.example.com/oidc/backchannel-logout"
+            />
+          </Col>
+        </Row>
+        <Row gutter={16}>
+          <Col span={24}>
+            <Form.Switch
+              field="requireConsent"
+              label="需要用户同意"
+              extraText="关闭后首次授权也自动同意；建议保持开启"
             />
           </Col>
         </Row>
@@ -545,6 +604,68 @@ export default function OAuth2AppsPage() {
           autoFocus
         />
       </Modal>
+
+      <AppModal
+        title="OIDC Provider 签名密钥"
+        visible={signingKeysVisible}
+        onCancel={() => setSigningKeysVisible(false)}
+        width={760}
+        footer={
+          <ModalFooter
+            cancelText="关闭"
+            onCancel={() => setSigningKeysVisible(false)}
+            okText="轮换签名密钥"
+            okType="warning"
+            loading={rotateSigningKeyMutation.isPending}
+            disabled={!canManage}
+            onOk={() => {
+              Modal.confirm({
+                title: '轮换 OIDC 签名密钥？',
+                content: '新签发的 ID Token 将使用新密钥签名；旧密钥进入过渡期继续发布到 JWKS，已签发令牌可继续验签。',
+                onOk: () => rotateSigningKeyMutation.mutateAsync({}),
+              });
+            }}
+          />
+        }
+      >
+        <Text type="tertiary" style={{ display: 'block', marginBottom: 12 }}>
+          Discovery 地址：/api/oauth2/.well-known/openid-configuration，JWKS 地址：/api/oauth2/jwks。
+          私钥仅加密存储，接口只返回公钥发布状态。
+        </Text>
+        {signingKeysQuery.isLoading ? (
+          <Spin />
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {(signingKeysQuery.data ?? []).map((key: OidcSigningKey) => (
+              <div
+                key={key.kid}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  padding: '8px 12px',
+                  border: '1px solid var(--semi-color-border)',
+                  borderRadius: 'var(--semi-border-radius-medium)',
+                }}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <Text strong style={{ display: 'block', wordBreak: 'break-all' }}>
+                    {key.kid}
+                  </Text>
+                  <Text type="tertiary" size="small">
+                    {key.alg} · 创建于 {key.createdAt}
+                    {key.publishedUntil ? ` · 发布至 ${key.publishedUntil}` : ''}
+                  </Text>
+                </div>
+                <Tag color={key.status === 'active' ? 'green' : key.status === 'verifying' ? 'orange' : 'grey'}>
+                  {OIDC_SIGNING_KEY_STATUS_LABELS[key.status]}
+                </Tag>
+              </div>
+            ))}
+          </div>
+        )}
+      </AppModal>
     </div>
   );
 }

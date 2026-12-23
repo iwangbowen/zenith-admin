@@ -20,6 +20,7 @@ import { isFatalShutdownInProgress } from './lib/fatal-handlers';
 import '@hono/zod-openapi';
 // 在业务模块图加载前安装原生 console 采集；环境配置校验失败仍由原始 stderr 兜底。
 import logger from './lib/logger';
+import './services/open-platform/oidc-logout.service';
 import { validateSettingsRegistry } from '@zenith/shared/settings';
 import type { ApiRoleHandle } from './bootstrap/run-api';
 import type { WorkerRoleHandle } from './bootstrap/run-worker';

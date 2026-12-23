@@ -47,8 +47,14 @@ export const oauth2Clients = pgTable(
     logoUrl: varchar({ length: 500 }),
     /** 允许的回调 URL 列表 */
     redirectUris: text().array().notNull().default([]),
+    /** 允许的登出后回跳 URL 列表 */
+    postLogoutRedirectUris: text().array().notNull().default([]),
+    /** OIDC Back-Channel Logout 推送地址 */
+    backchannelLogoutUri: varchar({ length: 512 }),
     /** 允许申请的 scope 子集，如 ['openid','profile','email'] */
     allowedScopes: text().array().notNull().default([]),
+    /** 是否要求用户首次授权时确认 */
+    requireConsent: boolean().notNull().default(true),
     /** 允许的授权流程，如 ['authorization_code','client_credentials'] */
     grantTypes: text().array().notNull().default([]),
     /** 是否为公开客户端（无 secret，必须使用 PKCE）*/
@@ -107,6 +113,14 @@ export const oauth2AuthorizationCodes = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     redirectUri: text().notNull(),
     scopes: text().array().notNull().default([]),
+    /** OIDC 授权请求 nonce，兑换 ID Token 时原样返回 */
+    nonce: varchar({ length: 256 }),
+    /** 用户完成认证的时间，来自登录会话 */
+    authTime: timestamptz().notNull().defaultNow(),
+    /** 稳定的 SSO 会话 ID，对应 ID Token 的 sid */
+    sessionId: varchar({ length: 64 }),
+    /** 认证方式，对应 ID Token 的 amr */
+    amr: text().array().notNull().default([]),
     /** PKCE code_challenge */
     codeChallenge: varchar({ length: 256 }),
     /** OAuth 2.1 仅允许 S256 */
@@ -115,7 +129,10 @@ export const oauth2AuthorizationCodes = pgTable(
     used: boolean().notNull().default(false),
     createdAt: timestamptz().defaultNow().notNull(),
   },
-  (t) => [index('oauth2_authorization_codes_user_idx').on(t.userId)],
+  (t) => [
+    index('oauth2_authorization_codes_user_idx').on(t.userId),
+    index('oauth2_authorization_codes_expires_idx').on(t.expiresAt),
+  ],
 );
 
 export type OAuth2AuthorizationCodeRow = typeof oauth2AuthorizationCodes.$inferSelect;
@@ -131,6 +148,8 @@ export const oauth2TokenFamilies = pgTable(
       .notNull()
       .references(() => oauth2Clients.clientId, { onDelete: 'cascade' }),
     userId: integer().references(() => users.id, { onDelete: 'cascade' }),
+    /** 签发该令牌时的稳定 SSO 会话 ID，用于 Back-Channel Logout 定位客户端 */
+    sessionId: varchar({ length: 64 }),
     compromised: boolean().notNull().default(false),
     revoked: boolean().notNull().default(false),
     ...timestampColumns(),
@@ -138,6 +157,7 @@ export const oauth2TokenFamilies = pgTable(
   (t) => [
     index('oauth2_token_families_client_idx').on(t.clientId),
     index('oauth2_token_families_user_idx').on(t.userId),
+    index('oauth2_token_families_user_session_idx').on(t.userId, t.sessionId),
   ],
 );
 
@@ -206,6 +226,38 @@ export const oauth2UserGrants = pgTable(
 export type OAuth2UserGrantRow = typeof oauth2UserGrants.$inferSelect;
 
 export type NewOAuth2UserGrant = typeof oauth2UserGrants.$inferInsert;
+
+export const oidcSigningKeyStatusEnum = pgEnum('oidc_signing_key_status', ['active', 'verifying', 'retired']);
+
+/**
+ * OIDC / SAML 共享签名密钥
+ * 私钥使用 FIELD_ENCRYPTION_KEY AES-256-GCM 加密落库；公钥 JWK 用于 JWKS，证书用于 SAML Metadata。
+ */
+export const oidcSigningKeys = pgTable(
+  'oidc_signing_keys',
+  {
+    id: idColumn(),
+    kid: varchar({ length: 64 }).notNull().unique('oidc_signing_keys_kid_unique'),
+    alg: varchar({ length: 16 }).notNull().default('RS256'),
+    publicJwk: jsonb().$type<Record<string, unknown>>().notNull(),
+    certificatePem: text().notNull(),
+    privateKeyEncrypted: text().notNull(),
+    status: oidcSigningKeyStatusEnum().notNull().default('verifying'),
+    publishedUntil: timestamptz(),
+    ...auditColumns(),
+    ...timestampColumns(),
+  },
+  (t) => [
+    index('oidc_signing_keys_status_idx').on(t.status),
+    uniqueIndex('oidc_signing_keys_single_active_unique')
+      .on(t.status)
+      .where(sql`status = 'active'`),
+  ],
+);
+
+export type OidcSigningKeyRow = typeof oidcSigningKeys.$inferSelect;
+
+export type NewOidcSigningKey = typeof oidcSigningKeys.$inferInsert;
 
 /**
  * API Scope 注册表

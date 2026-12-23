@@ -3,6 +3,7 @@ import { resourceKeyOf, type BodyOf, type QueryOf } from '@zenith/shared/core';
 import {
   apiScopeContract,
   developerAppContract,
+  oauth2AuthContract,
   oauth2ClientContract,
   ratePlanContract,
 } from '@zenith/shared/open-platform';
@@ -51,6 +52,23 @@ export function useOAuth2AppDetail(id: number | undefined, enabled = true) {
 /** 限流套餐下拉源（启用项）：静态字典型数据，与应用增删改无关 */
 export function useOAuth2RatePlans() {
   return useApiQuery(ratePlanContract.options, { staleTime: LOOKUP_STALE_TIME, requestOptions: { silent: true } });
+}
+
+/** OIDC Provider 签名密钥（管理端只读视图） */
+export function useOidcSigningKeys(enabled = true) {
+  return useApiQuery(oauth2AuthContract.signingKeys, {
+    enabled,
+    staleTime: LOOKUP_STALE_TIME,
+    requestOptions: { silent: true },
+  });
+}
+
+export function useRotateOidcSigningKey() {
+  return useApiMutation(oauth2AuthContract.rotateSigningKey, {
+    invalidate: (qc) => {
+      void qc.invalidateQueries({ queryKey: contractKey(oauth2AuthContract.signingKeys) });
+    },
+  });
 }
 
 /** API Scope 下拉源（启用项）：静态字典型数据，与应用增删改无关 */

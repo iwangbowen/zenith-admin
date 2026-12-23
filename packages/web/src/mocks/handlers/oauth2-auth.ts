@@ -6,6 +6,7 @@ import { http, HttpResponse } from 'msw';
 import { oauth2AuthContract, OAUTH2_SCOPE_DESCRIPTIONS } from '@zenith/shared/open-platform';
 import { readFormOrJsonBody } from '@/mocks/utils/body';
 import { mock } from '@/mocks/utils/contract';
+import { mockDateTime } from '@/mocks/utils/date';
 import { ok } from '@/mocks/utils/handlers';
 const BASE = oauth2AuthContract.basePath;
 
@@ -28,6 +29,7 @@ export const oauth2AuthHandlers = [
         granted: false,
       })),
       alreadyGranted: false,
+      consentRequired: true,
       requiresPkce: true,
     });
   }),
@@ -38,6 +40,39 @@ export const oauth2AuthHandlers = [
     const stateParam = body.state ? `&state=${encodeURIComponent(body.state)}` : '';
     return ok({ redirectUrl: `${body.redirect_uri}?code=${code}${stateParam}` });
   }),
+
+  mock(oauth2AuthContract.signingKeys, ({ ok }) =>
+    ok([
+      {
+        kid: 'mock-active-signing-key',
+        alg: 'RS256',
+        status: 'active',
+        publishedUntil: null,
+        createdAt: mockDateTime(),
+      },
+    ]),
+  ),
+
+  mock(oauth2AuthContract.rotateSigningKey, ({ ok }) =>
+    ok([
+      {
+        kid: `mock-signing-key-${Date.now()}`,
+        alg: 'RS256',
+        status: 'active',
+        publishedUntil: null,
+        createdAt: mockDateTime(),
+      },
+      {
+        kid: 'mock-previous-signing-key',
+        alg: 'RS256',
+        status: 'verifying',
+        publishedUntil: mockDateTime(),
+        createdAt: mockDateTime(),
+      },
+    ]),
+  ),
+
+  mock(oauth2AuthContract.logoutComplete, ({ ok }) => ok({ redirectUrl: `${window.location.origin}/login` })),
 
   // 令牌端点（form-urlencoded，mock 接受 JSON 也行）
   http.post(`${BASE}/token`, async ({ request: req }) => {
@@ -81,13 +116,64 @@ export const oauth2AuthHandlers = [
     });
   }),
 
+  http.get(`${BASE}/.well-known/openid-configuration`, () => {
+    const issuer = `${window.location.origin}/api/oauth2`;
+    return HttpResponse.json({
+      issuer,
+      authorization_endpoint: `${window.location.origin}/oauth2/authorize`,
+      token_endpoint: `${issuer}/token`,
+      userinfo_endpoint: `${issuer}/userinfo`,
+      jwks_uri: `${issuer}/jwks`,
+      revocation_endpoint: `${issuer}/token/revoke`,
+      introspection_endpoint: `${issuer}/token/introspect`,
+      end_session_endpoint: `${issuer}/logout`,
+      response_types_supported: ['code'],
+      response_modes_supported: ['query'],
+      grant_types_supported: ['authorization_code', 'client_credentials', 'refresh_token'],
+      subject_types_supported: ['public'],
+      id_token_signing_alg_values_supported: ['RS256'],
+      token_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post', 'none'],
+      code_challenge_methods_supported: ['S256'],
+      scopes_supported: ['openid', 'profile', 'email', 'offline_access', 'roles', 'groups', 'tenant'],
+      claims_supported: [
+        'sub',
+        'name',
+        'preferred_username',
+        'nickname',
+        'picture',
+        'email',
+        'roles',
+        'groups',
+        'tenant',
+        'auth_time',
+        'nonce',
+        'sid',
+        'amr',
+      ],
+    });
+  }),
+
+  http.get(`${BASE}/jwks`, () => HttpResponse.json({ keys: [] })),
+
+  http.get(`${BASE}/logout`, ({ request: req }) => {
+    const url = new URL(req.url);
+    const redirect = url.searchParams.get('post_logout_redirect_uri') || `${window.location.origin}/login`;
+    const state = url.searchParams.get('state');
+    const target = new URL(redirect);
+    if (state) target.searchParams.set('state', state);
+    return new Response(null, { status: 302, headers: { location: target.toString() } });
+  }),
+
   http.get(`${BASE}/userinfo`, () => {
     return HttpResponse.json({
       sub: '1',
       name: 'Super Admin',
       nickname: 'admin',
+      preferred_username: 'admin',
       email: 'admin@zenith.com',
-      email_verified: true,
+      roles: [],
+      groups: [],
+      tenant: null,
     });
   }),
 ];

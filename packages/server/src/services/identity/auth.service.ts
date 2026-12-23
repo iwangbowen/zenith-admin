@@ -7,6 +7,7 @@ import { users, loginLogs, tenants, operationLogs, passwordResetTokens, type Use
 import { reserveTenantSeats } from '../../lib/tenant-quota';
 import { signToken, verifyToken } from '../../lib/jwt';
 import {
+  generateSessionId,
   generateTokenId,
   registerSession,
   removeSession,
@@ -196,6 +197,7 @@ export async function finalizeLogin(
     sessionPolicy?: SessionConcurrencyPolicy;
     evictOthers?: boolean;
     loginAudit?: LoginAuditInfo;
+    mfaVerified?: boolean;
   },
 ) {
   const userRoleList = await getUserRoles(user.id, user.tenantId);
@@ -210,10 +212,16 @@ export async function finalizeLogin(
   const location = lookupIpLocation(input.ip);
   const loginAt = new Date();
   const tenantId = user.tenantId ?? null;
+  const protocol = options.loginAudit?.protocol;
+  const primaryAuthMethod = protocol === 'password' || !protocol ? 'pwd' : protocol;
+  const authMethods = Array.from(new Set([primaryAuthMethod, ...(options.mfaVerified ? ['mfa'] : [])]));
+  const sessionId = generateSessionId();
   // 先注册本次会话再执行并发限制：挤人失败不影响本次登录，用户也不会处于「0 个会话」
   await Promise.all([
     registerSession({
       tokenId,
+      sessionId,
+      authMethods,
       userId: user.id,
       username: user.username,
       nickname: user.nickname,
@@ -554,6 +562,7 @@ export async function verifyMfaLogin(challengeId: string, code: string, remember
       requirePasswordChange,
       evictOthers: challenge.evictOthers,
       loginAudit: challenge.loginAudit,
+      mfaVerified: true,
     },
   );
 }
@@ -691,6 +700,8 @@ export async function refreshAccessToken(
       browser: existing?.browser ?? browser,
       os: existing?.os ?? os,
       loginAt: existing?.loginAt ?? new Date(),
+      sessionId: existing?.sessionId,
+      authMethods: existing?.authMethods,
     }),
     grantRefresh(tokenId),
     removeSession(previousTokenId, 'rotated'),
@@ -1037,6 +1048,8 @@ export async function switchTenantView(targetTenantId: number | null, ip: string
       browser: existing?.browser ?? browser,
       os: existing?.os ?? os,
       loginAt: existing?.loginAt ?? new Date(),
+      sessionId: existing?.sessionId,
+      authMethods: existing?.authMethods,
     }),
     grantRefresh(tokenId),
   ]);

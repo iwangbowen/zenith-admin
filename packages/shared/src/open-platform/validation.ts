@@ -30,7 +30,10 @@ const oauth2ClientFields = {
   description: z.string().max(256).optional(),
   logoUrl: httpUrl().max(1024).optional().or(z.literal('')),
   redirectUris: z.array(redirectUriSchema).max(20),
+  postLogoutRedirectUris: z.array(redirectUriSchema).max(20),
+  backchannelLogoutUri: redirectUriSchema.or(z.literal('')).optional(),
   allowedScopes: z.array(z.string().min(1).max(64)).min(1),
+  requireConsent: z.boolean(),
   grantTypes: z.array(z.enum(OAUTH2_GRANT_TYPES)).min(1),
   isPublic: z.boolean(),
   ratePlanId: z.number().int().positive().nullable().optional(),
@@ -43,6 +46,8 @@ const oauth2ClientBaseSchema = z.object(oauth2ClientFields);
 
 const oauth2ClientCreateSchema = z.object({
   ...oauth2ClientFields,
+  postLogoutRedirectUris: oauth2ClientFields.postLogoutRedirectUris.default([]),
+  requireConsent: oauth2ClientFields.requireConsent.default(true),
   ipAllowlist: oauth2ClientFields.ipAllowlist.default([]),
   environment: oauth2ClientFields.environment.default('production'),
 });
@@ -99,7 +104,10 @@ export const oauth2AuthorizeSchema = z.object({
   redirect_uri: z.string(),
   response_type: z.literal('code'),
   scope: z.string(),
-  state: z.string().optional(),
+  state: z.string().max(512).optional(),
+  nonce: z.string().max(256).optional(),
+  prompt: z.string().max(64).optional(),
+  max_age: z.coerce.number().int().min(0).optional(),
   code_challenge: pkceCodeChallengeSchema,
   code_challenge_method: z.enum(OAUTH2_CODE_CHALLENGE_METHODS),
 });

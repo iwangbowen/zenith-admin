@@ -18,11 +18,14 @@ import { currentUser } from '../../lib/context';
 import { HTTPException } from 'hono/http-exception';
 
 import { isSafeOAuthRedirectUri } from '@zenith/shared/identity';
-import { OAUTH2_TOKEN_EXPIRY } from '@zenith/shared/open-platform';
+import { OIDC_IDENTITY_SCOPES, OAUTH2_TOKEN_EXPIRY } from '@zenith/shared/open-platform';
 import type { DbExecutor, DbTransaction } from '../../db/types';
 import { config } from '../../config';
 import { OAuth2Error } from '../../lib/oauth2-error';
 import { checkSubjectLiveness, loadSubjectRow } from '../../lib/subject-liveness';
+import { getSession } from '../../lib/session-manager';
+import { buildOidcClaims } from './oidc-claims.service';
+import { signJwt } from './oidc-signing-key.service';
 
 // ─── 内部工具 ─────────────────────────────────────────────────────────────────
 
@@ -66,6 +69,32 @@ function verifyPkceS256(codeVerifier: string, codeChallenge: string): boolean {
   const actual = Buffer.from(digest);
   const expected = Buffer.from(codeChallenge);
   return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+const VALID_PROMPT_VALUES = new Set(['none', 'login', 'consent']);
+
+function parsePrompt(prompt?: string): Set<string> {
+  if (!prompt?.trim()) return new Set();
+  const values = prompt.trim().split(/\s+/);
+  const invalid = values.find((value) => !VALID_PROMPT_VALUES.has(value));
+  if (invalid) throw new HTTPException(400, { message: `prompt 参数无效：${invalid}` });
+  const prompts = new Set(values);
+  if (prompts.has('none') && prompts.size > 1) {
+    throw new HTTPException(400, { message: 'prompt=none 不能与其他 prompt 组合使用' });
+  }
+  return prompts;
+}
+
+async function currentSessionContext() {
+  const user = currentUser();
+  const session = user.jti ? await getSession(user.jti) : null;
+  return {
+    user,
+    session,
+    sessionId: session?.sessionId ?? user.jti ?? randomUUID(),
+    authTime: session?.loginAt ?? new Date(),
+    authMethods: session?.authMethods?.length ? session.authMethods : ['pwd'],
+  };
 }
 
 // ─── 辅助：校验客户端 ─────────────────────────────────────────────────────────
@@ -176,8 +205,10 @@ export async function getAuthorizeInfo(params: {
   redirectUri: string;
   scope: string;
   responseType: string;
+  prompt?: string;
 }) {
-  const { clientId, redirectUri, scope, responseType } = params;
+  const { clientId, redirectUri, scope, responseType, prompt } = params;
+  const prompts = parsePrompt(prompt);
   const client = await ensureClient(clientId);
   if (!isSafeOAuthRedirectUri(redirectUri)) {
     throw new HTTPException(400, { message: 'redirect_uri 协议不安全' });
@@ -203,6 +234,9 @@ export async function getAuthorizeInfo(params: {
   if (invalidScopes.length > 0) {
     throw new HTTPException(400, { message: `不支持的 scope：${invalidScopes.join(', ')}` });
   }
+  if (prompts.has('none') && requestedScopes.length === 0) {
+    throw new HTTPException(400, { message: 'scope 不能为空' });
+  }
 
   // 检查当前用户是否已授权
   const user = currentUser();
@@ -211,7 +245,8 @@ export async function getAuthorizeInfo(params: {
     .from(oauth2UserGrants)
     .where(and(eq(oauth2UserGrants.userId, user.userId), eq(oauth2UserGrants.clientId, clientId)));
   const grantedScopes: string[] = grant?.scopes ?? [];
-  const alreadyGranted = requestedScopes.every((item) => grantedScopes.includes(item));
+  const alreadyGranted = requestedScopes.length > 0 && requestedScopes.every((item) => grantedScopes.includes(item));
+  const consentRequired = prompts.has('consent') || (client.requireConsent && !alreadyGranted);
 
   // scope 说明取自 API Scope 表（管理端可维护），缺失时回退到编码本身
   const scopeRows =
@@ -244,6 +279,7 @@ export async function getAuthorizeInfo(params: {
     requestedScopes,
     scopeDetails,
     alreadyGranted,
+    consentRequired,
     /** 授权端点强制 PKCE（OAuth 2.1），前端据此在进入同意页前校验参数 */
     requiresPkce: true,
   };
@@ -256,12 +292,16 @@ export async function createAuthorizationCode(params: {
   redirectUri: string;
   scope: string;
   state?: string;
+  nonce?: string;
+  prompt?: string;
+  maxAge?: number;
   codeChallenge?: string;
   codeChallengeMethod?: string;
   responseType: 'code';
 }) {
-  const user = currentUser();
-  const { clientId, redirectUri, scope, state, codeChallenge, codeChallengeMethod, responseType } = params;
+  const prompts = parsePrompt(params.prompt);
+  const { clientId, redirectUri, scope, state, nonce, maxAge, codeChallenge, codeChallengeMethod, responseType } =
+    params;
   if (!isSafeOAuthRedirectUri(redirectUri)) {
     throw new HTTPException(400, { message: 'redirect_uri 协议不安全' });
   }
@@ -275,6 +315,16 @@ export async function createAuthorizationCode(params: {
   if (!codeChallenge || !/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)) {
     throw new HTTPException(400, { message: 'code_challenge 格式无效' });
   }
+  if (prompts.has('login')) {
+    throw new HTTPException(400, { message: '重新登录后继续授权' });
+  }
+  const sessionCtx = await currentSessionContext();
+  if (maxAge !== undefined) {
+    const elapsedMs = Date.now() - sessionCtx.authTime.getTime();
+    if (elapsedMs > maxAge * 1000 + 1000) {
+      throw new HTTPException(400, { message: prompts.has('none') ? 'login_required' : '登录状态已过期，请重新登录' });
+    }
+  }
 
   return db.transaction(async (tx) => {
     const client = await lockUsableClient(tx, clientId);
@@ -285,14 +335,28 @@ export async function createAuthorizationCode(params: {
       throw new HTTPException(400, { message: '该应用不支持 authorization_code 授权' });
     }
     const requestedScopes = scope.split(' ').filter(Boolean);
+    if (requestedScopes.length === 0) {
+      throw new HTTPException(400, { message: 'scope 不能为空' });
+    }
     const invalidScopes = requestedScopes.filter((item) => !(client.allowedScopes ?? []).includes(item));
     if (invalidScopes.length > 0) {
       throw new HTTPException(400, { message: `不支持的 scope：${invalidScopes.join(', ')}` });
     }
 
+    const [existingGrant] = await tx
+      .select()
+      .from(oauth2UserGrants)
+      .where(and(eq(oauth2UserGrants.userId, sessionCtx.user.userId), eq(oauth2UserGrants.clientId, clientId)))
+      .limit(1);
+    const alreadyGranted =
+      requestedScopes.length > 0 && requestedScopes.every((item) => (existingGrant?.scopes ?? []).includes(item));
+    if (prompts.has('none') && client.requireConsent && !alreadyGranted) {
+      throw new HTTPException(400, { message: 'consent_required' });
+    }
+
     await tx
       .insert(oauth2UserGrants)
-      .values({ userId: user.userId, clientId, scopes: requestedScopes })
+      .values({ userId: sessionCtx.user.userId, clientId, scopes: requestedScopes })
       .onConflictDoUpdate({
         target: [oauth2UserGrants.userId, oauth2UserGrants.clientId],
         set: { scopes: requestedScopes, updatedAt: new Date() },
@@ -303,9 +367,13 @@ export async function createAuthorizationCode(params: {
     await tx.insert(oauth2AuthorizationCodes).values({
       codeHash: sha256(code),
       clientId,
-      userId: user.userId,
+      userId: sessionCtx.user.userId,
       redirectUri,
       scopes: requestedScopes,
+      nonce: nonce ?? null,
+      authTime: sessionCtx.authTime,
+      sessionId: sessionCtx.sessionId,
+      amr: sessionCtx.authMethods,
       codeChallenge,
       codeChallengeMethod: 'S256',
       expiresAt,
@@ -354,6 +422,7 @@ async function issueTokenPair(
     scopes: string[];
     includeRefresh: boolean;
     familyId?: string;
+    sessionId?: string | null;
   },
 ) {
   const { clientId, userId, scopes, includeRefresh } = opts;
@@ -363,6 +432,7 @@ async function issueTokenPair(
       id: familyId,
       clientId,
       userId,
+      sessionId: opts.sessionId ?? null,
     });
   }
 
@@ -421,7 +491,7 @@ export async function exchangeCodeForToken(params: {
   if (!codeVerifier || !/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier)) {
     throw new OAuth2Error('invalid_request', 'code_verifier 格式无效（PKCE）');
   }
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const client = await lockUsableClientForToken(tx, clientId);
     if (!client.isPublic) {
       if (!clientSecret || !clientSecretMatches(clientSecret, client)) {
@@ -448,7 +518,8 @@ export async function exchangeCodeForToken(params: {
     if (scopes.some((scope) => !(client.allowedScopes ?? []).includes(scope))) {
       throw new OAuth2Error('invalid_grant', '授权范围已变更，请重新授权');
     }
-    if (!(await getUsableOAuthUser(row.userId, tx))) {
+    const usableUser = await getUsableOAuthUser(row.userId, tx);
+    if (!usableUser) {
       throw new OAuth2Error('invalid_grant', '用户或租户已停用');
     }
     const consumed = await tx
@@ -460,8 +531,42 @@ export async function exchangeCodeForToken(params: {
       throw new OAuth2Error('invalid_grant', '授权码已使用');
     }
     const includeRefresh = scopes.includes('offline_access') && client.grantTypes?.includes('refresh_token') === true;
-    return issueTokenPair(tx, { clientId, userId: row.userId, scopes, includeRefresh });
+    const tokens = await issueTokenPair(tx, {
+      clientId,
+      userId: row.userId,
+      scopes,
+      includeRefresh,
+      sessionId: row.sessionId,
+    });
+    return {
+      tokens,
+      scopes,
+      user: usableUser,
+      nonce: row.nonce,
+      authTime: row.authTime,
+      sessionId: row.sessionId,
+      amr: row.amr,
+    };
   });
+
+  let idToken: string | undefined;
+  if (result.scopes.includes('openid')) {
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const claims = await buildOidcClaims(result.user, result.scopes);
+    const payload: Record<string, unknown> = {
+      ...claims,
+      iss: config.oidc.issuer,
+      aud: clientId,
+      iat: nowSeconds,
+      exp: nowSeconds + config.oidc.idTokenTtlSeconds,
+      auth_time: Math.floor((result.authTime ?? new Date()).getTime() / 1000),
+    };
+    if (result.nonce) payload.nonce = result.nonce;
+    if (result.sessionId) payload.sid = result.sessionId;
+    if (result.amr?.length) payload.amr = result.amr;
+    idToken = await signJwt(payload);
+  }
+  return idToken ? { ...result.tokens, id_token: idToken } : result.tokens;
 }
 
 export async function clientCredentialsToken(params: { clientId: string; clientSecret: string; scope: string }) {
@@ -475,6 +580,10 @@ export async function clientCredentialsToken(params: { clientId: string; clientS
       throw new OAuth2Error('unauthorized_client', '该应用不支持 client_credentials 授权');
     }
     const requestedScopes = scope.split(' ').filter(Boolean);
+    const identityScopes = requestedScopes.filter((item) => OIDC_IDENTITY_SCOPES.has(item));
+    if (identityScopes.length > 0) {
+      throw new OAuth2Error('invalid_scope', `client_credentials 不能申请身份 scope：${identityScopes.join(', ')}`);
+    }
     const invalidScopes = requestedScopes.filter((item) => !(client.allowedScopes ?? []).includes(item));
     if (invalidScopes.length > 0) {
       throw new OAuth2Error('invalid_scope', `不支持的 scope：${invalidScopes.join(', ')}`);
@@ -570,6 +679,7 @@ export async function refreshAccessToken(params: {
       includeRefresh:
         effectiveScopes.includes('offline_access') && client.grantTypes?.includes('refresh_token') === true,
       familyId: family.id,
+      sessionId: family.sessionId,
     });
     return { tokens } as const;
   });
@@ -708,13 +818,8 @@ export async function getUserInfoByToken(accessToken: string) {
   if (!user) throw new OAuth2Error('invalid_token', '用户或租户已停用');
 
   const scopes: string[] = row.scopes ?? [];
-  const displayName = user.nickname || user.username;
-  return {
-    sub: user.id.toString(),
-    ...(scopes.includes('profile')
-      ? { name: displayName, nickname: displayName, picture: user.avatar ?? undefined }
-      : {}),
-    // 系统无邮箱验证流程，不声称 email_verified
-    ...(scopes.includes('email') && user.email ? { email: user.email } : {}),
-  };
+  if (!scopes.includes('openid')) {
+    throw new OAuth2Error('invalid_token', '访问令牌缺少 openid scope');
+  }
+  return buildOidcClaims(user, scopes);
 }

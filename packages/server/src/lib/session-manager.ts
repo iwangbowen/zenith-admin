@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import type { SessionClientKind, SessionRevokeReason } from '@zenith/shared/identity';
 import { config } from '../config';
 import { createRedisSessionStore } from './redis-session-store';
+import logger from './logger';
+import { emitOidcSessionLogout } from './ports/oidc-logout-port';
 import {
   createLoginChallengeGuard,
   type LoginChallengePolicy,
@@ -10,6 +12,10 @@ import {
 
 export interface SessionInfo {
   tokenId: string;
+  /** 稳定 SSO 会话 ID，跨 refresh 轮换保持不变，用作 OIDC sid */
+  sessionId?: string;
+  /** 本次认证使用的方式（如 pwd / oidc / saml / ldap / oauth / mfa） */
+  authMethods?: string[];
   userId: number;
   username: string;
   nickname: string;
@@ -50,9 +56,23 @@ export function generateTokenId(): string {
   return crypto.randomUUID();
 }
 
+/** Generate a stable SSO session ID */
+export function generateSessionId(): string {
+  return crypto.randomUUID();
+}
+
 /** Register a new session on login */
-export async function registerSession(info: Omit<SessionInfo, 'lastActiveAt'>): Promise<void> {
-  await store.register(info);
+export async function registerSession(
+  info: Omit<SessionInfo, 'lastActiveAt' | 'sessionId' | 'authMethods'> & {
+    sessionId?: string;
+    authMethods?: string[];
+  },
+): Promise<void> {
+  await store.register({
+    ...info,
+    sessionId: info.sessionId ?? generateSessionId(),
+    authMethods: info.authMethods ?? ['pwd'],
+  });
 }
 
 /** 为 jti 签发 refresh 授权：只有登录 / 续签轮换产生的 jti 才能用来换发 token */
@@ -80,9 +100,21 @@ export async function getTokenRevocation(tokenId: string): Promise<SessionRevoke
   return store.getRevocation(tokenId);
 }
 
+async function emitBackchannelLogout(session: SessionInfo | null | undefined): Promise<void> {
+  if (!session?.sessionId) return;
+  try {
+    await emitOidcSessionLogout({ userId: session.userId, sessionId: session.sessionId });
+  } catch (err) {
+    logger.warn('[OIDC] Back-Channel Logout 触发失败', err);
+  }
+}
+
 /** Force logout a session by tokenId */
 export async function forceLogout(tokenId: string, reason: SessionRevokeReason = 'force-logout'): Promise<boolean> {
-  return store.forceLogout(tokenId, reason);
+  const session = reason === 'rotated' ? null : await getSession(tokenId);
+  const removed = await store.forceLogout(tokenId, reason);
+  if (removed && session) void emitBackchannelLogout(session);
+  return removed;
 }
 
 /** Force logout all sessions belonging to a specific user */
@@ -90,7 +122,10 @@ export async function forceLogoutAllByUser(
   userId: number,
   reason: SessionRevokeReason = 'force-logout',
 ): Promise<string[]> {
-  return store.forceLogoutByOwner(userId, { reason });
+  const sessions = reason === 'rotated' ? [] : await listUserSessions(userId);
+  const removed = await store.forceLogoutByOwner(userId, { reason });
+  if (reason !== 'rotated') void Promise.all(sessions.map((session) => emitBackchannelLogout(session)));
+  return removed;
 }
 
 /** 强制下线某用户除指定 jti 外的全部会话（改密后保留当前设备） */
@@ -99,19 +134,33 @@ export async function forceLogoutAllByUserExcept(
   keepTokenId: string | undefined,
   reason: SessionRevokeReason = 'password-changed',
 ): Promise<string[]> {
-  return store.forceLogoutByOwner(userId, { except: keepTokenId, reason });
+  const sessions =
+    reason === 'rotated' ? [] : (await listUserSessions(userId)).filter((session) => session.tokenId !== keepTokenId);
+  const removed = await store.forceLogoutByOwner(userId, { except: keepTokenId, reason });
+  if (reason !== 'rotated') void Promise.all(sessions.map((session) => emitBackchannelLogout(session)));
+  return removed;
 }
 
 /** Force logout all sessions belonging to any of the specified users (single SCAN + pipeline) */
 export async function forceLogoutAllByUsers(userIds: number[]): Promise<string[]> {
   if (userIds.length === 0) return [];
   const idSet = new Set(userIds);
-  return store.forceLogoutMatching((s) => idSet.has(s.userId));
+  const sessions = (await listUserSessionsForUsers(idSet)).filter((session) => idSet.has(session.userId));
+  const removed = await store.forceLogoutMatching((s) => idSet.has(s.userId));
+  void Promise.all(sessions.map((session) => emitBackchannelLogout(session)));
+  return removed;
+}
+
+async function listUserSessionsForUsers(idSet: Set<number>): Promise<SessionInfo[]> {
+  const all = await Promise.all([...idSet].map((userId) => listUserSessions(userId)));
+  return all.flat();
 }
 
 /** 批量吊销已知会话（登录期并发限制挤人用），返回被下线的 tokenId 列表 */
 export async function revokeSessions(sessions: SessionInfo[], reason: SessionRevokeReason): Promise<string[]> {
-  return store.revokeSessions(sessions, reason);
+  const removed = await store.revokeSessions(sessions, reason);
+  if (reason !== 'rotated') void Promise.all(sessions.map((session) => emitBackchannelLogout(session)));
+  return removed;
 }
 
 /** 登出 / 轮换淘汰：吊销 access token、撤销 refresh 授权并删除在线会话 */
@@ -119,7 +168,9 @@ export async function removeSession(
   tokenId: string,
   reason: Extract<SessionRevokeReason, 'logout' | 'rotated'> = 'logout',
 ): Promise<void> {
+  const session = reason === 'logout' ? await getSession(tokenId) : null;
   await store.remove(tokenId, reason);
+  if (session) await emitBackchannelLogout(session);
 }
 
 /** Get a single session by tokenId */
