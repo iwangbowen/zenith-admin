@@ -12,6 +12,7 @@ import {
 } from '@tanstack/react-router';
 import { Spin } from '@douyinfe/semi-ui';
 import { parseFlatSearch, stringifyFlatSearch } from '@/lib/router-core';
+import { RouteErrorFallback } from '@/router/route-fallbacks';
 import { getMemberAuthSnapshot, useMemberAuth, type MemberAuthState } from './hooks/useMemberAuth';
 import PublicLayout from './layouts/PublicLayout';
 import MemberLayout from './layouts/MemberLayout';
@@ -265,6 +266,7 @@ export const memberRouter = createRouter({
   stringifySearch: stringifyFlatSearch,
   scrollRestoration: true,
   defaultPendingComponent: MemberRouteFallback,
+  defaultErrorComponent: RouteErrorFallback,
 });
 
 export type MemberRouter = typeof memberRouter;

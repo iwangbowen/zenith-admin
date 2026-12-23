@@ -1,6 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { RouterProvider } from '@tanstack/react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { PageErrorBoundary } from '@/components/PageErrorBoundary';
 import { approvalQueryClient } from './lib/query-client';
 import { approvalSessionScope, subscribeApprovalSession } from './lib/session';
 import { approvalRouter } from './router';
@@ -21,7 +22,9 @@ function ApprovalRouterHost() {
 export default function ApprovalApp() {
   return (
     <QueryClientProvider client={approvalQueryClient}>
-      <ApprovalRouterHost />
+      <PageErrorBoundary>
+        <ApprovalRouterHost />
+      </PageErrorBoundary>
     </QueryClientProvider>
   );
 }

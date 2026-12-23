@@ -50,7 +50,7 @@ Web 使用 TanStack Router v1。后台浏览器入口使用 `createBrowserHistor
 
 移动审批入口的受保护布局通过路由 context 中的同步会话 getter 判断登录态，并以 `returnTo` search 参数跳转登录页；`approval/lib/session.ts` 统一暴露会话快照，`ApprovalRouterHost` 在登录/登出、token 清理与跨页签 storage 变更时失效 Router 重新执行守卫。路由树集中在 `approval/router.tsx`，`/` 列表页使用 `validateSearch` 校验 `tab` / `keyword` / `status` / `definitionId` / `priority` / `overdue`，页面通过路由级 hooks 读写 typed search，路径参数由路由包装组件传入页面。会员入口路由树集中在 `member/router.tsx`，会员会话同样通过路由 context 中的同步快照 getter 提供，受保护布局的 `beforeLoad` 根据会话 loading / member 状态统一跳转登录或放行；`MemberAuthProvider` 登录/登出/刷新状态变化时失效 Router 重新执行守卫，公开布局的登录/注册弹窗上下文、`MemberLink`、懒加载页面与未登录回跳均使用原生 Router 实现。
 
-主路由配置了默认 `pendingComponent` / `errorComponent` / `notFoundComponent`（`router/route-fallbacks.tsx`），固定壳层路由使用 `lazyRouteComponent` 按需加载；后台菜单悬停/聚焦时由 `preloadPageComponent` 预热对应页面 chunk，已登录冷启动与登录成功由 `shell-prefetch` 并行预热壳层、查询与页面资源。会员与移动审批使用 Hash History 并启用 `scrollRestoration`；管理后台因为内容滚动容器是 `.admin-content`，滚动恢复由 `AdminPageHost` 自行维护。开发模式下访问地址追加 `?tanstack-devtools` 可按需加载 `@tanstack/react-router-devtools` 面板。
+主路由配置了默认 `pendingComponent` / `errorComponent` / `notFoundComponent`（`router/route-fallbacks.tsx`），移动审批与会员入口同样配置自定义 pending / error 兜底（错误兜底复用 `RouteErrorFallback`），三个入口最外层均由 `PageErrorBoundary` 包裹；固定壳层路由使用 `lazyRouteComponent` 按需加载；后台菜单悬停/聚焦时由 `preloadPageComponent` 预热对应页面 chunk，已登录冷启动与登录成功由 `shell-prefetch` 并行预热壳层、查询与页面资源。会员与移动审批使用 Hash History 并启用 `scrollRestoration`；管理后台因为内容滚动容器是 `.admin-content`，滚动恢复由 `AdminPageHost` 自行维护。开发模式下访问地址追加 `?tanstack-devtools` 可按需加载 `@tanstack/react-router-devtools` 面板。
 
 ---
 
@@ -237,7 +237,7 @@ const { hasPermission, hasAnyPermission } = usePermission();
   页面和业务页签的数据首载规则见 [Zenith Skill · 管理后台加载反馈](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md#管理后台加载反馈)。
 - 后台布局内置 `NProgress` 顶部路由切换进度条，可由偏好 `showProgressBar` 关闭
 - 登录/搜索/重置密码/OAuth 与公开分享等固定路由使用 `validateSearch` + route API 的原生 typed search；`useUrlTabState` / `useUrlSelectionState` / `useListDeepLink` / `useListSearch` 等共享 hooks 与实体关联导航均直接使用原生 `useRouterState` / `useRouter` / `useNavigate`（查询串替换统一收口到 `useReplaceRouterSearch`）；动态菜单页面通过 `usePageSearch`（`lib/page-search.ts`）声明查询字段 schema，支持字符串、整数/正数校验、布尔、枚举、JSON 数组与动态字段，更新时仅改声明字段并保留其他查询参数，非法值基于最新位置自动规范化回写且多个 schema 互不覆盖；保活快照由 `PageRouteProvider` 维护
-- 开发模式通过 `?tanstack-devtools` 启用 TanStack Router Devtools（管理后台、会员入口、移动审批三个入口均支持）；`defaultPendingComponent` / `defaultErrorComponent` / `defaultNotFoundComponent` 为所有主路由提供兜底
+- 开发模式通过 `?tanstack-devtools` 启用 TanStack Router Devtools（管理后台、会员入口、移动审批三个入口均支持）；三个入口均配置 `defaultPendingComponent` / `defaultErrorComponent`，管理后台另有 `defaultNotFoundComponent`，应用根均以 `PageErrorBoundary` 兜底
 - `PageErrorBoundary` / `RouteErrorBoundary` 识别动态模块加载失败，提示页面资源加载失败并通过整页刷新恢复
 - chunk 分层、体积预算与度量脚本见 [打包与首屏性能](./bundle-performance.md)
 

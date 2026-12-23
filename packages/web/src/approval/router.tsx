@@ -17,6 +17,7 @@ import type { WorkflowInstancePriority } from '@zenith/shared/workflow';
 import { MaintenanceBoundary } from '@/components/MaintenanceBoundary';
 import { RouterDevtoolsHost } from '@/components/RouterDevtools';
 import { parseFlatSearch, stringifyFlatSearch } from '@/lib/router-core';
+import { RouteErrorFallback } from '@/router/route-fallbacks';
 import { approvalQueryClient } from './lib/query-client';
 import {
   approvalSessionScope,
@@ -282,6 +283,7 @@ export const approvalRouter = createRouter({
   stringifySearch: stringifyFlatSearch,
   scrollRestoration: true,
   defaultPendingComponent: ApprovalPendingFallback,
+  defaultErrorComponent: RouteErrorFallback,
 });
 
 export type ApprovalRouter = typeof approvalRouter;
