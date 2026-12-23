@@ -138,11 +138,11 @@
     },
     {
       "metric": "approval.html.maxCriticalGzKB",
-      "value": 230,
+      "value": 231,
       "owner": "@frontend",
-      "reason": "v4.6.0 TanStack Router Hash History 入口运行时使 approval 关键路径实测 229.8KB gz（预算上限 235）",
+      "reason": "v4.9.0 HTTP 客户端会话刷新与外呼重试修复后 approval 关键路径实测 230.2KB gz（预算上限 235）",
       "expires": "2027-12-31",
-      "tracking": "v4.6.0 TanStack Router 入口预算例外"
+      "tracking": "v4.9.0 HTTP 客户端会话刷新修复 / approval 入口预算例外"
     },
     {
       "metric": "approval.html.maxTotalJsChunks",
