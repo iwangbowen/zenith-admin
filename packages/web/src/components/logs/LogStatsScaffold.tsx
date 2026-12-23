@@ -34,9 +34,10 @@ export function deltaOf(current: number, prev: number): number | null {
   return prev > 0 ? current - prev : null;
 }
 
-/** 成功率百分比：无汇总或总数为 0 时不展示。 */
+/** 成功率百分比：无汇总或总数为 0 时不展示；整数百分比去掉多余的小数位（100.0 → 100），避免环形图中心指标被 autoLimit 截断。 */
 export function calcSuccessRate(summary: SuccessRateSummary | null | undefined): string | null {
-  return summary == null || summary.total === 0 ? null : ((summary.successCount / summary.total) * 100).toFixed(1);
+  if (summary == null || summary.total === 0) return null;
+  return ((summary.successCount / summary.total) * 100).toFixed(1).replace(/\.0$/, '');
 }
 
 /** 成功率环比：两个周期都有数据才展示比率差。 */
