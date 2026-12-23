@@ -49,7 +49,6 @@ import type {
 
 const { Text } = Typography;
 
-// ─── 类型 ──────────────────────────────────────────────────────────────────────
 type ActivityConnection = DbAdminActivityConnection;
 type TableMaintenance = DbAdminTableMaintenance;
 type IndexInfoRow = DbAdminIndexInfoRow;
@@ -115,7 +114,6 @@ function renderStrongEllipsis(text: string): React.ReactNode {
 
 const qualifiedName = (schema: string, name: string) => (schema === 'public' ? name : `${schema}.${name}`);
 
-// ─── 活动连接 ────────────────────────────────────────────────────────────────────
 function ActivityPanel({ canMaintain }: Readonly<{ canMaintain: boolean }>) {
   const [auto, setAuto] = useState(false);
   const activityQuery = useDbAdminActivity(auto);
@@ -319,7 +317,6 @@ function ActivityPanel({ canMaintain }: Readonly<{ canMaintain: boolean }>) {
   );
 }
 
-// ─── 表维护 ──────────────────────────────────────────────────────────────────────
 function MaintenancePanel({ canMaintain }: Readonly<{ canMaintain: boolean }>) {
   const maintenanceQuery = useDbAdminMaintenance();
   const runMaintenanceMutation = useDbAdminRunMaintenance();

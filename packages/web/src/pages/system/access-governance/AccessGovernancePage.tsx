@@ -70,6 +70,7 @@ import {
   useSavePermissionPolicy,
 } from '@/hooks/queries/identity-access-governance';
 import { singleLineColumns, dateTimeColumn, EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { DetailSheet } from './GovernanceDetailSheet';
 
 const { Title, Text } = Typography;
 
@@ -190,27 +191,6 @@ function UserGovernanceSheet({ userId, onClose }: { readonly userId: number; rea
           empty="暂无复核项"
         />
       </Spin>
-    </SideSheet>
-  );
-}
-
-/** 只读详情抽屉壳：查看详情统一走它，避免每个 Tab 重复 SideSheet 样板 */
-function DetailSheet({
-  title,
-  visible,
-  onClose,
-  width,
-  children,
-}: {
-  readonly title: string;
-  readonly visible: boolean;
-  readonly onClose: () => void;
-  readonly width: number;
-  readonly children: ReactNode;
-}) {
-  return (
-    <SideSheet title={title} visible={visible} onCancel={onClose} width={width} closeOnEsc footer={null}>
-      {children}
     </SideSheet>
   );
 }

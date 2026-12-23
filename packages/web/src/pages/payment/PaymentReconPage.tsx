@@ -112,14 +112,9 @@ import { useAppMerchantConfigLookup } from './payment-app-options';
 import { ReconAdjustmentDetails } from './PaymentReconAdjustmentApprovalView';
 import { usePaymentReconNavigation } from './payment-recon-navigation';
 import './PaymentReconPage.css';
+import { TASK_TYPES } from './payment-recon-options';
 
 const BusinessWorkflowPanel = lazy(() => import('@/components/workflow/BusinessWorkflowPanel'));
-const TASK_TYPES = [
-  'payment-statement-download',
-  'payment-statement-import',
-  'payment-reconcile',
-  'payment-recon-compensate',
-];
 const required = [{ required: true, message: '请填写此项' }];
 const fullWidth = { width: '100%' };
 const renderAmount = (value: string | null) => formatReconciliationAmount(value);

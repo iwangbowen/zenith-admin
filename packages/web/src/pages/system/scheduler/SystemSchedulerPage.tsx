@@ -78,6 +78,7 @@ import { confirmDanger } from '@/utils/confirm';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { ClearLogsButtons } from '@/components/logs/ClearLogsControl';
 import { clearLogsTarget } from '@/hooks/useClearLogs';
+import { type RunSearchParams, defaultRunSearch } from './scheduler-run-filters';
 type TabKey = 'tasks' | 'runs' | 'nodes';
 
 interface TaskSearchParams {
@@ -85,15 +86,6 @@ interface TaskSearchParams {
   module?: string;
   taskType?: string;
   status?: string;
-}
-
-interface RunSearchParams {
-  taskName?: string;
-  taskType?: string;
-  triggerType?: string;
-  status?: string;
-  alertStatus?: string;
-  timeRange: [Date, Date] | null;
 }
 
 interface TaskConfigForm {
@@ -135,14 +127,6 @@ const taskUrlFields = {
   module: keywordQuery(),
   taskType: queryEnum(SYSTEM_SCHEDULER_TASK_TYPES),
   status: queryEnum(SYSTEM_SCHEDULER_RUN_STATUSES),
-};
-const defaultRunSearch: RunSearchParams = {
-  taskName: undefined,
-  taskType: undefined,
-  triggerType: undefined,
-  status: undefined,
-  alertStatus: undefined,
-  timeRange: null,
 };
 const FormUserSelect = withField(UserSelect);
 const EMPTY_TASKS: SystemSchedulerTask[] = [];

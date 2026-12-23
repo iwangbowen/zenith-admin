@@ -27,14 +27,7 @@ import {
   asyncTaskSortFields,
   isAsyncTaskTerminal,
 } from '@zenith/shared/tasks';
-import type {
-  AsyncTask,
-  AsyncTaskItem,
-  AsyncTaskItemStatus,
-  AsyncTaskStatus,
-  AsyncTaskTypeMeta,
-  AsyncTaskTypeStat,
-} from '@zenith/shared/tasks';
+import type { AsyncTask, AsyncTaskItem, AsyncTaskTypeMeta, AsyncTaskTypeStat } from '@zenith/shared/tasks';
 import { asyncTaskItemColumns, asyncTaskStatusColumn, taskErrorRowExpansion } from '@/components/async-task-columns';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -92,6 +85,7 @@ import { entityRelationColumn } from '@/components/entity-relations/entity-relat
 
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
+import { statusOptions, itemStatusOptions, refreshIntervalOptions } from './task-center-options';
 type TabKey = 'tasks' | 'types' | 'stats';
 
 /** 任务类型行：注册表配置 + 执行统计；retired 表示类型已下线但仍有历史记录 */
@@ -115,29 +109,6 @@ const defaultSearchParams: SearchParams = {
   content: '',
   createdBy: '',
 };
-
-const statusOptions: Array<{ value: AsyncTaskStatus; label: string }> = [
-  { value: 'pending', label: '排队中' },
-  { value: 'running', label: '执行中' },
-  { value: 'success', label: '已完成' },
-  { value: 'failed', label: '失败' },
-  { value: 'cancelled', label: '已取消' },
-];
-
-const itemStatusOptions: Array<{ value: AsyncTaskItemStatus; label: string }> = [
-  { value: 'success', label: '成功' },
-  { value: 'failed', label: '失败' },
-  { value: 'skipped', label: '跳过' },
-  { value: 'pending', label: '待处理' },
-];
-
-const refreshIntervalOptions = [
-  { value: 0, label: '关闭' },
-  { value: 5000, label: '5 秒' },
-  { value: 10000, label: '10 秒' },
-  { value: 30000, label: '30 秒' },
-  { value: 60000, label: '60 秒' },
-];
 
 const EMPTY_TASKS: AsyncTask[] = [];
 const EMPTY_TYPES: AsyncTaskTypeMeta[] = [];

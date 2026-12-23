@@ -1,7 +1,6 @@
-import { enumField, stringField, usePageSearch } from '@/lib/page-search';
-import PageLoading from '@/components/PageLoading';
+import { usePageSearch } from '@/lib/page-search';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Banner, Button, Empty, Input, Select, SideSheet, Tag, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Input, Select, SideSheet, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Activity, Copy, RadioTower, RefreshCw, Search, X } from 'lucide-react';
 import { useMonitorWsMetrics } from '@/hooks/queries/monitor';
@@ -23,7 +22,6 @@ import {
   type MonitorWsConnection,
   type MonitorWsDisconnect,
   type MonitorWsMetrics,
-  type MonitorWsFanoutNode,
   type MonitorWsNode,
   type WsTopicDirectionStat,
 } from '@zenith/shared/platform';
@@ -32,8 +30,15 @@ import { WsReconnectSection } from './WsTopologyInsights';
 import WsOverviewPane from './WsOverviewPane';
 import WsMonitorTabs, { type WsMonitorView } from './WsMonitorTabs';
 import { WsConnectionStatusTag, toStatus } from './WsConnectionStatus';
-import WsMessageFlow, { wsMessageSearch } from './WsMessageFlow';
+import WsMessageFlow from './WsMessageFlow';
 import './WebSocketMonitorPage.css';
+import {
+  WS_FANOUT_STATE_LABELS,
+  WS_FANOUT_STATE_COLORS,
+  wsMonitorSearch,
+  describeDetailSource,
+  MonitorFallback,
+} from './websocket-monitor-display';
 
 const { Title, Text } = Typography;
 
@@ -41,73 +46,10 @@ const numberFormatter = new Intl.NumberFormat('zh-CN');
 const formatNumber = (value: number) => numberFormatter.format(value);
 const formatRate = (value: number) => (Number.isInteger(value) ? formatNumber(value) : value.toFixed(1));
 
-/** 扇出订阅状态展示：只有 `subscribed` 才代表跨进程推送可达 */
-type WsFanoutState = MonitorWsFanoutNode['state'];
-
-const WS_FANOUT_STATE_LABELS: Record<WsFanoutState, string> = {
-  subscribed: '正常',
-  degraded: '降级',
-  idle: '未订阅',
-};
-
-const WS_FANOUT_STATE_COLORS: Record<WsFanoutState, 'green' | 'red' | 'grey'> = {
-  subscribed: 'green',
-  degraded: 'red',
-  idle: 'grey',
-};
-
 /** 租户分布的分组键：平台侧用户（tenantId 为空）单独一组 */
 const PLATFORM_TENANT_KEY = 'platform';
-const wsMonitorSearch = {
-  ...wsMessageSearch,
-  tab: enumField(['overview', 'connections', 'disconnects', 'messages', 'topology'] as const, 'overview'),
-  'connections.keyword': stringField(),
-  'connections.status': enumField(['all', 'active', 'idle'] as const, 'all'),
-  'connections.node': stringField('all'),
-  'connections.tenant': stringField('all'),
-  'disconnects.reason': stringField('all'),
-  'disconnects.node': stringField('all'),
-};
 const connectionKey = (connection: { nodeId: string; connId: string }) => `${connection.nodeId}:${connection.connId}`;
 const tenantKey = (tenantId: number | null) => (tenantId === null ? PLATFORM_TENANT_KEY : String(tenantId));
-
-/** 详情面板的数据来源说明：仍在线的连接是实时数据，已断开的是断开前最后一次采集 */
-function describeDetailSource(liveSelected: MonitorWsConnection | null, live: boolean): string {
-  if (!liveSelected) return '以下为断开前最后一次采集到的数据';
-  return `实时数据 · ${live ? '每 5 秒刷新' : '已暂停'}`;
-}
-
-/**
- * 指标缺失时的兜底：加载失败 / 首次加载 / 空数据三态互斥。
- * 用早返回表达，避免在 JSX 里串成嵌套三元（Sonar S3358）。
- */
-function MonitorFallback({ query }: Readonly<{ query: ReturnType<typeof useMonitorWsMetrics> }>) {
-  if (query.isError) {
-    return (
-      <div className="ws-monitor-empty">
-        <Empty
-          title="WebSocket 监控数据加载失败"
-          description={query.error instanceof Error ? query.error.message : '请稍后重试'}
-        >
-          <Button icon={<RefreshCw size={14} />} loading={query.isFetching} onClick={() => void query.refetch()}>
-            重试
-          </Button>
-        </Empty>
-      </div>
-    );
-  }
-  if (query.isFetching)
-    return (
-      <div className="ws-monitor-empty">
-        <PageLoading inline />
-      </div>
-    );
-  return (
-    <div className="ws-monitor-empty">
-      <Empty title="暂无 WebSocket 监控数据" />
-    </div>
-  );
-}
 
 export default function WebSocketMonitorPage() {
   const [live, setLive] = useState(true);

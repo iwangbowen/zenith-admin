@@ -38,7 +38,7 @@ import {
 import { usePermission } from '@/hooks/usePermission';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { usePagination } from '@/hooks/usePagination';
-import { optionalEnumField, optionalStringField, stringField, usePageSearch } from '@/lib/page-search';
+import { usePageSearch } from '@/lib/page-search';
 import { useEditModal } from '@/hooks/useEditModal';
 import {
   useBanRateLimitKey,
@@ -68,25 +68,8 @@ import { confirmDanger } from '@/utils/confirm';
 import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { formatDateTime } from '@/utils/date';
 import { useNavigate } from '@tanstack/react-router';
+import { type RuleValues, rateLimitSearch, modeOptions } from './rate-limit-search';
 const { Text, Title } = Typography;
-type RuleValues = Omit<CreateRateLimitRuleInput, 'windowMs'> & {
-  windowSeconds: number;
-  burstSeconds?: number;
-  burstLimit?: number;
-};
-const rateLimitSearch = {
-  keyword: stringField(),
-  mode: optionalStringField(),
-  enabled: optionalStringField(),
-  eventRule: optionalStringField(),
-  eventDecision: optionalEnumField(RATE_LIMIT_DECISIONS),
-  eventKeyword: stringField(),
-};
-
-const modeOptions = [
-  { value: 'monitor', label: '观察' },
-  { value: 'enforce', label: '拦截' },
-];
 export default function RateLimitPage() {
   const { hasPermission } = usePermission();
   const manage = hasPermission('system:rate-limit:manage');

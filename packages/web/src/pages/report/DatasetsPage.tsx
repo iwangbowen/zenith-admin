@@ -83,9 +83,7 @@ import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { EditFormSheet } from '@/components/EditFormModal';
 
 const DatasetRefsModal = lazy(() =>
-  import('./components/DatasetRefsModal').then((module) => ({
-    default: module.DatasetRefsModal,
-  })),
+  import('./components/DatasetRefsModal').then(({ DatasetRefsModal }) => ({ default: DatasetRefsModal })),
 );
 
 function isSqlAuthoringType(type: ReportDatasourceType | null) {

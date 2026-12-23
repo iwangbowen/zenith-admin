@@ -72,7 +72,6 @@ import {
   IotPropertyConditionFields,
   useIotThingModelSelects,
 } from './components/ThingModelFields';
-import { jsonObjectToText, parseJsonObjectInput } from './iot-form-utils';
 import { usePublishedWorkflowDefinitions } from '@/hooks/queries/workflow-definitions';
 import {
   iotAutomationKeys,
@@ -83,6 +82,7 @@ import {
 } from '@/hooks/queries/iot-automations';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EditFormSheet } from '@/components/EditFormModal';
+import { type ActionFormRow, toActionRow, fromActionRow } from './iot-automation-action-fields';
 
 const { Text } = Typography;
 
@@ -113,73 +113,6 @@ interface AutomationSearchParams {
 }
 
 const defaultSearch: AutomationSearchParams = { keyword: '', triggerType: undefined, status: undefined };
-
-/** 表单值中的动作行（JSON 字段以文本形态编辑，提交时解析） */
-interface ActionFormRow {
-  type: IotAutomationAction['type'];
-  target?: 'self' | 'device' | 'group';
-  targetDeviceId?: number | null;
-  targetGroupId?: number | null;
-  service?: string | null;
-  paramsText?: string;
-  desiredText?: string;
-  userIds?: number[] | null;
-  workflowDefinitionId?: number | null;
-}
-
-function toActionRow(a: IotAutomationAction): ActionFormRow {
-  return {
-    type: a.type,
-    target: a.target ?? 'self',
-    targetDeviceId: a.targetDeviceId ?? null,
-    targetGroupId: a.targetGroupId ?? null,
-    service: a.service ?? null,
-    paramsText: jsonObjectToText(a.params),
-    desiredText: jsonObjectToText(a.desired),
-    userIds: a.userIds ?? [],
-    workflowDefinitionId: a.workflowDefinitionId ?? null,
-  };
-}
-
-function fromActionRow(row: ActionFormRow): IotAutomationAction {
-  const base: IotAutomationAction = { type: row.type };
-  if (row.type === 'command' || row.type === 'desired') {
-    base.target = row.target ?? 'self';
-    if (base.target === 'device') base.targetDeviceId = row.targetDeviceId ?? null;
-    if (base.target === 'group') base.targetGroupId = row.targetGroupId ?? null;
-  }
-  if (row.type === 'command') {
-    base.service = row.service ?? null;
-    base.params =
-      (parseJsonObjectInput({
-        text: row.paramsText,
-        label: '服务参数',
-        empty: 'undefined',
-        toast: false,
-        errorMessage: '服务参数 需为 JSON 对象，如 {"power":"on"}',
-      }) as Record<string, string | number | boolean> | undefined) ?? null;
-  }
-  if (row.type === 'desired') {
-    const desired = parseJsonObjectInput({
-      text: row.desiredText,
-      label: '期望属性',
-      empty: 'undefined',
-      toast: false,
-      errorMessage: '期望属性 需为 JSON 对象，如 {"power":"on"}',
-    }) as Record<string, string | number | boolean> | undefined;
-    if (!desired || Object.keys(desired).length === 0) throw new Error('期望属性不能为空');
-    base.desired = desired;
-  }
-  if (row.type === 'notify') {
-    if (!row.userIds || row.userIds.length === 0) throw new Error('通知动作需选择接收人');
-    base.userIds = row.userIds;
-  }
-  if (row.type === 'workflow') {
-    if (!row.workflowDefinitionId) throw new Error('工作流动作需选择流程定义');
-    base.workflowDefinitionId = row.workflowDefinitionId;
-  }
-  return base;
-}
 
 /** 联动表单值：动作以行编辑形态承载（JSON 字段为文本），提交前由 beforeSave 解析为契约动作 */
 interface AutomationFormValues extends Partial<Omit<CreateIotAutomationInput, 'actions'>> {

@@ -74,11 +74,8 @@ import type {
   ErrorAlertRule,
   ErrorEvent,
   ErrorGroup,
-  ErrorLevel,
   ErrorStatus,
-  FrontendErrorType,
   SourceMapItem,
-  AnalyticsEnvironment,
 } from '@zenith/shared/analytics';
 import {
   ANALYTICS_ENVIRONMENT_OPTIONS,
@@ -125,16 +122,9 @@ import { formatBytes } from '@zenith/shared/core';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { BreadcrumbTimeline, CHART_COLORS, ReplayJumpButton, TraceJumpButton } from './frontend-errors/shared';
 import { ErrorDetailDrawer, type GroupHandleForm } from './frontend-errors/ErrorDetailDrawer';
+import { type IssueFilters, defaultIssueFilters } from './frontend-error-filter-fields';
 
 const { Text, Title, Paragraph } = Typography;
-
-interface IssueFilters {
-  status?: ErrorStatus;
-  errorType?: FrontendErrorType;
-  level?: ErrorLevel;
-  keyword: string;
-  environment?: AnalyticsEnvironment;
-}
 
 interface SourceMapUploadForm {
   release: string;
@@ -145,14 +135,6 @@ interface SourceMapUploadForm {
 type TabKey = 'overview' | 'issues' | 'events' | 'sourcemaps' | 'alerts' | 'alertlogs';
 
 const ERROR_TABS: readonly TabKey[] = ['overview', 'issues', 'events', 'sourcemaps', 'alerts', 'alertlogs'];
-
-const defaultIssueFilters: IssueFilters = {
-  status: undefined,
-  errorType: undefined,
-  level: undefined,
-  keyword: '',
-  environment: undefined,
-};
 const EMPTY_ADMIN_USERS: { id: number; nickname?: string | null; username: string }[] = [];
 
 const defaultSourceMapUpload: SourceMapUploadForm = {

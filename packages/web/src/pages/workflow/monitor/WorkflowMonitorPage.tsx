@@ -207,19 +207,16 @@ export default function WorkflowMonitorPage() {
   // 流程定义（用于数据分析筛选 + 强制跳转节点选择）；监控只读角色可能没有定义读取权限，避免无效 403
   const definitionsQuery = useWorkflowMonitorDefinitionOptions(canReadDefinitions);
   const definitions = canReadDefinitions ? (definitionsQuery.data ?? []) : [];
-  // 管理员：强制跳转
   const [jumpRecord, setJumpRecord] = useState<WorkflowInstanceListItem | null>(null);
   const [jumpPreviewToken, setJumpPreviewToken] = useState<string>();
   const [jumpNodes, setJumpNodes] = useState<Array<{ label: string; value: string }>>([]);
   const [jumpActiveTasks, setJumpActiveTasks] = useState<WorkflowTask[]>([]);
   // useEditModal 例外：工作流运行时表单（强制跳转节点），非实体新增 / 编辑
   const jumpFormApi = useRef<FormApi | null>(null);
-  // 管理员：改派处理人
   const [reassignRecord, setReassignRecord] = useState<WorkflowInstanceListItem | null>(null);
   const [reassignTasks, setReassignTasks] = useState<Array<{ label: string; value: number }>>([]);
   // useEditModal 例外：工作流运行时表单（改派处理人），非实体新增 / 编辑
   const reassignFormApi = useRef<FormApi | null>(null);
-  // 管理员：离职交接
   const [handoverVisible, setHandoverVisible] = useState(false);
   const cancelMutation = useCancelWorkflowInstance();
   const suspendMutation = useSuspendWorkflowInstance();
@@ -1034,7 +1031,6 @@ export default function WorkflowMonitorPage() {
               </StatGrid>
             )}
 
-            {/* 搜索栏 */}
             <SavedViewsBar
               pageKey="workflow-monitor"
               currentFilters={draftParams as unknown as Record<string, unknown>}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { enumField, usePageSearch, useListScope } from '@/lib/page-search';
+import { useListScope } from '@/lib/page-search';
+import { useUrlTabState } from '@/hooks/useUrlTabState';
 import {
   Button,
   Checkbox,
@@ -770,25 +771,21 @@ function OpenGrantsTab() {
   );
 }
 
-// ─── 页面 ─────────────────────────────────────────────────────────────────────
-
-const driveGovernanceSearch = {
-  tab: enumField(TABS, 'holds'),
-};
-
 export default function DriveAdminGovernancePage() {
-  const pageSearch = usePageSearch(driveGovernanceSearch);
-  const tab = pageSearch.values.tab;
+  const [tab, setTab] = useUrlTabState(TABS, 'holds');
   const { hasPermission } = usePermission();
   const canSeeLogs = hasPermission('drive:admin:link:list');
 
-  const change = (key: string) => {
-    pageSearch.set({ tab: key as TabKey }, { replace: true });
-  };
-
   return (
     <div className="page-container page-tabs-page">
-      <Tabs type="line" collapsible="auto" activeKey={tab} onChange={change} lazyRender keepDOM={false}>
+      <Tabs
+        type="line"
+        collapsible="auto"
+        activeKey={tab}
+        onChange={(key) => setTab(key as TabKey)}
+        lazyRender
+        keepDOM={false}
+      >
         <TabPane tab="法律保留" itemKey="holds">
           <LegalHoldsTab />
         </TabPane>

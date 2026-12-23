@@ -36,7 +36,7 @@ import ExportButton from '@/components/ExportButton';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { AppModal } from '@/components/AppModal';
 import WorkflowInstanceDetailPanel from '@/components/workflow/WorkflowInstanceDetailPanel';
-import UrgeModal, { type UrgeTarget } from '@/components/workflow/UrgeModal';
+import UrgeModal from '@/components/workflow/UrgeModal';
 import WorkflowLaunchForm, { type WorkflowLaunchFormHandle } from '@/components/workflow/WorkflowLaunchForm';
 import WorkflowPriorityTag from '@/components/workflow/WorkflowPriorityTag';
 import { useWorkflowCategories } from '@/hooks/useWorkflowCategories';
@@ -63,18 +63,7 @@ import { confirmDanger } from '@/utils/confirm';
 import { workflowInstanceStatusColumn } from '@/components/workflow/WorkflowInstanceListColumns';
 import { FilterSelect, KeywordInput } from '@/components/search-filters';
 import { useListPage } from '@/hooks/useListPage';
-
-function pendingUrgeTargets(instance: WorkflowInstance | null | undefined): UrgeTarget[] {
-  return (instance?.tasks ?? [])
-    .filter((task) => task.status === 'pending')
-    .map((task) => ({
-      taskId: task.id,
-      assigneeId: task.assigneeId ?? null,
-      assigneeName: task.assigneeName ?? null,
-      nodeName: task.nodeName ?? null,
-      instanceTitle: instance?.title ?? null,
-    }));
-}
+import { pendingUrgeTargets } from './pending-urge-targets';
 
 function InstanceDetailDrawer({
   instanceId,

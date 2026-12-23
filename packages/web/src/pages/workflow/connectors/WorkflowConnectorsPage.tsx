@@ -40,7 +40,6 @@ import {
   isWorkflowHttpConnector,
   workflowConnectorConfigFields,
   workflowConnectorConfigFromFields,
-  type WorkflowConnectorConfigFields,
   type WorkflowConnector,
   type WorkflowConnectorType,
   type WorkflowConnectorBreakerState,
@@ -67,6 +66,7 @@ import { EditFormSheet } from '@/components/EditFormModal';
 import { TextBlock } from '@/components/TextBlock';
 import { abortSubmit } from '@/lib/abort-submit';
 import { useSmsTemplateList } from '@/hooks/queries/sms-templates';
+import type { ConnectorFormValues } from './connector-form-values';
 
 /** 可创建的连接器类型（与后端 workflowConnectorTypeSchema 对齐；mq/database 暂无运行时实现不开放） */
 const TYPE_OPTIONS = WORKFLOW_CONNECTOR_RUNTIME_TYPE_OPTIONS;
@@ -75,29 +75,6 @@ const BREAKER_COLORS: Record<WorkflowConnectorBreakerState, 'green' | 'red' | 'o
   open: 'red',
   halfOpen: 'orange',
 };
-
-interface ConnectorFormValues extends WorkflowConnectorConfigFields {
-  name: string;
-  code: string;
-  description?: string;
-  type: WorkflowConnectorType;
-  headersText?: string;
-  queryText?: string;
-  token?: string;
-  username?: string;
-  password?: string;
-  apiKey?: string;
-  clearCredentials?: boolean;
-  timeoutMs: number;
-  retryMax: number;
-  circuitBreakerEnabled: boolean;
-  failureThreshold: number;
-  cooldownSec: number;
-  rateLimitEnabled: boolean;
-  rateLimitWindowSec: number;
-  rateLimitMax: number;
-  status: 'enabled' | 'disabled';
-}
 
 function parseJsonObject(text: string | undefined, label: string): Record<string, string> | undefined {
   if (!text?.trim()) return undefined;

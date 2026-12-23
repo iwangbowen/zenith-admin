@@ -1490,8 +1490,6 @@ function JobTypePanel({
   );
 }
 
-// ───────────────────────── 作业账本（按类型分 Tab） ─────────────────────────
-
 function RuntimeStatusBar({ onDeadClick }: Readonly<{ onDeadClick?: () => void }>) {
   const statusQuery = useWorkflowJobRuntimeStatus();
   const status = statusQuery.data ?? null;

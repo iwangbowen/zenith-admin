@@ -725,7 +725,6 @@ function CreateTaskModal({
   );
 }
 
-// ─── 页面 ─────────────────────────────────────────────────────────────────────
 const OTA_TABS = ['firmwares', 'tasks'] as const;
 
 export default function IotOtaPage() {

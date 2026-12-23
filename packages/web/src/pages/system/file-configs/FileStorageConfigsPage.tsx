@@ -70,7 +70,6 @@ import {
   resolveEffectivePublic,
 } from './StorageFields';
 import { buildPayload, getStorageSummary, type FileStorageConfigFormValues } from './storage-config-payload';
-
 import './FileStorageConfigsPage.css';
 
 const { Text } = Typography;

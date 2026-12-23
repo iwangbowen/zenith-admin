@@ -73,7 +73,6 @@ import { dateTimeColumn, renderEllipsis, EMPTY_PLACEHOLDER, renderEnabledStatusT
 import { useListPage } from '@/hooks/useListPage';
 import { usePermission } from '@/hooks/usePermission';
 import EntityRefBadge from '@/components/entity-relations/EntityRefBadge';
-
 const PAGE_SIZE = 20;
 const MAX_CONDITIONS = 10;
 const campaignVariableLabels = new Map([

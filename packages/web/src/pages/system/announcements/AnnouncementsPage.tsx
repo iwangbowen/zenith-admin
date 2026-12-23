@@ -146,7 +146,6 @@ export default function AnnouncementsPage() {
   const [contentHtml, setContentHtml] = useState('');
   const [editorKey, setEditorKey] = useState(0);
 
-  // 收件人相关状态
   const [targetType, setTargetType] = useState<AnnouncementTargetType>('all');
   const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
   const [selectedRoleIds, setSelectedRoleIds] = useState<number[]>([]);
@@ -155,7 +154,6 @@ export default function AnnouncementsPage() {
   const [userSearchKeyword, setUserSearchKeyword] = useState('');
   const userSearchDebouncer = useDebouncer((kw: string) => setUserSearchKeyword(kw), { wait: 300 });
 
-  // 附件相关状态
   const [attachmentFileIds, setAttachmentFileIds] = useState<string[]>([]);
   const [uploadedAttachments, setUploadedAttachments] = useState<AnnouncementAttachment[]>([]);
 
@@ -163,10 +161,8 @@ export default function AnnouncementsPage() {
   const { items: statusItems } = useDictItems('announcement_publish_status');
   const { options: priorityOptions } = useDictItems('announcement_priority');
 
-  // ─── 查看详情 ─────────────────────────────────────────────────────────────────────────────
   const [viewOnly, setViewOnly] = useState(false);
 
-  // ─── 已读统计 ─────────────────────────────────────────────────────────────────────────────
   const [statsDrawerVisible, setStatsDrawerVisible] = useState(false);
   const [statsNotice, setStatsNotice] = useState<Announcement | null>(null);
   const [statsTab, setStatsTab] = useState<'read' | 'unread'>('read');

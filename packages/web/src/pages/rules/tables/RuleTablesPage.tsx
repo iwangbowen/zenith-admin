@@ -106,8 +106,6 @@ import { DictValueSelect } from './DictValueSelect';
 
 const { Text } = Typography;
 
-const sample = JSON.stringify;
-
 export default function RuleTablesPage() {
   const { hasPermission } = usePermission();
   const canEdit = hasPermission('rule:table:update');
@@ -692,7 +690,7 @@ export default function RuleTablesPage() {
     if (!caseRow) return;
     const res = await runSingleCaseMutation.mutateAsync({ params: { id: caseRow.id }, body: { input: item.input } });
     if (res) {
-      const pass = sample(res.outputs) === sample(item.expected);
+      const pass = JSON.stringify(res.outputs) === JSON.stringify(item.expected);
       setRunRes((prev) => {
         const base = prev ?? {
           total: cases.length,
@@ -1637,7 +1635,7 @@ export default function RuleTablesPage() {
                       )}
                     </Space>
                     <Text type="tertiary" size="small" style={{ display: 'block', marginTop: 4 }}>
-                      输入 {sample(c.input)} · 期望 {sample(c.expected)}
+                      输入 {JSON.stringify(c.input)} · 期望 {JSON.stringify(c.expected)}
                     </Text>
                     {renderCaseResult(c)}
                   </div>
@@ -1891,11 +1889,11 @@ export default function RuleTablesPage() {
                             </Tag>
                           </Space>
                           <Text size="small" type="tertiary">
-                            in: {sample(s.input)}
+                            in: {JSON.stringify(s.input)}
                           </Text>
-                          <Text size="small">线上: {sample(s.before)}</Text>
+                          <Text size="small">线上: {JSON.stringify(s.before)}</Text>
                           <Text size="small" type="danger">
-                            编辑态: {sample(s.after)}
+                            编辑态: {JSON.stringify(s.after)}
                           </Text>
                         </div>
                       }

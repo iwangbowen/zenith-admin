@@ -148,7 +148,6 @@ export default function ProfilePage({ user, onLogout }: ProfilePageProps) {
   const { logout, parkedAccounts, impersonation, endImpersonation } = useAuth();
   const confirmLogout = useOptionalPreferences()?.preferences.confirmLogout ?? true;
 
-  // ─── 基本信息 ────────────────────────────────────────────────────────────────
   const { options: genderOptions } = useDictItems('user_gender');
 
   // ─── 头像裁剪 ────────────────────────────────────────────────────────────────
@@ -157,8 +156,6 @@ export default function ProfilePage({ user, onLogout }: ProfilePageProps) {
   const [changePwdVal, setChangePwdVal] = useState('');
   const [totpSetup, setTotpSetup] = useState<TotpSetupResult | null>(null);
   const [totpCode, setTotpCode] = useState('');
-
-  // ─── 我的设备 ────────────────────────────────────────────────────────────────
 
   // ─── API Token ───────────────────────────────────────────────────────────────
   const [createdToken, setCreatedToken] = useState<UserApiTokenCreated | null>(null);
@@ -173,7 +170,6 @@ export default function ProfilePage({ user, onLogout }: ProfilePageProps) {
   const sessionsQuery = useProfileSessions(activeSection === 'devices');
   const apiTokensQuery = useProfileApiTokens(activeSection === 'api-tokens');
 
-  // ─── 已授权应用 ──────────────────────────────────────────────────────────────
   const {
     page: myGrantsPage,
     pageSize: myGrantsPageSize,

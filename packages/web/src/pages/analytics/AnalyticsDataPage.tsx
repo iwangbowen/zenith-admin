@@ -1,10 +1,8 @@
-import { numberOptionField, usePageSearchValue } from '@/lib/page-search';
 import { FormJsonEditor } from '@/components/JsonEditor';
 import PageLoading from '@/components/PageLoading';
 import { useState } from 'react';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { useQueryClient } from '@tanstack/react-query';
-import { useListSearch } from '@/hooks/useListSearch';
 import {
   Tabs,
   TabPane,
@@ -38,7 +36,6 @@ import ExportButton from '@/components/ExportButton';
 import AppModal from '@/components/AppModal';
 import { formatDateTime, formatDateTimeRangeValuesForApi } from '@/utils/date';
 import {
-  analyticsKeys,
   eventMetaReferencesQueryOptions,
   useAnalyticsEventDetail,
   useAnalyticsEventMeta,
@@ -96,28 +93,19 @@ import { useSettingsEditor } from '@/hooks/useSettingsEditor';
 import {
   CLEAN_DAY_OPTIONS,
   DATA_TABS,
-  defaultEventSearch,
-  defaultMetaSearch,
   DEVICE_OPTIONS,
   EventTypeTag,
   MetaStatusTag,
   META_STATUS_OPTIONS,
   numberValue,
-  PAGE_SIZE,
   parsePropertySchema,
   referencesSummaryText,
   ROLLUP_DAY_OPTIONS,
   type EventMetaFormValues,
   type EventMetaPayload,
-  type EventSearchParams,
-  type MetaSearchParams,
   type SettingsPayload,
 } from './analytics-data-shared';
-
-const rollupDaysField = numberOptionField(
-  ROLLUP_DAY_OPTIONS.map(({ value }) => value),
-  30,
-);
+import { useAnalyticsDataSearch } from './useAnalyticsDataSearch';
 
 export default function AnalyticsDataPage() {
   const queryClient = useQueryClient();
@@ -127,25 +115,12 @@ export default function AnalyticsDataPage() {
   const canReadDetail = hasPermission('analytics:data:detail');
   const [activeTab, setActiveTab] = useUrlTabState(DATA_TABS, 'events');
 
-  const eventList = useListSearch<EventSearchParams>({
-    urlKey: 'eventList',
-    defaults: defaultEventSearch,
-    listKey: analyticsKeys.data.eventsLists,
-    pageSize: PAGE_SIZE,
-  });
+  const { eventList, metaList, rollupDays, setRollupDays } = useAnalyticsDataSearch();
   const { submittedParams: submittedEventSearch } = eventList;
   const [detailVisible, setDetailVisible] = useState(false);
   const [detailEventId, setDetailEventId] = useState<number | undefined>(undefined);
 
-  const metaList = useListSearch<MetaSearchParams>({
-    urlKey: 'metaList',
-    defaults: defaultMetaSearch,
-    listKey: analyticsKeys.data.metaLists,
-    pageSize: PAGE_SIZE,
-  });
   const { submittedParams: submittedMetaSearch } = metaList;
-
-  const [rollupDays, setRollupDays] = usePageSearchValue('rollup.days', rollupDaysField, { resetListPages: 'rollups' });
 
   // 已提交筛选 → 契约查询参数：列表与导出共用同一份映射
   const [startTime, endTime] = formatDateTimeRangeValuesForApi(submittedEventSearch.timeRange);

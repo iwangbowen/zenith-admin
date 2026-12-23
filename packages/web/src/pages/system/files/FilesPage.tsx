@@ -31,7 +31,7 @@ import {
   fileContract,
 } from '@zenith/shared/platform';
 import { enumValueOf } from '@zenith/shared/core';
-import type { ColumnProps, TableProps } from '@douyinfe/semi-ui/lib/es/table';
+import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { formatDateTimeRangeForApi } from '@/utils/date';
 import { downloadBlob } from '@/utils/download';
 import { getFileFullUrl, canPreviewFile } from '@/utils/file-utils';
@@ -63,8 +63,7 @@ import {
   useFileList,
   useUploadFile,
 } from '@/hooks/queries/files';
-import type { FileListParams } from '@/hooks/queries/files';
-import { useListUrl } from '@/hooks/useListUrl';
+import { useFileListSort } from './useFileListSort';
 import { useListSearch } from '@/hooks/useListSearch';
 import { BatchDeleteButton } from '@/components/toolbar-controls';
 import { confirmAndDelete, ListSearchToolbar, listTableProps } from '@/components/list-page';
@@ -162,28 +161,10 @@ export default function FilesPage() {
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
 
-  const fileUrl = useListUrl('list');
-  const sortBy = enumValueOf(['size', 'createdAt', 'name'] as const, fileUrl.sortBy);
-  const sortOrder = enumValueOf(['asc', 'desc'] as const, fileUrl.sortOrder);
-  const fileSort = sortBy && sortOrder ? { sortBy, sortOrder } : {};
+  const { fileSort, handleTableChange, columnSortOrder } = useFileListSort();
   const listQuery = useFileList({ page, pageSize, ...filterQuery, ...fileSort }, !canAuditFiles);
   const auditListQuery = useFileAuditList({ page, pageSize, ...auditFilterQuery, ...fileSort }, canAuditFiles);
   const activeListQuery = canAuditFiles ? auditListQuery : listQuery;
-  const handleTableChange: TableProps<ManagedFile>['onChange'] = ({ extra, sorter }) => {
-    if (extra?.changeType !== 'sorter' || !sorter) return;
-    const { dataIndex, sortOrder } = sorter;
-    if (dataIndex !== 'size' && dataIndex !== 'createdAt' && dataIndex !== 'originalName') return;
-    const order = sortOrder === 'ascend' ? 'asc' : sortOrder === 'descend' ? 'desc' : undefined;
-    fileUrl.update({
-      sortBy: order ? (dataIndex === 'originalName' ? 'name' : dataIndex) : null,
-      sortOrder: order,
-      page: null,
-    });
-  };
-  const columnSortOrder = (field: NonNullable<FileListParams['sortBy']>) => {
-    if (fileSort.sortBy !== field) return false;
-    return fileSort.sortOrder === 'asc' ? 'ascend' : 'descend';
-  };
   const auditContentUrl = (id: string, download = false) =>
     urlOf(fileAuditContract.content, { params: { id }, query: download ? { download: true } : {} });
   const normalizeFile = (file: ManagedFile): ManagedFile =>

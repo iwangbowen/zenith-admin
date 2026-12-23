@@ -98,7 +98,6 @@ const ACTION_TYPE_META: Record<ActionType, { label: string; color: TagColor }> =
 
 interface ActionDraft {
   type: ActionType;
-  // startWorkflow
   definitionId?: number;
   titleTemplate?: string;
   formMappingJson?: string;
