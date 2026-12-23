@@ -1,4 +1,11 @@
 /* ===== Mobile header / navigation drawer ===== */
+/* 移动端顶栏承载 40px 触控按钮，需要比桌面 34px 顶栏更高；同步 --header-height 匹配自动隐藏收起距离 */
+@media (--md-down) {
+  .admin-layout {
+    --header-height: 48px;
+  }
+}
+
 .admin-mobile-header {
   height: var(--header-height);
   display: none;
