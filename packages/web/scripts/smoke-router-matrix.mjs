@@ -19,6 +19,8 @@ const opt = (name, fallback) => {
 const base = opt('--base-url', process.env.SMOKE_BASE_URL ?? 'http://localhost:5373').replace(/\/+$/, '');
 const username = process.env.SMOKE_USERNAME ?? 'admin';
 const password = process.env.SMOKE_PASSWORD ?? '123456';
+// Vite can serve a cold lazy page through many individual module requests.
+const adminDeepLinkTimeout = 120_000;
 
 const results = [];
 let failed = 0;
@@ -63,6 +65,22 @@ async function launchBrowser() {
   throw lastError;
 }
 
+async function waitForAdminPage(page, locator) {
+  const main = page.locator('.admin-content');
+  const failure = main.getByRole('heading', { name: /^(没有访问权限|页面不存在|页面组件加载失败|流程加载失败)$/ });
+  try {
+    await locator.or(failure).first().waitFor({ timeout: adminDeepLinkTimeout });
+    if (await failure.isVisible()) throw new Error(await failure.innerText());
+  } catch (error) {
+    const loading = await main
+      .getByRole('status', { name: '页面加载中' })
+      .first()
+      .isVisible()
+      .catch(() => null);
+    throw new Error(`${error.message}\n当前路径：${new URL(page.url()).pathname}${loading ? '\n页面仍在加载' : ''}`);
+  }
+}
+
 async function main() {
   const browser = await launchBrowser();
   console.log(`路由 smoke 矩阵：${base}`);
@@ -87,19 +105,17 @@ async function main() {
 
     await check('admin: 动态页面 typed search 恢复 tab', async () => {
       await adminPage.goto(`${base}/drive/admin/governance?tab=logs`, { waitUntil: 'domcontentloaded' });
-      await adminPage.getByText('外链访问日志', { exact: true }).waitFor({ timeout: 20_000 });
-      const selected = await adminPage.locator('[role="tab"][aria-selected="true"]').allInnerTexts();
-      if (!selected.some((text) => text.includes('外链访问日志'))) {
-        throw new Error(`未选中日志页签：${selected.join(', ')}`);
-      }
+      const logTab = adminPage.locator('.admin-content').getByRole('tab', { name: '外链访问日志', selected: true });
+      await waitForAdminPage(adminPage, logTab);
     });
 
     await check('admin: 固定业务深链 beforeLoad 守卫放行', async () => {
       await adminPage.goto(`${base}/workflow/launch/1`, { waitUntil: 'domcontentloaded' });
-      await adminPage
-        .getByText(/流程定义不存在或未发布|发起申请/)
-        .first()
-        .waitFor({ timeout: 20_000 });
+      const main = adminPage.locator('.admin-content');
+      await waitForAdminPage(
+        adminPage,
+        main.getByRole('heading', { name: /^发起：/ }).or(main.getByText('流程定义不存在或未发布', { exact: true })),
+      );
       if (!(await adminPage.locator('.admin-header').isVisible())) {
         throw new Error('业务深链未渲染在后台壳层内');
       }

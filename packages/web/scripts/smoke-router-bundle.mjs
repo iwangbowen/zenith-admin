@@ -172,6 +172,7 @@ function apiData(url) {
     pathname === '/api/chat/conversations' ||
     pathname === '/api/async-tasks/mine' ||
     pathname === '/api/announcements/published' ||
+    pathname === '/api/workflows/definitions/published' ||
     pathname.startsWith('/api/dicts/') ||
     pathname.endsWith('/definitions')
   )
@@ -319,11 +320,10 @@ async function main() {
 
     await check('admin(bundle): 动态页面 typed search', async () => {
       await adminPage.goto(`${base}/drive/admin/governance?tab=logs`, { waitUntil: 'domcontentloaded' });
-      await adminPage.getByText('外链访问日志', { exact: true }).waitFor({ timeout: 20_000 });
-      const selected = await adminPage.locator('[role="tab"][aria-selected="true"]').allInnerTexts();
-      if (!selected.some((text) => text.includes('外链访问日志'))) {
-        throw new Error(`未选中日志页签：${selected.join(', ')}`);
-      }
+      await adminPage
+        .locator('.admin-content')
+        .getByRole('tab', { name: '外链访问日志', selected: true })
+        .waitFor({ timeout: 20_000 });
     });
 
     await check('admin(bundle): 列表深链和后台标签恢复筛选、分页和排序', async () => {
@@ -394,14 +394,10 @@ async function main() {
     await check('admin(bundle): 固定业务深链 beforeLoad 守卫按菜单/权限放行', async () => {
       await adminPage.goto(`${base}/workflow/launch/1`, { waitUntil: 'domcontentloaded' });
       await adminPage.locator('.admin-header').waitFor({ timeout: 20_000 });
-      await adminPage.waitForTimeout(500);
-      if (new URL(adminPage.url()).pathname !== '/workflow/launch/1') {
-        throw new Error(`深链被重定向：${adminPage.url()}`);
-      }
-      const body = await adminPage.locator('body').innerText();
-      if (/页面不存在|无权访问|403|404/.test(body)) {
-        throw new Error('深链守卫未放行到业务页面');
-      }
+      await adminPage
+        .locator('.admin-content')
+        .getByText('流程定义不存在或未发布', { exact: true })
+        .waitFor({ timeout: 20_000 });
     });
 
     await adminContext.close();
