@@ -13,6 +13,7 @@ const {
   createSamlServiceProvider,
   updateSamlServiceProvider,
   removeSamlServiceProvider,
+  importSamlServiceProviderMetadata,
   buildSamlIdpMetadata,
   createSamlSsoTicket,
   createSamlAuthorizeResponse,
@@ -21,6 +22,10 @@ const {
 } = lazyService(() => import('../../services/open-platform/saml-idp.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
+
+const importMetadataRoute = defineContractRoute(samlIdpContract.importMetadata, {
+  handler: async (c) => c.json(okBody(await importSamlServiceProviderMetadata(c.req.valid('json')), '导入成功'), 200),
+});
 
 const authorizeRoute = defineContractRoute(samlIdpContract.authorize, {
   handler: async (c) => c.json(okBody(await createSamlAuthorizeResponse(c.req.valid('json').ticket)), 200),
@@ -153,7 +158,7 @@ mountCrud(
     remove: removeSamlServiceProvider,
   },
   {},
-  [authorizeRoute, logoutRespondRoute],
+  [importMetadataRoute, authorizeRoute, logoutRespondRoute],
 );
 
 router.openapiRoutes([metadataRoute, ssoGetRoute, ssoPostRoute, sloGetRoute, sloPostRoute] as const);

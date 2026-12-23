@@ -11,6 +11,7 @@ import { AppModal } from '@/components/AppModal';
 import { ModalFooter } from '@/components/ModalFooter';
 import {
   useDeleteSamlServiceProvider,
+  useImportSamlServiceProviderMetadata,
   useSamlServiceProviders,
   useSaveSamlServiceProvider,
 } from '@/hooks/queries/oauth2-apps';
@@ -66,13 +67,16 @@ export default function SamlServiceProvidersModal({
   const listQuery = useSamlServiceProviders(visible);
   const saveMutation = useSaveSamlServiceProvider();
   const deleteMutation = useDeleteSamlServiceProvider();
+  const importMutation = useImportSamlServiceProviderMetadata();
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<SamlFormState>(EMPTY_FORM);
+  const [metadataXml, setMetadataXml] = useState('');
 
   useEffect(() => {
     if (!visible) {
       setEditingId(null);
       setForm(EMPTY_FORM);
+      setMetadataXml('');
     }
   }, [visible]);
 
@@ -131,6 +135,24 @@ export default function SamlServiceProvidersModal({
           .catch((err: Error) => Toast.error(err.message || '删除失败'));
       },
     });
+  };
+
+  const handleImportMetadata = async () => {
+    if (!canManage || !metadataXml.trim()) return;
+    try {
+      const imported = await importMutation.mutateAsync({
+        body: {
+          metadataXml: metadataXml.trim(),
+          name: form.name.trim() || undefined,
+          code: form.code.trim() || undefined,
+        },
+      });
+      Toast.success(`已导入 SP：${imported.name}`);
+      setMetadataXml('');
+      resetForm();
+    } catch (err) {
+      Toast.error(err instanceof Error && err.message ? err.message : 'SP Metadata 导入失败');
+    }
   };
 
   return (
@@ -213,6 +235,38 @@ export default function SamlServiceProvidersModal({
             </div>
           ))
         )}
+      </div>
+
+      <div
+        style={{
+          marginBottom: 16,
+          padding: 12,
+          border: '1px dashed var(--semi-color-border)',
+          borderRadius: 'var(--semi-border-radius-medium)',
+        }}
+      >
+        <Text strong style={{ display: 'block', marginBottom: 6 }}>
+          从 SP Metadata XML 导入
+        </Text>
+        <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 8 }}>
+          粘贴 SP 的 EntityDescriptor XML，自动解析 EntityID、ACS URL、SLO URL 与 NameIDFormat； 上方已填写的名称 /
+          编码会作为导入覆盖项。
+        </Text>
+        <TextArea
+          value={metadataXml}
+          disabled={!canManage}
+          onChange={setMetadataXml}
+          placeholder="<md:EntityDescriptor entityID='https://sp.example.com/metadata'>...</md:EntityDescriptor>"
+          rows={4}
+        />
+        <Button
+          style={{ marginTop: 8 }}
+          loading={importMutation.isPending}
+          disabled={!canManage || !metadataXml.trim()}
+          onClick={() => void handleImportMetadata()}
+        >
+          导入 SP Metadata
+        </Button>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>

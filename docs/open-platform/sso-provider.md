@@ -65,7 +65,7 @@ Zenith Admin 作为标准身份提供方（IdP）向外部系统提供单点登�
   2. `post_logout_redirect_uri` 必须在客户端 `postLogoutRedirectUris` 精确匹配；
   3. 服务端生成 5 分钟一次性 logout ticket，跳转前端 `/oauth2/logout?ticket=...`；
   4. 前端注销浏览器内全部 Zenith 账号会话并清理令牌，调用 `POST /api/oauth2/logout/complete` 获取回跳地址后跳转。
-- Back-Channel Logout：登出、管理员强制下线、会话并发挤出、改密撤销、用户/租户停用等会话失效事件触发向客户端 `backchannelLogoutUri` 发送签名的 `logout_token`（`aud`、`iss`、`sid`、`sub`、`events`），并带有限重试与失败日志。
+- Back-Channel Logout：登出、管理员强制下线、会话并发挤出、改密撤销、用户/租户停用等会话失效事件按会话登记到 `oidc_backchannel_logout_deliveries`，立即投递一次并使用签名 `logout_token`（`aud`、`iss`、`sid`、`sub`、`events`）；失败按指数退避重试，最多 5 次，`attempts`、`nextRetryAt`、`lastError`、`deliveredAt` 持久化保留。系统定时任务 `oidc-backchannel-logout-delivery` 每分钟扫描到期任务并兜底重试。
 - 签名密钥：启动自动生成 RSA 密钥与自签 X.509 证书；私钥使用 `FIELD_ENCRYPTION_KEY` AES-256-GCM 加密落库；轮换时旧密钥在过渡期内继续发布在 JWKS 与 SAML Metadata 中，已签发令牌/断言仍可验签；管理端“应用管理 → OIDC 签名密钥”可查看状态并轮换。
 
 ## SAML 2.0 IdP
@@ -83,8 +83,9 @@ Zenith Admin 作为标准身份提供方（IdP）向外部系统提供单点登�
 ### 管理接口
 
 - `/api/saml/idp/service-providers`（GET / POST）与 `/api/saml/idp/service-providers/{id}`（GET / PUT / DELETE）：管理外部 SP。
-- `system:oauth2-apps:view` 可查看；`system:oauth2-apps:manage` 可新增 / 编辑 / 删除。
-- 管理端「系统管理 → 应用管理」提供「SAML 服务提供方」弹窗维护 SP。
+- `POST /api/saml/idp/service-providers/import-metadata`：导入 SP Metadata XML，自动解析 EntityID、AssertionConsumerService（优先 HTTP-POST 绑定）、SingleLogoutService 与 NameIDFormat；名称 / 编码可从表单覆盖，缺省按 EntityID 派生。
+- `system:oauth2-apps:view` 可查看；`system:oauth2-apps:manage` 可新增 / 编辑 / 删除 / 导入。
+- 管理端「系统管理 → 应用管理」提供「SAML 服务提供方」弹窗维护 SP，支持 XML 粘贴导入。
 - SP 字段：名称、编码、SP EntityID（唯一）、ACS URL 列表（至少一个）、SLO URL、NameID 格式（`emailAddress` / `persistent` / `transient`）、可选属性映射、备注。
 
 ### SSO 行为
@@ -107,4 +108,5 @@ Zenith Admin 作为标准身份提供方（IdP）向外部系统提供单点登�
 | `oauth2_authorization_codes` | 授权码摘要、PKCE、nonce、auth_time、session_id、amr |
 | `oauth2_token_families` / `oauth2_tokens` | refresh 轮换族与令牌摘要、session_id 绑定 |
 | `oidc_signing_keys` | 加密私钥、公钥 JWK、X.509 证书、active/verifying 状态与发布时间 |
+| `oidc_backchannel_logout_deliveries` | Back-Channel Logout 持久化投递、重试次数、下次重试时间、最后错误与送达时间 |
 | `saml_service_providers` | SAML SP EntityID、ACS/SLO 地址、NameID 格式、属性映射 |

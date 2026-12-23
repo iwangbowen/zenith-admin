@@ -677,5 +677,18 @@ export function declareSystemTasks(): void {
       },
     },
   );
+  registrations.push({
+    name: 'oidc-backchannel-logout-delivery',
+    title: 'OIDC Back-Channel Logout 投递',
+    module: '身份安全',
+    cronExpression: '* * * * *',
+    allowManualRun: true,
+    description: '扫描持久化 Back-Channel Logout 队列，按指数退避重试未送达的登出令牌并记录失败原因。',
+    run: async () => {
+      const { drainOidcBackchannelLogoutDeliveries } = await import('../services/open-platform/oidc-logout.service');
+      const result = await drainOidcBackchannelLogoutDeliveries();
+      return `已送达 ${result.delivered}，待重试 ${result.retrying}，失败 ${result.failed}`;
+    },
+  });
   registerSystemRecurringJobs(registrations);
 }

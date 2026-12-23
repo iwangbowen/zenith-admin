@@ -14,6 +14,7 @@ import {
   samlIdpContract,
   samlServiceProviderSchema,
   type CreateSamlServiceProviderInput,
+  type ImportSamlSpMetadataInput,
   type SamlNameIdFormat,
   type SamlServiceProvider,
   type UpdateSamlServiceProviderInput,
@@ -343,6 +344,94 @@ export async function removeSamlServiceProvider(id: number): Promise<void> {
     .where(and(eq(samlServiceProviders.id, id), tenantCondition(samlServiceProviders, user)))
     .returning({ id: samlServiceProviders.id });
   requireRow(deleted[0], 'SAML 服务提供方不存在');
+}
+
+interface ParsedSpMetadata {
+  entityId: string;
+  acsUrls: string[];
+  sloUrl: string | null;
+  nameIdFormat: SamlNameIdFormat;
+}
+
+const SAML_HTTP_POST_BINDING = 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST';
+
+function parseSpMetadataXml(xml: string): ParsedSpMetadata {
+  const root = parseXmlRoot(xml);
+  const candidates = localNameOf(root) === 'EntityDescriptor' ? [root] : findElements(root, 'EntityDescriptor');
+  let entityDescriptor: Element | null = null;
+  let spDescriptor: Element | null = null;
+  for (const candidate of candidates) {
+    const sp = findElements(candidate, 'SPSSODescriptor')[0];
+    if (sp) {
+      entityDescriptor = candidate;
+      spDescriptor = sp;
+      break;
+    }
+  }
+  if (!entityDescriptor || !spDescriptor) {
+    throw new HTTPException(400, { message: 'SP Metadata 缺少 EntityDescriptor / SPSSODescriptor' });
+  }
+  const entityId = entityDescriptor.getAttribute('entityID')?.trim() ?? '';
+  if (!entityId || entityId.length > 512) {
+    throw new HTTPException(400, { message: 'SP Metadata 缺少合法的 entityID' });
+  }
+
+  const acsServices = findElements(spDescriptor, 'AssertionConsumerService');
+  const acsWithBinding = acsServices
+    .map((element) => ({
+      location: element.getAttribute('Location')?.trim() ?? '',
+      isPost: element.getAttribute('Binding')?.trim() === SAML_HTTP_POST_BINDING,
+    }))
+    .filter((item) => item.location && isHttpUrl(item.location) && item.location.length <= 1024);
+  const acsUrls = Array.from(
+    new Set([...acsWithBinding.filter((item) => item.isPost), ...acsWithBinding].map((item) => item.location)),
+  );
+  if (acsUrls.length === 0) {
+    throw new HTTPException(400, { message: 'SP Metadata 缺少合法的 AssertionConsumerService Location' });
+  }
+
+  const sloUrl =
+    findElements(spDescriptor, 'SingleLogoutService')
+      .map((element) => element.getAttribute('Location')?.trim() ?? '')
+      .find((location) => location && isHttpUrl(location) && location.length <= 1024) ?? null;
+
+  const formatText = textOf(findElements(spDescriptor, 'NameIDFormat')[0] ?? null);
+  const nameIdFormat: SamlNameIdFormat = formatText.includes('persistent')
+    ? 'persistent'
+    : formatText.includes('transient')
+      ? 'transient'
+      : 'emailAddress';
+
+  return { entityId, acsUrls, sloUrl, nameIdFormat };
+}
+
+function deriveSpName(entityId: string): string {
+  try {
+    const hostname = new URL(entityId).hostname;
+    if (hostname) return hostname.slice(0, 100);
+  } catch {
+    // entityID 也可以是 URN 等非 URL 标识
+  }
+  return entityId.slice(0, 100) || 'SAML SP';
+}
+
+/** 解析 SP Metadata XML 创建服务提供方；名称/编码缺省由 EntityID 派生 */
+export async function importSamlServiceProviderMetadata(
+  input: ImportSamlSpMetadataInput,
+): Promise<SamlServiceProvider> {
+  const parsed = parseSpMetadataXml(input.metadataXml);
+  const name = input.name?.trim() || deriveSpName(parsed.entityId);
+  const code =
+    input.code?.trim() || `sp_${crypto.createHash('sha256').update(parsed.entityId).digest('hex').slice(0, 12)}`;
+  return createSamlServiceProvider({
+    name,
+    code,
+    entityId: parsed.entityId,
+    acsUrls: parsed.acsUrls,
+    sloUrl: parsed.sloUrl ?? '',
+    nameIdFormat: parsed.nameIdFormat,
+    remark: '通过 SP Metadata 导入',
+  });
 }
 
 // ─── IdP Metadata ───────────────────────────────────────────────────────────

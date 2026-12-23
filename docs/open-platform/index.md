@@ -89,6 +89,7 @@ openGatewayAuth → openApiMetering → openRateLimit → 业务端点
 | `oauth2_tokens` | access / refresh token 摘要、授权 Scope、过期与撤销状态 |
 | `oauth2_user_grants` | 用户对应用的授权记录 |
 | `oidc_signing_keys` | OIDC / SAML 共用签名密钥、X.509 证书、加密私钥与轮换状态 |
+| `oidc_backchannel_logout_deliveries` | Back-Channel Logout 持久化投递重试队列 |
 | `saml_service_providers` | SAML IdP 接入的 SP、EntityID、ACS/SLO 地址、NameID 格式与属性映射 |
 | `api_scopes` | API Scope 注册表 |
 | `rate_plans` | 限流套餐 |

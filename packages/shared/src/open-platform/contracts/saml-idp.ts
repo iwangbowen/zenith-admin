@@ -10,7 +10,11 @@ import {
 } from '../../core/api-schemas';
 import { defineContract, op } from '../../core/contract';
 import { SAML_NAME_ID_FORMATS } from '../constants';
-import { createSamlServiceProviderSchema, updateSamlServiceProviderSchema } from '../validation';
+import {
+  createSamlServiceProviderSchema,
+  importSamlSpMetadataSchema,
+  updateSamlServiceProviderSchema,
+} from '../validation';
 
 // ─── 实体 ────────────────────────────────────────────────────────────────────
 
@@ -85,6 +89,13 @@ export const samlIdpContract = defineContract(
       body: createSamlServiceProviderSchema,
       response: samlServiceProviderSchema,
       summary: '创建 SAML 服务提供方',
+    }),
+    importMetadata: op.post('/service-providers/import-metadata', {
+      access: { permission: 'system:oauth2-apps:manage' },
+      audit: '导入 SAML SP Metadata',
+      body: importSamlSpMetadataSchema,
+      response: samlServiceProviderSchema,
+      summary: '从 SP Metadata XML 导入 SAML 服务提供方',
     }),
     update: op.put('/service-providers/{id}', {
       access: { permission: 'system:oauth2-apps:manage' },

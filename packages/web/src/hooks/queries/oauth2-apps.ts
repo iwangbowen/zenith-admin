@@ -98,6 +98,12 @@ export function useDeleteSamlServiceProvider() {
   });
 }
 
+export function useImportSamlServiceProviderMetadata() {
+  return useApiMutation(samlIdpContract.importMetadata, {
+    invalidate: (qc) => invalidateSamlProviders(qc),
+  });
+}
+
 /** API Scope 下拉源（启用项）：静态字典型数据，与应用增删改无关 */
 export function useOAuth2ApiScopes() {
   return useApiQuery(apiScopeContract.options, { staleTime: LOOKUP_STALE_TIME, requestOptions: { silent: true } });

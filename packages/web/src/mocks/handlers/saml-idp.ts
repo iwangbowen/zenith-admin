@@ -31,6 +31,28 @@ export const samlIdpHandlers = [
       relayState: null,
     });
   }),
+  mock(samlIdpContract.importMetadata, ({ body, ok }) => {
+    const entityId = /entityID="([^"]+)"/.exec(body.metadataXml)?.[1] || 'https://imported-sp.example.com/metadata';
+    let host = entityId;
+    try {
+      host = new URL(entityId).hostname;
+    } catch {}
+    return ok({
+      id: store.length + 100,
+      tenantId: null,
+      name: body.name?.trim() || host.slice(0, 100),
+      code: body.code?.trim() || `sp_demo${Date.now().toString(16).slice(-8)}`,
+      entityId,
+      acsUrls: ['https://imported-sp.example.com/saml/acs'],
+      sloUrl: null,
+      nameIdFormat: 'emailAddress',
+      attributeMapping: {},
+      status: 'enabled',
+      remark: '通过 SP Metadata 导入',
+      createdAt: mockDateTime(),
+      updatedAt: mockDateTime(),
+    });
+  }),
   mock(samlIdpContract.logoutRespond, ({ ok }) =>
     ok({
       sloUrl: 'https://sp.example.com/saml/slo',

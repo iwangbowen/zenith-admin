@@ -286,6 +286,40 @@ export type SamlServiceProviderRow = typeof samlServiceProviders.$inferSelect;
 
 export type NewSamlServiceProvider = typeof samlServiceProviders.$inferInsert;
 
+export const oidcBackchannelLogoutDeliveryStatusEnum = pgEnum('oidc_backchannel_logout_delivery_status', [
+  'pending',
+  'retrying',
+  'success',
+  'failed',
+]);
+
+/** OIDC Back-Channel Logout 持久化投递队列：支持立即投递与失败重试 */
+export const oidcBackchannelLogoutDeliveries = pgTable(
+  'oidc_backchannel_logout_deliveries',
+  {
+    id: idColumn(),
+    clientId: varchar({ length: 64 }).notNull(),
+    userId: integer().notNull(),
+    sessionId: varchar({ length: 64 }).notNull(),
+    status: oidcBackchannelLogoutDeliveryStatusEnum().notNull().default('pending'),
+    attempts: integer().notNull().default(0),
+    maxAttempts: integer().notNull().default(5),
+    nextRetryAt: timestamptz().defaultNow().notNull(),
+    lockedUntil: timestamptz(),
+    lastError: varchar({ length: 500 }),
+    deliveredAt: timestamptz(),
+    ...timestampColumns(),
+  },
+  (t) => [
+    unique('oidc_backchannel_logout_deliveries_session_client_unique').on(t.clientId, t.sessionId),
+    index('oidc_backchannel_logout_deliveries_due_idx').on(t.status, t.nextRetryAt),
+    index('oidc_backchannel_logout_deliveries_client_idx').on(t.clientId),
+  ],
+);
+
+export type OidcBackchannelLogoutDeliveryRow = typeof oidcBackchannelLogoutDeliveries.$inferSelect;
+export type NewOidcBackchannelLogoutDelivery = typeof oidcBackchannelLogoutDeliveries.$inferInsert;
+
 /**
  * API Scope 注册表
  * 资源级权限作用域（如 user:read / order:write），供开发者应用申请、网关鉴权使用

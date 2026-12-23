@@ -2,11 +2,16 @@
  * OIDC RP-Initiated Logout 与 Back-Channel Logout 服务。
  */
 import crypto from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lt, lte, or } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { config } from '../../config';
 import { db } from '../../db';
-import { oauth2Clients, oauth2TokenFamilies } from '../../db/schema';
+import {
+  oauth2Clients,
+  oauth2TokenFamilies,
+  oidcBackchannelLogoutDeliveries,
+  type OidcBackchannelLogoutDeliveryRow,
+} from '../../db/schema';
 import { httpPost } from '../../lib/http-client';
 import logger from '../../lib/logger';
 import redis from '../../lib/redis';
@@ -95,7 +100,132 @@ export async function completeOidcLogout(ticket: string): Promise<{ redirectUrl:
   };
 }
 
-/** 向所有登记了 backchannel_logout_uri 的客户端发送注销令牌（best-effort，不阻塞本地登出） */
+const BACKCHANNEL_BATCH_SIZE = 20;
+const BACKCHANNEL_MAX_ATTEMPTS = 5;
+const BACKCHANNEL_BASE_RETRY_MS = 30_000;
+const BACKCHANNEL_MAX_RETRY_MS = 60 * 60_000;
+
+function truncateError(message: string): string {
+  return message.length > 500 ? message.slice(0, 500) : message;
+}
+
+function retryDelayMs(attempts: number): number {
+  return Math.min(BACKCHANNEL_MAX_RETRY_MS, BACKCHANNEL_BASE_RETRY_MS * 2 ** Math.max(0, attempts - 1));
+}
+
+async function claimDueBackchannelDeliveries(limit = BACKCHANNEL_BATCH_SIZE) {
+  return db.transaction(async (tx) => {
+    const now = new Date();
+    const rows = await tx
+      .select()
+      .from(oidcBackchannelLogoutDeliveries)
+      .where(
+        and(
+          inArray(oidcBackchannelLogoutDeliveries.status, ['pending', 'retrying']),
+          lte(oidcBackchannelLogoutDeliveries.nextRetryAt, now),
+          or(isNull(oidcBackchannelLogoutDeliveries.lockedUntil), lt(oidcBackchannelLogoutDeliveries.lockedUntil, now)),
+        ),
+      )
+      .orderBy(asc(oidcBackchannelLogoutDeliveries.nextRetryAt), asc(oidcBackchannelLogoutDeliveries.id))
+      .limit(limit)
+      .for('no key update', { skipLocked: true });
+    if (rows.length === 0) return [];
+    await tx
+      .update(oidcBackchannelLogoutDeliveries)
+      .set({ lockedUntil: new Date(now.getTime() + config.oidc.backchannelTimeoutMs + 30_000) })
+      .where(
+        inArray(
+          oidcBackchannelLogoutDeliveries.id,
+          rows.map((row) => row.id),
+        ),
+      );
+    return rows;
+  });
+}
+
+async function deliverBackchannelRow(
+  row: OidcBackchannelLogoutDeliveryRow,
+  summary: { delivered: number; retrying: number; failed: number },
+): Promise<void> {
+  try {
+    const [client] = await db
+      .select({
+        status: oauth2Clients.status,
+        backchannelLogoutUri: oauth2Clients.backchannelLogoutUri,
+      })
+      .from(oauth2Clients)
+      .where(eq(oauth2Clients.clientId, row.clientId))
+      .limit(1);
+    if (!client || client.status !== 'enabled' || !client.backchannelLogoutUri) {
+      throw new Error('客户端不存在、已禁用或未配置 Back-Channel Logout URL');
+    }
+    const now = Math.floor(Date.now() / 1000);
+    const logoutToken = await signJwt({
+      iss: config.oidc.issuer,
+      aud: row.clientId,
+      iat: now,
+      exp: now + 120,
+      jti: crypto.randomUUID(),
+      events: { [BACKCHANNEL_LOGOUT_EVENT]: {} },
+      sid: row.sessionId,
+      sub: String(row.userId),
+    });
+    const body = new URLSearchParams({ logout_token: logoutToken }).toString();
+    const response = await httpPost(client.backchannelLogoutUri, body, {
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      timeout: config.oidc.backchannelTimeoutMs,
+      retries: 0,
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    await db
+      .update(oidcBackchannelLogoutDeliveries)
+      .set({
+        status: 'success',
+        attempts: row.attempts + 1,
+        deliveredAt: new Date(),
+        lockedUntil: null,
+        lastError: null,
+      })
+      .where(eq(oidcBackchannelLogoutDeliveries.id, row.id));
+    summary.delivered += 1;
+  } catch (err) {
+    const attempts = row.attempts + 1;
+    const message = err instanceof Error ? err.message : String(err);
+    const finalFailure = attempts >= row.maxAttempts;
+    await db
+      .update(oidcBackchannelLogoutDeliveries)
+      .set({
+        status: finalFailure ? 'failed' : 'retrying',
+        attempts,
+        lockedUntil: null,
+        lastError: truncateError(message),
+        nextRetryAt: new Date(Date.now() + retryDelayMs(attempts)),
+      })
+      .where(eq(oidcBackchannelLogoutDeliveries.id, row.id));
+    if (finalFailure) summary.failed += 1;
+    else summary.retrying += 1;
+    logger.warn(
+      `[OIDC] Back-Channel Logout 投递失败 client=${row.clientId} attempt=${attempts}/${row.maxAttempts}: ${message}`,
+    );
+  }
+}
+
+/** 消费当前到期投递任务：即时调用与系统定时任务共用；失败按指数退避重试 */
+export async function drainOidcBackchannelLogoutDeliveries(): Promise<{
+  delivered: number;
+  retrying: number;
+  failed: number;
+}> {
+  const summary = { delivered: 0, retrying: 0, failed: 0 };
+  for (let batch = 0; batch < 10; batch += 1) {
+    const rows = await claimDueBackchannelDeliveries();
+    if (rows.length === 0) break;
+    await Promise.all(rows.map((row) => deliverBackchannelRow(row, summary)));
+  }
+  return summary;
+}
+
+/** 为本次 SSO 会话涉及的客户端登记 Back-Channel Logout 持久化投递并立即尝试发送 */
 export async function notifyBackchannelLogout(params: { userId: number; sessionId?: string | null }): Promise<void> {
   if (!params.sessionId) return;
   const rows = await db
@@ -117,36 +247,19 @@ export async function notifyBackchannelLogout(params: { userId: number; sessionI
     (row): row is { clientId: string; backchannelLogoutUri: string } =>
       typeof row.backchannelLogoutUri === 'string' && row.backchannelLogoutUri.length > 0,
   );
-  await Promise.all(
-    targets.map(async (target) => {
-      try {
-        const now = Math.floor(Date.now() / 1000);
-        const logoutToken = await signJwt({
-          iss: config.oidc.issuer,
-          aud: target.clientId,
-          iat: now,
-          exp: now + 120,
-          jti: crypto.randomUUID(),
-          events: { [BACKCHANNEL_LOGOUT_EVENT]: {} },
-          sid: params.sessionId!,
-          sub: String(params.userId),
-        });
-        const body = new URLSearchParams({ logout_token: logoutToken }).toString();
-        const response = await httpPost(target.backchannelLogoutUri, body, {
-          headers: { 'content-type': 'application/x-www-form-urlencoded' },
-          timeout: config.oidc.backchannelTimeoutMs,
-          retries: 1,
-        });
-        if (!response.ok) {
-          logger.warn(`[OIDC] Back-Channel Logout 推送失败 client=${target.clientId} status=${response.status}`);
-        }
-      } catch (err) {
-        logger.warn(
-          `[OIDC] Back-Channel Logout 推送异常 client=${target.clientId}: ${err instanceof Error ? err.message : String(err)}`,
-        );
-      }
-    }),
-  );
+  if (targets.length === 0) return;
+  await db
+    .insert(oidcBackchannelLogoutDeliveries)
+    .values(
+      targets.map((target) => ({
+        clientId: target.clientId,
+        userId: params.userId,
+        sessionId: params.sessionId!,
+        maxAttempts: BACKCHANNEL_MAX_ATTEMPTS,
+      })),
+    )
+    .onConflictDoNothing();
+  await drainOidcBackchannelLogoutDeliveries();
 }
 
 registerOidcLogoutHandler((event) => notifyBackchannelLogout(event));

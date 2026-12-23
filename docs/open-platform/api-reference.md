@@ -111,6 +111,7 @@
 | `GET/POST` | `/api/saml/idp/slo` | SAML SLO 入口 |
 | `POST` | `/api/saml/idp/authorize` | 签发 SAML Response |
 | `POST` | `/api/saml/idp/slo/respond` | 签发 SAML LogoutResponse |
+| `POST` | `/api/saml/idp/service-providers/import-metadata` | 从 SP Metadata XML 导入服务提供方 |
 
 ## 管理与开发者 API
 

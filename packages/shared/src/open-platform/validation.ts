@@ -149,6 +149,21 @@ export const updateSamlServiceProviderSchema = partialForUpdate(samlServiceProvi
 export type CreateSamlServiceProviderInput = z.infer<typeof createSamlServiceProviderSchema>;
 export type UpdateSamlServiceProviderInput = z.infer<typeof updateSamlServiceProviderSchema>;
 
+/** 从 SP Metadata XML 导入 SAML 服务提供方：名称/编码可覆盖，缺省从 EntityID 派生 */
+export const importSamlSpMetadataSchema = z.object({
+  metadataXml: z.string().trim().min(1, 'SP Metadata XML 不能为空').max(200_000, 'SP Metadata XML 不能超过 200KB'),
+  name: z.string().trim().min(1).max(100).optional(),
+  code: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .regex(/^[a-z][a-z0-9_-]*$/, '编码须以小写字母开头，仅含小写字母、数字、_、-')
+    .optional(),
+});
+
+export type ImportSamlSpMetadataInput = z.infer<typeof importSamlSpMetadataSchema>;
+
 // ─── 开发者中心：API 调试台 ───────────────────────────────────────────────────
 export const openApiDebugRequestSchema = z.object({
   method: z.enum(OPEN_API_DEBUG_METHODS),

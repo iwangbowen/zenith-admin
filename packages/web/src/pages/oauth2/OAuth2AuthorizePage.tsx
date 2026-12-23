@@ -40,7 +40,7 @@ function redirectWithOAuthError(redirectUri: string, state: string, error: strin
   }
 }
 
-function buildAuthorizeUrlWithoutPromptLogin(): string {
+function buildAuthorizeUrlForReauth(): string {
   const url = new URL(globalThis.location.href);
   const prompt = url.searchParams.get('prompt');
   if (prompt) {
@@ -48,6 +48,7 @@ function buildAuthorizeUrlWithoutPromptLogin(): string {
     if (remaining.length > 0) url.searchParams.set('prompt', remaining.join(' '));
     else url.searchParams.delete('prompt');
   }
+  url.searchParams.delete('max_age');
   return `${url.pathname}${url.search}`;
 }
 
@@ -113,10 +114,10 @@ export default function OAuth2AuthorizePage() {
         return;
       }
       if (message.includes('重新登录') || message.includes('max_age')) {
-        const target = buildAuthorizeUrlWithoutPromptLogin();
+        const target = buildAuthorizeUrlForReauth();
         void navigate({
           to: '/login',
-          search: { redirect: target, username: loginHint || undefined },
+          search: { redirect: target, username: loginHint || undefined, reauth: '1' },
           replace: true,
         });
         return;
@@ -176,9 +177,10 @@ export default function OAuth2AuthorizePage() {
         redirectWithOAuthError(redirectUri, state, 'login_required', 'User is not logged in');
         return;
       }
-      const target = prompts.includes('login')
-        ? buildAuthorizeUrlWithoutPromptLogin()
-        : `${globalThis.location.pathname}${globalThis.location.search}`;
+      const target =
+        prompts.includes('login') || maxAge
+          ? buildAuthorizeUrlForReauth()
+          : `${globalThis.location.pathname}${globalThis.location.search}`;
       void navigate({
         to: '/login',
         search: { redirect: target, username: loginHint || undefined },
@@ -187,7 +189,7 @@ export default function OAuth2AuthorizePage() {
       return;
     }
     if (prompts.includes('login')) {
-      const target = buildAuthorizeUrlWithoutPromptLogin();
+      const target = buildAuthorizeUrlForReauth();
       void navigate({
         to: '/login',
         search: { redirect: target, username: loginHint || undefined, reauth: '1' },
