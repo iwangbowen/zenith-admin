@@ -113,7 +113,9 @@ export const useAssignXxxMenus = () =>
 
 可独立访问的后台列表声明 `urlKey`。单列表页可用 `list`，同页多列表应使用不同的业务名，例如 `accounts`、`journals`。URL 保存已提交的筛选和分页/排序，编辑中的输入保留在草稿中。服务器分页的 `useServerTableSort` 和客户端排序表格的 `clientSortKey` 使用所属列表的同一个 key。单独使用 `useListSearch` 或 `usePagination` 时也通过 `urlKey` 接入。
 
-`<key>.filters` 保存筛选对象，`<key>.page`、`<key>.pageSize`、`<key>.sortBy`、`<key>.sortOrder` 保存列表导航状态。契约模式复用 query schema，映射模式按声明的筛选字段解码，存在枚举等领域约束时传 `urlFields`。可切换的业务作用域（例如站点）在页面用 `useListScope` 或 `usePageSearch` 声明。即时搜索可用 `useListKeyword(key)`，写入 `<key>.keyword` 并替换当前历史条目。查询、改变排序和改变每页条数时将所属列表切回第一页。
+`<key>.filters` 保存筛选对象，`<key>.page`、`<key>.pageSize`、`<key>.sortBy`、`<key>.sortOrder` 保存列表导航状态。契约模式复用 query schema。映射模式通过 `defaults` 声明可恢复字段，可选字段也要声明，或者通过 `urlFields` 显式校验领域枚举和复杂值。可切换的业务作用域（例如站点）用 `useListScope` 或 `usePageSearch` 声明，修改时一起重置受影响列表的页码。即时搜索可用 `useListKeyword(key)`，写入 `<key>.keyword` 并替换当前历史条目。
+
+提交查询、改变排序和改变每页条数时，将所属列表切回第一页。分享视图使用当前地址。一次性详情入口可用 `useListDeepLink`，消费时仅移除入口参数。切回标签与重新挂载的行为见[标签页与页面缓存](./routing.md#标签页与页面缓存)。
 
 临时弹窗、资源选择器、任意 SQL 工作区和无限滚动的加载进度由组件管理。无限滚动列表的已提交筛选仍同步到 URL。
 
@@ -137,7 +139,7 @@ const page = useListPage({
 <ExportButton entity="system.xxxs" query={page.filterQuery} permission="system:xxx:export" />
 ```
 
-搜索状态不是契约 query 形状（客户端派生条件、字段改名、日期只到天）时用**映射模式**：`defaults` + `listKey: xxxKeys.lists` +
+搜索状态不是契约 query 形状（客户端派生条件、字段改名、日期只到天）时用**映射模式**：`urlKey` + `defaults` + `listKey: xxxKeys.lists` +
 `toQuery: (s) => ({ … })`（结果即 `filterQuery`），工具栏用槽位写法 `keyword={<KeywordInput {...bindKeyword('keyword')} />}` /
 `filters={…}` / `onSearch` / `onReset`。
 
@@ -150,8 +152,8 @@ const page = useListPage({
 表格用 `listTableProps(listQuery, { pagination: buildPagination })`：
 
 ```tsx
-const { page, pageSize, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset }
-  = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: xxxKeys.lists });
+const { page, pageSize, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
+  useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultSearchParams, listKey: xxxKeys.lists });
 const filterQuery = useFilterQuery({ keyword: submittedParams.keyword, status: enumValueOf(XXX_STATUSES, submittedParams.status) });
 const listQuery = useXxxList({ page, pageSize, ...filterQuery }, { refetchInterval: hasActive ? 3000 : false });
 
@@ -166,8 +168,9 @@ const listQuery = useXxxList({ page, pageSize, ...filterQuery }, { refetchInterv
 `sort` 经 `extraQuery` 合并到 `useListPage` 的请求参数和查询键。使用 `useListSearch` 的页面将 `...sort` 传给对应的域查询 hook。
 
 ```tsx
-const { sort, sortColumn, changeSort } = useServerTableSort(xxxSortFields);
-const page = useListPage({ contract: xxxContract, useList: useXxxList, extraQuery: sort });
+const urlKey = 'list';
+const { sort, sortColumn, changeSort } = useServerTableSort(xxxSortFields, { urlKey });
+const page = useListPage({ urlKey, contract: xxxContract, useList: useXxxList, extraQuery: sort });
 const columns: ColumnProps<Xxx>[] = [
   { title: '名称', dataIndex: 'name', minWidth: 180, ...sortColumn('name') },
   { ...createdAtColumn, ...sortColumn('createdAt') },
@@ -175,7 +178,7 @@ const columns: ColumnProps<Xxx>[] = [
 
 <ConfigurableTable<Xxx>
   columns={columns}
-  onChange={(change) => changeSort(change, page.resetPage)}
+  onChange={changeSort}
   {...page.tableProps}
 />;
 ```
@@ -183,8 +186,9 @@ const columns: ColumnProps<Xxx>[] = [
 配置 `defaultSort` 时，字段和方向应与服务端默认单字段排序一致。复合默认序或未展示的默认排序字段省略此选项。
 取消表头排序时，查询省略 `sortBy` 和 `sortOrder`，由服务端应用列表默认顺序。
 
-接口一次返回全量数据时，直接为列设置 `sorter`，使用 `numberSorter`、`textSorter`、`dateTimeSorter`、
-`booleanSorter` 或 `enumSorter` 从记录读取原始值。日期列等公共列支持 `sortable` 选项。
+接口一次返回全量数据时，为列设置 `sorter`，使用 `numberSorter`、`textSorter`、`dateTimeSorter`、
+`booleanSorter` 或 `enumSorter` 从记录读取原始值。可独立访问的列表为 `ConfigurableTable` 传 `clientSortKey={urlKey}`，
+复用所属列表的 URL 参数。日期列等公共列支持 `sortable` 选项。
 分页由表格管理时，表格会先排序再取页；页面自行切片时，将排序应用于筛选后的完整数组。
 
 `ConfigurableTable` 自动为可排序列启用 `showSortTip`。本地非受控排序使用 Semi 原生提示；列传入 `sortOrder` 时，Semi 会关闭原生提示，

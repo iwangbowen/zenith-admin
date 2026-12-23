@@ -29,9 +29,8 @@
    按参数在多个契约操作间分派、上传进度、`apiRaw` 读信封、`useInfiniteQuery`）在 import 行 `oxlint-disable-next-line no-restricted-imports` 并注明理由，
    其 key 仍以 `contractKey(主操作, input)` 为前缀再追加区分段
 3. 分页列表查询必须 `placeholderData: keepPreviousData`（翻页不闪白屏）
-4. **查询 / 重置必回源**：列表页统一用 `useListPage`（内部即 `useListSearch`），它把 draft/submitted 双状态、页码重置与
-   `invalidateQueries` 焊在一处。条件未变化时 query key 不变，不失效则 staleTime 内不发请求，
-   而本系统「查询」按钮兼具刷新语义
+4. **查询 / 重置默认回源**：列表使用 `useListPage` / `useListSearch` 提交筛选、重置页码并失效查询。可独立访问的列表从 URL 读取已提交条件。
+   条件未变化时，「查询」仍会刷新。只在客户端过滤的稳定数据集可按[列表搜索选项](./crud-frontend.md#搜索参数与分页联动)关闭回源
 5. **mutation 按副作用精确失效**（见下文），成功 Toast 留在页面代码。变更用 `useApiMutation(op, { invalidate })`，
    变量即契约输入 `{ params?, query?, body? }`；空响应而失效需要契约输入之外的上下文（被移动节点的原目录、
    外链所属 nodeId）时用第二个类型参数扩展变量 `useApiMutation<typeof op, InputOf<typeof op> & { sources: NodeRef[] }>`，

@@ -95,9 +95,9 @@ export const usePurgeXxxs = () =>
 
 列表页「每页都一样」的机制一律走 `components/list-page`：契约派生的工具栏（`ListSearchToolbar page={…} filters={[…]}`）、
 标准操作列（`useCrudOperationColumn`）、状态开关列（`useStatusToggle`）、表格接线（`useListPage` 返回的 `tableProps`）。
-搜索状态 → 列表查询 → 表格 props 由 `hooks/useListPage` **契约模式**一次接好：筛选状态类型 = 契约 list query 去分页键，
-`defaults` / `toQuery` / `listKey` 不再由页面书写；筛选控件由契约 query 的 `x-filter` 语义派生（keyword → 搜索框，
-enum → 下拉，bool → 是 / 否，id → 数字，成对时间端点 → 范围选择器）。页面只显式声明筛选键序、列、表单字段、权限与文案。
+搜索状态 → 列表查询 → 表格 props 由 `hooks/useListPage` **契约模式**接好。筛选状态类型取契约 list query 去掉分页键，
+初始筛选按需在 `defaults` 声明。筛选控件由契约 query 的 `x-filter` 语义派生（keyword → 搜索框，
+enum → 下拉，bool → 是 / 否，id → 数字，成对时间端点 → 范围选择器）。URL 参数见[列表页模式](../../../../docs/frontend/data-fetching.md#列表页模式)。
 
 ```tsx
 import { Form, Row, Col } from '@douyinfe/semi-ui';
@@ -120,9 +120,9 @@ export default function XxxPage() {
   const { hasPermission } = usePermission();
 
   // ─── 契约模式：筛选状态即 xxxContract.list 的 query（去 page / pageSize），listKey = contractKey(contract.list) ──
-  // useListPage 内部组合 useListSearch（draft / submitted 双状态 + 查询 / 重置必回源）、useFilterQuery（compactParams 后
-  // 按内容稳定引用）、useList（契约派生的域 hook）与 listTableProps；结构上不可能漏 ...filterQuery、误传草稿或漏分页。
+  // useListPage 从 URL 读取已提交状态，通过 useFilterQuery 映射请求参数，并生成表格属性。
   const page = useListPage({
+    urlKey: 'list',
     contract: xxxContract,
     useList: useXxxList,                     // 必须是模块级稳定 hook（createResourceQueries 派生）
     // defaults: { status: 'enabled' },      // 初始筛选（重置回到这里）；缺省为空
@@ -235,10 +235,10 @@ export default function XxxPage() {
 不绑定筛选状态的控件（站点 / 账号切换）放 `extraFilters`。
 
 **操作模式**：列表是契约的分页子操作（`contract.events` / `contract.accessLogs` / `contract.adminList` / `contract.recycle`…）时
-`useListPage({ op: xxxContract.events, useList: useXxxEventList })`，筛选状态、`listKey` 与 `filterSchema` 同样由该操作的 query 派生。
+`useListPage({ urlKey: 'events', op: xxxContract.events, useList: useXxxEventList })`，筛选状态、`listKey` 与 `filterSchema` 由该操作的 query 派生。
 
-**映射模式**（搜索状态不是契约 query 形状：客户端派生条件、字段改名、日期只到天…）保留
-`useListPage({ defaults, listKey: xxxKeys.lists, useList, toQuery: (s) => ({ ... }) })` 与工具栏槽位写法
+**映射模式**用于客户端派生条件、字段改名、日期控件值等与契约形状不同的筛选。使用
+`useListPage({ urlKey: 'list', defaults, listKey: xxxKeys.lists, useList, toQuery: (s) => ({ ... }) })` 和工具栏槽位写法
 `<ListSearchToolbar keyword={<KeywordInput {...bindKeyword('keyword')} />} filters={...} onSearch={handleSearch} onReset={handleReset} />`；
 新页面优先契约模式。
 
@@ -249,7 +249,7 @@ export default function XxxPage() {
 | 选项 | 用途 |
 | --- | --- |
 | `extraKeys` | 一个页面同时驱动多个列表时，一并失效它们的 key |
-| `refetchOnSearch: false` | 关闭「查询 / 重置」的回源：仅用于一次取全量、只在客户端过滤、随发布才变化的静态数据集（接口目录这类 `staleTime: Infinity` 的查询），查询只重新过滤不重新下载；`listKey` 仍用作「记住筛选条件」的标识 |
+| `refetchOnSearch: false` | 关闭「查询 / 重置」的回源，用于一次取全量且仅在客户端过滤的稳定数据集，例如 `staleTime: Infinity` 的接口目录 |
 | `pageSize` / `pageSizeOpts` | 覆盖默认页大小（默认取用户偏好）/ 每页条数候选 |
 | `resetKey` | 外部作用域（当前站点 / 公众号…）变化时回到第 1 页 |
 | `onSearch` / `onReset` | 查询 / 重置后的额外副作用，如清空已选中的行 |
@@ -259,9 +259,9 @@ export default function XxxPage() {
 它同步更新 draft 与 submitted、回到第 1 页并失效列表：
 
 ```tsx
-const { draftParams, applySearch } = useListPage({ ... });
+const { submittedParams, applySearch } = page;
 
-onSelect={(deptId) => applySearch({ ...draftParams, departmentId: deptId })}
+onSelect={(deptId) => applySearch({ ...submittedParams, departmentId: deptId })}
 ```
 
 **非标准形态退一层用 `useListSearch` + `useFilterQuery`**：树形 / 不分页 / 客户端过滤的列表（菜单树、部门树、模板全量列表）、
@@ -272,7 +272,7 @@ onSelect={(deptId) => applySearch({ ...draftParams, departmentId: deptId })}
 并用 `useManualSearchLoading(search.searchVersion, listQuery.isFetching)` 得到 `manualLoading` 一起传给 `listTableProps`。
 它收口的「草稿 / 已提交双状态 + 查询必回源」与是否分页无关，
 不要退回手写 `pendingKeyword` / `keyword` 两个 `useState` + `invalidateQueries`（参考 `DepartmentsPage`）。
-只有**边输边筛、没有「查询」按钮语义**的即时过滤才不属于这两个 hook。
+边输边筛的页面直接使用 `useListKeyword` 或 `usePageSearch`，并通过 `InstantFilterToolbar` 接入操作控件。
 
 ## 搜索工具栏筛选控件
 
@@ -395,7 +395,10 @@ const { hasPermission } = usePermission();
 ```tsx
 const { selectedRowKeys, hasSelection, clear: clearSelection, rowSelection } = useRowSelection();
 // 行键为字符串时 useRowSelection<string>()；行级禁用传 { extra: { getCheckboxProps: (r) => ({ disabled: … }) } }
-const { ..., tableProps } = useListPage({ defaults, listKey: xxxKeys.lists, useList: useXxxList, toQuery, onSearch: clearSelection, table: { rowSelection } });
+const { tableProps } = useListPage({
+  urlKey: 'list', defaults, listKey: xxxKeys.lists, useList: useXxxList, toQuery,
+  onSearch: clearSelection, table: { rowSelection },
+});
 
 const handleBatchDelete = () => confirmAndDelete({
   title: `确认删除选中的 ${selectedRowKeys.length} 条记录？`,

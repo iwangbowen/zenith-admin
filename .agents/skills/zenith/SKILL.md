@@ -29,7 +29,7 @@ Zenith Admin 是基于 **Hono + React + Drizzle ORM** 的全栈后台管理系�
 | 多选下拉展示 | Select / TreeSelect 多选、标签折叠、选择时换行 | [前端约束 → 表单与展示组件](./references/constraints-frontend.md#表单与展示组件) 与 [多选下拉展示](./references/crud-frontend.md#多选下拉展示) |
 | 表头排序 | 列表排序、排序提示、`showSortTip` | [前端约束 → 搜索栏与表格](./references/constraints-frontend.md#搜索栏与表格) 与 [表头排序接线](../../../docs/frontend/data-fetching.md#表头排序) |
 | 管理后台加载反馈 | 加载动画、首屏骨架、页签首载、后台刷新 | [前端约束 → 管理后台加载反馈](./references/constraints-frontend.md#管理后台加载反馈) |
-| 前端路由 / URL 状态 | 新增页面路由、动态菜单页、查询参数、Tab / 选中项深链、页面保活 | [前端约束 → 路由与 URL 状态](./references/constraints-frontend.md#路由与-url-状态) 与 [路由与菜单](../../../docs/frontend/routing.md) |
+| 前端路由 / URL 状态 | 动态菜单页、列表筛选 / 分页 / 排序、Tab / 选中项深链、页面缓存 | [前端约束 → 路由与 URL 状态](./references/constraints-frontend.md#路由与-url-状态)、[列表页模式](../../../docs/frontend/data-fetching.md#列表页模式) 与 [标签页与页面缓存](../../../docs/frontend/routing.md#标签页与页面缓存) |
 | 跨对象关联视图 | 关联信息、对象详情关联、反查来源、关联分组、对象时间线、关系下钻 | [entity-relations.md](./references/entity-relations.md)：锚点、Provider、权限、摘要状态、详情下钻和验收 |
 | 业务模块接入审批 | 业务系统主导流程、业务表单内查看流程、审批预览 / 轮次 | [业务模块接入工作流](../../../docs/workflow/business-integration.md)：业务契约、公共流程容器、seed 与 Demo 的接入规范 |
 | 发送通知 / 新增通知事件 | 发通知、通知用户、订阅提醒、接入通知中心、加通知事件 | [notifications.md](./references/notifications.md)：事件注册、`notify()` 调用、渠道策略 |

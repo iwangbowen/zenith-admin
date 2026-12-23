@@ -54,11 +54,11 @@ Web 使用 TanStack Router v1。后台浏览器入口使用 `createBrowserHistor
 
 ---
 
-## 后台列表和标签页
+## 后台列表 URL
 
 后台列表的筛选、分页和排序使用 URL 作为已提交状态。每个列表声明自己的参数命名空间。页面内部的激活页签使用 `useUrlTabState`，例如 `?tab=journals&journals.page=3&accounts.page=2`。查询、排序和分页由 [列表页模式](./data-fetching.md#列表页模式) 管理。后台和公开看板按动态筛选器定义使用 `filter.<id>` 字段。
 
-后台顶部标签按 pathname 标识。每个已打开的标签记住自己最后的完整站内地址，切换标签时恢复查询串和锚点。启用标签保留时，这些地址按账号和租户存到浏览器会话。打开明确的链接时，地址栏中的参数优先。保活页面读取自己的位置快照，只有当前页面可以更新地址栏。
+后台标签切换时按[标签页与页面缓存](#标签页与页面缓存)恢复地址和页面状态。
 
 ## 动态菜单页面分发流程
 
@@ -111,7 +111,7 @@ search.set({ id: 42, keyword: 'hello' }, { replace: true });
 ```
 
 - 字段构造器覆盖字符串、可选字符串、数字/可选正数、布尔、枚举，以及 `jsonField` / `stringArrayField` / `customField`，可表达数组、JSON 和看板筛选等动态 schema
-- 解析失败或非法值回退到默认值 / `undefined`，不会把脏值扩散到页面逻辑；非规范值（如非法枚举、前导零数字、失效布尔）由 `normalizePageSearch` 自动 replace 回写为规范查询串，写回基于最新 `router.state.location` 只 patch 当前 schema 字段，多个 schema 并存时不会互相覆盖
+- 解析失败或非法值回退到默认值或 `undefined`。`normalizePageSearch` 基于 Router 最新位置规范化查询串，按 `replace` 写回当前 schema 的字段。
 - `set` 支持对象或函数式 patch；`undefined` / 空值按字段语义从 URL 删除，未声明参数原样保留
 - `clear` 移除当前 schema 声明的参数并保留其他参数与 pathname/hash；`set` / `clear` / 规范化回写统一经 `hooks/useReplaceRouterSearch.ts` 原生 helper 处理，页面禁止直接操作 raw `URLSearchParams`
 - schema 定义在模块级常量，避免每次渲染重复解析依赖；看板筛选等运行时字段使用 `useMemo` 生成的动态字段 schema
@@ -214,22 +214,23 @@ const { hasPermission, hasAnyPermission } = usePermission();
 
 ---
 
-## 标签页（Tab）与页面缓存
+## 标签页与页面缓存
 
-后台布局包含多标签页导航（`hooks/useTabsStore.ts`、`layouts/AdminLayout.tsx`、`layouts/admin/TabBarItem.tsx`）。用户访问过的后台页面会作为 Tab 保留在顶部。
+后台布局包含多标签页导航（`hooks/useTabsStore.ts`、`layouts/AdminLayout.tsx`、`layouts/admin/TabBarItem.tsx`）。启用多标签时，访问的后台页面会在标签栏打开。
 
 - 右键上下文菜单支持固定/取消固定、刷新、关闭当前、关闭其他、关闭左侧、关闭右侧、关闭全部
 - 排序规则为首页、固定标签、普通标签；支持拖拽排序，固定区与普通区不混排
 - 达到偏好 `tabsMaxCount` 时按 `tabEvictPolicy`（`fifo` / `lru`）淘汰可关闭标签，并显示一次提示
 - `openTabBehavior` 控制新标签追加到末尾或插入到当前标签后
-- 开启「保持标签页」时，标签状态持久化到 `zenith_tabs`
-- 页面缓存由偏好 `enablePageCache` 与菜单 `keepAlive` 白名单共同决定，`AdminPageHost` 只缓存菜单声明允许缓存的路径，用 React 19 `<Activity>` 保持页面状态，按页签 `openPaths` 回收、LRU 上限 10 页；缓存页通过 `PageRouteProvider` 保留各自的路径参数与 location 快照，隐藏页不会被其他页签的地址影响；`AdminPageHost` 常驻 `AdminLayout`，切换到固定壳层路由时缓存页只隐藏、不卸载
+- 后台标签按 `pathname` 标识。切回已打开的标签时，通过该标签最后记录的完整站内地址恢复查询串和锚点。显式访问链接时以链接中的地址为准。开启「保持标签页」时，标签信息持久化到 `zenith_tabs`，完整地址按账号和租户保存于浏览器会话。
+- 菜单「页面缓存」`keepAlive` 与用户偏好 `enableTabs`、`enablePageCache` 同时生效时，`AdminPageHost` 用 `<Activity>` 保留动态菜单页面实例、未提交的筛选草稿和滚动位置。缓存按已打开标签回收，最多保留 10 页。关闭页面缓存时，切回标签会重新挂载页面并按完整 URL 恢复已提交的筛选、分页和排序。
+- 缓存页通过 `PageRouteProvider` 读取自己的位置快照，只有当前页面可以写入地址栏。切到固定壳层路由时，已保活的动态菜单页面进入隐藏状态。
 - 路由切换动画（偏好 `routeAnimation`：无 / 淡入 / 上滑 / 左滑）基于 React 19.3 `<ViewTransition>`：`layouts/RouteViewTransition.tsx`
-  把偏好映射为 enter / exit class（`AdminLayout.css` 的 `::view-transition-*(.route-vt-*)`），包裹 `AdminPageHost` 的缓存/非缓存
+  把偏好映射为 enter / exit class（`layouts/admin-styles/layout-modes-route.css` 的 `::view-transition-*(.route-vt-*)`），包裹 `AdminPageHost` 的缓存/非缓存
   页面容器；TanStack Router 导航（`startTransition` 包裹 `<Activity>` 显隐与页签刷新）都会触发，缓存页签切换同样有过渡。
   生效值统一取 `useRouteAnimation()`（减弱动态效果时为 `none`）；浏览器不支持 View Transitions 时自动跳过动画
 - 「左滑」带方向感：页签栏发起的导航（点击页签、关闭页签落到邻位、关闭其他 / 左侧 / 右侧 / 全部）统一经
-  `AdminLayout` 的 `navigateToTab` → `layouts/route-transition-types.ts#navigateWithDirection`，目标页签位于当前页签左侧时
+  `layouts/admin/useTabInteractions.ts` 的 `navigateToTab` → `layouts/route-transition-types.ts#navigateWithDirection`，目标页签位于当前页签左侧时
   `addTransitionType('route-back')`，`RouteViewTransition` 按类型选择反向 class（`.route-vt-slide-right-*`）；
   侧边菜单等其他入口不带类型，走默认前进方向
 
@@ -253,6 +254,7 @@ const { hasPermission, hasAnyPermission } = usePermission();
 
 - `src/lib/router-adapters.test.tsx`：覆盖 `lib/router-core.ts` 原生 href/search/history state 工具、`PageRouteProvider` 保活快照下 `usePageLocation` / `usePageParams` 的取值，以及 `usePageSearch` 的 typed 解析、局部更新与未知参数保留
 - `src/lib/page-search.test.ts`：覆盖字符串、数字、可选正数、布尔、枚举、JSON 数组/对象字段的解析、默认值回退、序列化与规范化回写规则
+- `src/lib/list-url-state.test.ts`：覆盖列表筛选字段的校验、日期与清空值的编解码，以及页码和每页条数的取值范围
 - `src/hooks/useUrlStateHooks.test.tsx`：覆盖 `useReplaceRouterSearch` 原生更新、`useUrlTabState` / `useUrlSelectionState` 初始恢复与 `useListDeepLink` 纯函数消费逻辑
 - `src/approval/lib/route-guard.test.ts` 与 `src/approval/lib/session.test.ts`：覆盖审批未登录回跳地址编码与会话快照变化
 - `src/lib/route-index.test.ts`：覆盖动态菜单路径首段索引、静态桶命中、通配/参数兜底与原优先级顺序保持
@@ -260,6 +262,8 @@ const { hasPermission, hasAnyPermission } = usePermission();
 - `src/components/RouterDevtools.test.ts` 与 `src/components/RouterDevtools.injection.test.tsx`：覆盖 `?tanstack-devtools` 仅在开发模式生效，以及启用时懒加载注入 Devtools 面板
 - `pnpm --filter @zenith/web run smoke:router`：启动本地 dev server 后运行三入口 smoke 矩阵（管理后台登录/typed search/固定深链/Devtools、会员公开页/受保护回跳/Devtools、移动审批未登录回跳/登录/查询恢复/Devtools）
 - `pnpm --filter @zenith/web run smoke:router:bundle`：可离线运行的构建产物 smoke 矩阵，托管 `dist` 并用 Playwright 拦截 `/api/**` 固定 fixture，不依赖后端和真实账号即可验证三入口核心路由与守卫
+
+列表与标签改动可在同一个列表分别开启、关闭菜单「页面缓存」，核对切走后再切回是否恢复筛选、页码和排序。开启时核对草稿与滚动位置，关闭时等待列表请求完成后核对页面内容。另用带参链接打开同页，核对链接中的查询条件生效。
 
 ---
 

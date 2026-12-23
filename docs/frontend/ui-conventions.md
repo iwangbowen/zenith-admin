@@ -58,7 +58,7 @@ Zenith Skill 提供硬约束、标准 CRUD 模板和复杂布局示例。 [前�
 
 - 页面级业务 Tab 使用 `.page-container.page-tabs-page`，每个 Tab 保有自己的工具栏与内容。用 `useUrlTabState` 管理激活项，横向 Tabs 通过 `collapsible="auto"` 处理溢出
 - 主从分栏使用 `MasterDetailLayout`，平铺主列表用 `NavListPanel` + `NavListItem`。窄容器下切为单栏，并按主区类型使用 `onBack` 或 `onMasterBack` 提供返回入口
-- 分栏选中项深链使用 `useUrlSelectionState`；同页已使用 `useUrlTabState` 时选中项保持本地 state
+- 分栏选中项深链使用 `useUrlSelectionState`。同页选中项与激活 Tab 使用独立字段，选中项在所属 Tab 内解释。需要一起变化时使用同一个 `usePageSearch` 更新。
 - 指标卡使用 `StatCard` + `StatGrid`；有界度量用 `MetricMeter`；排行/占比条用 `DataBar`
 - 栅格使用 `StatGrid`、`.chart-grid` 或 `.auto-grid`，不要在行内样式写死列数
 - 行内「图标 + 文字」「头像 + 姓名」「小按钮组」优先用 Semi `Space`，不要为替换已有复杂 flex 布局而引入回归风险
