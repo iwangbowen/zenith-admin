@@ -22,6 +22,7 @@ import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { RefreshButton, SearchButton } from '@/components/toolbar-controls';
 import { usePermission } from '@/hooks/usePermission';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
+import { customField, enumField, optionalEnumField, usePageSearch } from '@/lib/page-search';
 import {
   type SqlMonitorQueriesParams,
   type SqlMonitorHistoryParams,
@@ -39,6 +40,9 @@ import { numberSorter } from '@/utils/table-sorters';
 import DateTimeText from '@/components/DateTimeText';
 import {
   SQL_MONITOR_QUERY_SORT_OPTIONS,
+  SQL_MONITOR_QUERY_SORTS,
+  MONITOR_HISTORY_RANGES,
+  sqlMonitorQueriesQuerySchema,
   type SqlMonitorQuery,
   type SqlMonitorSession,
   type SqlMonitorLock,
@@ -72,7 +76,18 @@ const HISTORY_OPTIONS = [
 const numberFormatter = new Intl.NumberFormat('zh-CN');
 
 const defaultQueryParams: SqlMonitorQueriesParams = { sort: 'totalMs', limit: 50 };
-const defaultHistoryParams: SqlMonitorHistoryParams = { range: '1h' };
+const monitorSearchFields = {
+  'queries.keyword': customField<string | undefined>({
+    parse: (raw) => {
+      const result = sqlMonitorQueriesQuerySchema.shape.keyword.safeParse(raw?.trim() || undefined);
+      return result.success ? result.data : undefined;
+    },
+    serialize: (value) => value || null,
+  }),
+  'queries.sortBy': enumField(SQL_MONITOR_QUERY_SORTS, 'totalMs'),
+  'queries.sortOrder': optionalEnumField(['asc', 'desc'] as const),
+  'history.range': enumField(MONITOR_HISTORY_RANGES, '1h'),
+};
 const sessionDurationSorter = numberSorter<SqlMonitorSession>((row) => row.querySeconds);
 const lockWaitSorter = numberSorter<SqlMonitorLock>((row) => row.waitSeconds);
 
@@ -236,7 +251,6 @@ function QueryTable({
   return (
     <ConfigurableTable<SqlMonitorQuery>
       rowKey="queryId"
-      clientSortKey="queries"
       columns={columns}
       onChange={onChange}
       dataSource={queries}
@@ -259,9 +273,24 @@ export default function SqlMonitorPage() {
   const [activeTab, setActiveTab] = useUrlTabState(SQL_MONITOR_TABS, 'queries');
   const queriesTabRef = useRef<HTMLDivElement>(null);
   const [refreshInterval, setRefreshInterval] = useState<RefreshInterval>(15_000);
-  const [queryDraft, setQueryDraft] = useState<SqlMonitorQueriesParams>(defaultQueryParams);
-  const [queryParams, setQueryParams] = useState<SqlMonitorQueriesParams>(defaultQueryParams);
-  const [historyParams, setHistoryParams] = useState<SqlMonitorHistoryParams>(defaultHistoryParams);
+  const { values, set: setMonitorSearch } = usePageSearch(monitorSearchFields);
+  const {
+    'queries.keyword': keyword,
+    'queries.sortBy': sort,
+    'queries.sortOrder': sortOrder,
+    'history.range': range,
+  } = values;
+  const queryParams = useMemo<SqlMonitorQueriesParams>(
+    () => ({ ...defaultQueryParams, keyword, sort, sortOrder }),
+    [keyword, sort, sortOrder],
+  );
+  const [queryDraft, setQueryDraft] = useState(queryParams);
+  const [lastQuery, setLastQuery] = useState(queryParams);
+  if (queryParams !== lastQuery) {
+    setLastQuery(queryParams);
+    setQueryDraft(keyword === lastQuery.keyword ? { ...queryParams, keyword: queryDraft.keyword } : queryParams);
+  }
+  const historyParams: SqlMonitorHistoryParams = { range };
 
   const overviewQuery = useSqlMonitorOverview(refreshInterval);
   const queriesQuery = useSqlMonitorQueries(queryParams, {
@@ -333,9 +362,10 @@ export default function SqlMonitorPage() {
   };
 
   const handleQuery = () => {
-    setQueryParams({
-      ...queryDraft,
-      keyword: queryDraft.keyword?.trim() || undefined,
+    setMonitorSearch({
+      'queries.keyword': queryDraft.keyword?.trim() || undefined,
+      'queries.sortBy': queryDraft.sort,
+      'queries.sortOrder': queryDraft.sortOrder,
     });
   };
 
@@ -344,9 +374,7 @@ export default function SqlMonitorPage() {
     const field = sorter.dataIndex;
     if (field !== 'calls' && field !== 'totalMs' && field !== 'meanMs' && field !== 'rows') return;
     const sortOrder = sorter.sortOrder === 'ascend' ? 'asc' : sorter.sortOrder === 'descend' ? 'desc' : undefined;
-    const sort = sortOrder ? field : defaultQueryParams.sort;
-    setQueryDraft((current) => ({ ...current, sort, sortOrder }));
-    setQueryParams((current) => ({ ...current, sort, sortOrder }));
+    setMonitorSearch({ 'queries.sortBy': sortOrder ? field : defaultQueryParams.sort, 'queries.sortOrder': sortOrder });
   };
 
   const handleSessionAction = (session: SqlMonitorSession, action: 'cancel' | 'terminate') => {
@@ -776,6 +804,7 @@ export default function SqlMonitorPage() {
                   prefix={<Search size={14} />}
                   value={queryDraft.keyword ?? ''}
                   placeholder="搜索 SQL 或 Query ID"
+                  maxLength={200}
                   onChange={(value) => setQueryDraft((current) => ({ ...current, keyword: value || undefined }))}
                   onEnterPress={handleQuery}
                   showClear
@@ -804,7 +833,11 @@ export default function SqlMonitorPage() {
                   type="tertiary"
                   onClick={() => {
                     setQueryDraft(defaultQueryParams);
-                    setQueryParams(defaultQueryParams);
+                    setMonitorSearch({
+                      'queries.keyword': undefined,
+                      'queries.sortBy': undefined,
+                      'queries.sortOrder': undefined,
+                    });
                   }}
                 >
                   重置筛选
@@ -897,7 +930,7 @@ export default function SqlMonitorPage() {
                 <Select
                   value={historyParams.range}
                   optionList={HISTORY_OPTIONS}
-                  onChange={(value) => setHistoryParams({ range: value as MonitorHistoryRange })}
+                  onChange={(value) => setMonitorSearch({ 'history.range': value as MonitorHistoryRange })}
                   insetLabel="范围"
                   insetLabelId="sql-monitor-range-label"
                   aria-labelledby="sql-monitor-range-label"

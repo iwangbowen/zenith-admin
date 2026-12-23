@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import {
   Button,
   Col,
@@ -18,7 +17,7 @@ import {
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import type { SystemSchedulerAlertChannel } from '@zenith/shared/chat';
-import { enumValueOf } from '@zenith/shared/core';
+import { enumValueOf, keywordQuery, queryEnum } from '@zenith/shared/core';
 import type {
   SystemSchedulerNode,
   SystemSchedulerRun,
@@ -131,6 +130,12 @@ interface SaveTaskConfigPayload {
 }
 
 const defaultTaskSearch: TaskSearchParams = { keyword: '', module: undefined, taskType: undefined, status: undefined };
+const taskUrlFields = {
+  keyword: keywordQuery(),
+  module: keywordQuery(),
+  taskType: queryEnum(SYSTEM_SCHEDULER_TASK_TYPES),
+  status: queryEnum(SYSTEM_SCHEDULER_RUN_STATUSES),
+};
 const defaultRunSearch: RunSearchParams = {
   taskName: undefined,
   taskType: undefined,
@@ -189,10 +194,15 @@ function renderNode(hostname: string | null, pid: number | null) {
 }
 
 export default function SystemSchedulerPage() {
-  const queryClient = useQueryClient();
   const { hasPermission } = usePermission();
   const [activeTab, setActiveTab] = useUrlTabState(['tasks', 'runs', 'nodes'] as const, 'tasks');
-  const [taskSearch, setTaskSearch] = useState<TaskSearchParams>(defaultTaskSearch);
+  const taskList = useListSearch<TaskSearchParams>({
+    urlKey: 'tasks',
+    defaults: defaultTaskSearch,
+    urlFields: taskUrlFields,
+    listKey: systemSchedulerKeys.tasks,
+  });
+  const taskSearch = taskList.submittedParams;
   const runSearch = useListSearch<RunSearchParams>({
     urlKey: 'run',
     defaults: defaultRunSearch,
@@ -200,7 +210,7 @@ export default function SystemSchedulerPage() {
     pageSize: 20,
   });
   useListDeepLink(['keyword', 'status', 'taskName'], (params) => {
-    if (params.keyword) setTaskSearch({ ...defaultTaskSearch, keyword: params.keyword });
+    if (params.keyword) taskList.applySearch({ ...defaultTaskSearch, keyword: params.keyword });
     if (params.status || params.taskName)
       runSearch.applySearch({
         ...defaultRunSearch,
@@ -703,30 +713,18 @@ export default function SystemSchedulerPage() {
         <TabPane tab="系统任务" itemKey="tasks">
           <ListSearchToolbar
             keyword={
-              <KeywordInput
-                placeholder="搜索任务名称/标识/说明"
-                value={taskSearch.keyword}
-                onChange={(value) => setTaskSearch((prev) => ({ ...prev, keyword: value }))}
-                width={240}
-              />
+              <KeywordInput placeholder="搜索任务名称/标识/说明" {...taskList.bindKeyword('keyword')} width={240} />
             }
             filters={
               <>
-                <FilterSelect
-                  placeholder="全部模块"
-                  items={moduleOptions}
-                  value={taskSearch.module}
-                  onChange={(value) => setTaskSearch((prev) => ({ ...prev, module: value }))}
-                  width={140}
-                />
+                <FilterSelect placeholder="全部模块" items={moduleOptions} {...taskList.bind('module')} width={140} />
                 <FilterSelect
                   placeholder="全部类型"
                   items={[
                     { value: 'recurring', label: '周期任务' },
                     { value: 'queue', label: '队列 Worker' },
                   ]}
-                  value={taskSearch.taskType}
-                  onChange={(value) => setTaskSearch((prev) => ({ ...prev, taskType: value }))}
+                  {...taskList.bind('taskType')}
                   width={140}
                 />
                 <StatusSelect
@@ -735,16 +733,12 @@ export default function SystemSchedulerPage() {
                     { value: 'success', label: '成功' },
                     { value: 'failed', label: '失败' },
                   ]}
-                  value={taskSearch.status}
-                  onChange={(value) => setTaskSearch((prev) => ({ ...prev, status: value }))}
+                  {...taskList.bind('status')}
                 />
               </>
             }
-            onSearch={() => void queryClient.invalidateQueries({ queryKey: systemSchedulerKeys.tasks })}
-            onReset={() => {
-              setTaskSearch(defaultTaskSearch);
-              void queryClient.invalidateQueries({ queryKey: systemSchedulerKeys.tasks });
-            }}
+            onSearch={taskList.handleSearch}
+            onReset={taskList.handleReset}
             actions={
               <Button
                 icon={<RefreshCw size={14} />}

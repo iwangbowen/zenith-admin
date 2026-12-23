@@ -1,6 +1,7 @@
 import { lazy, Suspense, useRef, useState, useEffect } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { optionalStringField, usePageSearch, useListScope } from '@/lib/page-search';
+import { optionalEnumField, optionalNumberField, optionalStringField, usePageSearch } from '@/lib/page-search';
+import { encodeListFilters } from '@/lib/list-url-state';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Button,
@@ -47,7 +48,12 @@ import {
   useSuppressCmsContent,
   useUnsuppressCmsContent,
 } from '@/hooks/queries/cms';
-import { CMS_CONTENT_STATUS_LABELS, CMS_CONTENT_TYPE_OPTIONS, cmsContentSortFields } from '@zenith/shared/cms';
+import {
+  CMS_CONTENT_STATUS_LABELS,
+  CMS_CONTENT_TYPE_OPTIONS,
+  CMS_CONTENT_TYPES,
+  cmsContentSortFields,
+} from '@zenith/shared/cms';
 import type {
   CmsContentListItem,
   CmsContentStatus,
@@ -89,29 +95,31 @@ import {
   titleFlagItems,
 } from './contents-helpers';
 
-import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { channelsToSelectTree } from './channel-tree';
 import { confirmAndDelete, deleteAction, ListSearchToolbar, listTableProps } from '@/components/list-page';
 const CmsContentWorkflowSheet = lazy(() => import('./CmsContentWorkflowSheet'));
 
-const contentsPageSearch = { view: optionalStringField() };
+const contentsPageSearch = {
+  siteId: optionalNumberField({ integer: true, positive: true }),
+  channelId: optionalNumberField({ integer: true, positive: true }),
+  contentType: optionalEnumField(CMS_CONTENT_TYPES),
+  tab: optionalEnumField(['pending', 'published', 'archived', 'recycle', 'calendar'] as const),
+  'list.filters': optionalStringField(),
+};
+const resetContentsPage = { resetListPages: 'list' } as const;
 
 export default function ContentsPage() {
   const { hasPermission } = usePermission();
   const navigate = useNavigate();
-  const pageSearch = usePageSearch(contentsPageSearch);
-  const viewParam = pageSearch.values.view;
+  const {
+    values: { siteId, channelId, contentType, tab },
+    set: setContentsSearch,
+  } = usePageSearch(contentsPageSearch);
   const { user } = useAuth();
   const { data: users } = useAllUsers();
   const queryClient = useQueryClient();
 
-  const [siteId, setSiteId] = useListScope('siteId');
-  const [activeTab, setActiveTab] = useUrlTabState(
-    ['all', 'pending', 'published', 'archived', 'recycle', 'calendar'] as const,
-    'all',
-  );
-  const [channelId, setChannelId] = useState<number | undefined>(undefined);
-  const [contentType, setContentType] = useState<CmsContentType | undefined>(undefined);
+  const activeTab: TabKey = tab ?? 'all';
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   // 栏目 / 类型为即时筛选，仅关键字走「草稿 → 查询」；重置时一并清空即时筛选与选中行
   const {
@@ -132,8 +140,7 @@ export default function ContentsPage() {
     listKey: cmsContentKeys.lists,
     onSearch: () => setSelectedIds([]),
     onReset: () => {
-      setChannelId(undefined);
-      setContentType(undefined);
+      setContentsSearch({ channelId: undefined, contentType: undefined }, { ...resetContentsPage, replace: true });
       setSelectedIds([]);
     },
   });
@@ -164,33 +171,6 @@ export default function ContentsPage() {
       setSavedViews([]);
     }
   }, [viewStorageKey]);
-  const appliedUrlView = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (!viewParam || appliedUrlView.current === viewParam) return;
-    appliedUrlView.current = viewParam;
-    try {
-      const parsed = JSON.parse(viewParam) as Partial<ContentFilters> & {
-        siteId?: number;
-        channelId?: number;
-        contentType?: CmsContentType;
-        tab?: TabKey;
-      };
-      if (parsed.siteId) setSiteId(parsed.siteId);
-      setChannelId(parsed.channelId);
-      setContentType(parsed.contentType);
-      if (parsed.tab && ['all', 'pending', 'published', 'archived', 'recycle', 'calendar'].includes(parsed.tab))
-        setActiveTab(parsed.tab);
-      applySearch({
-        ...DEFAULT_FILTERS,
-        ...parsed,
-        timeRange: parsed.timeRange
-          ? [new Date(String(parsed.timeRange[0])), new Date(String(parsed.timeRange[1]))]
-          : null,
-      });
-    } catch {
-      Toast.warning('无法读取分享视图');
-    }
-  }, [viewParam, applySearch, setActiveTab]);
   function saveView() {
     let name = '';
     Modal.confirm({
@@ -247,9 +227,7 @@ export default function ContentsPage() {
   }
 
   function handleSiteChange(next: number) {
-    setSiteId(next);
-    setChannelId(undefined);
-    setPage(1);
+    setContentsSearch({ siteId: next, channelId: undefined }, resetContentsPage);
     setSelectedIds([]);
   }
 
@@ -325,8 +303,8 @@ export default function ContentsPage() {
   const distributeTargetTreeQuery = useCmsChannelTree(distributeTargetSiteId);
 
   function handleTabChange(key: string) {
-    setActiveTab(key as TabKey);
-    setPage(1);
+    const next = key as TabKey;
+    setContentsSearch({ tab: next === 'all' ? undefined : next }, { ...resetContentsPage, replace: true });
     setSelectedIds([]);
   }
 
@@ -1121,15 +1099,25 @@ export default function ContentsPage() {
             setSelectedView(name == null ? undefined : String(name));
             const view = savedViews.find((item) => item.name === name);
             if (view) {
-              setChannelId(view.channelId);
-              setContentType(view.contentType);
-              setActiveTab(view.tab ?? 'all');
-              applySearch({
+              const filters = {
                 ...view.filters,
                 timeRange: view.filters.timeRange
-                  ? [new Date(String(view.filters.timeRange[0])), new Date(String(view.filters.timeRange[1]))]
+                  ? ([
+                      new Date(String(view.filters.timeRange[0])),
+                      new Date(String(view.filters.timeRange[1])),
+                    ] as const)
                   : null,
-              });
+              };
+              setContentsSearch(
+                {
+                  channelId: view.channelId,
+                  contentType: view.contentType,
+                  tab: view.tab === 'all' ? undefined : view.tab,
+                  'list.filters': encodeListFilters(filters, DEFAULT_FILTERS),
+                },
+                resetContentsPage,
+              );
+              setSelectedIds([]);
             }
           }}
         />
@@ -1148,15 +1136,7 @@ export default function ContentsPage() {
             移除视图
           </Button>
         ) : null}
-        <Button
-          onClick={() =>
-            void copyTextWithToast(
-              `${window.location.origin}${window.location.pathname}?view=${encodeURIComponent(JSON.stringify({ ...submittedParams, siteId, channelId, contentType, tab: activeTab }))}`,
-            )
-          }
-        >
-          分享视图
-        </Button>
+        <Button onClick={() => void copyTextWithToast(window.location.href)}>分享视图</Button>
       </Space>
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="搜索标题/作者..." {...bindKeyword('keyword')} />}
@@ -1167,8 +1147,7 @@ export default function ContentsPage() {
               items={CMS_CONTENT_TYPE_OPTIONS}
               value={contentType}
               onChange={(v) => {
-                setContentType(v as CmsContentType | undefined);
-                setPage(1);
+                setContentsSearch({ contentType: v as CmsContentType | undefined }, resetContentsPage);
                 setSelectedIds([]);
               }}
               width={140}
@@ -1421,8 +1400,7 @@ export default function ContentsPage() {
           showFilteredOnly
           searchPlaceholder="搜索栏目"
           onSelect={(key) => {
-            setChannelId(key === 'all' ? undefined : Number(key));
-            setPage(1);
+            setContentsSearch({ channelId: key === 'all' ? undefined : Number(key) }, resetContentsPage);
             setSelectedIds([]);
             setShowChannelTree(false);
           }}

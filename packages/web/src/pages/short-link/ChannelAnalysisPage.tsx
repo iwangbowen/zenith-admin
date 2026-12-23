@@ -1,5 +1,5 @@
 import PageLoading from '@/components/PageLoading';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Card, Radio, RadioGroup, Select, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Link2, MousePointerClick, Target, Users } from 'lucide-react';
@@ -19,8 +19,10 @@ import {
 } from '@/components/charts';
 import { useAnalyticsEventMeta } from '@/hooks/queries/analytics';
 import { useChannelAnalysis } from '@/hooks/queries/short-links';
+import { customField, enumField, optionalStringField, usePageSearch } from '@/lib/page-search';
 import {
   CHANNEL_ANALYSIS_DIMENSION_OPTIONS,
+  CHANNEL_ANALYSIS_DIMENSIONS,
   type ChannelAnalysisDimension,
   type ChannelAnalysisRow,
 } from '@zenith/shared/short-link';
@@ -28,12 +30,21 @@ import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
 import { shortDate } from '@/utils/date';
 
 const { Text } = Typography;
+const analysisSearch = {
+  dimension: enumField(CHANNEL_ANALYSIS_DIMENSIONS, 'source'),
+  days: customField<number>({
+    parse: (value) => (value === '7' ? 7 : value === '90' ? 90 : 30),
+    serialize: (value) => (value === 30 ? null : String(value)),
+  }),
+  convEvent: optionalStringField(),
+};
 
 /** 渠道推广分析：短链 UTM 维度的点击 / 访客 / 转化归因（纯读看板） */
 export default function ChannelAnalysisPage() {
-  const [dimension, setDimension] = useState<ChannelAnalysisDimension>('source');
-  const [days, setDays] = useState(30);
-  const [convEvent, setConvEvent] = useState<string | undefined>();
+  const {
+    values: { dimension, days, convEvent },
+    set: setAnalysisSearch,
+  } = usePageSearch(analysisSearch);
   const palette = useChartPalette();
 
   const analysisQuery = useChannelAnalysis({ dimension, days, convEvent });
@@ -106,7 +117,7 @@ export default function ChannelAnalysisPage() {
           <RadioGroup
             type="button"
             value={dimension}
-            onChange={(e) => setDimension(e.target.value as ChannelAnalysisDimension)}
+            onChange={(e) => setAnalysisSearch({ dimension: e.target.value as ChannelAnalysisDimension })}
           >
             {CHANNEL_ANALYSIS_DIMENSION_OPTIONS.map((o) => (
               <Radio key={o.value} value={o.value}>
@@ -114,7 +125,11 @@ export default function ChannelAnalysisPage() {
               </Radio>
             ))}
           </RadioGroup>
-          <RadioGroup type="button" value={days} onChange={(e) => setDays(e.target.value as number)}>
+          <RadioGroup
+            type="button"
+            value={days}
+            onChange={(e) => setAnalysisSearch({ days: e.target.value as number })}
+          >
             <Radio value={7}>近 7 天</Radio>
             <Radio value={30}>近 30 天</Radio>
             <Radio value={90}>近 90 天</Radio>
@@ -123,7 +138,7 @@ export default function ChannelAnalysisPage() {
             placeholder="转化事件（选填）"
             value={convEvent}
             optionList={eventOptions}
-            onChange={(v) => setConvEvent(v as string | undefined)}
+            onChange={(v) => setAnalysisSearch({ convEvent: v as string | undefined })}
             loading={eventMetaQuery.isFetching}
             filter
             showClear

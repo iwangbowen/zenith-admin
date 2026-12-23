@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from 'react';
-import { optionalNumberField, usePageSearch } from '@/lib/page-search';
+import { optionalNumberField, useListKeyword, usePageSearch } from '@/lib/page-search';
 import { deleteAction, useCrudOperationColumn } from '@/components/list-page';
 import { Button, Form, SideSheet, Space, Tag, Toast, Typography, Upload } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -47,7 +47,7 @@ const aiKnowledgeSearch = {
 
 export default function AiKnowledgePage() {
   const { hasPermission } = usePermission();
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useListKeyword('list');
   const [docsKb, setDocsKb] = useState<AiKnowledgeBase | null>(null);
   const pageSearch = usePageSearch(aiKnowledgeSearch);
   const [viewingDoc, setViewingDoc] = useState<AiKbDocument | null>(null);
