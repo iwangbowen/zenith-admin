@@ -63,9 +63,9 @@ describe('dispatch flow layout', () => {
     expect(queued.thickness0).toBeGreaterThan(0);
 
     const success = byId.get(dispatchEdgeId('worker:node:a', 'success'))!;
-    expect(success).toMatchObject({ kind: 'sample', motion: 'static', weight: 4, tone: 'green' });
+    expect(success).toMatchObject({ kind: 'sample', motion: 'none', weight: 4, tone: 'green' });
     const failure = byId.get(dispatchEdgeId('worker:node:a', 'failure'))!;
-    expect(failure).toMatchObject({ kind: 'sample', motion: 'static', weight: 1, tone: 'red' });
+    expect(failure).toMatchObject({ kind: 'sample', motion: 'none', weight: 1, tone: 'red' });
 
     const guide = byId.get(dispatchEdgeId('worker:other', 'failure'))!;
     expect(guide).toMatchObject({ weight: 0, kind: 'sample', motion: 'flow' });
@@ -182,7 +182,7 @@ describe('dispatch flow layout', () => {
     expect(layout.stations).toHaveLength(6);
     expect(layout.bands).toHaveLength(4);
     const success = layout.bands.find((band) => band.id === dispatchEdgeId('scheduled', 'success'))!;
-    expect(success).toMatchObject({ kind: 'sample', motion: 'static', weight: 2, fromColumn: 1, toColumn: 2 });
+    expect(success).toMatchObject({ kind: 'sample', motion: 'none', weight: 2, fromColumn: 1, toColumn: 2 });
     expect(layout.bands.some((band) => band.id.includes('worker:'))).toBe(false);
   });
 });

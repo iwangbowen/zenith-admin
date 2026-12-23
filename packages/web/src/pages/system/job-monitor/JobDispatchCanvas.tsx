@@ -203,8 +203,9 @@ export default function JobDispatchCanvas({
           当前在途 = 执行中 {runningTotal} + 待领取 {waitingTotal} · 每 2 秒刷新 · 点击节点查看明细
         </span>
         <div className="job-dispatch-hero__aside" aria-hidden="true">
+          <span>虚线 = 零流量路径</span>
           <span>亮粒子 = 真实调度事件</span>
-          <span>结果侧带宽与静态点 = {JOB_DISPATCH_RECENT_WINDOW_LABEL}运行样本</span>
+          <span>结果侧带宽 = {JOB_DISPATCH_RECENT_WINDOW_LABEL}运行样本</span>
         </div>
       </div>
       <div
