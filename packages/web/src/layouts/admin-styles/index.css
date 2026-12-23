@@ -1,0 +1,21 @@
+/**
+ * AdminLayout 全局样式入口（唯一导入点）。
+ *
+ * 文件按职责命名，响应式 / 主题等上下文覆盖写在各自组件文件内；
+ * 这里只保留稳定的打包层叠顺序，新增样式请按职责插入并避免跨文件同权重覆盖。
+ */
+@import './shell.css';
+@import './sidebar.css';
+@import './main-header.css';
+@import './mobile.css';
+@import './preference-panels.css';
+@import './preference-pickers.css';
+@import './tabs-bar.css';
+@import './tabs-styles.css';
+@import './tabs-side.css';
+@import './notifications.css';
+@import './previews-animations.css';
+@import './double-sidebar.css';
+@import './section-dark.css';
+@import './lock-screen.css';
+@import './layout-modes-route.css';

@@ -145,3 +145,10 @@
   overflow: hidden;
   min-height: 0;
 }
+
+/* < 768px：移动端顶栏品牌不重复显示侧边栏标题 */
+@media (--md-down) {
+  .admin-topbar__brand .admin-sidebar__title {
+    display: none;
+  }
+}

@@ -276,3 +276,18 @@
     animation: none;
   }
 }
+
+/* < 768px：移动端隐藏页签栏（使用移动端顶栏替代） */
+@media (--md-down) {
+  .admin-tabs-bar {
+    display: none;
+  }
+}
+
+/* < 540px：收窄页签栏横向内边距 */
+@media (--sm-down) {
+  .admin-tabs-bar {
+    padding: 0 10px;
+    gap: 10px;
+  }
+}

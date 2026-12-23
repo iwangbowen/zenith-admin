@@ -73,6 +73,27 @@
   color: var(--color-text);
 }
 
+/* < 768px：使用移动端顶部栏，页面入口和常用功能入口分离展示 */
+@media (--md-down) {
+  .admin-mobile-header {
+    display: flex;
+  }
+
+  .admin-mobile-header .admin-header__actions {
+    flex: 0 0 auto;
+    gap: 2px;
+  }
+
+  .admin-mobile-header .admin-menu-search,
+  .admin-mobile-header
+    .admin-header__actions
+    > .admin-header-action:not(.admin-header-action--pages):not(.admin-header-action--more),
+  .admin-mobile-header .admin-header__actions > .semi-select,
+  .admin-mobile-header .admin-header__actions > div[style*='width: 1'] {
+    display: none !important;
+  }
+}
+
 .admin-mobile-nav-sheet .semi-sidesheet-inner {
   max-width: 86vw;
 }
@@ -284,13 +305,6 @@
   color: var(--semi-color-text-3);
   font-size: 11px;
   flex-shrink: 0;
-}
-
-@media (--sm-down) {
-  .admin-tabs-bar {
-    padding: 0 10px;
-    gap: 10px;
-  }
 }
 
 /* ===== 下滑隐藏顶栏（偏好设置：下滑自动隐藏顶栏） ===== */
