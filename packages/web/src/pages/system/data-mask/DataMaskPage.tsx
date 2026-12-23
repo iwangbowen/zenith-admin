@@ -99,6 +99,7 @@ export default function DataMaskPage() {
   const { hasPermission } = usePermission();
   const canUpdate = hasPermission('system:data-mask:update');
   const { bind, bindKeyword, submittedParams, handleSearch, handleReset } = useListSearch<SearchParams>({
+    urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: dataMaskKeys.fields,
   });

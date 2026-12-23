@@ -167,8 +167,8 @@ export default function UsersPage() {
     handleSearch,
     applySearch,
     handleReset,
-  } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: userKeys.lists });
-  const { sort, sortColumn, changeSort } = useServerTableSort(userSortFields);
+  } = useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultSearchParams, listKey: userKeys.lists });
+  const { sort, sortColumn, changeSort } = useServerTableSort(userSortFields, { urlKey: 'list' });
   useListDeepLink(['keyword'], (params) => applySearch({ ...defaultSearchParams, keyword: params.keyword ?? '' }));
   const [batchPasswordModalVisible, setBatchPasswordModalVisible] = useState(false);
   // useEditModal 例外：批量重置密码对话框（针对选中用户的动作表单，非新增 / 编辑）

@@ -128,10 +128,11 @@ export default function PaymentContractsPage() {
     submittedParams,
     handleSearch,
     handleReset,
-  } = useListSearch({ defaults: defaultSearchParams, listKey: paymentContractKeys.lists });
+  } = useListSearch({ urlKey: 'c', defaults: defaultSearchParams, listKey: paymentContractKeys.lists });
 
   // ── 扣款计划 ──
   const planSearch = useListSearch<{ keyword: string }>({
+    urlKey: 'plan',
     defaults: { keyword: '' },
     listKey: paymentContractKeys.planLists,
   });
@@ -161,7 +162,7 @@ export default function PaymentContractsPage() {
     }),
     [submittedParams, effectiveContractAppId],
   );
-  const { sort, sortColumn, changeSort } = useServerTableSort(paymentContractSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentContractSortFields, { urlKey: 'list' });
   const contractQuery = usePaymentContractList(
     {
       page: cPage,

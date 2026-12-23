@@ -41,7 +41,7 @@ const { Text } = Typography;
 /** 单个治理清单面板：表格 + 批量操作 */
 function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
   const { hasPermission } = usePermission();
-  const { page, pageSize, buildPagination } = usePagination();
+  const { page, pageSize, buildPagination } = usePagination({ urlKey: 'list' });
   const listQuery = useWikiGovernanceDocs(kind, { page, pageSize });
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();

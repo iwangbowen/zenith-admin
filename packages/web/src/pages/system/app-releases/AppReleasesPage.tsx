@@ -79,9 +79,9 @@ const defaultSearchParams: SearchParams = { appId: undefined, channel: undefined
 function ReleaseManageTab({ active }: { active: boolean }) {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
-  const { sort, sortColumn, changeSort } = useServerTableSort(appReleaseSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(appReleaseSortFields, { urlKey: 'list' });
   const { page, pageSize, buildPagination, resetPage, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
-    useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: appReleaseKeys.lists });
+    useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultSearchParams, listKey: appReleaseKeys.lists });
 
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({

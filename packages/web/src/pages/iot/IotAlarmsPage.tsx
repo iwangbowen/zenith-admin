@@ -127,8 +127,13 @@ function AlarmRecordsTab({
     handleSearch,
     handleReset,
     applySearch,
-  } = useListSearch<AlarmSearchParams>({ defaults: defaultAlarmSearch, listKey: iotAlarmKeys.lists });
+  } = useListSearch<AlarmSearchParams>({
+    urlKey: 'alarmRecords',
+    defaults: defaultAlarmSearch,
+    listKey: iotAlarmKeys.lists,
+  });
   const { sort, sortColumn, changeSort } = useServerTableSort(iotAlarmSortFields, {
+    urlKey: 'list',
     defaultSort: { sortBy: 'firedAt', sortOrder: 'desc' },
   });
 
@@ -486,7 +491,11 @@ const defaultRuleSearch: RuleSearchParams = { keyword: '', ruleType: undefined, 
 function AlarmRulesTab() {
   const { hasPermission } = usePermission();
   const { page, pageSize, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
-    useListSearch<RuleSearchParams>({ defaults: defaultRuleSearch, listKey: iotAlarmRuleKeys.lists });
+    useListSearch<RuleSearchParams>({
+      urlKey: 'alarmRules',
+      defaults: defaultRuleSearch,
+      listKey: iotAlarmRuleKeys.lists,
+    });
 
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({
@@ -753,7 +762,7 @@ function MaintenanceWindowsTab() {
   const { hasPermission } = usePermission();
   const { page, pageSize, buildPagination, bindKeyword, handleSearch, handleReset, submittedParams } = useListSearch<{
     keyword: string;
-  }>({ defaults: { keyword: '' }, listKey: iotMaintenanceWindowKeys.lists });
+  }>({ urlKey: 'maintenanceWindows', defaults: { keyword: '' }, listKey: iotMaintenanceWindowKeys.lists });
 
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({

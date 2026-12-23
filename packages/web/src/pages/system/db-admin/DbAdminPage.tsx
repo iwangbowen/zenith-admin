@@ -529,7 +529,7 @@ export default function DbAdminPage() {
     pageSize: historyPageSize,
     setPage: setHistoryPage,
     buildPagination: buildHistoryPagination,
-  } = usePagination(20);
+  } = usePagination({ pageSize: 20, urlKey: 'list' });
   const historyQuery = useDbAdminHistory({ page: historyPage, pageSize: historyPageSize }, activeTab === 'history');
   const historyLoading = historyQuery.isFetching;
   const erQuery = useDbAdminErSchema(activeTab === 'er');

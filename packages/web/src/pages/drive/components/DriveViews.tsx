@@ -103,7 +103,7 @@ export function DriveViews({ view, onOpenFolder, onOpenDetail }: DriveViewsProps
   const spacesQuery = useMyDriveSpaces();
   const listKey = driveKeys.viewOf(view === 'links' ? 'links' : view);
   const { page, pageSize, setPage, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
-    useListSearch<ViewSearch>({ defaults: { keyword: '', spaceId: undefined }, listKey });
+    useListSearch<ViewSearch>({ urlKey: 'driveViews', defaults: { keyword: '', spaceId: undefined }, listKey });
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({ keyword: submittedParams.keyword });
   const recycleFilterQuery = useFilterQuery({
@@ -111,7 +111,7 @@ export function DriveViews({ view, onOpenFolder, onOpenDetail }: DriveViewsProps
     spaceId: submittedParams.spaceId,
   });
   const baseParams = { page, pageSize, ...filterQuery };
-  const { sort, sortColumn, changeSort } = useServerTableSort(driveShareLinkSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(driveShareLinkSortFields, { urlKey: 'driveViews' });
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
   const shared = useDriveSharedWithMe(baseParams, view === 'shared');
@@ -524,6 +524,7 @@ export function DriveSearchView({
     createdBy: number | undefined;
     timeRange: [Date, Date] | null;
   }>({
+    urlKey: 'driveViewsFilters',
     defaults: {
       spaceId: undefined,
       type: undefined,

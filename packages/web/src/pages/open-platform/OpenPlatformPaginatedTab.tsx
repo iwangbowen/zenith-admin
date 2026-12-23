@@ -22,7 +22,10 @@ export function OpenPlatformPaginatedTab<T extends Data>({
   empty,
   pageSize: initialPageSize = 10,
 }: OpenPlatformPaginatedTabProps<T>) {
-  const { page, pageSize, buildPagination } = usePagination(initialPageSize);
+  const { page, pageSize, buildPagination } = usePagination({
+    pageSize: initialPageSize,
+    urlKey: 'openPlatformPaginated',
+  });
   const query = useList(page, pageSize);
 
   return (

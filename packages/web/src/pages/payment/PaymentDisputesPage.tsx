@@ -107,7 +107,7 @@ export default function PaymentDisputesPage() {
   const { hasPermission } = usePermission();
   const canHandle = hasPermission('payment:dispute:handle');
   const { page, pageSize, resetPage, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
-    useListSearch({ defaults: defaultSearchParams, listKey: paymentDisputeKeys.lists });
+    useListSearch({ urlKey: 'list', defaults: defaultSearchParams, listKey: paymentDisputeKeys.lists });
   const [detailId, setDetailId] = useState<number | null>(null);
   const [replyContent, setReplyContent] = useState('');
   const [refundAmountYuan, setRefundAmountYuan] = useState<string>('');
@@ -120,7 +120,7 @@ export default function PaymentDisputesPage() {
     channel: enumValueOf(PAYMENT_CHANNELS, submittedParams.channel),
     route: enumValueOf(PAYMENT_DISPUTE_ROUTES, submittedParams.route),
   });
-  const { sort, sortColumn, changeSort } = useServerTableSort(paymentDisputeSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentDisputeSortFields, { urlKey: 'list' });
   const listQuery = usePaymentDisputeList({ page, pageSize, ...filterQuery, ...sort });
   const statsQuery = usePaymentDisputeStats();
   const stats = statsQuery.data ?? null;

@@ -83,6 +83,7 @@ export default function MpKfSessionsPage() {
   const [tab, setTab] = useUrlTabState(['waiting', 'active', 'closed'] as const, 'waiting');
   const { bindKeyword, submittedParams, handleSearch, handleReset, page, pageSize, setPage, setPageSize } =
     useListSearch<{ keyword: string }>({
+      urlKey: 'list',
       defaults: { keyword: '' },
       listKey: mpKfSessionKeys.lists,
       pageSize: 50,

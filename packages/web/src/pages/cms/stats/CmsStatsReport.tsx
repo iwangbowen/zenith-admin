@@ -101,6 +101,7 @@ export default function CmsStatsReport({
             : 'pv';
   const { watermark: _watermark, ...scopeFilters } = scopeQuery;
   const search = useListSearch<ReportFilters>({
+    urlKey: 'cmsStatsReport',
     defaults: { sortBy: defaultSort, sortOrder: 'desc' },
     listKey: cmsStatKeys.report,
     resetKey: JSON.stringify(scopeFilters),

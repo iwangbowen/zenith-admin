@@ -74,7 +74,7 @@ type Attachment = { fileId: string; name: string };
 export default function WorkflowCompensationsView() {
   const { hasPermission } = usePermission();
   const canOperate = hasPermission('workflow:engine:operate');
-  const { page, pageSize, buildPagination } = usePagination();
+  const { page, pageSize, buildPagination } = usePagination({ urlKey: 'workflowCompensations' });
   const [status, setStatus] = useState<string | undefined>('pending');
   const listQuery = useWorkflowCompensationList({
     page,

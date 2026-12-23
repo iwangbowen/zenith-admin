@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import { useEffect, useRef, useState, useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import { Button, Form, Tag, Tabs, TabPane, SideSheet, Typography, withField } from '@douyinfe/semi-ui';
@@ -145,7 +146,7 @@ function AdsTab({
 }>) {
   const { hasPermission } = usePermission();
   const { page, pageSize, setPage, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
-    useListSearch<AdSearchParams>({ defaults: defaultAdSearch, listKey: cmsAdKeys.lists });
+    useListSearch<AdSearchParams>({ urlKey: 'ads', defaults: defaultAdSearch, listKey: cmsAdKeys.lists });
   const [slotView, setSlotView] = useState(false);
   const [slotSheetVisible, setSlotSheetVisible] = useState(false);
   const slotsData = useCmsAdSlots(siteId).data;
@@ -467,7 +468,7 @@ function EventsTab({
     handleSearch,
     handleReset,
     applySearch,
-  } = useListSearch<AdEventSearch>({ defaults: {}, listKey: cmsAdEventKeys.lists });
+  } = useListSearch<AdEventSearch>({ urlKey: 'events', defaults: {}, listKey: cmsAdEventKeys.lists });
   const [detail, setDetail] = useState<CmsAdEvent | null>(null);
   const slotsQuery = useCmsAdSlots(siteId);
   // The API caps paginated lists at 200. Keep the lookup request within that
@@ -634,7 +635,7 @@ function StatsTab({
     submittedParams: submitted,
     handleSearch,
     handleReset,
-  } = useListSearch<AdEventSearch>({ defaults: {}, listKey: cmsAdEventKeys.statsAll });
+  } = useListSearch<AdEventSearch>({ urlKey: 'stats', defaults: {}, listKey: cmsAdEventKeys.statsAll });
   const statsFilterQuery = useMemo(
     () => ({
       siteId: siteId ?? 0,
@@ -713,7 +714,7 @@ function AdsManagementTab({
 
 // ════════════════════════════════════════════════════════════════════════════
 export default function AdsPage() {
-  const [siteId, setSiteId] = useState<number | undefined>(undefined);
+  const [siteId, setSiteId] = useListScope('siteId');
   const [activeTab, setActiveTab] = useUrlTabState(['ads', 'events', 'stats'] as const, 'ads');
 
   return (

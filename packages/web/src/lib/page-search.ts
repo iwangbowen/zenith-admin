@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type Dispatch, type SetStateAction } from 'react';
 import { useReplaceRouterSearch } from '@/hooks/useReplaceRouterSearch';
 import { usePageLocation } from './page-route-context';
 import { searchParamsFromLocation } from './router-core';
@@ -12,6 +12,11 @@ export type PageSearchSchema = Record<string, PageSearchField<any>>;
 export type PageSearchValues<S extends PageSearchSchema> = {
   [K in keyof S]: ReturnType<S[K]['parse']>;
 };
+
+interface PageSearchUpdateOptions {
+  replace?: boolean;
+  resetListPages?: true | string;
+}
 
 export function stringField(defaultValue = ''): PageSearchField<string> {
   return {
@@ -156,7 +161,7 @@ export function usePageSearch<const S extends PageSearchSchema>(schema: S, optio
   const set = useCallback(
     (
       patch: Partial<PageSearchValues<S>> | ((prev: PageSearchValues<S>) => Partial<PageSearchValues<S>>),
-      setOptions?: { replace?: boolean },
+      setOptions?: PageSearchUpdateOptions,
     ) => {
       replaceSearch(
         (prev) => {
@@ -170,6 +175,14 @@ export function usePageSearch<const S extends PageSearchSchema>(schema: S, optio
             const serialized = field.serialize(value);
             if (serialized === null || serialized === undefined) next.delete(key);
             else next.set(key, serialized);
+          }
+          if (setOptions?.resetListPages && next.toString() !== prev.toString()) {
+            const scope = setOptions.resetListPages;
+            if (scope === true) {
+              for (const key of [...next.keys()]) if (key.endsWith('.page')) next.delete(key);
+            } else {
+              next.delete(`${scope}.page`);
+            }
           }
           return next;
         },
@@ -189,4 +202,27 @@ export function usePageSearch<const S extends PageSearchSchema>(schema: S, optio
   const has = useCallback((key: keyof S & string) => searchParams.has(key), [searchParams]);
 
   return { values, set, clear, has };
+}
+
+/** A single URL field with the same setter shape as local React state. */
+export function usePageSearchValue<T>(key: string, field: PageSearchField<T>, options?: PageSearchUpdateOptions) {
+  const schema = useMemo(() => ({ [key]: field }), [key, field]);
+  const { values, set } = usePageSearch(schema);
+  const { replace, resetListPages } = options ?? {};
+  const setValue = useCallback<Dispatch<SetStateAction<T>>>(
+    (value) => {
+      set((prev) => ({ [key]: typeof value === 'function' ? (value as (current: T) => T)(prev[key] as T) : value }), {
+        replace,
+        resetListPages,
+      });
+    },
+    [key, replace, resetListPages, set],
+  );
+  return [values[key] as T, setValue] as const;
+}
+
+const positiveId = optionalNumberField({ integer: true, positive: true });
+
+export function useListScope(key: string) {
+  return usePageSearchValue(key, positiveId, { resetListPages: true });
 }

@@ -37,6 +37,8 @@ import {
 } from '@zenith/shared/platform';
 import { usePermission } from '@/hooks/usePermission';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
+import { usePagination } from '@/hooks/usePagination';
+import { optionalEnumField, optionalStringField, stringField, usePageSearch } from '@/lib/page-search';
 import { useEditModal } from '@/hooks/useEditModal';
 import {
   useBanRateLimitKey,
@@ -72,6 +74,15 @@ type RuleValues = Omit<CreateRateLimitRuleInput, 'windowMs'> & {
   burstSeconds?: number;
   burstLimit?: number;
 };
+const rateLimitSearch = {
+  keyword: stringField(),
+  mode: optionalStringField(),
+  enabled: optionalStringField(),
+  eventRule: optionalStringField(),
+  eventDecision: optionalEnumField(RATE_LIMIT_DECISIONS),
+  eventKeyword: stringField(),
+};
+
 const modeOptions = [
   { value: 'monitor', label: '观察' },
   { value: 'enforce', label: '拦截' },
@@ -95,16 +106,14 @@ export default function RateLimitPage() {
   const ban = useBanRateLimitKey();
   const unban = useUnbanRateLimitKey();
   const diagnose = useDiagnoseRateLimit();
-  const [keyword, setKeyword] = useState('');
-  const [mode, setMode] = useState<string>();
-  const [enabled, setEnabled] = useState<string>();
+  const {
+    values: { keyword, mode, enabled, eventRule, eventDecision, eventKeyword },
+    set: setSearch,
+  } = usePageSearch(rateLimitSearch);
   const [detail, setDetail] = useState<RateLimitRule | null>(null);
-  const [eventRule, setEventRule] = useState<string>();
-  const [eventDecision, setEventDecision] = useState<(typeof RATE_LIMIT_DECISIONS)[number]>();
-  const [eventKeyword, setEventKeyword] = useState('');
-  const [page, setPage] = useState(1);
+  const { page, pageSize, setPage } = usePagination({ pageSize: 20, urlKey: 'events' });
   const events = useRateLimitEvents(
-    { page, pageSize: 20, name: eventRule, decision: eventDecision, keyword: eventKeyword },
+    { page, pageSize, name: eventRule, decision: eventDecision, keyword: eventKeyword },
     tab === 'blocks',
   );
   const detailStats = useRateLimitDetailStats(detail?.id ?? null);
@@ -315,17 +324,28 @@ export default function RateLimitPage() {
       <Tabs activeKey={tab} onChange={(key) => setTab(key as typeof tab)} type="line" collapsible="auto">
         <TabPane tab="规则管理" itemKey="rules">
           <InstantFilterToolbar
-            primary={<KeywordInput value={keyword} onChange={setKeyword} placeholder="搜索规则、说明或路径" />}
+            primary={
+              <KeywordInput
+                value={keyword}
+                onChange={(value) => setSearch({ keyword: value }, { replace: true })}
+                placeholder="搜索规则、说明或路径"
+              />
+            }
             filters={
               <>
-                <FilterSelect items={modeOptions} value={mode} onChange={setMode} placeholder="全部模式" />
+                <FilterSelect
+                  items={modeOptions}
+                  value={mode}
+                  onChange={(value) => setSearch({ mode: value })}
+                  placeholder="全部模式"
+                />
                 <FilterSelect
                   items={[
                     { value: 'enabled', label: '启用' },
                     { value: 'disabled', label: '停用' },
                   ]}
                   value={enabled}
-                  onChange={setEnabled}
+                  onChange={(value) => setSearch({ enabled: value })}
                   placeholder="全部状态"
                 />
               </>
@@ -384,10 +404,7 @@ export default function RateLimitPage() {
             primary={
               <KeywordInput
                 value={eventKeyword}
-                onChange={(value) => {
-                  setEventKeyword(value);
-                  setPage(1);
-                }}
+                onChange={(value) => setSearch({ eventKeyword: value }, { replace: true, resetListPages: 'events' })}
                 placeholder="搜索身份或安全路由"
               />
             }
@@ -396,10 +413,7 @@ export default function RateLimitPage() {
                 <FilterSelect
                   items={rules.map((r) => ({ value: r.name, label: r.name }))}
                   value={eventRule}
-                  onChange={(value) => {
-                    setEventRule(value);
-                    setPage(1);
-                  }}
+                  onChange={(value) => setSearch({ eventRule: value }, { resetListPages: 'events' })}
                   placeholder="全部规则"
                 />
                 <FilterSelect
@@ -408,10 +422,9 @@ export default function RateLimitPage() {
                     label: RATE_LIMIT_DECISION_LABELS[value],
                   }))}
                   value={eventDecision}
-                  onChange={(value) => {
-                    setEventDecision(value as typeof eventDecision);
-                    setPage(1);
-                  }}
+                  onChange={(value) =>
+                    setSearch({ eventDecision: value as typeof eventDecision }, { resetListPages: 'events' })
+                  }
                   placeholder="全部决策"
                 />
               </>
@@ -461,7 +474,7 @@ export default function RateLimitPage() {
                 ],
               }),
             ]}
-            pagination={{ currentPage: page, pageSize: 20, total: events.data?.total ?? 0, onPageChange: setPage }}
+            pagination={{ currentPage: page, pageSize, total: events.data?.total ?? 0, onPageChange: setPage }}
           />
         </TabPane>
         <TabPane tab="临时封禁" itemKey="bans">

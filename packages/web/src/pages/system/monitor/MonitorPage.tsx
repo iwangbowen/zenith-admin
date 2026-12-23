@@ -102,8 +102,8 @@ export default function MonitorPage() {
   /** GC 速率（基于两次快照 delta 估算） */
   const gcPrevRef = useRef<{ at: number; totalCount: number; totalDurationMs: number } | null>(null);
   const [gcRate, setGcRate] = useState<{ countPerMin: number; durationMsPerMin: number } | null>(null);
-  const { buildPagination: buildConnectionsPagination } = usePagination(10);
-  const { buildPagination: buildDisconnectsPagination } = usePagination(10);
+  const { buildPagination: buildConnectionsPagination } = usePagination({ pageSize: 10, urlKey: 'monitor' });
+  const { buildPagination: buildDisconnectsPagination } = usePagination({ pageSize: 10, urlKey: 'monitor2' });
   const controller = useMonitorRefreshController({
     activeTab,
     historyRange,

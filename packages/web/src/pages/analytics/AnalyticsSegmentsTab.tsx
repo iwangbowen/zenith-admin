@@ -701,7 +701,7 @@ export default function AnalyticsSegmentsTab() {
 
   const [membersSegment, setMembersSegment] = useState<AnalyticsUserSegment | null>(null);
   const [campaignSegment, setCampaignSegment] = useState<AnalyticsUserSegment | null>(null);
-  const membersPagination = usePagination(PAGE_SIZE);
+  const membersPagination = usePagination({ pageSize: PAGE_SIZE, urlKey: 'analyticsSegmentsMembers' });
 
   const saveMutation = useSaveAnalyticsSegment();
   const deleteMutation = useDeleteAnalyticsSegment();

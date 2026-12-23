@@ -27,7 +27,7 @@ import { usePermission } from '@/hooks/usePermission';
 export function ExceptionAlertsTab({ active }: Readonly<{ active: boolean }>) {
   const { hasPermission } = usePermission();
   const canManage = hasPermission('system:exception-log:manage');
-  const { page, pageSize, buildPagination } = usePagination({ pageSize: 20 });
+  const { page, pageSize, buildPagination } = usePagination({ urlKey: 'exceptionAlerts', pageSize: 20 });
   const alertsQuery = useExceptionAlerts({ page, pageSize }, active);
   const saveMutation = useSaveExceptionAlert();
   const deleteMutation = useDeleteExceptionAlert();
@@ -92,7 +92,7 @@ export function ExceptionAlertsTab({ active }: Readonly<{ active: boolean }>) {
 }
 
 export function ExceptionAlertLogsTab({ active }: Readonly<{ active: boolean }>) {
-  const { page, pageSize, buildPagination } = usePagination({ pageSize: 20 });
+  const { page, pageSize, buildPagination } = usePagination({ urlKey: 'exceptionAlerts2', pageSize: 20 });
   const logsQuery = useExceptionAlertLogs({ page, pageSize }, active);
   const columns = useMemo<ColumnProps<ErrorAlertLog>[]>(() => errorAlertLogColumns(), []);
   return (

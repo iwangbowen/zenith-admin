@@ -260,7 +260,11 @@ const defaultDeviceSearchParams: DeviceSearchParams = {
 export function DevicesTab({ active }: { active: boolean }) {
   const { hasPermission } = usePermission();
   const { page, pageSize, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
-    useListSearch<DeviceSearchParams>({ defaults: defaultDeviceSearchParams, listKey: clientDeviceKeys.lists });
+    useListSearch<DeviceSearchParams>({
+      urlKey: 'appReleaseTabs',
+      defaults: defaultDeviceSearchParams,
+      listKey: clientDeviceKeys.lists,
+    });
 
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({

@@ -94,7 +94,7 @@ export default function FormsPage() {
   const selectedSiteId = selection.site ? Number(selection.site) : siteId;
   const [activeTab, setActiveTab] = useState(selection.feedback ? 'feedback' : 'forms');
   const policyEditor = useCmsHandlingPolicyEditor();
-  const { page, pageSize, setPage, buildPagination } = usePagination();
+  const { page, pageSize, setPage, buildPagination } = usePagination({ urlKey: 'list' });
   const [viewingForm, setViewingForm] = useState<CmsForm | null>(null);
   const [previewingForm, setPreviewingForm] = useState<CmsForm | null>(null);
 

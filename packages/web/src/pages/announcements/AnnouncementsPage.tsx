@@ -45,7 +45,7 @@ const PRIORITY_COLOR: Record<string, TagColor> = {
 
 export default function AnnouncementsPage() {
   const queryClient = useQueryClient();
-  const { page, pageSize, setPage, buildPagination } = usePagination();
+  const { page, pageSize, setPage, buildPagination } = usePagination({ urlKey: 'list' });
   const [activeTab, setActiveTab] = useUrlTabState(['all', 'unread', 'read'] as const, 'all');
 
   const [modalVisible, setModalVisible] = useState(false);

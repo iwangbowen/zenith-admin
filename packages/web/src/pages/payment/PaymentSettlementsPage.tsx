@@ -100,9 +100,9 @@ export default function PaymentSettlementsPage() {
   const [detailBatch, setDetailBatch] = useState<PaymentSettlementBatch | null>(null);
   const linkedBatchQuery = usePaymentSettlementDetail(linkedBatchId, linkedBatchId !== undefined);
   const { page, pageSize, resetPage, buildPagination, bind, submittedParams, handleSearch, handleReset } =
-    useListSearch<SearchParams>({ defaults: defaultSearch, listKey: paymentSettlementKeys.lists });
+    useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultSearch, listKey: paymentSettlementKeys.lists });
 
-  const { sort, sortColumn, changeSort } = useServerTableSort(paymentSettlementSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentSettlementSortFields, { urlKey: 'list' });
   const listQuery = usePaymentSettlementList({
     page,
     pageSize,

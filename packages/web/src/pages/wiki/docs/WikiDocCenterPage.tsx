@@ -141,9 +141,9 @@ export default function WikiDocCenterPage() {
   const myRole = currentSpace?.myRole ?? null;
   const canWrite = myRole === 'owner' || myRole === 'admin' || myRole === 'editor';
 
-  const favoritesPager = usePagination({ pageSize: 20 });
-  const myDocsPager = usePagination({ pageSize: 20 });
-  const searchPager = usePagination({ pageSize: 20 });
+  const favoritesPager = usePagination({ urlKey: 'favoritesPager', pageSize: 20 });
+  const myDocsPager = usePagination({ urlKey: 'myDocsPager', pageSize: 20 });
+  const searchPager = usePagination({ urlKey: 'searchPager', pageSize: 20 });
   const [recentLimit, setRecentLimit] = useState(20);
   const treeQuery = useWikiDocTree(effectiveSpaceId);
   const favoritesQuery = useMyFavoriteWikiDocs(

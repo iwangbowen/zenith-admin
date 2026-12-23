@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import { useState } from 'react';
 import { Button, Tag, Toast, Tabs, TabPane, Typography } from '@douyinfe/semi-ui';
 import OverflowTagList, { type OverflowTagItem } from '@/components/OverflowTagList';
@@ -26,13 +27,16 @@ type TabKey = 'pending' | 'approved' | 'rejected' | 'all';
 
 export default function CommentsPage() {
   const { hasPermission } = usePermission();
-  const [siteId, setSiteId] = useState<number | undefined>(undefined);
+  const [siteId, setSiteId] = useListScope('siteId');
   const [activeTab, setActiveTab] = useUrlTabState(['pending', 'approved', 'rejected', 'all'] as const, 'pending');
   const [source, setSource] = useState<'member' | 'guest' | undefined>(undefined);
   // 站点 / Tab / 来源任一变化即回到第 1 页（渲染期派生，新作用域首个请求就带 page=1）
-  const { page, pageSize, buildPagination, resetPage } = usePagination({ resetKey: [siteId, activeTab, source] });
+  const { page, pageSize, buildPagination, resetPage } = usePagination({
+    urlKey: 'list',
+    resetKey: [siteId, activeTab, source],
+  });
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const { sort, sortColumn, changeSort } = useServerTableSort(cmsCommentSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(cmsCommentSortFields, { urlKey: 'list' });
 
   const listQuery = useCmsCommentList(
     {

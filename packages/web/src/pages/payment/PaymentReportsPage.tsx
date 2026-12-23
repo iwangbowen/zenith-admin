@@ -64,7 +64,7 @@ export default function PaymentReportsPage() {
   const canView = hasPermission('payment:report:view');
   const palette = useChartPalette();
   const { draftParams, setField, bind, submittedParams, applySearch, handleSearch, handleReset } =
-    useListSearch<SearchParams>({ defaults: defaultSearch, listKey: paymentReportKeys.lists });
+    useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultSearch, listKey: paymentReportKeys.lists });
   const summaryQuery = usePaymentReportSummary(
     {
       groupBy: submittedParams.groupBy,

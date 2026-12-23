@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import { useState, useMemo } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Button, Modal, SideSheet, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
@@ -66,7 +67,7 @@ export default function SurveysPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['interactions', 'responses'] as const, 'interactions');
   const { hasPermission } = usePermission();
   const navigate = useNavigate();
-  const [siteId, setSiteId] = useState<number | undefined>();
+  const [siteId, setSiteId] = useListScope('siteId');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [resultsTarget, setResultsTarget] = useState<CmsInteraction | null>(null);
   const [responseDetail, setResponseDetail] = useState<CmsInteractionResponse | null>(null);
@@ -81,6 +82,7 @@ export default function SurveysPage() {
     handleSearch,
     handleReset,
   } = useListSearch<ListSearch>({
+    urlKey: 'surveys',
     defaults: initialSearch,
     listKey: cmsInteractionKeys.lists,
     onSearch: () => {
@@ -91,6 +93,7 @@ export default function SurveysPage() {
     },
   });
   const responseSearch = useListSearch<ResponseSearch>({
+    urlKey: 'response',
     defaults: initialResponseSearch,
     listKey: cmsInteractionKeys.responseLists,
   });

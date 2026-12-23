@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { usePageRouteSnapshot } from '@/lib/page-route-context';
-import { searchParamsFromLocation } from '@/lib/router-core';
+import { readRouterHistoryKey, searchParamsFromLocation } from '@/lib/router-core';
 import { listUrlPage, listUrlPageSize, parseListUrlValue } from '@/lib/list-url-state';
 import { useReplaceRouterSearch } from './useReplaceRouterSearch';
 
@@ -25,6 +25,10 @@ export function useListUrl(key?: string) {
   const getLocation = () => (key ? router?.state.location : undefined);
   const location = useSyncExternalStore(subscribe, getLocation, getLocation);
   const pathname = snapshot?.pathname ?? location?.pathname;
+  const locationKey =
+    snapshot && snapshot.pathname !== location?.pathname
+      ? snapshot.location.key
+      : readRouterHistoryKey(location?.state);
   const searchString =
     snapshot && snapshot.pathname !== location?.pathname ? snapshot.location.search : (location?.searchStr ?? '');
   const search = useMemo(() => searchParamsFromLocation(key ? searchString : ''), [key, searchString]);
@@ -52,7 +56,7 @@ export function useListUrl(key?: string) {
     [key, pathname, replaceSearch],
   );
 
-  return { active: !!(key && pathname), filters, page, pageSize, sortBy, sortOrder, update };
+  return { active: !!(key && pathname), filters, page, pageSize, sortBy, sortOrder, locationKey, update };
 }
 
 export type ListUrl = ReturnType<typeof useListUrl>;

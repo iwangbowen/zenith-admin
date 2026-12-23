@@ -333,6 +333,7 @@ function JobTypePanel({
     handleReset,
     applySearch,
   } = useListSearch<JobSearchParams>({
+    urlKey: 'workflowJobs',
     defaults: JOB_SEARCH_DEFAULTS,
     listKey: workflowMonitorKeys.jobLists,
     onSearch: clearSelection,
@@ -342,7 +343,7 @@ function JobTypePanel({
     if (initialStatus !== undefined) applySearch({ ...JOB_SEARCH_DEFAULTS, status: initialStatus });
   }, [initialStatus, applySearch]);
   // 已提交筛选 → 契约查询参数：只映射一次
-  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const);
+  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const, { urlKey: 'workflowJobs' });
   const filterQuery = useFilterQuery({
     status: submittedParams.status,
     keyword: submittedParams.keyword.trim(),

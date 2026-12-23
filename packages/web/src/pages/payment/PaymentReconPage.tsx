@@ -1,6 +1,6 @@
 import { JsonBlock } from '@/components/JsonBlock';
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
-import { optionalNumberField, optionalStringField, usePageSearch } from '@/lib/page-search';
+import { optionalNumberField, optionalStringField, usePageSearch, useListScope } from '@/lib/page-search';
 import EntityRelationButton, { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { usePaymentReconAdjustment } from '@/hooks/queries/payment-recon';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
@@ -213,7 +213,7 @@ const paymentReconSearch = {
 export default function PaymentReconPage() {
   const qc = useQueryClient();
   const { hasPermission } = usePermission();
-  const [accountId, setAccountId] = useState<number>();
+  const [accountId, setAccountId] = useListScope('accountId');
   const { tab, setTab, periodId, statementId, setStatementId, caseId, openPeriod, closePeriod, openCase, closeCase } =
     usePaymentReconNavigation();
   const [adjustment, setAdjustment] = useState<PaymentReconAdjustment>();
@@ -282,7 +282,7 @@ export default function PaymentReconPage() {
   const versions = usePaymentStatements(periodId);
   const selectedStatementId = statementId ?? versions.data?.[0]?.id;
   const statement = usePaymentStatement(selectedStatementId);
-  const entryPage = usePagination({ resetKey: selectedStatementId });
+  const entryPage = usePagination({ urlKey: 'entry', resetKey: selectedStatementId });
   const entries = usePaymentStatementEntries(selectedStatementId, {
     page: entryPage.page,
     pageSize: entryPage.pageSize,

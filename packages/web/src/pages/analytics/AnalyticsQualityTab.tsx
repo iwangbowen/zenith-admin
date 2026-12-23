@@ -61,6 +61,7 @@ type OverrideFormValues = { eventName: string; status: AnalyticsEventOverride['s
 
 export default function AnalyticsQualityTab() {
   const quality = useListSearch<QualityFilter>({
+    urlKey: 'analyticsQualityQuality',
     defaults: defaultQualityFilter,
     listKey: analyticsKeys.data.quality,
     pageSize: PAGE_SIZE,
@@ -68,6 +69,7 @@ export default function AnalyticsQualityTab() {
   const { submittedParams: submittedFilter } = quality;
 
   const overrides = useListSearch<OverrideFilter>({
+    urlKey: 'analyticsQualityOverrides',
     defaults: defaultOverrideFilter,
     listKey: analyticsKeys.data.overridesLists,
     pageSize: PAGE_SIZE,

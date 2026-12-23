@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import { CmsReleaseDelivery } from './CmsDeliveryPanel';
 import { useId, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
@@ -77,7 +78,7 @@ export default function CmsReleasesPanel() {
   const { hasPermission } = usePermission();
   const canBuild = hasPermission('cms:publish:build');
   const canManage = hasPermission('cms:publish:manage');
-  const [siteId, setSiteId] = useState<number>();
+  const [siteId, setSiteId] = useListScope('siteId');
   const [detailId, setDetailId] = useState<number>();
   useListDeepLink(['release', 'site'], (picked) => {
     if (Number.isSafeInteger(Number(picked.site)) && Number(picked.site) > 0) setSiteId(Number(picked.site));

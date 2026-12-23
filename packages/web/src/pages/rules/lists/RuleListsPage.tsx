@@ -85,7 +85,7 @@ export default function RuleListsPage() {
     pageSize: itemsPageSize,
     setPage: setItemsPage,
     buildPagination: buildItemsPagination,
-  } = usePagination(10);
+  } = usePagination({ pageSize: 10, urlKey: 'items' });
   const [itemKeyword, setItemKeyword] = useState('');
   const [itemForm, setItemForm] = useState<{
     value: string;

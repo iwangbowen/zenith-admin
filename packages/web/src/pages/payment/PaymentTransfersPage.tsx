@@ -109,7 +109,7 @@ export default function PaymentTransfersPage() {
   const [rejectTarget, setRejectTarget] = useState<PaymentTransfer | null>(null);
   const [rejectRemark, setRejectRemark] = useState('');
   const { page, pageSize, resetPage, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
-    useListSearch<SearchParams>({ defaults: defaultSearch, listKey: paymentTransferKeys.lists });
+    useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultSearch, listKey: paymentTransferKeys.lists });
 
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({
@@ -119,7 +119,7 @@ export default function PaymentTransfersPage() {
     approvalStatus: enumValueOf(PAYMENT_TRANSFER_APPROVAL_STATUSES, submittedParams.approvalStatus),
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
-  const { sort, sortColumn, changeSort } = useServerTableSort(paymentTransferSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentTransferSortFields, { urlKey: 'list' });
   const listQuery = usePaymentTransferList({
     page,
     pageSize,

@@ -82,6 +82,7 @@ export default function AnalyticsSitesTab() {
     handleSearch,
     handleReset,
   } = useListSearch<SearchState>({
+    urlKey: 'analyticsSites',
     defaults: defaultSearch,
     listKey: analyticsKeys.data.sitesLists,
     pageSize: PAGE_SIZE,

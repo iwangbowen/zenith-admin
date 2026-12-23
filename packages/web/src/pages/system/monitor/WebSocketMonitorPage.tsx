@@ -117,8 +117,8 @@ export default function WebSocketMonitorPage() {
   const [selectedConnKey, setSelectedConnKey] = useState<string | null>(null);
   /** 连接断开后仍可查看的最后一次快照（配合「已断开」提示） */
   const [selectedSnapshot, setSelectedSnapshot] = useState<MonitorWsConnection | null>(null);
-  const connectionsPagination = usePagination(20);
-  const disconnectsPagination = usePagination(20);
+  const connectionsPagination = usePagination({ pageSize: 20, urlKey: 'connections' });
+  const disconnectsPagination = usePagination({ pageSize: 20, urlKey: 'disconnects' });
   const tickingNow = useNowTick();
   const now = live ? tickingNow : (frozen?.at ?? tickingNow);
 

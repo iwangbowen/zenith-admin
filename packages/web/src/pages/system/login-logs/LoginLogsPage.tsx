@@ -47,7 +47,7 @@ export default function LoginLogsPage() {
     handleSearch,
     handleReset,
     applySearch,
-  } = useListSearch<SearchParams>({ defaults: defaultParams, listKey: loginLogKeys.lists });
+  } = useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultParams, listKey: loginLogKeys.lists });
   // 首页登录趋势图表和「今日登录」卡片下钻：按事件、状态与某天预置筛选，消费后即从地址栏移除；
   // 同时在同一次导航里把页签切回列表——深链要看的是记录，停在上次离开的「统计分析」页签会看不到结果
   useListDeepLink(
@@ -72,6 +72,7 @@ export default function LoginLogsPage() {
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
   const { sort, sortColumn, changeSort } = useServerTableSort(loginLogSortFields, {
+    urlKey: 'list',
     defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
   });
   const listQuery = useLoginLogList({ page, pageSize, ...filterQuery, ...sort });

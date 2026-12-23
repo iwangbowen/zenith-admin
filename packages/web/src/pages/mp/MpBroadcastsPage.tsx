@@ -54,7 +54,7 @@ export default function MpBroadcastsPage() {
   const { accounts, currentId, setCurrentId, loading: accountsLoading } = useMpAccounts();
   const { page, pageSize, buildPagination, bind, submittedParams, handleSearch, handleReset } = useListSearch<{
     status?: MpBroadcastStatus;
-  }>({ defaults: { status: undefined }, listKey: mpBroadcastKeys.lists, resetKey: currentId });
+  }>({ urlKey: 'list', defaults: { status: undefined }, listKey: mpBroadcastKeys.lists, resetKey: currentId });
 
   const listQuery = useMpBroadcastList(
     { accountId: currentId ?? 0, page, pageSize, status: submittedParams.status },

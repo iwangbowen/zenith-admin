@@ -299,7 +299,7 @@ function ActivateTab() {
 }
 
 function EventsTab() {
-  const { page, pageSize, buildPagination } = usePagination(20);
+  const { page, pageSize, buildPagination } = usePagination({ pageSize: 20, urlKey: 'list' });
   const eventsQuery = useLicenseEvents({ page, pageSize });
 
   const columns: ColumnProps<LicenseEventItem>[] = [

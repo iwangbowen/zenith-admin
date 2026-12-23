@@ -123,7 +123,11 @@ export default function AnnouncementsPage() {
     handleSearch,
     handleReset,
     applySearch,
-  } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: announcementKeys.lists });
+  } = useListSearch<SearchParams>({
+    urlKey: 'announcements',
+    defaults: defaultSearchParams,
+    listKey: announcementKeys.lists,
+  });
   const [relationAnnouncementId, setRelationAnnouncementId] = useState<number | null>(null);
   const relationAnnouncement = useAnnouncementDetail(relationAnnouncementId ?? undefined);
   useListDeepLink(['title', 'announcementId'], (params) => {
@@ -171,7 +175,7 @@ export default function AnnouncementsPage() {
     pageSize: statsPageSize,
     setPage: setStatsPage,
     buildPagination: buildStatsPagination,
-  } = usePagination(10);
+  } = usePagination({ pageSize: 10, urlKey: 'stats' });
 
   // 已提交筛选 → 契约查询参数：列表与导出共用同一份映射
   const filterQuery = useFilterQuery({

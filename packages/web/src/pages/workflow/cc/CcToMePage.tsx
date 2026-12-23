@@ -48,8 +48,8 @@ export default function CcToMePage() {
     handleSearch,
     handleReset,
     applySearch,
-  } = useListSearch<SearchParams>({ defaults: { keyword: '' }, listKey: workflowInstanceKeys.ccLists });
-  const { sort, sortColumn, changeSort } = useServerTableSort(workflowCcMineSortFields);
+  } = useListSearch<SearchParams>({ urlKey: 'list', defaults: { keyword: '' }, listKey: workflowInstanceKeys.ccLists });
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowCcMineSortFields, { urlKey: 'list' });
   const [detailVisible, setDetailVisible] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [forwardTarget, setForwardTarget] = useState<WorkflowInstance | null>(null);

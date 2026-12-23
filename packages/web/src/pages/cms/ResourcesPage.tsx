@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import { useRef, useState, useEffect, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
@@ -455,7 +456,7 @@ const toPreviewFile = (r: CmsResource) => ({
 
 export default function ResourcesPage() {
   const { hasPermission } = usePermission();
-  const [siteId, setSiteId] = useState<number | undefined>(undefined);
+  const [siteId, setSiteId] = useListScope('siteId');
   const [folderKey, setFolderKey] = useState('all');
   // 目录树受控展开态：defaultExpandAll 只在挂载生效，增删后 treeData 换引用会整体回缩；
   // 这里增删后保留仍存在的展开项，并展开新增目录的祖先链保证其可见
@@ -478,13 +479,14 @@ export default function ResourcesPage() {
     handleSearch,
     handleReset,
   } = useListSearch<SearchParams>({
+    urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: cmsResourceKeys.lists,
     onSearch: () => setSelectedIds([]),
     onReset: () => setSelectedIds([]),
   });
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const { sort, sortColumn, changeSort } = useServerTableSort(cmsResourceSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(cmsResourceSortFields, { urlKey: 'list' });
   const [moveModalVisible, setMoveModalVisible] = useState(false);
   const [renameTarget, setRenameTarget] = useState<CmsResource | null>(null);
   const [cropTarget, setCropTarget] = useState<CmsResource | null>(null);

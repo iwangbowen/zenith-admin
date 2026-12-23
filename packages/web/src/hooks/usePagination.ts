@@ -103,7 +103,7 @@ export function usePagination(options?: number | UsePaginationOptions): UsePagin
     listUrl,
   } = typeof options === 'number' ? { pageSize: options } : (options ?? {});
   const standaloneUrl = useListUrl(urlKey);
-  const { active, page: urlPage, pageSize: urlPageSize, update } = listUrl ?? standaloneUrl;
+  const { active, page: urlPage, pageSize: urlPageSize, locationKey, update } = listUrl ?? standaloneUrl;
   const preferences = useOptionalPreferences()?.preferences ?? defaultPreferences;
   const defaultPageSize = overrideDefaultPageSize ?? preferences.tablePageSize ?? 10;
   const [localPage, setLocalPage] = useState(initialPage ?? 1);
@@ -119,20 +119,25 @@ export function usePagination(options?: number | UsePaginationOptions): UsePagin
 
   // 作用域切换回第 1 页：按 React「根据 prop 变化调整状态」的约定在渲染期派生，
   // 新作用域的首个请求就带 page=1，而不是先用旧页码请求一次再由 effect 纠正
-  const [scope, setScope] = useState({ key: resetKey, resetPage: undefined as number | undefined });
+  const [scope, setScope] = useState({ key: resetKey, locationKey, resetPage: undefined as number | undefined });
   let page = active ? (urlPage ?? 1) : localPage;
   if (!sameResetKey(scope.key, resetKey)) {
-    setScope({ key: resetKey, resetPage: active ? urlPage : undefined });
+    const scopeChangedLocally = !active || scope.locationKey === locationKey;
+    setScope({ key: resetKey, locationKey, resetPage: scopeChangedLocally ? urlPage : undefined });
     if (!active) setLocalPage(1);
-    page = 1;
+    if (scopeChangedLocally) page = 1;
+  } else if (scope.locationKey !== locationKey) {
+    setScope({ key: resetKey, locationKey, resetPage: undefined });
   } else if (scope.resetPage !== undefined) {
     if (scope.resetPage === urlPage) page = 1;
-    else setScope({ key: resetKey, resetPage: undefined });
+    else setScope({ key: resetKey, locationKey, resetPage: undefined });
   }
 
   useEffect(() => {
-    if (scope.resetPage !== undefined && scope.resetPage === urlPage) update({ page: null }, true);
-  }, [scope.resetPage, urlPage, update]);
+    if (scope.locationKey === locationKey && scope.resetPage !== undefined && scope.resetPage === urlPage) {
+      update({ page: null }, true);
+    }
+  }, [scope.locationKey, scope.resetPage, locationKey, urlPage, update]);
 
   const setPage = useCallback(
     (next: number) => {

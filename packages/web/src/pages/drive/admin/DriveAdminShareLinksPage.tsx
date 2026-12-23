@@ -110,10 +110,11 @@ export default function DriveAdminShareLinksPage() {
   const { hasPermission } = usePermission();
   const { page, pageSize, setPage, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
     useListSearch<SearchParams>({
+      urlKey: 'list',
       defaults: { keyword: '', state: undefined, timeRange: null },
       listKey: driveKeys.adminShareLinksPrefix,
     });
-  const { sort, sortColumn, changeSort } = useServerTableSort(driveShareLinkSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(driveShareLinkSortFields, { urlKey: 'list' });
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({
     keyword: submittedParams.keyword,

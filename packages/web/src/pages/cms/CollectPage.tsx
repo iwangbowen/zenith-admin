@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 /** 采集中心：规则 CRUD + 任务中心执行 + 采集明细（P3 Batch5） */
 import { useMemo, useState } from 'react';
 import { Col, Form, Row, SideSheet, Tag, Toast } from '@douyinfe/semi-ui';
@@ -48,7 +49,7 @@ const defaultSearchParams: SearchParams = { keyword: '' };
 
 export default function CollectPage() {
   const { hasPermission } = usePermission();
-  const [siteId, setSiteId] = useState<number | undefined>(undefined);
+  const [siteId, setSiteId] = useListScope('siteId');
   const { resetPage, bindKeyword, handleSearch, handleReset, tableProps } = useListPage({
     urlKey: 'collect',
     defaults: defaultSearchParams,
@@ -58,7 +59,7 @@ export default function CollectPage() {
     params: { siteId },
   });
   const [itemsRule, setItemsRule] = useState<CmsCollectRule | null>(null);
-  const itemsPagination = usePagination(10);
+  const itemsPagination = usePagination({ pageSize: 10, urlKey: 'items' });
 
   const treeQuery = useCmsChannelTree(siteId);
   const saveMutation = useSaveCmsCollectRule();

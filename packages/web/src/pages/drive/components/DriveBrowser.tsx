@@ -118,6 +118,7 @@ export function DriveBrowser({ spaceId, folderId, onNavigate, onOpenDetail, onUp
     handleReset,
     applySearch,
   } = useListSearch<SearchParams>({
+    urlKey: 'driveBrowser',
     defaults: { keyword: '', tagId: undefined, sortBy: 'name', order: 'asc' },
     listKey,
     pageSize: 50,

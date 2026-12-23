@@ -41,7 +41,7 @@ interface AdjustPointModalRecord {
 
 export default function MemberPointsPage() {
   const { hasPermission } = usePermission();
-  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const);
+  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const, { urlKey: 'list' });
   const search = useMemberLedgerSearch(memberAdminKeys.pointLists, sort);
   const { page, pageSize, buildPagination, submittedParams } = search;
   // 已提交筛选 → 契约查询参数：只映射一次

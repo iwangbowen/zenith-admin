@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import { useState } from 'react';
 import { compactParams } from '@/lib/query';
 import { Button, Form, Input, Tag, Toast, Typography, Tabs, TabPane, Modal, Select } from '@douyinfe/semi-ui';
@@ -66,6 +67,7 @@ function SearchTestTab({
   // 分词预览与检索结果同源于关键词，一并失效
   const { page, buildPagination, bindKeyword, submittedParams, handleSearch, handleReset } =
     useListSearch<SearchTestParams>({
+      urlKey: 'searchTest',
       defaults: defaultSearchTestParams,
       listKey: cmsSearchKeys.tests,
       extraKeys: [cmsSearchKeys.segments],
@@ -209,6 +211,7 @@ function DictTab({
       groupName: string;
       status?: string;
     }>({
+      urlKey: 'dict',
       defaults: { keyword: '', type: undefined, groupName: '', status: undefined },
       listKey: cmsSearchWordKeys.lists,
       onSearch: () => setSelectedIds([]),
@@ -638,7 +641,7 @@ function HotKeywordsTab({
 
 // ════════════════════════════════════════════════════════════════════════════
 export default function SearchAdminPage() {
-  const [siteId, setSiteId] = useState<number | undefined>(undefined);
+  const [siteId, setSiteId] = useListScope('siteId');
   const [activeTab, setActiveTab] = useUrlTabState(['test', 'dict', 'hot'] as const, 'test');
 
   return (

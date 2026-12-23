@@ -169,6 +169,7 @@ export default function AnalyticsExperimentsTab() {
     handleSearch,
     handleReset,
   } = useListSearch<typeof defaultSearch>({
+    urlKey: 'analyticsExperiments',
     defaults: defaultSearch,
     listKey: analyticsKeys.data.experimentsLists,
     pageSize: PAGE_SIZE,

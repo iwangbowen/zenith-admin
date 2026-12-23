@@ -68,8 +68,9 @@ export default function AnalyticsFeatureTab() {
   const [days, setDays] = useBehaviorDays();
   const { siteId, appId, environment } = useBehaviorScope();
   // 天数切换回到第 1 页（resetKey），不会先用旧页码请求一次
-  const { page, pageSize, buildPagination, resetPage } = usePagination({ resetKey: days });
+  const { page, pageSize, buildPagination, resetPage } = usePagination({ urlKey: 'analyticsFeature', resetKey: days });
   const { sort, sortColumn, changeSort } = useServerTableSort(analyticsFeatureStatsSortFields, {
+    urlKey: 'analyticsFeature',
     defaultSort: { sortBy: 'count', sortOrder: 'desc' },
   });
   const chartQuery = useAnalyticsFeatureStats(days, 1, CHART_TOP_N, { siteId, appId, environment });

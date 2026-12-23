@@ -63,7 +63,7 @@ const pendingApprovalsSearch = {
 
 export default function PendingApprovalsPage() {
   const queryClient = useQueryClient();
-  const { sort, sortColumn, changeSort } = useServerTableSort(workflowPendingMineSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowPendingMineSortFields, { urlKey: 'list' });
   const {
     page,
     pageSize,
@@ -75,7 +75,11 @@ export default function PendingApprovalsPage() {
     handleSearch,
     applySearch,
     handleReset,
-  } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: workflowTaskKeys.pendingLists });
+  } = useListSearch<SearchParams>({
+    urlKey: 'list',
+    defaults: defaultSearchParams,
+    listKey: workflowTaskKeys.pendingLists,
+  });
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [mySignGroupsVisible, setMySignGroupsVisible] = useState(false);
   // 深链：/workflow/pending?instanceId=&taskId= 自动弹出对应审批详情；?consults=1 打开「我的协办」抽屉（发起工作台概览卡片）——消费后清掉参数

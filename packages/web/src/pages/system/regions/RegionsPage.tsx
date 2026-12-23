@@ -48,6 +48,7 @@ export default function RegionsPage() {
   const { hasPermission } = usePermission();
 
   const { bind, bindKeyword, submittedParams, handleSearch, handleReset } = useListSearch<SearchParams>({
+    urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: regionKeys.trees,
   });

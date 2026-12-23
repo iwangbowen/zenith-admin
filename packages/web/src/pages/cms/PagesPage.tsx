@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import { useAllCmsCollections } from '@/hooks/queries/cms-content-collections';
 /** 页面搭建：区块 JSON 装配（P3 Batch6）——列表 + 区块搭建器 SideSheet */
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
@@ -127,7 +128,7 @@ function blockSummary(block: CmsPageBlock): string {
 export default function PagesPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
-  const [siteId, setSiteId] = useState<number | undefined>(undefined);
+  const [siteId, setSiteId] = useListScope('siteId');
   const { resetPage, bindKeyword, handleSearch, handleReset, tableProps } = useListPage({
     urlKey: 'list',
     defaults: defaultSearchParams,

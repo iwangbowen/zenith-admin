@@ -64,6 +64,7 @@ export default function SitesPage() {
 
   const { page, pageSize, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
     useListSearch<SearchParams>({
+      urlKey: 'list',
       defaults: defaultSearchParams,
       // 树视图（默认）与列表视图各有独立 query key：两个都要失效，
       // 否则条件未变化时点「查询」在树视图下不会回源（表现为按钮没反应）

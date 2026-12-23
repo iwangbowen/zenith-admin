@@ -85,6 +85,7 @@ const modelColumns: ColumnProps<AiUsageByModel>[] = [
 export default function AiUsagePage() {
   // 区间必选：清空时回到默认区间；重置重新取「默认区间」
   const { bind, submittedParams, handleSearch, handleReset } = useListSearch<{ range: [Date, Date] }>({
+    urlKey: 'list',
     defaults: () => ({ range: getDefaultRange() }),
     listKey: aiUsageKeys.statsRoot,
   });

@@ -30,7 +30,7 @@ export function ledgerTypeOptions<L extends Record<string, string>>(labels: L) {
 
 /** `useListSearch` + 「?memberKeyword=」深链，二者在流水页总是成对出现 */
 export function useMemberLedgerSearch(listKey: QueryKey, sort?: Record<string, unknown>) {
-  const search = useListSearch<MemberLedgerSearchParams>({ defaults: {}, listKey });
+  const search = useListSearch<MemberLedgerSearchParams>({ urlKey: 'member-ledger', defaults: {}, listKey });
   useMemberKeywordDeepLink<MemberLedgerSearchParams>({
     applySearch: search.applySearch,
     buildParams: (memberKeyword) => ({ memberKeyword }),

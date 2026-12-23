@@ -73,6 +73,7 @@ export default function AnalyticsPathTab() {
   // 起点页面经「查询」/ 回车提交；天数 / 链路数切换（resetKey）回到第 1 页
   const { page, pageSize, buildPagination, bindKeyword, submittedParams, handleSearch, applySearch } =
     useListSearch<PathSearchParams>({
+      urlKey: 'analyticsPath',
       defaults: defaultPathSearch,
       listKey: analyticsKeys.paths,
       resetKey: [days, linkLimit],

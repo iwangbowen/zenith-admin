@@ -41,6 +41,7 @@ export default function AIProvidersPage() {
   const { hasPermission } = usePermission();
   // 全量列表 + 客户端过滤：submittedParams 进过滤谓词，「查询 / 重置」仍回源刷新
   const { bindKeyword, submittedParams, handleSearch, handleReset } = useListSearch<SearchParams>({
+    urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: aiProviderKeys.lists,
   });
@@ -81,7 +82,7 @@ export default function AIProvidersPage() {
   // 扁平数据 + 组间排序（常用服务商排前），分组由表格 groupBy 完成
   // 配置名称支持拼音首字母 / 全拼；拼音词典就绪后重算，pinyinReady 仅作为重算信号
   const pinyinReady = usePinyinReady();
-  const { sort, sortColumn, changeSort } = useServerTableSort(['name', 'defaultModel'] as const);
+  const { sort, sortColumn, changeSort } = useServerTableSort(['name', 'defaultModel'] as const, { urlKey: 'list' });
   const flatData = useMemo<AiProviderConfig[]>(() => {
     const filtered = list.filter(
       (item) => textMatches(item.name, search) || (item.models ?? []).some((m) => textMatches(m, search)),

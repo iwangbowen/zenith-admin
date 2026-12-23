@@ -34,6 +34,7 @@ interface Props {
 export function CronJobRecentLogs({ jobOptions, now, search, onViewLogs }: Props) {
   const { page, pageSize, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } = search;
   const { sort, sortColumn, changeSort } = useServerTableSort(cronJobLogSortFields, {
+    urlKey: 'cronJobRecentLogs',
     defaultSort: { sortBy: 'startedAt', sortOrder: 'desc' },
   });
   const query = useFilterQuery({

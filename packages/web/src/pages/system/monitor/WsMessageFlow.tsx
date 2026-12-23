@@ -168,8 +168,16 @@ export default function WsMessageFlow({ metrics, refreshing, onRefresh, initialK
         .sort((a, b) => b.failedCount - a.failedCount || (b.lastPingAt ?? 0) - (a.lastPingAt ?? 0)),
     [metrics.heartbeats, normalized, node, failedOnly],
   );
-  const pagination = usePagination({ pageSize: 20, resetKey: [scope, keyword, type, node, direction, failedOnly] });
-  const heartbeatPagination = usePagination({ pageSize: 20, resetKey: [keyword, node, failedOnly] });
+  const pagination = usePagination({
+    urlKey: 'wsMessageFlow',
+    pageSize: 20,
+    resetKey: [scope, keyword, type, node, direction, failedOnly],
+  });
+  const heartbeatPagination = usePagination({
+    urlKey: 'wsMessageFlowHeartbeat',
+    pageSize: 20,
+    resetKey: [keyword, node, failedOnly],
+  });
   // 四个页签统一显示“消息条数”；心跳摘要表另行展示在线连接数。
   const counts = {
     business: metrics.messages.length,

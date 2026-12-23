@@ -57,6 +57,7 @@ export default function AnalyticsPerfTab() {
   const [debouncedAppId] = useDebouncedValue(appId.trim(), { wait: 400 });
   const [debouncedRoute] = useDebouncedValue(route.trim(), { wait: 400 });
   const { sort, sortColumn, changeSort } = useServerTableSort(analyticsPerfSortFields, {
+    urlKey: 'analyticsPerf',
     defaultSort: { sortBy: 'count', sortOrder: 'desc' },
   });
 

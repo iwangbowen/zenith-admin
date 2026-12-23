@@ -69,7 +69,7 @@ export default function OperationLogsPage() {
     handleSearch,
     handleReset,
     applySearch,
-  } = useListSearch<SearchParams>({ defaults: defaultParams, listKey: operationLogKeys.all });
+  } = useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultParams, listKey: operationLogKeys.all });
   // 首页操作分布饼图下钻（?module=&startTime=&endTime=，图表口径是今日）与其它入口的操作描述深链
   // （?description=）走同一套一次性消费；带模块的深链在同一次导航里切回列表页签，
   // 否则停在上次离开的「统计分析」看不到结果
@@ -104,6 +104,7 @@ export default function OperationLogsPage() {
     maxDurationMs: submittedParams.maxDurationMs,
   });
   const { sort, sortColumn, changeSort } = useServerTableSort(operationLogSortFields, {
+    urlKey: 'list',
     defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
   });
   const listQuery = useOperationLogList({ page, pageSize, ...filterQuery, ...sort });

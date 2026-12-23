@@ -110,13 +110,14 @@ export default function AccessCatalogPage() {
 
   // 主体切换回到第 1 页，筛选条件保留；目录随发布静态可知（staleTime: Infinity），查询 / 重置只重新过滤、不重新下载
   const search = useListSearch<CatalogFilters>({
+    urlKey: 'list',
     defaults: EMPTY_FILTERS,
     listKey: apiCatalogKeys.catalog,
     refetchOnSearch: false,
     resetKey: [subjectKind, roleId, userId],
   });
   const { submittedParams, applySearch, page, pageSize, buildPagination, resetPage } = search;
-  const { sort, sortColumn, changeSort } = useServerTableSort(apiCatalogSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(apiCatalogSortFields, { urlKey: 'list' });
   const handleSort = useEventCallback((change: Parameters<typeof changeSort>[0]) => changeSort(change, resetPage));
   // 目录过滤在浏览器内完成：用 transition 让表格先进入 loading，再提交过滤结果
   const [isFiltering, startFilteringTransition] = useTransition();

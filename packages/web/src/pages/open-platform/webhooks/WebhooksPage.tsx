@@ -102,9 +102,10 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
     status?: string;
   }
   const defaultSearchParams: SearchParams = { keyword: '', clientId: undefined, status: undefined };
-  const { sort, sortColumn, changeSort } = useServerTableSort(appWebhookSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(appWebhookSortFields, { urlKey: 'list' });
   const { page, pageSize, buildPagination, resetPage, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
     useListSearch<SearchParams>({
+      urlKey: 'webhooks',
       defaults: defaultSearchParams,
       listKey: webhookKeys(scope).lists,
     });
@@ -128,6 +129,7 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
     extra: { getCheckboxProps: (record: AppWebhookDelivery) => ({ disabled: record.status !== 'failed' }) },
   });
   const deliveries = useListSearch<DeliverySearchParams>({
+    urlKey: 'deliveries',
     defaults: defaultDeliverySearch,
     listKey: webhookKeys(scope).deliveriesLists,
     pageSize: 10,

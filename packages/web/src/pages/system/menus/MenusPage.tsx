@@ -53,6 +53,7 @@ export default function MenusPage() {
 
   // 树形列表不分页：只取草稿 / 已提交双状态与「查询 / 重置必回源」，submitted 进客户端过滤谓词
   const { bind, bindKeyword, submittedParams, handleSearch, handleReset } = useListSearch<SearchParams>({
+    urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: menuKeys.tree,
   });

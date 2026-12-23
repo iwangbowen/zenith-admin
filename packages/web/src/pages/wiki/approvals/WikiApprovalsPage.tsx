@@ -67,7 +67,7 @@ function PendingPane() {
     record.createdBy === user?.id || record.updatedBy === user?.id || record.lastSubmitActorId === user?.id;
 
   const { page, pageSize, buildPagination, bindKeyword, submittedParams, handleSearch, handleReset } =
-    useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: wikiDocKeys.lists });
+    useListSearch<SearchParams>({ urlKey: 'pendingPane', defaults: defaultSearchParams, listKey: wikiDocKeys.lists });
 
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({ keyword: submittedParams.keyword });
@@ -252,7 +252,7 @@ function PendingPane() {
 /** 我提交的 Tab：完整提交历史，支持撤回待审文档与查看时间线 */
 function MySubmissionsPane() {
   const { hasPermission } = usePermission();
-  const { page, pageSize, buildPagination } = usePagination();
+  const { page, pageSize, buildPagination } = usePagination({ urlKey: 'mySubmissionsPane' });
   const listQuery = useWikiDocList({ page, pageSize, submitted: true });
 
   const withdrawMutation = useWithdrawWikiDoc();
@@ -356,7 +356,7 @@ function MySubmissionsPane() {
 
 /** 已处理 Tab：我通过 / 驳回过的记录 */
 function ProcessedPane() {
-  const { page, pageSize, buildPagination } = usePagination();
+  const { page, pageSize, buildPagination } = usePagination({ urlKey: 'processedPane' });
   const listQuery = useMyProcessedReviews({ page, pageSize });
 
   const columns: ColumnProps<WikiReviewRecord>[] = [

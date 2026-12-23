@@ -71,11 +71,12 @@ function formatUsage(used: number, limit: number, unit = ''): string {
 
 export default function GovernanceCapacityTab() {
   const { hasPermission } = usePermission();
-  const { page, pageSize, buildPagination } = usePagination();
+  const { page, pageSize, buildPagination } = usePagination({ urlKey: 'governanceCapacity' });
   const [quotaScope, setQuotaScope] = useState<ReportQuotaScope>('tenant');
   const [usageQuota, setUsageQuota] = useState<ReportQueryQuota | null>(null);
   // 成本筛选条驱动日志 / 统计 / 趋势三个查询：「查询」时一并回源
   const costs = useListSearch<CostSearchParams>({
+    urlKey: 'governanceCapacityCosts',
     defaults: defaultCostSearch,
     listKey: reportQueryCapacityKeys.costLogsLists,
     extraKeys: [reportQueryCapacityKeys.costStatsAll, reportQueryCapacityKeys.costTrendAll],

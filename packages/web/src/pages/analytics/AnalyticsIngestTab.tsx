@@ -75,6 +75,7 @@ export default function AnalyticsIngestTab({ canReadDetail }: Readonly<{ canRead
   });
 
   const receipts = useListSearch<ReceiptFilter>({
+    urlKey: 'analyticsIngest',
     defaults: { status: undefined, reason: '' },
     listKey: ['analytics', 'data', 'ingest-receipts'],
     pageSize: PAGE_SIZE,

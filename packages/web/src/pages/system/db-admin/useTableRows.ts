@@ -423,6 +423,7 @@ export function useTableRows({ schema, table, enabled, view, criteria }: Params)
   const identity = `${params.schema}\u0001${params.name}`;
   const criteriaKey = useMemo(() => browseCriteriaKey(criteria), [criteria]);
   const { page, pageSize, setPage, setPageSize, buildPagination } = usePagination({
+    urlKey: 'useTableRows',
     pageSize: 20,
     pageSizeOpts: [...TABLE_BROWSE_PAGE_SIZES],
     resetKey: [view, params, criteriaKey],

@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import { useRef, useState } from 'react';
 import { Banner, Button, Descriptions, Form, SideSheet, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
@@ -209,11 +210,11 @@ export function CmsReleaseDelivery({ siteId, releaseId }: Readonly<{ siteId: num
 export default function CmsDeliveryPanel() {
   const { hasPermission } = usePermission();
   const canManage = hasPermission('cms:publish:manage');
-  const [siteId, setSiteId] = useState<number>(),
+  const [siteId, setSiteId] = useListScope('siteId'),
     [detailId, setDetailId] = useState<number>(),
     [editing, setEditing] = useState<CmsDeliveryConfig>();
   const form = useRef<FormApi | null>(null);
-  const pagination = usePagination({ resetKey: siteId });
+  const pagination = usePagination({ urlKey: 'cmsDelivery', resetKey: siteId });
   const list = useCmsDeliveryRuns({ siteId: siteId ?? 0, page: pagination.page, pageSize: pagination.pageSize });
   const config = useCmsDeliveryConfig(siteId),
     save = useSaveCmsDeliveryConfig(),

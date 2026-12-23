@@ -129,6 +129,7 @@ export default function FilesPage() {
     handleReset,
     applySearch,
   } = useListSearch<SearchParams>({
+    urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: fileKeys.lists,
     pageSize: (preferences.filesViewMode ?? 'list') === 'grid' ? FILE_GRID_PAGE_SIZE : FILE_LIST_PAGE_SIZE,

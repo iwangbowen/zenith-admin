@@ -108,10 +108,16 @@ export default function FillRecordsPage() {
   const canReview = shouldShowFillReviewTab(hasPermission('report:fill:record:review'));
   const [activeTab, setActiveTab] = useUrlTabState(['mine', 'admin'] as const, 'mine');
   const { sort, sortColumn, changeSort } = useServerTableSort(['submittedAt'] as const, {
+    urlKey: 'list',
     defaultSort: { sortBy: 'submittedAt', sortOrder: 'desc' },
   });
-  const mineSearch = useListSearch<MineFilters>({ defaults: DEFAULT_MINE, listKey: reportFillKeys.recordMineLists });
+  const mineSearch = useListSearch<MineFilters>({
+    urlKey: 'mine',
+    defaults: DEFAULT_MINE,
+    listKey: reportFillKeys.recordMineLists,
+  });
   const adminSearch = useListSearch<AdminFilters>({
+    urlKey: 'admin',
     defaults: DEFAULT_ADMIN,
     listKey: reportFillKeys.recordAdminLists,
   });

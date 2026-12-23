@@ -185,7 +185,11 @@ export default function TerminalSessionsPage() {
     handleSearch,
     applySearch,
     handleReset,
-  } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: terminalKeys.sessionLists });
+  } = useListSearch<SearchParams>({
+    urlKey: 'list',
+    defaults: defaultSearchParams,
+    listKey: terminalKeys.sessionLists,
+  });
 
   // 监控 SideSheet 状态
   const [watching, setWatching] = useState<TerminalSession | null>(null);
@@ -197,7 +201,7 @@ export default function TerminalSessionsPage() {
     kind: submittedParams.kind,
   });
 
-  const { sort, sortColumn, changeSort } = useServerTableSort(terminalSessionSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(terminalSessionSortFields, { urlKey: 'list' });
   const listQuery = useTerminalSessionList(
     { page, pageSize, ...filterQuery, ...sort },
     { refetchInterval: autoRefresh ? 5000 : false },

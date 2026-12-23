@@ -181,6 +181,7 @@ export default function FrontendErrorsPage() {
 
   const { selectedRowKeys, setSelectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
   const issueSearch = useListSearch<IssueFilters>({
+    urlKey: 'issue',
     defaults: defaultIssueFilters,
     listKey: analyticsKeys.frontendErrors.groupsLists,
     pageSize: 20,
@@ -208,7 +209,7 @@ export default function FrontendErrorsPage() {
     pageSize: eventPageSize,
     setPage: setEventPage,
     buildPagination: buildEventPagination,
-  } = usePagination(20);
+  } = usePagination({ pageSize: 20, urlKey: 'event' });
   // 事件按业务关联 ID 定位（服务端异常日志「查看前端现场」跳过来时通过 ?correlationId= 带入，消费即焚）
   const [eventCorrelationId, setEventCorrelationId] = useState<string | undefined>(undefined);
   useListDeepLink(['correlationId'], ({ correlationId }) => {
@@ -220,6 +221,7 @@ export default function FrontendErrorsPage() {
   const [uploadVisible, setUploadVisible] = useState(false);
   const [uploadForm, setUploadForm] = useState<SourceMapUploadForm>(defaultSourceMapUpload);
   const sourceMapSearch = useListSearch<{ release: string }>({
+    urlKey: 'sourceMap',
     defaults: { release: '' },
     listKey: analyticsKeys.frontendErrors.sourceMapsLists,
     pageSize: 20,
@@ -234,12 +236,16 @@ export default function FrontendErrorsPage() {
 
   const [alertModalVisible, setAlertModalVisible] = useState(false);
   const [editingAlert, setEditingAlert] = useState<ErrorAlertRule | null>(null);
-  const { page: alertPage, pageSize: alertPageSize, buildPagination: buildAlertPagination } = usePagination(20);
+  const {
+    page: alertPage,
+    pageSize: alertPageSize,
+    buildPagination: buildAlertPagination,
+  } = usePagination({ pageSize: 20, urlKey: 'alert' });
   const {
     page: alertLogPage,
     pageSize: alertLogPageSize,
     buildPagination: buildAlertLogPagination,
-  } = usePagination(20);
+  } = usePagination({ pageSize: 20, urlKey: 'alertLog' });
   const typeOptions = FRONTEND_ERROR_TYPE_OPTIONS;
   const levelOptions = ERROR_LEVEL_OPTIONS;
   const statusOptions = ERROR_STATUS_OPTIONS;
@@ -254,6 +260,7 @@ export default function FrontendErrorsPage() {
     environment: submittedIssueFilters.environment,
   });
   const { sort, sortColumn, changeSort } = useServerTableSort(errorGroupSortFields, {
+    urlKey: 'issue',
     defaultSort: { sortBy: 'lastSeenAt', sortOrder: 'desc' },
   });
   const groupsQuery = useFrontendErrorGroups(

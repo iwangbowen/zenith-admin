@@ -71,7 +71,7 @@ export default function DictsPage() {
   const [dicts, setDicts] = useState<Dict[]>([]);
   const { page, pageSize, setPage, setPageSize, draftParams, setField, submittedParams, handleSearch } = useListSearch<{
     keyword: string;
-  }>({ defaults: { keyword: '' }, listKey: dictKeys.lists });
+  }>({ urlKey: 'dicts', defaults: { keyword: '' }, listKey: dictKeys.lists });
   // 已提交筛选 → 契约查询参数：列表与导出共用同一份映射
   const filterQuery = useFilterQuery({
     keyword: submittedParams.keyword,
@@ -118,6 +118,7 @@ export default function DictsPage() {
   const items = useMemo(() => itemsQuery.data ?? [], [itemsQuery.data]);
   // 字典项全量取回后在客户端过滤：submittedParams 进过滤谓词，「查询 / 重置」仍回源刷新当前字典的项
   const itemSearch = useListSearch<ItemSearchParams>({
+    urlKey: 'item',
     defaults: defaultItemSearch,
     listKey: dictKeys.items(selectedDict?.id),
   });

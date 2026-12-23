@@ -61,8 +61,8 @@ export default function PaymentFeeRulesPage() {
   const { items: statusItems, options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
   const { page, pageSize, setPage, buildPagination, bind, submittedParams, handleSearch, handleReset } =
-    useListSearch<SearchParams>({ defaults: defaultSearch, listKey: paymentFeeKeys.lists });
-  const { sort, sortColumn, changeSort } = useServerTableSort(paymentFeeRuleSortFields);
+    useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultSearch, listKey: paymentFeeKeys.lists });
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentFeeRuleSortFields, { urlKey: 'list' });
 
   const listQuery = usePaymentFeeRuleList({
     page,

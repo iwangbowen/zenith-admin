@@ -186,7 +186,7 @@ export default function MpConditionalMenusPage() {
   const { hasPermission: can } = usePermission();
   const { accounts, currentId, setCurrentId, loading: accountsLoading } = useMpAccounts();
 
-  const { buildPagination } = usePagination();
+  const { buildPagination } = usePagination({ urlKey: 'list' });
   const listQuery = useMpConditionalMenus(currentId);
   const [buttons, setButtons] = useState<EditableButton[]>([]);
   const [matchVisible, setMatchVisible] = useState(false);

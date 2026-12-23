@@ -183,7 +183,11 @@ interface AutomationFormValues extends Partial<Omit<CreateIotAutomationInput, 'a
 function AutomationRulesTab({ onShowRuns }: Readonly<{ onShowRuns: (automation: IotAutomation) => void }>) {
   const { hasPermission } = usePermission();
   const { page, pageSize, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
-    useListSearch<AutomationSearchParams>({ defaults: defaultSearch, listKey: iotAutomationKeys.lists });
+    useListSearch<AutomationSearchParams>({
+      urlKey: 'automationRules',
+      defaults: defaultSearch,
+      listKey: iotAutomationKeys.lists,
+    });
 
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({
@@ -633,7 +637,7 @@ function AutomationRunsTab({
   filterAutomation: IotAutomation | null;
   onClearFilter: () => void;
 }>) {
-  const { page, pageSize, setPage, buildPagination } = usePagination(10);
+  const { page, pageSize, setPage, buildPagination } = usePagination({ pageSize: 10, urlKey: 'automationRuns' });
   const [successFilter, setSuccessFilter] = useState<string | undefined>();
   const [detailRun, setDetailRun] = useState<IotAutomationRun | null>(null);
 

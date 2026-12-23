@@ -26,6 +26,7 @@ interface SearchParams {
 
 export default function HandledPage() {
   const { sort, sortColumn, changeSort } = useServerTableSort(['myActionAt'] as const, {
+    urlKey: 'list',
     defaultSort: { sortBy: 'myActionAt', sortOrder: 'desc' },
   });
   const {
@@ -38,7 +39,11 @@ export default function HandledPage() {
     handleSearch,
     handleReset,
     applySearch,
-  } = useListSearch<SearchParams>({ defaults: { keyword: '' }, listKey: workflowInstanceKeys.handledLists });
+  } = useListSearch<SearchParams>({
+    urlKey: 'list',
+    defaults: { keyword: '' },
+    listKey: workflowInstanceKeys.handledLists,
+  });
   const [detailVisible, setDetailVisible] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
 

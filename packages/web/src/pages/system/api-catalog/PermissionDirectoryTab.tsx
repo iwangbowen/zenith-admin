@@ -20,6 +20,7 @@ const EMPTY_FILTERS: PermissionFilters = { keyword: '', surface: undefined };
 export default function PermissionDirectoryTab() {
   const query = usePermissionCatalog();
   const search = useListSearch<PermissionFilters>({
+    urlKey: 'permissionDirectory',
     defaults: EMPTY_FILTERS,
     listKey: apiCatalogKeys.permissions,
     refetchOnSearch: false,

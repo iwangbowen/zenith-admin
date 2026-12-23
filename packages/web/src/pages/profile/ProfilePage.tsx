@@ -174,7 +174,11 @@ export default function ProfilePage({ user, onLogout }: ProfilePageProps) {
   const apiTokensQuery = useProfileApiTokens(activeSection === 'api-tokens');
 
   // ─── 已授权应用 ──────────────────────────────────────────────────────────────
-  const { page: myGrantsPage, pageSize: myGrantsPageSize, buildPagination: buildMyGrantsPagination } = usePagination();
+  const {
+    page: myGrantsPage,
+    pageSize: myGrantsPageSize,
+    buildPagination: buildMyGrantsPagination,
+  } = usePagination({ urlKey: 'list' });
   const myGrantsQuery = useMyOAuth2Grants(myGrantsPage, myGrantsPageSize, activeSection === 'authorized-apps');
   const revokeGrantMutation = useRevokeMyOAuth2Grant();
 

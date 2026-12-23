@@ -23,6 +23,7 @@ import {
 export default function CmsTelemetryDeliveries({ siteId }: Readonly<{ siteId: number }>) {
   const [visible, setVisible] = useState(false);
   const search = useListSearch<{ status?: CmsTelemetryDelivery['status'] }>({
+    urlKey: 'cmsTelemetryDeliveries',
     defaults: {},
     listKey: cmsTelemetryDeliveryKeys.list,
     resetKey: siteId,

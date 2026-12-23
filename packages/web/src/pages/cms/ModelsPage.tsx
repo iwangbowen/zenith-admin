@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import { Form, Tag, Tabs, Toast, Tooltip } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useState, type CSSProperties } from 'react';
@@ -36,7 +37,7 @@ function useModelEditorDetail(id: number | undefined, enabled = true, record?: S
 }
 
 export default function ModelsPage() {
-  const [siteId, setSiteId] = useState<number | undefined>();
+  const [siteId, setSiteId] = useListScope('siteId');
   const [tab, setTab] = useUrlTabState(['models', 'components'] as const, 'models');
   const [publishing, setPublishing] = useState<CmsModel | null>(null);
   const page = useListPage({

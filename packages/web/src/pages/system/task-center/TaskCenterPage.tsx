@@ -176,7 +176,11 @@ export default function TaskCenterPage() {
     handleSearch,
     handleReset,
     applySearch,
-  } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: asyncTaskKeys.lists });
+  } = useListSearch<SearchParams>({
+    urlKey: 'taskCenter',
+    defaults: defaultSearchParams,
+    listKey: asyncTaskKeys.lists,
+  });
   useListDeepLink(['keyword', 'status', 'taskType'], (params) =>
     applySearch({
       ...defaultSearchParams,
@@ -197,7 +201,7 @@ export default function TaskCenterPage() {
     pageSize: itemsPageSize,
     setPage: setItemsPage,
     buildPagination: buildItemsPagination,
-  } = usePagination(10);
+  } = usePagination({ pageSize: 10, urlKey: 'items' });
 
   // 类型策略弹窗
   const [configType, setConfigType] = useState<AsyncTaskTypeMeta | null>(null);
@@ -218,7 +222,7 @@ export default function TaskCenterPage() {
     createdBy: submittedParams.createdBy,
   });
 
-  const { sort, sortColumn, changeSort } = useServerTableSort(asyncTaskSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(asyncTaskSortFields, { urlKey: 'list' });
   const listQuery = useAsyncTaskList({ page, pageSize, ...filterQuery, ...sort }, { refetchInterval });
   const statsQuery = useAsyncTaskStats({ refetchInterval });
   const typesQuery = useAsyncTaskTypes();

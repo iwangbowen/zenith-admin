@@ -118,19 +118,22 @@ export default function AssetsPage() {
   const { hasPermission } = usePermission();
   // 三个 Tab 各自分页：资产目录 / 可复用模板走 useListSearch，「使用与弃用」Tab 的闲置资产与弃用公告共用一份分页
   const catalog = useListSearch<CatalogSearchParams>({
+    urlKey: 'catalog',
     defaults: defaultCatalogSearch,
     listKey: reportAssetKeys.lists,
   });
   const templates = useListSearch<TemplateSearchParams>({
+    urlKey: 'templates',
     defaults: defaultTemplateSearch,
     listKey: reportAssetKeys.templateLists,
   });
   const catalogSort = useServerTableSort(reportAssetCatalogSortFields, {
+    urlKey: 'catalog',
     defaultSort: { sortBy: 'updatedAt', sortOrder: 'desc' },
   });
-  const templateSort = useServerTableSort(reportAssetTemplateSortFields);
-  const noticeSort = useServerTableSort(reportDeprecationSortFields);
-  const usagePagination = usePagination();
+  const templateSort = useServerTableSort(reportAssetTemplateSortFields, { urlKey: 'templates' });
+  const noticeSort = useServerTableSort(reportDeprecationSortFields, { urlKey: 'usage' });
+  const usagePagination = usePagination({ urlKey: 'usage' });
   const [activeTab, setActiveTab] = useUrlTabState(['catalog', 'templates', 'usage'] as const, 'catalog');
   const [usageTarget, setUsageTarget] = useState<ReportAssetCatalogItem | null>(null);
   const [previewTemplate, setPreviewTemplate] = useState<ReportAssetTemplate | null>(null);

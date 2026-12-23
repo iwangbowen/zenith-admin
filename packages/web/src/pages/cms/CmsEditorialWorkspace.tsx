@@ -29,7 +29,11 @@ export default function CmsEditorialWorkspace({ siteId }: Readonly<{ siteId?: nu
       setTab('tasks');
     }
   });
-  const { page, pageSize, buildPagination, setPage } = usePagination({ pageSize: 10, resetKey: siteId });
+  const { page, pageSize, buildPagination, setPage } = usePagination({
+    urlKey: 'cmsEditorialWorkspace',
+    pageSize: 10,
+    resetKey: siteId,
+  });
   const query = useCmsEditorialWorkspace({ siteId: siteId ?? 0, page, pageSize, queue }, canUseWorkspace);
   if (!siteId || !canUseWorkspace) return null;
   return (

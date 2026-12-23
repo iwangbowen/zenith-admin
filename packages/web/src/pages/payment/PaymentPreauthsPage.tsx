@@ -97,7 +97,7 @@ export default function PaymentPreauthsPage() {
     submittedParams,
     handleSearch,
     handleReset,
-  } = useListSearch({ defaults: defaultSearchParams, listKey: paymentPreauthKeys.lists });
+  } = useListSearch({ urlKey: 'list', defaults: defaultSearchParams, listKey: paymentPreauthKeys.lists });
   const [captureTarget, setCaptureTarget] = useState<PaymentPreauth | null>(null);
   const [captureAmountYuan, setCaptureAmountYuan] = useState('');
   const [selectedAppId, setSelectedAppId] = useState<number | null>(null);
@@ -118,7 +118,7 @@ export default function PaymentPreauthsPage() {
     status: enumValueOf(PAYMENT_PREAUTH_STATUSES, submittedParams.status),
     channel: enumValueOf(PAYMENT_CHANNELS, submittedParams.channel),
   });
-  const { sort, sortColumn, changeSort } = useServerTableSort(paymentPreauthSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentPreauthSortFields, { urlKey: 'list' });
   const listQuery = usePaymentPreauthList(
     {
       ...sort,

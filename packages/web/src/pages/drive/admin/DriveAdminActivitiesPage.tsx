@@ -39,9 +39,10 @@ const DANGER_ACTIONS: DriveActivityAction[] = [
 
 export default function DriveAdminActivitiesPage() {
   const navigate = useNavigate();
-  const { sort, sortColumn, changeSort } = useServerTableSort(driveAdminActivitySortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(driveAdminActivitySortFields, { urlKey: 'list' });
   const { page, pageSize, buildPagination, resetPage, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
     useListSearch<SearchParams>({
+      urlKey: 'list',
       defaults: { keyword: '', spaceId: undefined, actorId: undefined, action: undefined, timeRange: null },
       listKey: driveKeys.adminActivitiesPrefix,
     });

@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import { useCallback, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Banner, Button, Form, Space, Spin, Tag, Typography } from '@douyinfe/semi-ui';
@@ -49,12 +50,12 @@ export default function CmsDeploymentCapacityPanel() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
   const canManage = hasPermission('cms:publish:manage');
-  const [siteId, setSiteId] = useState<number>();
+  const [siteId, setSiteId] = useListScope('siteId');
   const [policyEditor, setPolicyEditor] = useState<CmsDeploymentRetentionPolicy | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [orphansOpen, setOrphansOpen] = useState(false);
   const policyForm = useRef<FormApi | null>(null);
-  const pagination = usePagination({ resetKey: siteId });
+  const pagination = usePagination({ urlKey: 'cmsDeploymentCapacity', resetKey: siteId });
   const qc = useQueryClient();
   const list = useCmsDeploymentCapacity({ siteId: siteId ?? 0, page: pagination.page, pageSize: pagination.pageSize });
   const summary = useCmsDeploymentCapacitySummary(siteId);

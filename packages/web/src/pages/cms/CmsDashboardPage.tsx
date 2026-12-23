@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
@@ -47,7 +48,7 @@ export default function CmsDashboardPage() {
   const canOpenDashboard = canViewDashboard && canListSites;
   const canViewStats = hasPermission('cms:stat:view');
   const canAuditComments = hasPermission('cms:comment:list');
-  const [siteId, setSiteId] = useState<number | undefined>(undefined);
+  const [siteId, setSiteId] = useListScope('siteId');
   const statsQuery = useCmsDashboardStats(canOpenDashboard ? siteId : undefined);
   const stats = statsQuery.data;
   const visitsQuery = useCmsVisitStats(canViewStats ? siteId : undefined, 14);

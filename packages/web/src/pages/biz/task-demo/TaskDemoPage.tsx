@@ -111,7 +111,7 @@ export default function TaskDemoPage() {
     pageSize: itemsPageSize,
     setPage: setItemsPage,
     buildPagination: buildItemsPagination,
-  } = usePagination(10);
+  } = usePagination({ pageSize: 10, urlKey: 'list' });
 
   const { tasks, loading, refresh } = useMyAsyncTasks({ taskTypes: DEMO_TASK_TYPES });
   const typesQuery = useBizTaskDemoTypes();

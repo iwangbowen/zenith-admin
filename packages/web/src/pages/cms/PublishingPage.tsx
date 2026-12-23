@@ -104,7 +104,7 @@ export default function PublishingPage() {
   );
   const [selected, setSelected] = useState<number[]>([]);
   // 同一组筛选驱动任务列表与产物列表：任务列表分页由 useListSearch 托管，产物列表另有独立分页，查询 / 重置时同步回首页
-  const artifactPagination = usePagination();
+  const artifactPagination = usePagination({ urlKey: 'artifact' });
   const {
     bind,
     bindKeyword,
@@ -114,6 +114,7 @@ export default function PublishingPage() {
     handleReset: resetSearch,
     ...taskPagination
   } = useListSearch<Filters>({
+    urlKey: 'publishing',
     defaults: EMPTY_FILTERS,
     listKey: cmsPublishingKeys.lists,
     extraKeys: [cmsPublishingKeys.artifacts],

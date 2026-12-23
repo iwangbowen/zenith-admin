@@ -78,7 +78,7 @@ export default function PaymentRefundsPage() {
   const setPageSearch = pageSearch.set;
   const { hasPermission } = usePermission();
   const { page, pageSize, resetPage, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
-    useListSearch<SearchParams>({ defaults: defaultSearch, listKey: paymentRefundKeys.lists });
+    useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultSearch, listKey: paymentRefundKeys.lists });
   const [detail, setDetail] = useState<PaymentRefund | null>(null);
   const [approveTarget, setApproveTarget] = useState<PaymentRefund | null>(null);
   const [approveRemark, setApproveRemark] = useState('');
@@ -94,7 +94,7 @@ export default function PaymentRefundsPage() {
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
 
-  const { sort, sortColumn, changeSort } = useServerTableSort(paymentRefundSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentRefundSortFields, { urlKey: 'list' });
   const listQuery = usePaymentRefundList({ page, pageSize, ...filterQuery, ...sort });
   const detailQuery = usePaymentRefundDetail(detail?.id, !!detail);
   const linkedDetailQuery = usePaymentRefundDetail(linkedRefundId, linkedRefundId !== undefined);

@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import { useState, useMemo } from 'react';
 import { SideSheet, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -37,12 +38,13 @@ export default function SubscriptionsPage() {
     handleSearch,
     handleReset,
   } = useListSearch<SearchState>({
+    urlKey: 'list',
     defaults: initialSearch,
     listKey: cmsSubscriptionKeys.lists,
     // 订阅聚合是独立查询：查询 / 重置时与明细一起回源
     extraKeys: [cmsSubscriptionKeys.aggregatesAll],
   });
-  const [siteId, setSiteId] = useState<number | undefined>();
+  const [siteId, setSiteId] = useListScope('siteId');
   const [detail, setDetail] = useState<CmsMemberSubscription | null>(null);
   // 已提交筛选 → 契约查询参数：列表与导出共用同一份映射
   const filterQuery = useMemo(

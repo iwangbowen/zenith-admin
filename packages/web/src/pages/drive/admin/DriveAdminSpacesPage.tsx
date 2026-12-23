@@ -169,7 +169,7 @@ export default function DriveAdminSpacesPage() {
   const { hasPermission } = usePermission();
   const canEdit = hasPermission('drive:admin:space:edit');
   const statsQuery = useDriveAdminStats();
-  const { sort, sortColumn, changeSort } = useServerTableSort(driveSpaceSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(driveSpaceSortFields, { urlKey: 'list' });
   const {
     page,
     pageSize,
@@ -183,6 +183,7 @@ export default function DriveAdminSpacesPage() {
     handleSearch,
     handleReset,
   } = useListSearch<SearchParams>({
+    urlKey: 'list',
     defaults: { keyword: '', type: undefined, status: undefined, orphaned: false, archived: false },
     listKey: driveKeys.adminSpacesPrefix,
     extraKeys: [driveKeys.adminStats],

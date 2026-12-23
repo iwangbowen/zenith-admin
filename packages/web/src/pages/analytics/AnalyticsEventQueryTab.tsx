@@ -162,7 +162,11 @@ export default function AnalyticsEventQueryTab() {
     handleSearch,
     handleReset,
     applySearch,
-  } = useListSearch<EventQueryDraft>({ defaults: defaultDraft, listKey: analyticsKeys.eventQueries });
+  } = useListSearch<EventQueryDraft>({
+    urlKey: 'analyticsEventQuery',
+    defaults: defaultDraft,
+    listKey: analyticsKeys.eventQueries,
+  });
   const palette = useChartPalette();
   const { siteId, appId: scopeAppId, environment: scopeEnvironment } = useBehaviorScope();
   const submittedBody = useMemo(

@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import { useState } from 'react';
 import { Banner, Col, Form, Row, SideSheet, Space, Typography, withField } from '@douyinfe/semi-ui';
 import {
@@ -33,7 +34,7 @@ const ContentInput = withField(CmsContentReferenceInput);
 const FilterInput = withField(CmsCollectionFilters);
 type Values = Partial<CreateCmsCollectionInput> & { expectedVersion?: number };
 export default function CollectionsPage() {
-  const [siteId, setSiteId] = useState<number>();
+  const [siteId, setSiteId] = useListScope('siteId');
   const [previewId, setPreviewId] = useState<number>();
   const [editingModelId, setEditingModelId] = useState<number | null>();
   const models = useAllCmsModels(siteId);

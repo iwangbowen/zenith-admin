@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { enumField, usePageSearch } from '@/lib/page-search';
+import { enumField, usePageSearch, useListScope } from '@/lib/page-search';
 import {
   Button,
   Checkbox,
@@ -119,6 +119,7 @@ function LegalHoldsTab() {
   const spaceOptions = useSpaceOptions();
   const { page, pageSize, buildPagination, draftParams, setField, bind, submittedParams, handleSearch, handleReset } =
     useListSearch<HoldSearch>({
+      urlKey: 'legalHolds',
       defaults: { spaceId: undefined, activeOnly: true },
       listKey: driveKeys.adminLegalHoldsPrefix,
     });
@@ -308,6 +309,7 @@ function QuotaRequestsTab() {
   const spaceOptions = useSpaceOptions();
   const { page, pageSize, buildPagination, bind, submittedParams, handleSearch, handleReset } =
     useListSearch<QuotaSearch>({
+      urlKey: 'quotaRequests',
       defaults: { status: 'pending', spaceId: undefined },
       listKey: driveKeys.adminQuotaRequestsPrefix,
     });
@@ -487,6 +489,7 @@ function ShareAccessLogsTab() {
   const spaceOptions = useSpaceOptions();
   const { page, pageSize, buildPagination, bind, submittedParams, handleSearch, handleReset } =
     useListSearch<LogSearch>({
+      urlKey: 'shareAccessLogs',
       defaults: { spaceId: undefined, shareId: undefined, action: undefined, ok: undefined, timeRange: null },
       listKey: driveKeys.adminShareAccessLogsPrefix,
     });
@@ -608,7 +611,7 @@ function OpenGrantsTab() {
   const canEdit = hasPermission('drive:admin:open-grant:edit');
   const spaceOptions = useSpaceOptions();
   const appsQuery = useOpenAppOptions();
-  const [spaceId, setSpaceId] = useState<number | undefined>();
+  const [spaceId, setSpaceId] = useListScope('spaceId');
   const query = useDriveOpenAppGrants({ spaceId });
   const create = useCreateDriveOpenAppGrant();
   const remove = useRemoveDriveOpenAppGrant();

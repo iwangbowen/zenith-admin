@@ -45,7 +45,7 @@ export default function MemberWalletPage() {
   });
   // useEditModal 例外：钱包调整 / 退款动作表单（针对既有会员的资金操作，非实体新增 / 编辑）
   const formApi = useRef<FormApi | null>(null);
-  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const);
+  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const, { urlKey: 'list' });
   const search = useMemberLedgerSearch(memberAdminKeys.walletLists, sort);
   const { page, pageSize, buildPagination, submittedParams } = search;
   const [modalVisible, setModalVisible] = useState(false);

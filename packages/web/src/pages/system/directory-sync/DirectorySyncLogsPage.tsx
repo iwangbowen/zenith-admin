@@ -85,8 +85,12 @@ export default function DirectorySyncLogsPage() {
     handleSearch,
     handleReset,
     applySearch,
-  } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: directorySyncRunKeys.lists });
-  const { sort, sortColumn, changeSort } = useServerTableSort(directorySyncRunSortFields);
+  } = useListSearch<SearchParams>({
+    urlKey: 'directorySyncLogs',
+    defaults: defaultSearchParams,
+    listKey: directorySyncRunKeys.lists,
+  });
+  const { sort, sortColumn, changeSort } = useServerTableSort(directorySyncRunSortFields, { urlKey: 'list' });
   useListDeepLink(['status'], (params) =>
     applySearch({ ...defaultSearchParams, status: enumValueOf(DIRECTORY_SYNC_RUN_STATUSES, params.status) }),
   );
@@ -114,7 +118,7 @@ export default function DirectorySyncLogsPage() {
   // ─── 差异明细抽屉 ─────────────────────────────────────────────────────────
   const [detailRun, setDetailRun] = useState<DirectorySyncRun | null>(null);
   const [itemAction, setItemAction] = useState<string | undefined>();
-  const itemsPagination = usePagination(20);
+  const itemsPagination = usePagination({ pageSize: 20, urlKey: 'items' });
   const itemsQuery = useDirectorySyncRunItems(
     detailRun?.id,
     {

@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import { useState } from 'react';
 import { Banner } from '@douyinfe/semi-ui';
 import { SearchToolbar } from '@/components/SearchToolbar';
@@ -7,7 +8,7 @@ import CmsEditorialWorkspace from './CmsEditorialWorkspace';
 
 /** CMS 内容工作台：汇总当前站点的编辑待办、读者反馈与编辑事项。 */
 export default function CmsWorkspacePage() {
-  const [siteId, setSiteId] = useState<number | undefined>(undefined);
+  const [siteId, setSiteId] = useListScope('siteId');
   const { hasPermission, hasAnyPermission } = usePermission();
   const canListSites = hasPermission('cms:site:list');
   const canViewWorkQueues = hasAnyPermission('cms:content:list', 'cms:form:list', 'cms:editorial-task:manage');

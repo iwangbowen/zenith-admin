@@ -44,9 +44,11 @@ const DEFAULT_FILTERS: EventFilters = {
 
 export function ExceptionEventsTab({ active }: Readonly<{ active: boolean }>) {
   const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt', 'level'] as const, {
+    urlKey: 'exceptionEvents',
     defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
   });
   const search = useListSearch<EventFilters>({
+    urlKey: 'exceptionEvents',
     defaults: DEFAULT_FILTERS,
     listKey: exceptionLogKeys.eventsLists,
     pageSize: 20,

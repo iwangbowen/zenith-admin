@@ -194,6 +194,7 @@ export default function SystemSchedulerPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['tasks', 'runs', 'nodes'] as const, 'tasks');
   const [taskSearch, setTaskSearch] = useState<TaskSearchParams>(defaultTaskSearch);
   const runSearch = useListSearch<RunSearchParams>({
+    urlKey: 'run',
     defaults: defaultRunSearch,
     listKey: systemSchedulerKeys.runs,
     pageSize: 20,
@@ -209,7 +210,11 @@ export default function SystemSchedulerPage() {
   });
   const { page, pageSize, buildPagination, submittedParams: submittedRunSearch } = runSearch;
   const [detailRun, setDetailRun] = useState<SystemSchedulerRun | null>(null);
-  const { page: nodesPage, pageSize: nodesPageSize, buildPagination: buildNodesPagination } = usePagination(10);
+  const {
+    page: nodesPage,
+    pageSize: nodesPageSize,
+    buildPagination: buildNodesPagination,
+  } = usePagination({ pageSize: 10, urlKey: 'nodes' });
   const tasksQuery = useSystemSchedulerTasks();
   // 已提交筛选 → 契约查询参数：只映射一次
   const runFilterQuery = useFilterQuery({
@@ -225,7 +230,10 @@ export default function SystemSchedulerPage() {
     sort: runSort,
     sortColumn: runSortColumn,
     changeSort: changeRunSort,
-  } = useServerTableSort(systemSchedulerRunSortFields, { defaultSort: { sortBy: 'startedAt', sortOrder: 'desc' } });
+  } = useServerTableSort(systemSchedulerRunSortFields, {
+    urlKey: 'list',
+    defaultSort: { sortBy: 'startedAt', sortOrder: 'desc' },
+  });
   const runsQuery = useSystemSchedulerRuns({ page, pageSize, ...runFilterQuery, ...runSort }, activeTab === 'runs');
   const nodesQuery = useSystemSchedulerNodes({ page: nodesPage, pageSize: nodesPageSize }, activeTab === 'nodes');
   const detailQuery = useSystemSchedulerRunDetail(detailRun?.id, detailRun != null);

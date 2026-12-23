@@ -75,7 +75,11 @@ const defaultSearch: ScheduleSearchParams = { keyword: '', status: undefined };
 function SchedulesTab({ onShowRuns }: Readonly<{ onShowRuns: (schedule: IotSchedule) => void }>) {
   const { hasPermission } = usePermission();
   const { page, pageSize, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
-    useListSearch<ScheduleSearchParams>({ defaults: defaultSearch, listKey: iotScheduleKeys.lists });
+    useListSearch<ScheduleSearchParams>({
+      urlKey: 'schedules',
+      defaults: defaultSearch,
+      listKey: iotScheduleKeys.lists,
+    });
 
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({
@@ -388,7 +392,7 @@ function ScheduleRunsTab({
   filterSchedule: IotSchedule | null;
   onClearFilter: () => void;
 }>) {
-  const { page, pageSize, buildPagination } = usePagination(10);
+  const { page, pageSize, buildPagination } = usePagination({ pageSize: 10, urlKey: 'scheduleRuns' });
   const [detailRun, setDetailRun] = useState<IotScheduleRun | null>(null);
 
   const listQuery = useIotScheduleRunList({

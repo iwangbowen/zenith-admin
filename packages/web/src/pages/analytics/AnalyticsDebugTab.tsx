@@ -30,6 +30,7 @@ function labelOf(labels: Record<string, string>, value: string | null | undefine
 export default function AnalyticsDebugTab({ active }: Readonly<{ active: boolean }>) {
   const { page, pageSize, buildPagination, bindKeyword, submittedParams, searchVersion, handleSearch, handleReset } =
     useListSearch<{ eventName: string }>({
+      urlKey: 'analyticsDebug',
       defaults: { eventName: '' },
       listKey: ['analytics', 'data', 'debug-events'],
     });

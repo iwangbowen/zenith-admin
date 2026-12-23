@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Banner, Button, Card, Empty, Select, Skeleton, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
@@ -116,6 +117,7 @@ function StatsWorkspace({
   const settings = useCmsTelemetrySettings();
   const { hasPermission } = usePermission();
   const filters = useListSearch<Filters>({
+    urlKey: 'list',
     defaults: () => ({ range: cmsStatsDateRange(timeZone), timeZone, granularity: 'day', compare: 'previous_period' }),
     listKey: contractKey(cmsStatContract.overview),
     extraKeys: [cmsStatKeys.report, cmsStatKeys.quality, cmsStatKeys.options],
@@ -557,7 +559,7 @@ function StatsWorkspace({
 }
 
 export default function StatsPage() {
-  const [siteId, setSiteId] = useState<number>();
+  const [siteId, setSiteId] = useListScope('siteId');
   const site = useCmsSiteDetail(siteId);
   const siteSelector = <CmsSiteSelect value={siteId} onChange={setSiteId} />;
   return (

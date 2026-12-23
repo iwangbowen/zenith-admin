@@ -35,6 +35,7 @@ export default function WorkflowTemplatesPage() {
 
   // 全量模板在客户端过滤：只取草稿 / 已提交双状态与「查询 / 重置必回源」
   const { bindKeyword, submittedParams, handleSearch, handleReset } = useListSearch<{ keyword: string }>({
+    urlKey: 'list',
     defaults: { keyword: '' },
     listKey: workflowTemplateKeys.lists,
   });

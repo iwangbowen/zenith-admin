@@ -148,7 +148,7 @@ export default function WorkflowMonitorPage() {
     definitionId: undefined,
     priority: undefined,
   };
-  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const);
+  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const, { urlKey: 'list' });
   const {
     page,
     pageSize,
@@ -161,7 +161,11 @@ export default function WorkflowMonitorPage() {
     handleSearch,
     applySearch,
     handleReset,
-  } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: workflowMonitorKeys.monitorLists });
+  } = useListSearch<SearchParams>({
+    urlKey: 'list',
+    defaults: defaultSearchParams,
+    listKey: workflowMonitorKeys.monitorLists,
+  });
   // 已提交筛选 → 契约查询参数：列表与导出共用同一份映射
   const filterQuery = useFilterQuery({
     keyword: submittedParams.keyword,

@@ -59,8 +59,9 @@ export default function MpTemplateMessagesPage() {
   const { accounts, currentId, setCurrentId, loading: accountsLoading } = useMpAccounts();
 
   const [tab, setTab] = useUrlTabState(['templates', 'logs'] as const, 'templates');
-  const tplPg = usePagination({ resetKey: currentId });
+  const tplPg = usePagination({ urlKey: 'tplPg', resetKey: currentId });
   const logSearch = useListSearch<{ status?: string }>({
+    urlKey: 'log',
     defaults: { status: undefined },
     listKey: mpTemplateLogKeys.lists,
     resetKey: currentId,

@@ -1,4 +1,6 @@
 import PageLoading from '@/components/PageLoading';
+import { usePagination } from '@/hooks/usePagination';
+import { useListScope } from '@/lib/page-search';
 import { useMemo, useState } from 'react';
 import { Button, Empty, Pagination, Select, Typography } from '@douyinfe/semi-ui';
 import WorkflowInstanceDetailSheet from '@/components/workflow/WorkflowInstanceDetailSheet';
@@ -75,10 +77,10 @@ function ChartCard({ title, children }: Readonly<{ title: string; children: Reac
 
 export default function WorkflowAnalyticsView({ definitions }: Readonly<{ definitions: WorkflowDefinitionOption[] }>) {
   const palette = useChartPalette();
-  const [definitionId, setDefinitionId] = useState<number | undefined>();
+  const [definitionId, setDefinitionId] = useListScope('definitionId');
   const [days, setDays] = useState(14);
   const [timeAxis, setTimeAxis] = useState<'created' | 'submitted' | 'completed'>('created');
-  const [overduePage, setOverduePage] = useState(1);
+  const { page: overduePage, setPage: setOverduePage } = usePagination({ urlKey: 'overdue' });
   const [detailId, setDetailId] = useState<number | null>(null);
   const analyticsQuery = useWorkflowAnalytics(definitionId, days, timeAxis);
   const overdueQuery = useWorkflowOverdueTasks(definitionId, overduePage);

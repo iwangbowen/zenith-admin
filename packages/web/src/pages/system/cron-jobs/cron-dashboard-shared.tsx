@@ -78,6 +78,7 @@ const RECENT_LOGS_DEFAULTS: RecentLogsSearchParams = {
 /** 执行记录面板的搜索状态：由概览页持有，失败原因榜单点击时经 `applySearch` 直接下发条件 */
 export function useRecentLogsSearch() {
   return useListSearch<RecentLogsSearchParams>({
+    urlKey: 'cron-dashboard-shared',
     defaults: RECENT_LOGS_DEFAULTS,
     listKey: cronJobKeys.logs,
     pageSize: 20,

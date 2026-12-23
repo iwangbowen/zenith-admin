@@ -175,7 +175,7 @@ export default function PaymentOrdersPage() {
     handleSearch,
     handleReset,
     applySearch,
-  } = useListSearch<SearchParams>({ defaults: defaultSearch, listKey: paymentOrderKeys.lists });
+  } = useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultSearch, listKey: paymentOrderKeys.lists });
   useListDeepLink(['keyword', 'orderId'], (params) => {
     if (params.keyword !== undefined) applySearch({ ...defaultSearch, keyword: params.keyword });
     if (params.orderId && /^[1-9]\d*$/.test(params.orderId)) setDetailId(Number(params.orderId));
@@ -211,7 +211,7 @@ export default function PaymentOrdersPage() {
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
 
-  const { sort, sortColumn, changeSort } = useServerTableSort(paymentOrderSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentOrderSortFields, { urlKey: 'list' });
   const listQuery = usePaymentOrderList({ page, pageSize, ...filterQuery, ...sort });
   const statsQuery = usePaymentStats();
   const stats: PaymentStats | null = statsQuery.data ?? null;

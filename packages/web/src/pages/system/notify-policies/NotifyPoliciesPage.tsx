@@ -307,6 +307,7 @@ function DispatchLogTab() {
 
   const { page, pageSize, buildPagination, bind, submittedParams, handleSearch, handleReset } =
     useListSearch<DispatchSearchParams>({
+      urlKey: 'list',
       defaults: defaultDispatchParams,
       listKey: notificationPolicyKeys.dispatches,
     });

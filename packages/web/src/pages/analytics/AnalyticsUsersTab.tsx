@@ -27,8 +27,9 @@ export default function AnalyticsUsersTab() {
   const { siteId, appId, environment } = useBehaviorScope();
   const [timelineSubject, setTimelineSubject] = useState<Pick<UserStatsRow, 'distinctId' | 'tenantId'> | null>(null);
   // 天数切换回到第 1 页（resetKey），不会先用旧页码请求一次
-  const { page, pageSize, buildPagination, resetPage } = usePagination({ resetKey: days });
+  const { page, pageSize, buildPagination, resetPage } = usePagination({ urlKey: 'analyticsUsers', resetKey: days });
   const { sort, sortColumn, changeSort } = useServerTableSort(analyticsUserStatsSortFields, {
+    urlKey: 'analyticsUsers',
     defaultSort: { sortBy: 'totalEvents', sortOrder: 'desc' },
   });
   const userStatsQuery = useAnalyticsUserStats(days, page, pageSize, { siteId, appId, environment }, sort);

@@ -45,7 +45,7 @@ const { Text } = Typography;
 export default function InboxPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { page, pageSize, setPage, buildPagination } = usePagination();
+  const { page, pageSize, setPage, buildPagination } = usePagination({ urlKey: 'list' });
   const [activeTab, setActiveTab] = useUrlTabState(['all', 'unread', 'read'] as const, 'all');
 
   const [selected, setSelected] = useState<InAppMessage | null>(null);

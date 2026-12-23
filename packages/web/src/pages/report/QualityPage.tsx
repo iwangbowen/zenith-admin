@@ -172,17 +172,18 @@ export default function QualityPage() {
     sort: runSort,
     sortColumn: runSortColumn,
     changeSort: changeRunSort,
-  } = useServerTableSort(['startedAt', 'passRate', 'durationMs'] as const);
+  } = useServerTableSort(['startedAt', 'passRate', 'durationMs'] as const, { urlKey: 'run' });
   const {
     sort: anomalySort,
     sortColumn: anomalySortColumn,
     changeSort: changeAnomalySort,
-  } = useServerTableSort(['createdAt', 'severity'] as const);
+  } = useServerTableSort(['createdAt', 'severity'] as const, { urlKey: 'anomaly' });
   const {
     sort: scoreSort,
     sortColumn: scoreSortColumn,
     changeSort: changeScoreSort,
   } = useServerTableSort(['measuredAt', 'score', 'totalRules', 'passedRules', 'failedRules'] as const, {
+    urlKey: 'score',
     defaultSort: { sortBy: 'measuredAt', sortOrder: 'desc' },
   });
   // 四个页签共用一组筛选与分页

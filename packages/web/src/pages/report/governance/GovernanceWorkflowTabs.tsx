@@ -53,7 +53,7 @@ const statusColor: Record<string, 'grey' | 'green' | 'red' | 'orange'> = {
 
 export function GovernanceApprovalTab() {
   const { hasPermission } = usePermission();
-  const { page, pageSize, setPage, buildPagination } = usePagination();
+  const { page, pageSize, setPage, buildPagination } = usePagination({ urlKey: 'governanceWorkflowTabs' });
   const [status, setStatus] = useState<ReportApprovalStatus | undefined>();
   const [resourceType, setResourceType] = useState<ReportResourceType | undefined>();
   const listQuery = useReportApprovalList({ page, pageSize, status, resourceType });
@@ -252,7 +252,7 @@ export function GovernanceApprovalTab() {
 
 export function GovernanceTransferTab() {
   const { hasPermission } = usePermission();
-  const { page, pageSize, setPage, buildPagination } = usePagination();
+  const { page, pageSize, setPage, buildPagination } = usePagination({ urlKey: 'governanceWorkflowTabs2' });
   const [status, setStatus] = useState<ReportTransferStatus | undefined>();
   const [resourceType, setResourceType] = useState<ReportResourceType | undefined>();
   const listQuery = useReportTransferList({ page, pageSize, status, resourceType });

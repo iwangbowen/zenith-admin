@@ -90,7 +90,7 @@ export default function MembersPage() {
     handleSearch,
     handleReset,
     applySearch,
-  } = useListSearch<SearchParams>({ defaults: defaultSearch, listKey: memberAdminKeys.memberLists });
+  } = useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultSearch, listKey: memberAdminKeys.memberLists });
   // 等级列表"会员数"等入口的深链筛选（?levelId=，消费后即从 URL 移除）
   useListDeepLink(['levelId', 'keyword', 'memberId', 'renewalId'], (p) => {
     if (p.levelId !== undefined || p.keyword !== undefined)
@@ -139,7 +139,7 @@ export default function MembersPage() {
     levelId: submittedParams.levelId,
     tagId: submittedParams.tagId,
   });
-  const { sort, sortColumn, changeSort } = useServerTableSort(memberSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(memberSortFields, { urlKey: 'list' });
   const listQuery = useMemberList({ page, pageSize, ...filterQuery, ...sort });
   const levelsQuery = useMemberLevels();
   const tagsQuery = useMemberTags();

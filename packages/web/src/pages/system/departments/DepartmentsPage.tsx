@@ -66,6 +66,7 @@ function collectDescendantIds(items: Department[], departmentId: number): Set<nu
 export default function DepartmentsPage() {
   const { hasPermission } = usePermission();
   const { bind, bindKeyword, submittedParams, handleSearch, handleReset } = useListSearch<SearchParams>({
+    urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: departmentKeys.tree,
   });

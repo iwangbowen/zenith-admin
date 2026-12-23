@@ -66,7 +66,7 @@ function parsePayload(task: AsyncTask): { entity: string | null; dryRun: boolean
 export default function ImportCenterPage() {
   const qc = useQueryClient();
   const [activeTab, setActiveTab] = useUrlTabState(['list', 'stats'] as const, 'list');
-  const { sort, sortColumn, changeSort } = useServerTableSort(asyncTaskSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(asyncTaskSortFields, { urlKey: 'list' });
   const {
     page,
     pageSize,
@@ -78,7 +78,7 @@ export default function ImportCenterPage() {
     searchVersion,
     handleSearch,
     handleReset,
-  } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: asyncTaskKeys.lists });
+  } = useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultSearchParams, listKey: asyncTaskKeys.lists });
 
   const [newImportVisible, setNewImportVisible] = useState(false);
   const [hasActiveTask, setHasActiveTask] = useState(false);

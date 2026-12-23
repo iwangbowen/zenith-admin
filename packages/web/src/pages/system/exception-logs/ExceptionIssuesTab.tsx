@@ -87,6 +87,7 @@ export function ExceptionIssuesTab({ active }: Readonly<{ active: boolean }>) {
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
   const search = useListSearch<IssueFilters>({
+    urlKey: 'exceptionIssues',
     defaults: DEFAULT_FILTERS,
     listKey: exceptionLogKeys.groupsLists,
     extraKeys: [exceptionLogKeys.overview],
@@ -115,6 +116,7 @@ export function ExceptionIssuesTab({ active }: Readonly<{ active: boolean }>) {
     ...formatDateTimeRangeForApi(submittedParams.range),
   });
   const { sort, sortColumn, changeSort } = useServerTableSort(errorGroupSortFields, {
+    urlKey: 'exceptionIssues',
     defaultSort: { sortBy: 'lastSeenAt', sortOrder: 'desc' },
   });
   const groupsQuery = useExceptionGroups({ page, pageSize, ...filterQuery, ...sort }, active);

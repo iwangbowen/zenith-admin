@@ -122,6 +122,7 @@ export default function AnalyticsDataPage() {
   const [activeTab, setActiveTab] = useUrlTabState(DATA_TABS, 'events');
 
   const eventList = useListSearch<EventSearchParams>({
+    urlKey: 'eventList',
     defaults: defaultEventSearch,
     listKey: analyticsKeys.data.eventsLists,
     pageSize: PAGE_SIZE,
@@ -131,6 +132,7 @@ export default function AnalyticsDataPage() {
   const [detailEventId, setDetailEventId] = useState<number | undefined>(undefined);
 
   const metaList = useListSearch<MetaSearchParams>({
+    urlKey: 'metaList',
     defaults: defaultMetaSearch,
     listKey: analyticsKeys.data.metaLists,
     pageSize: PAGE_SIZE,
@@ -152,6 +154,7 @@ export default function AnalyticsDataPage() {
   });
 
   const { sort, sortColumn, changeSort } = useServerTableSort(analyticsEventSortFields, {
+    urlKey: 'eventList',
     defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
   });
   const eventsQuery = useAnalyticsEvents({

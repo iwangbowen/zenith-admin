@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import { useEffect, useState } from 'react';
 import { Banner, Button, Form, Tag, Toast, Tabs, TabPane, TextArea } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -47,7 +48,11 @@ const defaultKeywordSearch: KeywordSearch = { keyword: '' };
 function RedirectsTab({ siteId }: Readonly<{ siteId: number | undefined }>) {
   const { hasPermission } = usePermission();
   const { page, pageSize, buildPagination, bindKeyword, submittedParams, handleSearch, handleReset } =
-    useListSearch<KeywordSearch>({ defaults: defaultKeywordSearch, listKey: cmsRedirectKeys.lists });
+    useListSearch<KeywordSearch>({
+      urlKey: 'redirects',
+      defaults: defaultKeywordSearch,
+      listKey: cmsRedirectKeys.lists,
+    });
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({ keyword: submittedParams.keyword });
   const listQuery = useCmsRedirectList({ page, pageSize, siteId: siteId ?? 0, ...filterQuery }, siteId !== undefined);
@@ -149,7 +154,11 @@ function RedirectsTab({ siteId }: Readonly<{ siteId: number | undefined }>) {
 function LinkWordsTab({ siteId }: Readonly<{ siteId: number | undefined }>) {
   const { hasPermission } = usePermission();
   const { page, pageSize, buildPagination, bindKeyword, submittedParams, handleSearch, handleReset } =
-    useListSearch<KeywordSearch>({ defaults: defaultKeywordSearch, listKey: cmsLinkWordKeys.lists });
+    useListSearch<KeywordSearch>({
+      urlKey: 'linkWords',
+      defaults: defaultKeywordSearch,
+      listKey: cmsLinkWordKeys.lists,
+    });
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({ keyword: submittedParams.keyword });
   const listQuery = useCmsLinkWordList({ page, pageSize, siteId: siteId ?? 0, ...filterQuery }, siteId !== undefined);
@@ -231,7 +240,7 @@ function LinkWordsTab({ siteId }: Readonly<{ siteId: number | undefined }>) {
 // ─── 搜索推送 Tab ─────────────────────────────────────────────────────────────
 function PushTab({ siteId }: Readonly<{ siteId: number | undefined }>) {
   const { hasPermission } = usePermission();
-  const { page, pageSize, buildPagination } = usePagination();
+  const { page, pageSize, buildPagination } = usePagination({ urlKey: 'push' });
   const [urlsText, setUrlsText] = useState('');
   const { data: sites } = useAllCmsSites();
   const currentSite = sites?.find((s) => s.id === siteId);
@@ -376,7 +385,7 @@ function DeadlinkTab({ siteId }: Readonly<{ siteId: number | undefined }>) {
 // ════════════════════════════════════════════════════════════════════════════
 export default function SeoPage() {
   const { hasPermission } = usePermission();
-  const [siteId, setSiteId] = useState<number | undefined>(undefined);
+  const [siteId, setSiteId] = useListScope('siteId');
   const [activeTab, setActiveTab] = useUrlTabState(
     ['redirects', 'link-words', 'push', 'deadlink'] as const,
     'redirects',

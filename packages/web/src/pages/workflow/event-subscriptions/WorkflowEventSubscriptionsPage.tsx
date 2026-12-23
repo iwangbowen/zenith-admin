@@ -164,7 +164,7 @@ export default function WorkflowEventSubscriptionsPage() {
     pageSize: deliveryPageSize,
     setPage: setDeliveryPage,
     buildPagination: buildDeliveryPagination,
-  } = usePagination();
+  } = usePagination({ urlKey: 'delivery' });
   const deliveriesQuery = useWorkflowEventDeliveries(
     {
       page: deliveryPage,

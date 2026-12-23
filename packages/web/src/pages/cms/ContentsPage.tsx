@@ -1,6 +1,6 @@
 import { lazy, Suspense, useRef, useState, useEffect } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { optionalStringField, usePageSearch } from '@/lib/page-search';
+import { optionalStringField, usePageSearch, useListScope } from '@/lib/page-search';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Button,
@@ -105,7 +105,7 @@ export default function ContentsPage() {
   const { data: users } = useAllUsers();
   const queryClient = useQueryClient();
 
-  const [siteId, setSiteId] = useState<number | undefined>(undefined);
+  const [siteId, setSiteId] = useListScope('siteId');
   const [activeTab, setActiveTab] = useUrlTabState(
     ['all', 'pending', 'published', 'archived', 'recycle', 'calendar'] as const,
     'all',
@@ -127,6 +127,7 @@ export default function ContentsPage() {
     handleReset,
     applySearch,
   } = useListSearch<ContentFilters>({
+    urlKey: 'list',
     defaults: DEFAULT_FILTERS,
     listKey: cmsContentKeys.lists,
     onSearch: () => setSelectedIds([]),
@@ -136,7 +137,7 @@ export default function ContentsPage() {
       setSelectedIds([]);
     },
   });
-  const { sort, sortColumn, changeSort } = useServerTableSort(cmsContentSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(cmsContentSortFields, { urlKey: 'list' });
   const [widgetSourceTarget, setWidgetSourceTarget] = useState<CmsWidgetSourceTarget | null>(null);
   const [workflowTarget, setWorkflowTarget] = useState<CmsContentListItem | null>(null);
   // 窄屏单栏模式下的栏目树显隐（MasterDetailLayout 响应式）

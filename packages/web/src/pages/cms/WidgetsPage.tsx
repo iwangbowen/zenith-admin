@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -51,7 +52,7 @@ export default function WidgetsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { hasPermission } = usePermission();
-  const [siteId, setSiteId] = useState<number | undefined>();
+  const [siteId, setSiteId] = useListScope('siteId');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [selectedRecords, setSelectedRecords] = useState<Record<number, CmsWidget>>({});
   const clearSelection = () => {
@@ -69,6 +70,7 @@ export default function WidgetsPage() {
     handleSearch,
     handleReset,
   } = useListSearch<SearchState>({
+    urlKey: 'list',
     defaults: DEFAULT_SEARCH,
     listKey: cmsWidgetKeys.lists,
     onSearch: clearSelection,

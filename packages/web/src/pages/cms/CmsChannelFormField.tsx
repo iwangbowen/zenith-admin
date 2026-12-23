@@ -16,7 +16,7 @@ export default function CmsChannelFormField({
 }>) {
   const [keyword, setKeyword] = useState('');
   const search = useDeferredValue(keyword);
-  const paging = usePagination({ pageSize: 30, resetKey: [siteId, search] });
+  const paging = usePagination({ urlKey: 'cmsChannelFormField', pageSize: 30, resetKey: [siteId, search] });
   const forms = useCmsFormList(
     { siteId: siteId ?? 0, page: paging.page, pageSize: paging.pageSize, keyword: search },
     !!siteId && !disabled,

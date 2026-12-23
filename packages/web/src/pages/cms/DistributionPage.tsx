@@ -75,8 +75,16 @@ export default function DistributionPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['rules', 'runs'] as const, 'rules');
   const { hasPermission } = usePermission();
   const queryClient = useQueryClient();
-  const ruleSearch = useListSearch<RuleSearch>({ defaults: EMPTY_RULE_SEARCH, listKey: cmsDistributionKeys.lists });
-  const runSearch = useListSearch<RunSearch>({ defaults: EMPTY_RUN_SEARCH, listKey: cmsDistributionKeys.runs });
+  const ruleSearch = useListSearch<RuleSearch>({
+    urlKey: 'rule',
+    defaults: EMPTY_RULE_SEARCH,
+    listKey: cmsDistributionKeys.lists,
+  });
+  const runSearch = useListSearch<RunSearch>({
+    urlKey: 'run',
+    defaults: EMPTY_RUN_SEARCH,
+    listKey: cmsDistributionKeys.runs,
+  });
   const ruleSubmitted = ruleSearch.submittedParams;
   const runSubmitted = runSearch.submittedParams;
   const { items: commonStatuses } = useDictItems('common_status');

@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Form, SideSheet, Typography, withField } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -42,9 +43,9 @@ const FormFriendLinkLogo = withField(CmsAssetUrlField);
 
 export default function FriendLinksPage() {
   const { hasPermission } = usePermission();
-  const [siteId, setSiteId] = useState<number | undefined>(undefined);
+  const [siteId, setSiteId] = useListScope('siteId');
   const { page, pageSize, setPage, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
-    useListSearch<SearchParams>({ defaults: defaultSearch, listKey: cmsFriendLinkKeys.lists });
+    useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultSearch, listKey: cmsFriendLinkKeys.lists });
   const [groupSheetVisible, setGroupSheetVisible] = useState(false);
   const [groupView, setGroupView] = useState(false);
   const groupOptionsData = useAllCmsFriendLinkGroups(siteId).data;

@@ -27,6 +27,7 @@ export default function CmsStatsNameFilter<V extends string | number>({
   const [selected, setSelected] = useState<{ value: V; label: string }>();
   const deferred = useDeferredValue(keyword);
   const paging = usePagination({
+    urlKey: 'cmsStatsNameFilter',
     pageSize: 30,
     resetKey: [query.siteId, query.startTime, query.endTime, deferred, dimension],
   });

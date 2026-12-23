@@ -69,12 +69,13 @@ export default function WorkflowHealthPage() {
   // 等待阈值走「草稿 → 查询」并回源健康汇总；问题类型为即时本地过滤，重置时一并清空
   const { bind, submittedParams, handleSearch, handleReset, page, pageSize, resetPage, buildPagination } =
     useListSearch<{ thresholdMinutes: number }>({
+      urlKey: 'list',
       defaults: { thresholdMinutes: 30 },
       listKey: workflowHealthKeys.all,
       onReset: () => setIssueType(undefined),
     });
   const [detailInstanceId, setDetailInstanceId] = useState<number | null>(null);
-  const { sort, sortColumn, changeSort } = useServerTableSort(workflowHealthSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowHealthSortFields, { urlKey: 'list' });
   const summaryQuery = useWorkflowHealthSummary({
     thresholdMinutes: submittedParams.thresholdMinutes,
     type: issueType,

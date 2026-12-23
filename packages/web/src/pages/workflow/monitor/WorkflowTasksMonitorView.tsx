@@ -85,7 +85,11 @@ export default function WorkflowTasksMonitorView({ onOpenInstance }: Props) {
     handleSearch,
     applySearch,
     handleReset,
-  } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: workflowMonitorKeys.taskMonitorLists });
+  } = useListSearch<SearchParams>({
+    urlKey: 'workflowTasksMonitor',
+    defaults: defaultSearchParams,
+    listKey: workflowMonitorKeys.taskMonitorLists,
+  });
 
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({

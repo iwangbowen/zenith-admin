@@ -144,6 +144,7 @@ export function PreferencePolicyEditor({
     requestOptions: { silent: true },
   });
   const { draftParams, bind, setField, handleReset } = useListSearch<PolicyFilters>({
+    urlKey: 'preferencePolicyEditor',
     defaults: INITIAL_FILTERS,
     listKey: settingsKeys.module('ui'),
     refetchOnSearch: false,

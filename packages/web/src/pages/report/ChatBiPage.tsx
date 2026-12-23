@@ -161,7 +161,7 @@ export default function ChatBiPage() {
   const { hasPermission } = usePermission();
   const { page, pageSize, setPage, draftParams, setField, submittedParams, handleSearch } = useListSearch<{
     keyword: string;
-  }>({ defaults: { keyword: '' }, listKey: reportChatbiKeys.lists, pageSize: 20 });
+  }>({ urlKey: 'list', defaults: { keyword: '' }, listKey: reportChatbiKeys.lists, pageSize: 20 });
   const [status, setStatus] = useState<'active' | 'archived'>('active');
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({

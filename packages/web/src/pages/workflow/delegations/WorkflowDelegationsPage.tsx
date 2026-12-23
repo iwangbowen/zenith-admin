@@ -55,9 +55,13 @@ function renderDelegationStatus(record: WorkflowDelegation) {
 
 export default function WorkflowDelegationsPage() {
   const { hasPermission } = usePermission();
-  const { sort, sortColumn, changeSort } = useServerTableSort(workflowDelegationSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowDelegationSortFields, { urlKey: 'list' });
   const { page, pageSize, buildPagination, resetPage, bind, submittedParams, handleSearch, handleReset } =
-    useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: workflowDelegationKeys.lists });
+    useListSearch<SearchParams>({
+      urlKey: 'list',
+      defaults: defaultSearchParams,
+      listKey: workflowDelegationKeys.lists,
+    });
   const listQuery = useWorkflowDelegationList({ page, pageSize, scope: submittedParams.scope, ...sort });
   const usersQuery = useWorkflowSelectableUsers();
   const definitionsQuery = useWorkflowDefinitionList({ page: 1, pageSize: 200 });

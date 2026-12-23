@@ -35,6 +35,7 @@ export default function WorkflowLaunchpadPage() {
   const { categories } = useWorkflowCategories();
   // 已发布定义一次取全量，关键字在客户端过滤：submittedParams 进过滤谓词，「查询 / 重置」仍回源刷新
   const { bindKeyword, submittedParams, handleSearch, handleReset } = useListSearch<SearchParams>({
+    urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: workflowDefinitionKeys.published,
   });

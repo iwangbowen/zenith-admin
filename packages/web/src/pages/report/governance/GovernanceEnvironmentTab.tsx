@@ -51,7 +51,7 @@ const promotionStatusColor: Record<ReportPromotionStatus, 'grey' | 'blue' | 'gre
 
 export default function GovernanceEnvironmentTab() {
   const { hasPermission } = usePermission();
-  const { page, pageSize, buildPagination } = usePagination();
+  const { page, pageSize, buildPagination } = usePagination({ urlKey: 'governanceEnvironment' });
   const [promotionType, setPromotionType] = useState<ReportResourceType>('dashboard');
 
   const environmentsQuery = useReportEnvironmentList();

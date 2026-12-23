@@ -50,9 +50,9 @@ const MATCHED_OPTIONS = [
 
 /** 规则中心 · 执行记录（决策表/决策流/评分卡/名单统一 trace / 审计） */
 export default function RuleExecutionsPage() {
-  const { sort, sortColumn, changeSort } = useServerTableSort(ruleExecutionSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(ruleExecutionSortFields, { urlKey: 'list' });
   const { page, pageSize, resetPage, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
-    useListSearch<SearchParams>({ defaults: {}, listKey: ruleKeys.executions.all });
+    useListSearch<SearchParams>({ urlKey: 'list', defaults: {}, listKey: ruleKeys.executions.all });
 
   const { range, matched, ...submittedFilters } = submittedParams;
   const [dateStart, dateEnd] = formatDateTimeRangeValuesForApi(range);

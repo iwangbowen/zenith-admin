@@ -243,7 +243,7 @@ function QuotaRequestModal({ space, onClose }: { readonly space: DriveSpace | nu
 export default function DriveSpacesPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
-  const { sort, sortColumn, changeSort } = useServerTableSort(driveSpaceSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(driveSpaceSortFields, { urlKey: 'list' });
   const {
     page,
     pageSize,
@@ -257,6 +257,7 @@ export default function DriveSpacesPage() {
     handleSearch,
     handleReset,
   } = useListSearch<SearchParams>({
+    urlKey: 'list',
     defaults: { keyword: '', type: undefined, archived: false },
     listKey: driveKeys.spaceLists,
   });

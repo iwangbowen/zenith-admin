@@ -134,14 +134,14 @@ export default function CronJobsPage() {
     pageSize: logsPageSize,
     setPage: setLogsPage,
     buildPagination: buildLogsPagination,
-  } = usePagination(20);
+  } = usePagination({ pageSize: 20, urlKey: 'logs' });
   const [allLogsDrawerVisible, setAllLogsDrawerVisible] = useState(false);
   const {
     page: allLogsPage,
     pageSize: allLogsPageSize,
     setPage: setAllLogsPage,
     buildPagination: buildAllLogsPagination,
-  } = usePagination(20);
+  } = usePagination({ pageSize: 20, urlKey: 'allLogs' });
   const [allLogsJobFilter, setAllLogsJobFilter] = useState<number | null>(null);
   const data = listQuery.data?.list ?? [];
   const handlersQuery = useCronJobHandlers();

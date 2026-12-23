@@ -65,7 +65,11 @@ interface ForwardRuleFormValues extends Partial<Omit<CreateIotForwardRuleInput, 
 function ForwardRulesTab({ onShowLogs }: Readonly<{ onShowLogs: (rule: IotForwardRule) => void }>) {
   const { hasPermission } = usePermission();
   const { page, pageSize, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
-    useListSearch<ForwardSearchParams>({ defaults: defaultSearch, listKey: iotForwardRuleKeys.lists });
+    useListSearch<ForwardSearchParams>({
+      urlKey: 'forwardRules',
+      defaults: defaultSearch,
+      listKey: iotForwardRuleKeys.lists,
+    });
 
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({
@@ -324,7 +328,7 @@ function ForwardLogsTab({
   filterRule: IotForwardRule | null;
   onClearFilter: () => void;
 }>) {
-  const { page, pageSize, setPage, buildPagination } = usePagination(10);
+  const { page, pageSize, setPage, buildPagination } = usePagination({ pageSize: 10, urlKey: 'forwardLogs' });
   const [statusFilter, setStatusFilter] = useState<string | undefined>();
   const [detailLog, setDetailLog] = useState<IotForwardLog | null>(null);
 

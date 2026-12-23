@@ -121,7 +121,7 @@ export default function SessionReplaysPage() {
     submittedParams,
     handleSearch,
     handleReset,
-  } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: replayKeys.lists });
+  } = useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultSearchParams, listKey: replayKeys.lists });
 
   const [detailId, setDetailId] = useState<string | null>(() => pageSearch.values.replay ?? null);
   const canManage = hasPermission('monitor:replay:manage');

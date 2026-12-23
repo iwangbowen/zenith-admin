@@ -207,6 +207,7 @@ export default function CacheManagePage() {
   const [selectedCategoryKey, setSelectedCategoryKey] = useUrlSelectionState('category');
   // 全量键列表 + 客户端过滤 / 客户端分页：submittedParams 进过滤谓词，「查询 / 重置」仍回源刷新
   const { pageSize, bindKeyword, submittedParams, handleSearch, handleReset } = useListSearch<SearchParams>({
+    urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: cacheKeys.lists,
   });

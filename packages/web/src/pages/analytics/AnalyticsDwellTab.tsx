@@ -92,8 +92,9 @@ export default function AnalyticsDwellTab() {
   const [days, setDays] = useBehaviorDays();
   const { siteId, appId, environment } = useBehaviorScope();
   // 天数切换回到第 1 页（resetKey），不会先用旧页码请求一次
-  const { page, pageSize, buildPagination, resetPage } = usePagination({ resetKey: days });
+  const { page, pageSize, buildPagination, resetPage } = usePagination({ urlKey: 'analyticsDwell', resetKey: days });
   const { sort, sortColumn, changeSort } = useServerTableSort(analyticsPageStatsSortFields, {
+    urlKey: 'analyticsDwell',
     defaultSort: { sortBy: 'visits', sortOrder: 'desc' },
   });
   // 图表固定订阅第 1 页：它是 TOP N 概览，不能跟着表格翻页；

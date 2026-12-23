@@ -65,6 +65,7 @@ export default function NginxSitesPage() {
   const canReload = hasPermission('system:nginx:reload');
   // 站点总览一次取全量，关键字在客户端过滤：submittedParams 进过滤谓词，「查询 / 重置」仍回源刷新
   const { bindKeyword, submittedParams, handleSearch, handleReset } = useListSearch<SearchParams>({
+    urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: nginxSiteKeys.lists,
   });

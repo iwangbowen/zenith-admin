@@ -1,3 +1,4 @@
+import { useListScope } from '@/lib/page-search';
 import { useState } from 'react';
 import { Form, Button, SideSheet } from '@douyinfe/semi-ui';
 import { cmsVocabularyContract, type CmsVocabulary, type CreateCmsVocabularyInput } from '@zenith/shared/cms';
@@ -15,7 +16,7 @@ import { CmsSiteSelect } from './CmsSiteSelect';
 import TagsPage from './TagsPage';
 
 export default function TaxonomyPage() {
-  const [siteId, setSiteId] = useState<number>();
+  const [siteId, setSiteId] = useListScope('siteId');
   const [selected, setSelected] = useState<CmsVocabulary>();
   const models = useAllCmsModels(siteId);
   const page = useListPage({

@@ -47,7 +47,7 @@ function formatSlaValue(value: number): string {
 
 export default function GovernanceSlaTab() {
   const { hasPermission } = usePermission();
-  const { page, pageSize, setPage, buildPagination } = usePagination();
+  const { page, pageSize, setPage, buildPagination } = usePagination({ urlKey: 'governanceSla' });
   const [datasetId, setDatasetId] = useState<number | undefined>();
   const [type, setType] = useState<ReportSlaType | undefined>();
   const [violationStatus, setViolationStatus] = useState<ReportSlaViolationStatus | undefined>();
