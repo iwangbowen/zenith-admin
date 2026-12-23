@@ -3,7 +3,7 @@ import CmsConfigurationNotice from './CmsConfigurationNotice';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { optionalNumberField, usePageSearch } from '@/lib/page-search';
-import { Button, Card, Col, Form, Modal, Row, Select, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Card, Col, Form, Modal, Row, Select, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import {
   ArrowDown,
@@ -46,6 +46,9 @@ import { formatDateTimeForApi } from '@/utils/date';
 import { CmsSiteSelect } from './CmsSiteSelect';
 import { CreateButton } from '@/components/toolbar-controls';
 import { abortSubmit } from '@/lib/abort-submit';
+import { usePageLocation } from '@/lib/page-route-context';
+import { useRouterLeaveGuard } from '@/lib/router-leave-guard';
+import { confirmDangerAsync } from '@/utils/confirm';
 
 function newItemId(): string {
   return `wi${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -74,12 +77,14 @@ const widgetEditSearch = {
 
 export default function WidgetEditPage() {
   const navigate = useNavigate();
+  const { pathname } = usePageLocation();
   const pageSearch = usePageSearch(widgetEditSearch);
   const { hasPermission } = usePermission();
-  const routeId = pageSearch.values.id;
-  const initialSiteId = pageSearch.values.siteId;
+  const { id: routeId, siteId: routeSiteId } = pageSearch.values;
+  const routeTarget = routeId === undefined ? `site:${routeSiteId ?? ''}` : `widget:${routeId}`;
+  const [previousRouteTarget, setPreviousRouteTarget] = useState(routeTarget);
   const [activeId, setActiveId] = useState<number | undefined>(routeId);
-  const [siteId, setSiteId] = useState<number | undefined>(initialSiteId);
+  const [siteId, setSiteId] = useState<number | undefined>(routeSiteId);
   const [items, setItems] = useState<CmsWidgetItem[]>([]);
   const [selectedRenderer, setSelectedRenderer] = useState<CmsWidgetRendererKey>('list-sidebar');
   const [itemModal, setItemModal] = useState<{ item: CmsWidgetItem; index: number | null } | null>(null);
@@ -91,11 +96,29 @@ export default function WidgetEditPage() {
   const [previewViewport, setPreviewViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [draftRevision, setDraftRevision] = useState<number | undefined>();
   const [dragIndex, setDragIndex] = useState<number | null>(null);
-  const initializedRef = useRef<number | 'new' | null>(null);
+  const [initializedTarget, setInitializedTarget] = useState<number | 'new' | null>(null);
   // useEditModal 例外：整页部件编辑工作区（保存草稿后不关闭）；表单 key 含详情 id 与 draftRevision
   const baseFormApi = useRef<FormApi | null>(null);
   // useEditModal 例外：条目参数只回写本地草稿、随部件一并保存，不是独立实体的新增 / 编辑
   const itemFormApi = useRef<FormApi | null>(null);
+
+  if (previousRouteTarget !== routeTarget) {
+    setPreviousRouteTarget(routeTarget);
+    if (routeId === undefined || routeId !== activeId) {
+      setActiveId(routeId);
+      setSiteId(routeSiteId);
+      setItems([]);
+      setSelectedRenderer('list-sidebar');
+      setDraftRevision(undefined);
+      setInitializedTarget(null);
+      setItemModal(null);
+      setMediaPickerVisible(false);
+      setSitePreviewId(undefined);
+      setPreviewVisible(false);
+      setPreviewId(undefined);
+      setDragIndex(null);
+    }
+  }
 
   const detailQuery = useCmsWidgetDetail(activeId);
   const widget = detailQuery.data;
@@ -114,12 +137,48 @@ export default function WidgetEditPage() {
   );
   const saveMutation = useSaveCmsWidget();
   const publishMutation = usePublishCmsWidget();
+  const hasUnsavedChanges = () => {
+    const values = baseFormApi.current?.getValues();
+    if (!values || (activeId !== undefined && !widget)) return false;
+    return (
+      (values.name ?? '') !== (widget?.name ?? '') ||
+      (values.code ?? '') !== (widget?.code ?? '') ||
+      (values.remark ?? '').trim() !== (widget?.remark ?? '') ||
+      siteId !== (widget?.siteId ?? routeSiteId) ||
+      selectedRenderer !== (widget?.defaultRendererKey ?? 'list-sidebar') ||
+      JSON.stringify(items) !== JSON.stringify(widget?.draftData.items ?? []) ||
+      itemModal !== null
+    );
+  };
+  useRouterLeaveGuard({
+    pathname,
+    shouldBlock: (current, next) => {
+      if (current.pathname !== next.pathname) return false;
+      const nextId = widgetEditSearch.id.parse(next.search.id ?? null);
+      const nextSiteId = widgetEditSearch.siteId.parse(next.search.siteId ?? null);
+      const targetChanged = nextId !== routeId || (nextId === undefined && nextSiteId !== routeSiteId);
+      return targetChanged && (saveMutation.isPending || publishMutation.isPending || hasUnsavedChanges());
+    },
+    confirmBlock: async () => {
+      if (saveMutation.isPending || publishMutation.isPending) {
+        Toast.warning('请等待当前部件保存完成');
+        return true;
+      }
+      return !(await confirmDangerAsync({
+        title: '切换页面部件？',
+        content: '当前部件有未保存的更改，切换后这些更改会丢失。',
+        okText: '放弃更改并切换',
+        cancelText: '继续编辑',
+      }));
+    },
+    shouldWarnBeforeUnload: hasUnsavedChanges,
+  });
 
   useEffect(() => {
     const marker = activeId ?? 'new';
-    if (initializedRef.current === marker) return;
+    if (initializedTarget === marker) return;
     if (activeId && !widget) return;
-    initializedRef.current = marker;
+    setInitializedTarget(marker);
     if (widget) {
       setSiteId(widget.siteId);
       setItems(widget.draftData.items);
@@ -130,7 +189,7 @@ export default function WidgetEditPage() {
       setSelectedRenderer('list-sidebar');
       setDraftRevision(undefined);
     }
-  }, [activeId, widget]);
+  }, [activeId, widget, initializedTarget]);
 
   const channelOptions = flattenChannels(channelTreeQuery.data ?? [])
     .filter((channel) => channel.type === 'list')
@@ -228,8 +287,12 @@ export default function WidgetEditPage() {
     setDraftRevision(saved.draftRevision);
     if (!activeId) {
       setActiveId(saved.id);
-      initializedRef.current = saved.id;
-      void navigate({ href: `/cms/widgets/edit?id=${saved.id}&siteId=${saved.siteId}`, replace: true });
+      setInitializedTarget(saved.id);
+      void navigate({
+        href: `/cms/widgets/edit?id=${saved.id}&siteId=${saved.siteId}`,
+        replace: true,
+        ignoreBlocker: true,
+      });
     }
     Toast.success('草稿已保存');
     return saved;
@@ -256,9 +319,11 @@ export default function WidgetEditPage() {
     setPreviewVisible(true);
   }
 
-  const formKey = widget ? `${widget.id}-${widget.draftRevision}` : 'new';
+  const formKey = widget ? `${widget.id}-${widget.draftRevision}` : routeTarget;
   const status = widget?.status ?? 'draft';
-  const canEditWidget = hasPermission(activeId ? 'cms:widget:update' : 'cms:widget:create');
+  const canEditWidget =
+    hasPermission(activeId ? 'cms:widget:update' : 'cms:widget:create') &&
+    (activeId === undefined || (!!widget && draftRevision !== undefined));
 
   return (
     <div className="page-container">
@@ -296,7 +361,7 @@ export default function WidgetEditPage() {
             type="primary"
             icon={<Send size={14} />}
             loading={publishMutation.isPending}
-            disabled={!hasPermission('cms:widget:publish')}
+            disabled={!canEditWidget || !hasPermission('cms:widget:publish')}
             onClick={() => void handlePublish()}
           >
             发布
@@ -306,6 +371,8 @@ export default function WidgetEditPage() {
 
       {detailQuery.isLoading && !!activeId ? (
         <PageLoading inline />
+      ) : activeId !== undefined && !widget ? (
+        <Banner type="danger" description="无法加载页面部件，请检查链接或重试。" closeIcon={null} />
       ) : (
         <>
           <Card title="基础信息" style={{ marginBottom: 16 }}>

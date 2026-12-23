@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HotkeysProvider, useAppHotkeys, useHotkey } from '@tanstack/react-hotkeys';
 import { useNavigate } from '@tanstack/react-router';
 import { toHistoryState } from '@/lib/router-core';
-import { optionalNumberField, usePageSearch } from '@/lib/page-search';
+import { usePageSearch } from '@/lib/page-search';
 import { usePageLocation, usePageParams } from '@/lib/page-route-context';
 import { Button, Divider, Modal, RadioGroup, Radio, Steps, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
@@ -102,6 +102,7 @@ import { useAllRoles } from '@/hooks/queries/roles';
 import { useFlatDepartments } from '@/hooks/queries/departments';
 import { usePublishedWorkflowDefinitions, useWorkflowDefinitionDetail } from '@/hooks/queries/workflow-definitions';
 import { confirmDanger } from '@/utils/confirm';
+import { useWorkflowDesignerDraft, workflowDesignerSearch } from './useWorkflowDesignerDraft';
 import { useTabMeta } from '@/hooks/useTabMeta';
 import {
   usePublishWorkflowDesignerDefinition,
@@ -154,14 +155,20 @@ function WorkflowDesignerUndoRedoHotkeys({
   return null;
 }
 
-const workflowDesignerSearch = { categoryId: optionalNumberField({ integer: true, positive: true }) };
+export default function WorkflowDesignerPage(props: Readonly<WorkflowDesignerPageProps> = {}) {
+  const { id } = usePageParams<{ id: string }>();
+  const { values } = usePageSearch(workflowDesignerSearch);
+  const categoryId = !props.presetDefinition && id === 'new' ? (values.categoryId ?? null) : null;
+  return <WorkflowDesigner key={categoryId ?? 'default'} {...props} initialCategoryId={categoryId} />;
+}
 
-export default function WorkflowDesignerPage({
+function WorkflowDesigner({
   readOnly = false,
   embedded = false,
   presetDefinition = null,
   drawerZIndex,
-}: Readonly<WorkflowDesignerPageProps> = {}) {
+  initialCategoryId,
+}: Readonly<WorkflowDesignerPageProps & { initialCategoryId: number | null }>) {
   const { id } = usePageParams<{ id: string }>();
   const navigate = useNavigate();
   const location = usePageLocation();
@@ -250,8 +257,6 @@ export default function WorkflowDesignerPage({
     'all',
   );
   const [metaInitiatorScopeIds, setMetaInitiatorScopeIds] = useState<number[]>([]);
-  const pageSearch = usePageSearch(workflowDesignerSearch);
-  const initialCategoryId = pageSearch.values.categoryId ?? null;
   const [metaCategoryId, setMetaCategoryId] = useState<number | null>(initialCategoryId);
   const definitionId = id && id !== 'new' ? Number(id) : null;
   const definitionQuery = useWorkflowDefinitionDetail(definitionId, !presetDefinition && !isNew);
@@ -344,8 +349,7 @@ export default function WorkflowDesignerPage({
           approverDedupMode: resolveApproverDedupMode(loaded),
         });
       }
-      pendingBaselineRef.current = true;
-      hydrationSkipRef.current = true;
+      resetBaselineAfterHydration();
     }
     // history.reset 是稳定的 useCallback，不需要追踪；
     // 不能将 history 对象本身加入依赖，否则每次添加节点（pastLen 变化）都会重新触发数据加载
@@ -378,8 +382,7 @@ export default function WorkflowDesignerPage({
         approverDedupMode: resolveApproverDedupMode(loaded),
       });
     }
-    pendingBaselineRef.current = true;
-    hydrationSkipRef.current = true;
+    resetBaselineAfterHydration();
     // oxlint-disable-next-line react/exhaustive-deps
   }, [presetDefinition]);
 
@@ -588,36 +591,26 @@ export default function WorkflowDesignerPage({
     return { ...flat, settings: advancedSettings };
   }, [advancedSettings, process, graphOnly]);
 
-  // ─── 未保存更改守卫（返回列表前快照比对）────────────────────────────
-  const serializeDesignerState = () =>
-    JSON.stringify({
-      ...buildCurrentMeta(),
-      flowData: buildCurrentFlowData(),
-      formId: formType === 'designer' ? formId : null,
-      formType,
-      customForm: formType === 'custom' || formType === 'external' ? customForm : null,
-      printTemplateId,
-    });
-  const baselineRef = useRef<string | null>(null);
-  const pendingBaselineRef = useRef(true);
-  const hydrationSkipRef = useRef(false);
-  // 挂载与数据回填后各捕获一次基线；回填 effect 同周期先置标记（此时闭包仍是旧状态），跳过一拍等提交后的渲染再序列化
-  useEffect(() => {
-    if (hydrationSkipRef.current) {
-      hydrationSkipRef.current = false;
-      return;
-    }
-    if (!pendingBaselineRef.current || pageLoading) return;
-    pendingBaselineRef.current = false;
-    baselineRef.current = serializeDesignerState();
+  const pageLoading = !presetDefinition && !isNew && definitionQuery.isFetching && !definition;
+  const { hasUnsavedChanges, markSaved, resetBaselineAfterHydration } = useWorkflowDesignerDraft({
+    pathname: location.pathname,
+    newDraft: isNew && !embedded && !readOnly,
+    initialCategoryId,
+    loading: pageLoading,
+    serialize: () =>
+      JSON.stringify({
+        ...buildCurrentMeta(),
+        flowData: buildCurrentFlowData(),
+        formId: formType === 'designer' ? formId : null,
+        formType,
+        customForm: formType === 'custom' || formType === 'external' ? customForm : null,
+        printTemplateId,
+      }),
+    hasGraphChanges: () => !!graphOnly && graphJson !== JSON.stringify(graphOnly, null, 2),
   });
 
   const handleBack = () => {
-    if (
-      baselineRef.current !== null &&
-      (serializeDesignerState() !== baselineRef.current ||
-        (graphOnly && graphJson !== JSON.stringify(graphOnly, null, 2)))
-    ) {
+    if (hasUnsavedChanges()) {
       confirmDanger({
         title: '有未保存的更改',
         content: '离开后当前流程设计的改动将丢失，确定返回列表吗？',
@@ -743,7 +736,7 @@ export default function WorkflowDesignerPage({
     }
     setDefinition(saved);
     // 保存成功后当前状态即已持久化，刷新未保存守卫基线
-    baselineRef.current = serializeDesignerState();
+    markSaved();
     return saved;
   };
 
@@ -957,7 +950,6 @@ export default function WorkflowDesignerPage({
     if (isNew || !id) return;
     setHistoryModalVisible(true);
   };
-  const pageLoading = !presetDefinition && !isNew && definitionQuery.isFetching && !definition;
   const saving = saveMutation.isPending;
   const publishing = publishMutation.isPending || healthCheckMutation.isPending;
 
