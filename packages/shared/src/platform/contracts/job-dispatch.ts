@@ -1,6 +1,10 @@
 import * as z from 'zod';
 
 export const JOB_DISPATCH_SOURCES = ['system', 'cron', 'business', 'queue', 'async'] as const;
+/** 调度拓扑结果侧「近期运行样本」窗口；服务端取数与界面口径共用此值 */
+export const JOB_DISPATCH_RECENT_WINDOW_MINUTES = 10;
+export const JOB_DISPATCH_RECENT_WINDOW_MS = JOB_DISPATCH_RECENT_WINDOW_MINUTES * 60_000;
+export const JOB_DISPATCH_RECENT_WINDOW_LABEL = `近 ${JOB_DISPATCH_RECENT_WINDOW_MINUTES} 分钟`;
 export const JOB_DISPATCH_SOURCE_LABELS = {
   system: '系统定时',
   cron: '自定义 Cron',

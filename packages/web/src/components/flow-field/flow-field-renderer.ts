@@ -359,7 +359,7 @@ export class FlowFieldScene {
     if (!layout || this.staticMode) return;
     const safeDt = Math.max(0, dt);
     for (const band of layout.bands) {
-      if (band.weight <= 0) continue;
+      if (band.weight <= 0 || band.motion === 'static') continue;
       const particles = this.particles.get(band.id);
       if (!particles) continue;
       for (const particle of particles) {
@@ -420,7 +420,7 @@ export class FlowFieldScene {
       ctx.fill(path);
     }
 
-    // 存量粒子流：密度与带宽来自节点权重
+    // 粒子：flow 带随流量运动；static 带（样本体量）只画固定点位，不参与位移
     for (const band of layout.bands) {
       if (band.weight <= 0) continue;
       const alpha = this.bandAlphas.get(band.id) ?? 1;
@@ -431,7 +431,7 @@ export class FlowFieldScene {
       const kindFactor = band.kind === 'sample' ? 0.9 : 1;
       const stateFactor = band.state === 'queued' ? 0.84 : 1;
       for (const particle of particles) {
-        const t = this.staticMode ? particle.phase : particle.t;
+        const t = this.staticMode || band.motion === 'static' ? particle.phase : particle.t;
         const point = pointOnFlowBand(band, t, particle.lane);
         const size = band.kind === 'sample' ? particle.size * 0.86 : particle.size;
         ctx.globalAlpha = clamp(particle.alpha * alpha * kindFactor * stateFactor, 0, 1);

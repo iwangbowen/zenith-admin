@@ -27,7 +27,7 @@ export interface DispatchFlowLayoutInput {
   orientation: FlowOrientation;
 }
 
-/** 调度拓扑适配：把来源 / 闸门活跃流与结果侧样本流合并成通用流场权重。 */
+/** 调度拓扑适配：把来源 / 闸门活跃流与结果侧静态样本流合并成通用流场权重。 */
 export function buildDispatchFlowLayout(input: DispatchFlowLayoutInput): FlowFieldLayout {
   const { columns, routes, flows, samples } = input;
   const weights = new Map<string, FlowBandWeight>();
@@ -39,7 +39,9 @@ export function buildDispatchFlowLayout(input: DispatchFlowLayoutInput): FlowFie
       continue;
     }
     const sample = samples.get(id);
-    if (sample && sample.count > 0) weights.set(id, { count: sample.count, tone: sample.tone, kind: 'sample' });
+    if (sample && sample.count > 0) {
+      weights.set(id, { count: sample.count, tone: sample.tone, kind: 'sample', motion: 'static' });
+    }
   }
   const resultColumn = columns[columns.length - 1];
   const resultIds = new Set(resultColumn?.stations.map((station) => station.id) ?? []);

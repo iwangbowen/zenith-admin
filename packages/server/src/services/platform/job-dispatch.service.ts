@@ -1,5 +1,6 @@
 import { desc, eq, gte, or, sql } from 'drizzle-orm';
 import {
+  JOB_DISPATCH_RECENT_WINDOW_MS,
   toMinuteCron,
   type JobDispatchRun,
   type JobDispatchSchedule,
@@ -16,7 +17,6 @@ import { getTaskTypeMeta } from '../../lib/task-center/registry';
 import { collectWorkers, requireJobMonitorPlatformUser } from './job-monitor.service';
 import { CUSTOM_DISPATCH_FREQUENCY, getDispatchFrequency } from './job-dispatch-frequency';
 
-const RECENT_MS = 10 * 60_000;
 const RUN_LIMIT = 50;
 const SNAPSHOT_TTL_MS = 1500;
 
@@ -82,7 +82,7 @@ function formatRun(row: RunInput): JobDispatchRun {
 }
 
 async function readDispatchSnapshot(now: Date): Promise<JobDispatchSnapshot> {
-  const since = new Date(now.getTime() - RECENT_MS);
+  const since = new Date(now.getTime() - JOB_DISPATCH_RECENT_WINDOW_MS);
   const scheduler = getSchedulerIntrospection();
   const [configs, custom, systemRuns, customRuns, tasks, workers, queues] = await Promise.all([
     db

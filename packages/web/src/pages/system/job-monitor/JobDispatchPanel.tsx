@@ -3,6 +3,7 @@ import { Group, Panel, Separator, useGroupRef, type Layout } from 'react-resizab
 import { Banner, Button, Card, Empty, RadioGroup, Switch, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { Columns2, PanelLeft, PanelRight, Pause, Play } from 'lucide-react';
 import {
+  JOB_DISPATCH_RECENT_WINDOW_LABEL,
   JOB_DISPATCH_SOURCE_LABELS,
   JOB_DISPATCH_STATUS_LABELS,
   type JobDispatchRun,
@@ -229,7 +230,7 @@ export default function JobDispatchPanel({
         title: DISPATCH_LABELS[result],
         shortTitle: DISPATCH_SHORT_LABELS[result],
         tone: RESULT_TONES[result],
-        summary: `近期样本 ${list.length}`,
+        summary: `${JOB_DISPATCH_RECENT_WINDOW_LABEL}样本 ${list.length}`,
         secondary: timeouts > 0 ? `含超时 ${timeouts}` : undefined,
         badge: list.length,
       };

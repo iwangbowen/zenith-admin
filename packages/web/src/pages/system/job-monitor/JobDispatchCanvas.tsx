@@ -1,3 +1,4 @@
+import { JOB_DISPATCH_RECENT_WINDOW_LABEL } from '@zenith/shared/platform';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFlowFieldScene } from '@/components/flow-field/useFlowFieldScene';
 import type { FlowFocusState } from '@/components/flow-field/flow-field-renderer';
@@ -203,7 +204,7 @@ export default function JobDispatchCanvas({
         </span>
         <div className="job-dispatch-hero__aside" aria-hidden="true">
           <span>亮粒子 = 真实调度事件</span>
-          <span>结果侧带宽 = 近期运行样本</span>
+          <span>结果侧带宽与静态点 = {JOB_DISPATCH_RECENT_WINDOW_LABEL}运行样本</span>
         </div>
       </div>
       <div

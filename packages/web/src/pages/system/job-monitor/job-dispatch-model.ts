@@ -309,7 +309,7 @@ export interface DispatchSampleFlow {
 
 /**
  * 结果侧流带样本量：按终态记录聚合到「执行节点（或闸门）→ 结果」链路。
- * 快照只含近期运行样本，界面需标注为「近期样本」，不与左侧实时在途计数混淆。
+ * 快照只含近期运行样本，界面需标注为「近 10 分钟样本」且以静态点位呈现，不与左侧实时在途计数混淆。
  */
 export function collectDispatchResultSamples(
   runs: readonly JobDispatchRun[],

@@ -1,7 +1,12 @@
-import { JOB_DISPATCH_SOURCE_LABELS, type JobDispatchRun, type JobDispatchSchedule } from '@zenith/shared/platform';
+import {
+  JOB_DISPATCH_RECENT_WINDOW_MINUTES,
+  JOB_DISPATCH_SOURCE_LABELS,
+  type JobDispatchRun,
+  type JobDispatchSchedule,
+} from '@zenith/shared/platform';
 import { dispatchFrequencyLabel, dispatchScheduleId, groupDispatchSchedules, resultFor } from './job-dispatch-model';
 
-export const DISPATCH_LOOKBACK_MINUTES = 10;
+export const DISPATCH_LOOKBACK_MINUTES = JOB_DISPATCH_RECENT_WINDOW_MINUTES;
 
 export interface DispatchTimelineLane {
   id: string;

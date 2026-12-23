@@ -1,5 +1,7 @@
 export type FlowTone = 'blue' | 'violet' | 'cyan' | 'amber' | 'green' | 'red' | 'neutral';
 export type FlowBandKind = 'live' | 'sample';
+/** flow = 粒子持续流动；static = 只固定点位展示体量（如近期样本） */
+export type FlowBandMotion = 'flow' | 'static';
 export type FlowBandState = 'running' | 'queued';
 export type FlowStationState = FlowBandState | 'stale';
 export type FlowOrientation = 'horizontal' | 'vertical';
@@ -40,6 +42,7 @@ export interface FlowBandWeight {
   count: number;
   tone?: FlowTone;
   kind?: FlowBandKind;
+  motion?: FlowBandMotion;
   state?: FlowBandState;
 }
 
@@ -72,6 +75,7 @@ export interface FlowBandGeometry {
   toColumn: number;
   tone: FlowTone;
   kind: FlowBandKind;
+  motion: FlowBandMotion;
   state?: FlowBandState;
   weight: number;
   p0: FlowPoint;
@@ -226,6 +230,7 @@ interface RawBand {
   toColumn: number;
   tone: FlowTone;
   kind: FlowBandKind;
+  motion: FlowBandMotion;
   state?: FlowBandState;
   weight: number;
 }
@@ -268,6 +273,7 @@ function collectBands(
       toColumn,
       tone: weighted?.tone ?? route.tone,
       kind: weighted?.kind ?? route.kind ?? 'live',
+      motion: weighted?.motion ?? 'flow',
       state: weighted?.state,
       weight,
     });
@@ -328,6 +334,7 @@ function makeBandGeometry(
     toColumn: band.toColumn,
     tone: band.tone,
     kind: band.kind,
+    motion: band.motion,
     state: band.state,
     weight: band.weight,
     p0,

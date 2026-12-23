@@ -54,21 +54,21 @@ describe('dispatch flow layout', () => {
 
     const byId = new Map(layout.bands.map((band) => [band.id, band]));
     const running = byId.get(dispatchEdgeId('cron', 'scheduled'))!;
-    expect(running).toMatchObject({ kind: 'live', state: 'running', weight: 3, tone: 'violet' });
+    expect(running).toMatchObject({ kind: 'live', motion: 'flow', state: 'running', weight: 3, tone: 'violet' });
     expect(running.thickness0).toBeGreaterThan(0);
     expect(running.thickness3).toBeGreaterThan(0);
 
     const queued = byId.get(dispatchEdgeId('queue', 'pending'))!;
-    expect(queued).toMatchObject({ kind: 'live', state: 'queued', weight: 1 });
+    expect(queued).toMatchObject({ kind: 'live', motion: 'flow', state: 'queued', weight: 1 });
     expect(queued.thickness0).toBeGreaterThan(0);
 
     const success = byId.get(dispatchEdgeId('worker:node:a', 'success'))!;
-    expect(success).toMatchObject({ kind: 'sample', weight: 4, tone: 'green' });
+    expect(success).toMatchObject({ kind: 'sample', motion: 'static', weight: 4, tone: 'green' });
     const failure = byId.get(dispatchEdgeId('worker:node:a', 'failure'))!;
-    expect(failure).toMatchObject({ kind: 'sample', weight: 1, tone: 'red' });
+    expect(failure).toMatchObject({ kind: 'sample', motion: 'static', weight: 1, tone: 'red' });
 
     const guide = byId.get(dispatchEdgeId('worker:other', 'failure'))!;
-    expect(guide).toMatchObject({ weight: 0, kind: 'sample' });
+    expect(guide).toMatchObject({ weight: 0, kind: 'sample', motion: 'flow' });
     expect(guide.thickness0).toBe(0);
     expect(guide.thickness3).toBe(0);
   });
@@ -182,7 +182,7 @@ describe('dispatch flow layout', () => {
     expect(layout.stations).toHaveLength(6);
     expect(layout.bands).toHaveLength(4);
     const success = layout.bands.find((band) => band.id === dispatchEdgeId('scheduled', 'success'))!;
-    expect(success).toMatchObject({ kind: 'sample', weight: 2, fromColumn: 1, toColumn: 2 });
+    expect(success).toMatchObject({ kind: 'sample', motion: 'static', weight: 2, fromColumn: 1, toColumn: 2 });
     expect(layout.bands.some((band) => band.id.includes('worker:'))).toBe(false);
   });
 });
