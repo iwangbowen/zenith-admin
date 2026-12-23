@@ -39,6 +39,7 @@ const {
 } = lazyService(() => import('../../services/identity/auth.service'));
 const {
   beginTotpSetup,
+  beginMfaEnrollment,
   deleteMyMfaFactor,
   disableMyMfaFactor,
   listMyMfaFactors,
@@ -92,6 +93,14 @@ const mfaVerifyRoute = defineContractRoute(authContract.mfaVerify, {
     const { challengeId, code, rememberDevice } = c.req.valid('json');
     const result = await verifyMfaLogin(challengeId, code, rememberDevice);
     return c.json(okBody(result, '登录成功'), 200);
+  },
+});
+
+const mfaEnrollmentSetupRoute = defineContractRoute(authContract.mfaEnrollmentSetup, {
+  middleware: [authRateLimit] as const,
+  handler: async (c) => {
+    const { challengeId } = c.req.valid('json');
+    return c.json(okBody(await beginMfaEnrollment(challengeId), '获取成功'), 200);
   },
 });
 
@@ -264,6 +273,7 @@ auth.openapiRoutes([
   registerRoute,
   refreshRoute,
   mfaVerifyRoute,
+  mfaEnrollmentSetupRoute,
   resolveSessionConflictRoute,
   logoutRoute,
   logoutByRefreshRoute,

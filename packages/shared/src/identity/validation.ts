@@ -559,6 +559,10 @@ export const mfaVerifySchema = z.object({
   rememberDevice: z.boolean().optional(),
 });
 
+export const mfaEnrollmentSetupSchema = z.object({
+  challengeId: z.string().min(1),
+});
+
 export const verifyTotpSetupSchema = z.object({
   factorId: z.number().int().positive(),
   code: z.string().min(6).max(8),

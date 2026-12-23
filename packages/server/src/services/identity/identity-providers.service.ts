@@ -12,10 +12,10 @@ export { discoverEnterpriseIdentityProviders, getUsableDirectoryProvider } from 
 export {
   mapDirectoryProfile,
   searchDirectoryEntries,
-  testIdentityProviderConnection,
   searchIdentityProviderUsers,
   syncIdentityProviderUsers,
 } from './identity-providers/directory';
+export { testIdentityProviderConnection } from './identity-providers/connection-test';
 export {
   generateEnterpriseAuthUrl,
   findOrCreateUserForProvider,

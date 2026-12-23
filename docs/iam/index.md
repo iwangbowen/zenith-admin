@@ -182,7 +182,7 @@
 | `session.maxSessions` | 同时在线上限：0 不限制、1 仅一处登录、N 最多 N 处；模拟登录会话不计入 |
 | `session.scope` | 并发统计范围：`global` 全部终端合计 / `per-client` 网页、移动审批、桌面端各算一份 |
 | `session.exceedAction` | 超限处理：`kick-oldest` 新登录挤掉最早的会话 / `reject-new` 拒绝新登录（登录页可选择下线其它设备） |
-| `mfa.enabled` / `mfa.mode` | MFA 总开关与模式：`off`、`optional`、`required` |
+| `mfa.enabled` / `mfa.mode` | MFA 总开关与模式：`off`、`optional`、`required`；`required` 对未绑定因子用户在登录时返回 `enrollmentRequired` 挑战，完成 TOTP 绑定后登录 |
 | `mfa.rememberDeviceDays` | 可信设备免 MFA 天数 |
 | `risk.enabled` / `risk.newDeviceAction` | 新设备风险策略；动作支持 `allow`、`challenge` |
 | `impersonation.enabled` | 是否允许模拟登录（关闭后持有权限的管理员也无法发起） |
@@ -192,7 +192,7 @@
 
 密码规则（`password`）是匿名可见字段：登录 / 注册 / 改密页通过 `GET /api/settings/public` 与 `/api/settings/me` 读取并做前端提示。模拟登录参数（`impersonation`）与会话并发策略（`session`）对登录用户可见（`/api/settings/me`），分别供发起弹窗读取时长上限与模式开关、供「我的设备」说明当前规则。
 
-MFA 当前落库类型包括 `totp`、`passkey`、`recovery_code`，接口实现覆盖 TOTP 绑定、确认、停用与登录验证。新设备触发挑战时写入 `login_risk_events`，风险等级为 `low`、`medium`、`high`，动作是 `allow`、`challenge`、`block`。
+MFA 当前落库类型包括 `totp`、`passkey`、`recovery_code`，接口实现覆盖 TOTP 绑定、确认、停用与登录验证。强制 MFA 下未绑定因子的用户登录返回 `mfaRequired + enrollmentRequired` 挑战，通过 `POST /api/auth/mfa/enrollment/setup` 获取 TOTP 密钥与 `otpauth` 地址，再用 `POST /api/auth/mfa/verify` 输入动态码完成绑定并登录。新设备触发挑战时写入 `login_risk_events`，风险等级为 `low`、`medium`、`high`，动作是 `allow`、`challenge`、`block`。
 
 风险事件查询独立要求 `system:login-risk:list`，管理策略权限不隐含读取权限。租户用户只查看自身租户事件，普通平台用户只查看平台事件；平台超管全局视角可跨租户查看，切换租户视角后只查看该租户。事件归属在登录时按账号的真实租户写入，日志不继承平台记录。列表及总数使用同一 SQL 租户与关键字条件，按 `createdAt DESC, id DESC` 稳定排序并在数据库分页；索引覆盖租户和全局两种时间查询。
 
@@ -204,7 +204,7 @@ MFA 当前落库类型包括 `totp`、`passkey`、`recovery_code`，接口实现
 | 登录与操作记录 | `GET /api/auth/my-login-logs`、`GET /api/auth/my-operation-logs` |
 | 在线会话 | `GET /api/auth/my-sessions`、`DELETE /api/auth/my-sessions/others`、`DELETE /api/auth/my-sessions/{tokenId}` |
 | 偏好与收藏菜单 | `GET/PUT /api/auth/preferences`、`GET/PUT /api/auth/favorite-menus` |
-| MFA 与可信设备 | `GET /api/auth/mfa/factors`、`POST /api/auth/mfa/totp/setup`、`POST /api/auth/mfa/totp/verify`、`DELETE /api/auth/mfa/factors/{id}`、`GET /api/auth/trusted-devices`、`DELETE /api/auth/trusted-devices/{id}` |
+| MFA 与可信设备 | `GET /api/auth/mfa/factors`、`POST /api/auth/mfa/totp/setup`、`POST /api/auth/mfa/totp/verify`、`POST /api/auth/mfa/enrollment/setup`、`DELETE /api/auth/mfa/factors/{id}`、`GET /api/auth/trusted-devices`、`DELETE /api/auth/trusted-devices/{id}` |
 | 个人 API Token | `GET /api/api-tokens`、`POST /api/api-tokens`、`DELETE /api/api-tokens/{id}`；完整 token 仅创建时返回，库中存 `token_hash` 与 `token_prefix` |
 
 ## 企业身份源与 OAuth
@@ -246,7 +246,7 @@ MFA 当前落库类型包括 `totp`、`passkey`、`recovery_code`，接口实现
 
 - `GET /api/identity-providers`、`GET /api/identity-providers/{id}`
 - `POST /api/identity-providers`、`PUT /api/identity-providers/{id}`、`DELETE /api/identity-providers/{id}`
-- `POST /api/identity-providers/{id}/test`
+- `POST /api/identity-providers/{id}/test`（LDAP/AD 目录连通、OIDC JWKS 拉取、SAML 配置与证书有效期校验）
 - `GET /api/identity-providers/{id}/ldap/users`
 - `POST /api/identity-providers/{id}/sync`
 

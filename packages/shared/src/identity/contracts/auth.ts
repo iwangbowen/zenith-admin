@@ -25,6 +25,7 @@ import {
   changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
+  mfaEnrollmentSetupSchema,
   mfaVerifySchema,
   refreshTokenSchema,
   registerSchema,
@@ -80,6 +81,8 @@ export const mfaLoginChallengeSchema = z
     methods: z.array(z.enum(MFA_METHODS)),
     expiresAt: z.number(),
     reason: z.string().nullable().optional(),
+    /** 强制 MFA 策略下用户尚未绑定因子：需先完成 TOTP 绑定再登录 */
+    enrollmentRequired: z.boolean().optional(),
   })
   .meta({ id: 'MfaLoginChallenge' });
 
@@ -301,6 +304,12 @@ export const authContract = defineContract(
       body: mfaVerifySchema,
       response: loginResponseSchema,
       summary: '登录 MFA 验证',
+      public: true,
+    }),
+    mfaEnrollmentSetup: op.post('/mfa/enrollment/setup', {
+      body: mfaEnrollmentSetupSchema,
+      response: totpSetupResultSchema,
+      summary: '登录 MFA 绑定挑战：获取 TOTP 绑定信息',
       public: true,
     }),
     resolveSessionConflict: op.post('/session-conflict/resolve', {

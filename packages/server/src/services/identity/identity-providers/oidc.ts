@@ -119,9 +119,9 @@ export async function loadOidcProfile(provider: ProviderRow, token: OidcTokenRes
   throw new HTTPException(400, { message: 'OIDC UserInfo Endpoint 未配置或无法获取用户信息' });
 }
 
-async function loadOidcJwks(jwksUri: string): Promise<JSONWebKeySet> {
+export async function fetchOidcJwks(jwksUri: string, options: { force?: boolean } = {}): Promise<JSONWebKeySet> {
   const cached = jwksCache.get(jwksUri);
-  if (cached && cached.expiresAt > Date.now()) return cached.keys;
+  if (!options.force && cached && cached.expiresAt > Date.now()) return cached.keys;
   const resp = await httpGet(jwksUri, {
     headers: { accept: 'application/json' },
     timeout: 10_000,
@@ -166,7 +166,7 @@ export async function verifyOidcIdToken(
   if (!provider.clientId) throw new HTTPException(400, { message: 'OIDC Client ID 未配置，无法校验 id_token' });
   if (!expected.nonce) throw new HTTPException(400, { message: 'OIDC 登录状态缺少 nonce，请重新发起登录' });
 
-  const keySet = await loadOidcJwks(provider.jwksUri.trim());
+  const keySet = await fetchOidcJwks(provider.jwksUri.trim());
   let payload: JWTPayload;
   try {
     const verified = await jwtVerify(token.id_token, createLocalJWKSet(keySet), {
@@ -185,4 +185,24 @@ export async function verifyOidcIdToken(
     throw new HTTPException(400, { message: 'OIDC id_token nonce 校验失败，请重新发起登录' });
   }
   return payload;
+}
+
+/** 管理端连接测试：校验必填配置并强制刷新拉取 JWKS */
+export async function testOidcConnection(provider: ProviderRow): Promise<{ ok: boolean; message: string }> {
+  const missing: string[] = [];
+  if (!provider.issuer?.trim()) missing.push('Issuer');
+  if (!provider.authorizationEndpoint?.trim()) missing.push('授权端点');
+  if (!provider.tokenEndpoint?.trim()) missing.push('Token 端点');
+  if (!provider.userinfoEndpoint?.trim()) missing.push('UserInfo 端点');
+  if (!provider.jwksUri?.trim()) missing.push('JWKS URI');
+  if (!provider.clientId?.trim()) missing.push('Client ID');
+  if (missing.length > 0) return { ok: false, message: `OIDC 配置缺少：${missing.join('、')}` };
+  try {
+    const keySet = await fetchOidcJwks(provider.jwksUri!.trim(), { force: true });
+    const count = Array.isArray(keySet.keys) ? keySet.keys.length : 0;
+    return { ok: true, message: `连接成功：JWKS 可用（${count} 个密钥）` };
+  } catch (err) {
+    const message = err instanceof Error && err.message ? err.message : '未知错误';
+    return { ok: false, message: `连接失败：${message}` };
+  }
 }

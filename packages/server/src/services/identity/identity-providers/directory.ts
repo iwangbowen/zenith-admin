@@ -10,12 +10,7 @@ import {
   DEFAULT_LDAP_USER_SEARCH_FILTER,
   DEFAULT_LDAP_SYNC_FILTER,
 } from './shared';
-import type {
-  IdentityProviderConnectionTestResult,
-  IdentityProviderSyncResult,
-  IdentityProviderType,
-  LdapDirectoryUser,
-} from '@zenith/shared/identity';
+import type { IdentityProviderSyncResult, IdentityProviderType, LdapDirectoryUser } from '@zenith/shared/identity';
 import { eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { Client, Entry } from 'ldapts';
@@ -195,25 +190,6 @@ export async function searchDirectoryEntries(
     });
     return searchEntries;
   });
-}
-
-export async function testIdentityProviderConnection(id: number): Promise<IdentityProviderConnectionTestResult> {
-  const provider = await getManageableUsableProvider(id);
-  ensureDirectoryProvider(provider);
-  try {
-    const entries = await searchDirectoryEntries(provider, { mode: 'sync', limit: 3 });
-    return {
-      ok: true,
-      message: '连接成功',
-      sampleUsers: entries.map((entry) => mapDirectoryProfile(provider, entry).user),
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: `连接失败：${getErrorMessage(err, '未知错误')}`,
-      sampleUsers: [],
-    };
-  }
 }
 
 export async function searchIdentityProviderUsers(

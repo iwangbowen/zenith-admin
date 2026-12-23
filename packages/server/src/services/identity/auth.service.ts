@@ -45,6 +45,7 @@ import {
   type UpdateProfileInput,
 } from '@zenith/shared/identity';
 import {
+  buildMfaLoginChallenge,
   clearMfaChallenge,
   createMfaChallenge,
   getMfaChallenge,
@@ -375,14 +376,9 @@ export async function completeLoginWithMfa(
       os: client.os,
       evictOthers: options.evictOthers,
       logMessage,
+      enrollmentRequired: mfa.enrollmentRequired === true,
     });
-    return {
-      mfaRequired: true as const,
-      challengeId: challenge.challengeId,
-      methods: mfa.methods,
-      expiresAt: challenge.expiresAt,
-      reason: mfa.reason,
-    };
+    return buildMfaLoginChallenge(challenge, mfa);
   }
   const requirePasswordChange = await checkPasswordExpiry(user, policy);
   return finalizeLogin(user, client, {

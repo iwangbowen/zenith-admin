@@ -12,7 +12,7 @@ import { getSettings } from '../../lib/settings';
 import { buildTotpUri, generateTotpSecret, verifyTotp } from '../../lib/totp';
 import type { IdentitySecuritySettings } from '@zenith/shared/settings';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import type { identitySecurityContract, SessionClientKind } from '@zenith/shared/identity';
+import type { identitySecurityContract, MfaLoginChallenge, SessionClientKind } from '@zenith/shared/identity';
 import { tenantCondition } from '../../lib/tenant';
 import { buildWhere, keywordCondition, withPagination } from '../../lib/where-helpers';
 import { buildListResult } from '../../lib/list-query';
@@ -38,6 +38,8 @@ export interface MfaChallengePayload {
   evictOthers?: boolean;
   /** 原登录路径的日志文案（密码 / SSO / OAuth），验证通过后写登录日志沿用 */
   logMessage?: string;
+  /** 强制 MFA 策略但用户尚未绑定因子：挑战用于完成首次 TOTP 绑定 */
+  enrollmentRequired?: boolean;
   createdAt: number;
   expiresAt: number;
 }
@@ -63,30 +65,25 @@ export async function listMyMfaFactors() {
   return rows.map(mapMfaFactor);
 }
 
-export async function beginTotpSetup() {
-  const user = currentUser();
-  const [profileRow] = await db
-    .select({ username: users.username, email: users.email })
-    .from(users)
-    .where(eq(users.id, user.userId))
-    .limit(1);
-  const profile = requireRow(profileRow, '用户不存在');
+interface TotpSetupUser {
+  id: number;
+  username: string;
+  email: string | null;
+}
+
+async function createTotpSetup(user: TotpSetupUser) {
   const secret = generateTotpSecret();
   const row = await db.transaction(async (tx) => {
     // 重新发起绑定时清理遗留的待验证因子，避免挂起记录堆积
     await tx
       .delete(userMfaFactors)
       .where(
-        and(
-          eq(userMfaFactors.userId, user.userId),
-          eq(userMfaFactors.type, 'totp'),
-          eq(userMfaFactors.status, 'pending'),
-        ),
+        and(eq(userMfaFactors.userId, user.id), eq(userMfaFactors.type, 'totp'), eq(userMfaFactors.status, 'pending')),
       );
     const [created] = await tx
       .insert(userMfaFactors)
       .values({
-        userId: user.userId,
+        userId: user.id,
         type: 'totp',
         name: '身份验证器',
         secretEncrypted: encryptSecret(secret),
@@ -95,12 +92,40 @@ export async function beginTotpSetup() {
       .returning();
     return created;
   });
-  const accountName = profile.email || profile.username;
+  const accountName = user.email || user.username;
   return {
     factorId: row.id,
     secret,
     otpauthUrl: buildTotpUri({ issuer: 'Zenith Admin', accountName, secret }),
   };
+}
+
+export async function beginTotpSetup() {
+  const user = currentUser();
+  const [profileRow] = await db
+    .select({ username: users.username, email: users.email })
+    .from(users)
+    .where(eq(users.id, user.userId))
+    .limit(1);
+  const profile = requireRow(profileRow, '用户不存在');
+  return createTotpSetup({ id: user.userId, username: profile.username, email: profile.email });
+}
+
+/**
+ * 登录 MFA 强制绑定挑战：仅当挑战由登录链路创建且标记 enrollmentRequired 时允许获取 TOTP 密钥；
+ * 用户身份来自服务端挑战载荷，不依赖登录态，避免未完成登录的用户访问已认证接口。
+ */
+export async function beginMfaEnrollment(challengeId: string) {
+  const challenge = await getMfaChallenge(challengeId);
+  if (!challenge.enrollmentRequired) throw new HTTPException(400, { message: '当前登录无需绑定 MFA' });
+  const [profileRow] = await db
+    .select({ id: users.id, username: users.username, email: users.email, status: users.status })
+    .from(users)
+    .where(eq(users.id, challenge.userId))
+    .limit(1);
+  const profile = requireRow(profileRow, '用户不存在');
+  if (profile.status !== 'enabled') throw new HTTPException(403, { message: '账号已被禁用' });
+  return createTotpSetup(profile);
 }
 
 const MFA_SECRET_UNREADABLE_MESSAGE =
@@ -168,7 +193,8 @@ export async function shouldRequireMfa(input: {
     return { required: false, methods: [] as MfaMethod[], reason: null };
 
   const hasFactor = await hasEnabledMfa(input.user.id);
-  const requiredByPolicy = policy.mfa.mode === 'required' && hasFactor;
+  const requiredByPolicy = policy.mfa.mode === 'required';
+  const enrollmentRequired = requiredByPolicy && !hasFactor;
   let requiredByRisk = false;
   let riskReason: string | null = null;
 
@@ -192,7 +218,27 @@ export async function shouldRequireMfa(input: {
   }
 
   if (!requiredByPolicy && !requiredByRisk) return { required: false, methods: [] as MfaMethod[], reason: null };
-  return { required: true, methods: ['totp'] as MfaMethod[], reason: riskReason ?? 'MFA 策略要求' };
+  return {
+    required: true,
+    methods: ['totp'] as MfaMethod[],
+    reason: enrollmentRequired ? 'MFA 策略要求绑定身份验证器' : (riskReason ?? 'MFA 策略要求'),
+    enrollmentRequired,
+  };
+}
+
+/** 组装对外返回的 MFA 挑战对象（普通验证 / 首次强制绑定） */
+export function buildMfaLoginChallenge(
+  challenge: { challengeId: string; expiresAt: number },
+  mfa: { methods: MfaMethod[]; reason: string | null; enrollmentRequired?: boolean },
+): MfaLoginChallenge {
+  return {
+    mfaRequired: true,
+    challengeId: challenge.challengeId,
+    methods: mfa.methods,
+    expiresAt: challenge.expiresAt,
+    reason: mfa.reason,
+    ...(mfa.enrollmentRequired ? { enrollmentRequired: true } : {}),
+  };
 }
 
 export async function createMfaChallenge(payload: Omit<MfaChallengePayload, 'createdAt' | 'expiresAt'>) {
@@ -259,8 +305,32 @@ export async function verifyUserTotp(userId: number, code: string): Promise<numb
   throw new HTTPException(400, { message: '动态验证码错误' });
 }
 
+/** 校验强制绑定挑战创建的待启用 TOTP 因子，验证通过即启用并返回因子 id */
+async function verifyPendingTotpAndEnable(userId: number, code: string): Promise<number> {
+  const rows = await db
+    .select()
+    .from(userMfaFactors)
+    .where(
+      and(eq(userMfaFactors.userId, userId), eq(userMfaFactors.type, 'totp'), eq(userMfaFactors.status, 'pending')),
+    )
+    .orderBy(desc(userMfaFactors.id))
+    .limit(1);
+  const factor = rows[0];
+  if (!factor) throw new HTTPException(400, { message: '请先获取身份验证器密钥后再验证' });
+  if (!factor.secretEncrypted) throw new HTTPException(400, { message: 'MFA 绑定信息无效，请重新获取密钥' });
+  const secret = decryptTotpSecret(factor.secretEncrypted);
+  if (!verifyTotp(code, secret)) throw new HTTPException(400, { message: '动态验证码错误' });
+  const now = new Date();
+  await db
+    .update(userMfaFactors)
+    .set({ status: 'enabled', verifiedAt: now, lastUsedAt: now })
+    .where(and(eq(userMfaFactors.id, factor.id), eq(userMfaFactors.userId, userId)));
+  return factor.id;
+}
+
 export async function verifyLoginTotp(challenge: MfaChallengePayload, code: string): Promise<void> {
-  await verifyUserTotp(challenge.userId, code);
+  if (challenge.enrollmentRequired) await verifyPendingTotpAndEnable(challenge.userId, code);
+  else await verifyUserTotp(challenge.userId, code);
   if (challenge.rememberDevice && challenge.deviceId) {
     const policy = await getIdentitySecurityPolicy(challenge.tenantId);
     await trustDevice({

@@ -14,6 +14,7 @@ import {
   clearOidcJwksCache,
   createOidcAuthUrl,
   createOidcCodeChallenge,
+  testOidcConnection,
   verifyOidcIdToken,
 } from './identity-providers/oidc';
 
@@ -155,6 +156,20 @@ describe('verifyOidcIdToken', () => {
     expect(
       await verifyOidcIdToken(provider({ scopes: 'profile email' }), { access_token: 'at' }, { nonce: 'n' }),
     ).toBeNull();
+  });
+
+  it('连接测试：缺少必填项返回失败，JWKS 可用时返回成功并强制刷新', async () => {
+    expect(await testOidcConnection(provider({ jwksUri: null }))).toMatchObject({ ok: false });
+    mockJwks();
+    const ok = await testOidcConnection(provider());
+    expect(ok.ok).toBe(true);
+    expect(ok.message).toContain('JWKS 可用');
+    expect(httpGet).toHaveBeenCalledTimes(1);
+
+    vi.mocked(httpGet).mockResolvedValue({ ok: false, status: 502, url: JWKS_URI, json: async () => ({}) } as never);
+    const failed = await testOidcConnection(provider());
+    expect(failed.ok).toBe(false);
+    expect(failed.message).toContain('连接失败');
   });
 
   it('缺少 issuer / jwksUri / nonce 或 JWKS 不可用时拒绝', async () => {

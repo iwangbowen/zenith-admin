@@ -140,7 +140,7 @@ export const identityProviderContract = defineContract(
       access: { permission: 'system:identity-provider:manage' },
       params: idParam,
       response: identityProviderConnectionTestResultSchema,
-      summary: '测试 LDAP/AD 身份源连接',
+      summary: '测试身份源连接（LDAP/AD 目录、OIDC JWKS、SAML 配置与证书）',
     }),
     ldapUsers: op.get('/{id}/ldap/users', {
       access: { permission: 'system:identity-provider:manage' },
