@@ -67,6 +67,11 @@ export function validateOAuth2LogoutSearch(search: Record<string, unknown>): OAu
   return pickStrings(['ticket'], search);
 }
 
+export type SamlTicketSearch = Partial<Record<'ticket', string>>;
+export function validateSamlTicketSearch(search: Record<string, unknown>): SamlTicketSearch {
+  return pickStrings(['ticket'], search);
+}
+
 export type PaymentLinkSearch = Partial<Record<'session', string>>;
 export function validatePaymentLinkSearch(search: Record<string, unknown>): PaymentLinkSearch {
   return pickStrings(['session'], search);

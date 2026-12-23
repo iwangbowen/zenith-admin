@@ -58,6 +58,7 @@ import { useListPage } from '@/hooks/useListPage';
 import { EditFormSheet } from '@/components/EditFormModal';
 import { AppModal } from '@/components/AppModal';
 import { ModalFooter } from '@/components/ModalFooter';
+import SamlServiceProvidersModal from './SamlServiceProvidersModal';
 
 const { Text, Paragraph } = Typography;
 
@@ -114,6 +115,7 @@ export default function OAuth2AppsPage() {
   const [oneTimeClientId, setOneTimeClientId] = useState('');
   const [previousValidUntil, setPreviousValidUntil] = useState('');
   const [signingKeysVisible, setSigningKeysVisible] = useState(false);
+  const [samlProvidersVisible, setSamlProvidersVisible] = useState(false);
   const signingKeysQuery = useOidcSigningKeys(signingKeysVisible);
   const rotateSigningKeyMutation = useRotateOidcSigningKey();
 
@@ -342,7 +344,12 @@ export default function OAuth2AppsPage() {
         page={page}
         filters={['keyword', 'environment', 'reviewStatus']}
         create={canManage && <CreateButton onClick={appModal.openCreate} />}
-        actions={<Button onClick={() => setSigningKeysVisible(true)}>OIDC 签名密钥</Button>}
+        actions={
+          <>
+            <Button onClick={() => setSigningKeysVisible(true)}>OIDC 签名密钥</Button>
+            <Button onClick={() => setSamlProvidersVisible(true)}>SAML 服务提供方</Button>
+          </>
+        }
         actionTitle="应用操作"
       />
 
@@ -666,6 +673,12 @@ export default function OAuth2AppsPage() {
           </div>
         )}
       </AppModal>
+
+      <SamlServiceProvidersModal
+        visible={samlProvidersVisible}
+        canManage={canManage}
+        onClose={() => setSamlProvidersVisible(false)}
+      />
     </div>
   );
 }

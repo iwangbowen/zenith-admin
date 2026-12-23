@@ -22,6 +22,7 @@ import {
   validateOAuthCallbackSearch,
   validatePaymentLinkSearch,
   validateResetPasswordSearch,
+  validateSamlTicketSearch,
 } from './search-params';
 import {
   EnterpriseCallbackRoute,
@@ -34,6 +35,8 @@ import {
   PublicDriveRoute,
   PublicReportRoute,
   ResetPasswordRoute,
+  SamlAuthorizeRoute,
+  SamlLogoutRoute,
 } from './public-pages';
 const AdminAppGate = lazyRouteComponent(() => import('@/AdminApp'));
 const loadAdminShellModule = () => import('./AdminRouteShell');
@@ -137,6 +140,20 @@ const oauth2LogoutRoute = createRoute({
   path: '/oauth2/logout',
   validateSearch: validateOAuth2LogoutSearch,
   component: OAuth2LogoutRoute,
+});
+
+const samlAuthorizeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/saml/authorize',
+  validateSearch: validateSamlTicketSearch,
+  component: SamlAuthorizeRoute,
+});
+
+const samlLogoutRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/saml/logout',
+  validateSearch: validateSamlTicketSearch,
+  component: SamlLogoutRoute,
 });
 
 const paymentLinkRoute = createRoute({
@@ -312,6 +329,8 @@ const routeTree = rootRoute.addChildren([
   enterpriseCallbackRoute,
   oauth2AuthorizeRoute,
   oauth2LogoutRoute,
+  samlAuthorizeRoute,
+  samlLogoutRoute,
   paymentLinkRoute,
   publicReportRoute,
   publicAiChatRoute,

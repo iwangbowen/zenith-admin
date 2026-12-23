@@ -49,6 +49,25 @@ export const OIDC_SIGNING_KEY_STATUS_LABELS: Record<OidcSigningKeyStatus, string
   retired: '已退役',
 };
 
+export const SAML_NAME_ID_FORMATS = ['emailAddress', 'persistent', 'transient'] as const;
+
+export type SamlNameIdFormat = (typeof SAML_NAME_ID_FORMATS)[number];
+
+export const SAML_NAME_ID_FORMAT_LABELS: Record<SamlNameIdFormat, string> = {
+  emailAddress: '邮箱地址',
+  persistent: '持久标识',
+  transient: '临时标识',
+};
+
+export const SAML_DEFAULT_ATTRIBUTE_MAPPING: Record<string, string> = {
+  email: 'email',
+  username: 'preferred_username',
+  displayName: 'name',
+  roles: 'roles',
+  groups: 'groups',
+  tenant: 'tenant',
+};
+
 export const OAUTH2_SCOPE_OPTIONS: Array<{ value: OAuth2Scope; label: string }> = createLabelOptions(
   OAUTH2_SCOPES,
   OAUTH2_SCOPE_LABELS,

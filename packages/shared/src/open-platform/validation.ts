@@ -10,6 +10,7 @@ import {
   OPEN_API_DEBUG_METHODS,
   OPEN_APP_ENVIRONMENTS,
   OPEN_WEBHOOK_EVENTS,
+  SAML_NAME_ID_FORMATS,
 } from './constants';
 import { entityStatusSchema } from '../core/api-schemas';
 
@@ -113,6 +114,40 @@ export const oauth2AuthorizeSchema = z.object({
 });
 
 export type OAuth2AuthorizeInput = z.infer<typeof oauth2AuthorizeSchema>;
+
+// ─── SAML IdP 服务提供方 ────────────────────────────────────────────────────
+const samlAttributeMappingSchema = z
+  .record(z.string().min(1).max(64), z.string().min(1).max(64))
+  .refine((value) => Object.keys(value).length <= 50, '属性映射数量不能超过 50 项');
+
+const samlServiceProviderFields = {
+  name: z.string().trim().min(1, '名称不能为空').max(100),
+  code: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .regex(/^[a-z][a-z0-9_-]*$/, '编码须以小写字母开头，仅含小写字母、数字、_、-'),
+  entityId: z.string().trim().min(1, 'SP EntityID 不能为空').max(512),
+  acsUrls: z.array(httpUrl('ACS URL 必须是合法的 http(s) 地址').max(1024)).min(1, '至少填写一个 ACS URL').max(20),
+  sloUrl: httpUrl('SLO URL 必须是合法的 http(s) 地址').max(1024).optional().or(z.literal('')),
+  nameIdFormat: z.enum(SAML_NAME_ID_FORMATS),
+  attributeMapping: samlAttributeMappingSchema.optional(),
+  remark: z.string().max(500).optional(),
+};
+
+const samlServiceProviderBaseSchema = z.object(samlServiceProviderFields);
+
+export const createSamlServiceProviderSchema = samlServiceProviderBaseSchema.extend({
+  nameIdFormat: samlServiceProviderFields.nameIdFormat.default('emailAddress'),
+});
+
+export const updateSamlServiceProviderSchema = partialForUpdate(samlServiceProviderBaseSchema).extend({
+  status: entityStatusSchema.optional(),
+});
+
+export type CreateSamlServiceProviderInput = z.infer<typeof createSamlServiceProviderSchema>;
+export type UpdateSamlServiceProviderInput = z.infer<typeof updateSamlServiceProviderSchema>;
 
 // ─── 开发者中心：API 调试台 ───────────────────────────────────────────────────
 export const openApiDebugRequestSchema = z.object({

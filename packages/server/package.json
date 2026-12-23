@@ -120,6 +120,7 @@
     "ua-parser-js": "^2.0.11",
     "undici": "7.29.0",
     "ws": "^8.23.4",
+    "xml-crypto": "^6.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

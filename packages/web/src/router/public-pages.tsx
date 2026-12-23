@@ -12,6 +12,8 @@ import {
   PublicDashboardPage,
   PublicDriveSharePage,
   ResetPasswordPage,
+  SamlAuthorizePage,
+  SamlLogoutPage,
 } from '@/lib/lazy-public-pages';
 
 const routeFallback = <PageLoading inline />;
@@ -61,6 +63,22 @@ export function OAuth2LogoutRoute() {
   return (
     <Suspense fallback={routeFallback}>
       <OAuth2LogoutPage />
+    </Suspense>
+  );
+}
+
+export function SamlAuthorizeRoute() {
+  return (
+    <Suspense fallback={routeFallback}>
+      <SamlAuthorizePage />
+    </Suspense>
+  );
+}
+
+export function SamlLogoutRoute() {
+  return (
+    <Suspense fallback={routeFallback}>
+      <SamlLogoutPage />
     </Suspense>
   );
 }

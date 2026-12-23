@@ -193,10 +193,14 @@ export async function getActiveSigningMaterial(): Promise<{
         ),
       ),
     );
+  const orderedCertificates = [
+    active.certificatePem,
+    ...rows.map((row) => row.certificatePem).filter((cert) => cert !== active.certificatePem),
+  ];
   return {
     kid: active.kid,
     privateKey,
     certificatePem: active.certificatePem,
-    certificates: rows.map((row) => row.certificatePem),
+    certificates: orderedCertificates,
   };
 }

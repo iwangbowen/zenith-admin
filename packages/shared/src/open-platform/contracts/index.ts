@@ -7,3 +7,4 @@ export * from './open-api-stats';
 export * from './open-gateway';
 export * from './open-signature';
 export * from './rate-plans';
+export * from './saml-idp';

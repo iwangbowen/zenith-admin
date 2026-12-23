@@ -16,7 +16,7 @@ import {
   varchar,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import { timestampColumns, idColumn, statusColumn, timestamptz } from './common';
+import { timestampColumns, idColumn, statusColumn, timestamptz, remarkColumn } from './common';
 import { auditColumns, users, tenantIdColumn } from './core';
 import { cmsSites } from './cms';
 
@@ -258,6 +258,33 @@ export const oidcSigningKeys = pgTable(
 export type OidcSigningKeyRow = typeof oidcSigningKeys.$inferSelect;
 
 export type NewOidcSigningKey = typeof oidcSigningKeys.$inferInsert;
+
+export const samlNameIdFormatEnum = pgEnum('saml_name_id_format', ['emailAddress', 'persistent', 'transient']);
+
+/** SAML IdP 接入的外部服务提供方（SP） */
+export const samlServiceProviders = pgTable(
+  'saml_service_providers',
+  {
+    id: idColumn(),
+    tenantId: tenantIdColumn(),
+    name: varchar({ length: 100 }).notNull(),
+    code: varchar({ length: 64 }).notNull().unique('saml_service_providers_code_unique'),
+    entityId: varchar({ length: 512 }).notNull().unique('saml_service_providers_entity_id_unique'),
+    acsUrls: text().array().notNull().default([]),
+    sloUrl: varchar({ length: 512 }),
+    nameIdFormat: samlNameIdFormatEnum().notNull().default('emailAddress'),
+    attributeMapping: jsonb().$type<Record<string, string>>().notNull().default({}),
+    status: statusColumn(),
+    remark: remarkColumn(500),
+    ...auditColumns(),
+    ...timestampColumns(),
+  },
+  (t) => [index('saml_service_providers_tenant_idx').on(t.tenantId)],
+);
+
+export type SamlServiceProviderRow = typeof samlServiceProviders.$inferSelect;
+
+export type NewSamlServiceProvider = typeof samlServiceProviders.$inferInsert;
 
 /**
  * API Scope 注册表

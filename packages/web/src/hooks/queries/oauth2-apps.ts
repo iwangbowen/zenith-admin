@@ -6,6 +6,7 @@ import {
   oauth2AuthContract,
   oauth2ClientContract,
   ratePlanContract,
+  samlIdpContract,
 } from '@zenith/shared/open-platform';
 import { LOOKUP_STALE_TIME } from '@/lib/query';
 import { useSaveMutation, contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
@@ -68,6 +69,32 @@ export function useRotateOidcSigningKey() {
     invalidate: (qc) => {
       void qc.invalidateQueries({ queryKey: contractKey(oauth2AuthContract.signingKeys) });
     },
+  });
+}
+
+// ─── SAML 服务提供方管理 ─────────────────────────────────────────────────────
+
+export function useSamlServiceProviders(enabled = true) {
+  return useApiQuery(
+    samlIdpContract.list,
+    { query: { page: 1, pageSize: 100 } },
+    { enabled, staleTime: LOOKUP_STALE_TIME, requestOptions: { silent: true } },
+  );
+}
+
+function invalidateSamlProviders(qc: QueryClient) {
+  void qc.invalidateQueries({ queryKey: contractKey(samlIdpContract.list) });
+}
+
+export function useSaveSamlServiceProvider() {
+  return useSaveMutation(samlIdpContract.create, samlIdpContract.update, {
+    invalidate: (qc) => invalidateSamlProviders(qc),
+  });
+}
+
+export function useDeleteSamlServiceProvider() {
+  return useApiMutation(samlIdpContract.remove, {
+    invalidate: (qc) => invalidateSamlProviders(qc),
   });
 }
 
