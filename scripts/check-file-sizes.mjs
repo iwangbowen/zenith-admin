@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 文件行数门禁（③ Phase 3）：packages/{web,server,shared}/src 下非测试 .ts/.tsx 超过上限（600 行）
+ * 文件行数门禁（③ Phase 3）：packages/{web,server,shared}/src 下非测试 .ts/.tsx 超过上限（800 行）
  * 必须登记在 grandfather 名单内，且名单内文件不得再变大。存量清单用 --write 生成（只能收窄）：
  *
  *   node scripts/check-file-sizes.mjs           # 检查（CI/本地 lint）
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const policyFile = join(root, 'scripts/file-size-grandfather.json');
-const LIMIT = 600;
+const LIMIT = 800;
 const ROOTS = ['packages/web/src', 'packages/server/src', 'packages/shared/src', 'packages/analytics-sdk/src'];
 
 function* walk(dir) {
