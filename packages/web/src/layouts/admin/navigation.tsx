@@ -6,6 +6,8 @@ export type AdminNavigate = (to: string) => void;
 
 export interface AdminLocation {
   pathname: string;
+  search: string;
+  hash: string;
   state: unknown;
 }
 

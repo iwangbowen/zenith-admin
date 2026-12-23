@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { useRouterState } from '@tanstack/react-router';
 import { useReplaceRouterSearch } from '@/hooks/useReplaceRouterSearch';
+import { usePageLocation } from './page-route-context';
 import { searchParamsFromLocation } from './router-core';
 
 export interface PageSearchField<T> {
@@ -137,8 +137,8 @@ export function normalizePageSearch<S extends PageSearchSchema>(schema: S, param
 export function usePageSearch<const S extends PageSearchSchema>(schema: S, options: { canonicalize?: boolean } = {}) {
   const schemaRef = useRef(schema);
   schemaRef.current = schema;
-  const location = useRouterState({ select: (state) => state.location });
-  const searchParams = useMemo(() => searchParamsFromLocation(location.searchStr), [location.searchStr]);
+  const { pathname, search } = usePageLocation();
+  const searchParams = useMemo(() => searchParamsFromLocation(search), [search]);
   const values = useMemo(() => parseFields(schema, searchParams), [schema, searchParams]);
   const canonicalize = options.canonicalize ?? true;
   const replaceSearch = useReplaceRouterSearch();
@@ -147,27 +147,11 @@ export function usePageSearch<const S extends PageSearchSchema>(schema: S, optio
     if (!canonicalize) return;
     replaceSearch(
       (latest) => {
-        const schemaNow = schemaRef.current;
-        let changed = false;
-        const next = new URLSearchParams(latest);
-        for (const key of Object.keys(schemaNow)) {
-          const raw = latest.get(key);
-          if (raw === null) continue;
-          const field = schemaNow[key]!;
-          const serialized = field.serialize(field.parse(raw));
-          if (serialized === null || serialized === undefined) {
-            next.delete(key);
-            changed = true;
-          } else if (serialized !== raw) {
-            next.set(key, serialized);
-            changed = true;
-          }
-        }
-        return changed ? next : null;
+        return normalizePageSearch(schemaRef.current, latest);
       },
-      { replace: true },
+      { pathname, replace: true },
     );
-  }, [canonicalize, replaceSearch, schema, searchParams]);
+  }, [canonicalize, pathname, replaceSearch, schema, searchParams]);
 
   const set = useCallback(
     (
@@ -189,17 +173,17 @@ export function usePageSearch<const S extends PageSearchSchema>(schema: S, optio
           }
           return next;
         },
-        { replace: setOptions?.replace ?? false },
+        { pathname, replace: setOptions?.replace ?? false },
       );
     },
-    [replaceSearch],
+    [pathname, replaceSearch],
   );
 
   const clear = useCallback(
     (setOptions?: { replace?: boolean }) => {
-      replaceSearch(new URLSearchParams(), { replace: setOptions?.replace ?? false });
+      replaceSearch(new URLSearchParams(), { pathname, replace: setOptions?.replace ?? false });
     },
-    [replaceSearch],
+    [pathname, replaceSearch],
   );
 
   const has = useCallback((key: keyof S & string) => searchParams.has(key), [searchParams]);

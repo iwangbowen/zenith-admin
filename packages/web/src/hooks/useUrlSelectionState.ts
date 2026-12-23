@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { useRouterState } from '@tanstack/react-router';
 import { searchParamsFromLocation } from '@/lib/router-core';
+import { usePageLocation } from '@/lib/page-route-context';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
 import { useReplaceRouterSearch } from '@/hooks/useReplaceRouterSearch';
 
@@ -55,8 +55,8 @@ export function useUrlSelectionParams<K extends string>(
 ): [UrlSelection<K>, Dispatch<SetStateAction<UrlSelection<K>>>] {
   // 文件 + 定位筛选等完整上下文：新深链省略的字段应清空，消费后无参数的 URL 则保持选中。
   const replaceOnNavigate = options.replaceOnNavigate ?? false;
-  const location = useRouterState({ select: (state) => state.location });
-  const searchParams = useMemo(() => searchParamsFromLocation(location.searchStr), [location.searchStr]);
+  const { pathname, search: locationSearch } = usePageLocation();
+  const searchParams = useMemo(() => searchParamsFromLocation(locationSearch), [locationSearch]);
   const replaceSearch = useReplaceRouterSearch();
   const prefs = useOptionalPreferences();
   const syncToUrl = prefs ? (prefs.preferences.syncPageStateToUrl ?? false) : true;
@@ -103,12 +103,15 @@ export function useUrlSelectionParams<K extends string>(
     }
 
     // 基于原生 Router 提供的最新 searchParams 只改自己的参数（Browser/Hash history 通用）。
-    const nextParams = new URLSearchParams(searchParams);
-    for (const name of names) {
-      const value = nextSelection[name];
-      if (!syncToUrl || value === null || value === '') nextParams.delete(name);
-      else nextParams.set(name, value);
-    }
+    const updateSelection = (params: URLSearchParams) => {
+      for (const name of names) {
+        const value = nextSelection[name];
+        if (!syncToUrl || value === null || value === '') params.delete(name);
+        else params.set(name, value);
+      }
+      return params;
+    };
+    const nextParams = updateSelection(new URLSearchParams(searchParams));
     const nextSearch = nextParams.toString();
 
     selectionRef.current = nextSelection;
@@ -116,8 +119,8 @@ export function useUrlSelectionParams<K extends string>(
     syncRef.current = syncToUrl;
 
     if (!selectionEquals(selection, nextSelection, names)) setSelection(nextSelection);
-    if (nextSearch !== search) replaceSearch(nextSearch);
-  }, [search, searchParams, selection, replaceSearch, syncToUrl, replaceOnNavigate]);
+    if (nextSearch !== search) replaceSearch(updateSelection, { pathname });
+  }, [pathname, search, searchParams, selection, replaceSearch, syncToUrl, replaceOnNavigate]);
 
   return [selection, setSelection];
 }

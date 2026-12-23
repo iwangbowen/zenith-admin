@@ -13,6 +13,8 @@ export interface ReplaceRouterSearchOptions {
   /** 默认 true，保持与旧 replaceSearch 行为一致；需要压入历史时显式传 false。 */
   replace?: boolean;
   state?: unknown;
+  /** 页面内更新只允许修改发起操作的路由。 */
+  pathname?: string;
 }
 
 /**
@@ -22,13 +24,17 @@ export interface ReplaceRouterSearchOptions {
  * - updater 返回 null 时跳过导航（供规范化回写等无变化场景）。
  */
 export function useReplaceRouterSearch(): (next: RouterSearchInput, options?: ReplaceRouterSearchOptions) => void {
-  const router = useRouter();
+  const router = useRouter({ warn: false });
   return useCallback(
     (next, options) => {
-      const current = router.state.location;
+      if (!router) return;
+      const current = router.latestLocation ?? router.state.location;
+      if (options?.pathname !== undefined && current.pathname !== options.pathname) return;
       const prev = searchParamsFromLocation(current.searchStr);
+      const previousSearch = prev.toString();
       const search = resolveRouterSearchUpdate(prev, next);
       if (search === null) return;
+      if (search === previousSearch && options?.state === undefined) return;
       const rawState = options?.state !== undefined ? options.state : stripRouterInternalState(current.state);
       const state = rawState && typeof rawState === 'object' ? toHistoryState(rawState) : undefined;
       void router

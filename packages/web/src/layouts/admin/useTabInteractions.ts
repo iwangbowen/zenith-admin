@@ -2,6 +2,7 @@ import {
   startTransition,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -19,9 +20,29 @@ import { navigateWithDirection } from '../route-transition-types';
 import { findBreadcrumbs } from './utils';
 import type { TabBarItemActions } from './TabBarItem';
 import type { RecentlyClosedTab } from '../TabSwitcher';
+import { buildLocationHref } from '@/lib/router-core';
 
 type TabsStore = ReturnType<typeof useTabsStore>;
 type FavoriteToggle = ReturnType<typeof useFavoriteMenus>['toggle'];
+
+function readTabLocations(key: string): Map<string, string> {
+  try {
+    const data: unknown = JSON.parse(sessionStorage.getItem(key) ?? '{}');
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return new Map();
+    return new Map(
+      Object.entries(data).filter(
+        ([path, href]) =>
+          path.startsWith('/') &&
+          !path.startsWith('//') &&
+          !path.includes('\\') &&
+          typeof href === 'string' &&
+          href.split(/[?#]/, 1)[0] === path,
+      ),
+    );
+  } catch {
+    return new Map();
+  }
+}
 
 /**
  * 页签拖拽 / 进出场动画 / 最近关闭 / 刷新版本与全部页签操作、tabActions
@@ -41,6 +62,7 @@ export function useTabInteractions({
   unpinTab,
   navigate,
   location,
+  tabSessionKey,
   preferences,
   menuTree,
   toggleFavorite,
@@ -59,6 +81,7 @@ export function useTabInteractions({
   unpinTab: TabsStore['unpinTab'];
   navigate: AdminNavigate;
   location: AdminLocation;
+  tabSessionKey: string;
   preferences: UserPreferences;
   menuTree: Menu[];
   toggleFavorite: FavoriteToggle;
@@ -73,6 +96,25 @@ export function useTabInteractions({
   const prevTabsLengthRef = useRef(0);
 
   const [tabRefreshVersion, setTabRefreshVersion] = useState<Record<string, number>>({});
+
+  const locationsKey = `zenith:admin-tab-locations:${tabSessionKey}`;
+  const locations = useMemo(() => readTabLocations(locationsKey), [locationsKey]);
+  const { pathname, search, hash } = location;
+  useLayoutEffect(() => {
+    if (!preferences.enableTabs) return;
+    const open = new Set(tabs.map((tab) => tab.key));
+    for (const path of locations.keys()) {
+      if (path !== pathname && !open.has(path)) locations.delete(path);
+    }
+    locations.set(pathname, buildLocationHref({ pathname, hash }, search));
+    try {
+      if (preferences.keepTabs ?? true)
+        sessionStorage.setItem(locationsKey, JSON.stringify(Object.fromEntries(locations)));
+      else sessionStorage.removeItem(locationsKey);
+    } catch {
+      // 标签仍可在当前页面会话中切换。
+    }
+  }, [tabs, pathname, search, hash, locations, locationsKey, preferences.enableTabs, preferences.keepTabs]);
 
   // ─── Tabs 拖拽排序 ──────────────────────────────────────────────────────────
   const handleDragStart = useCallback((key: string) => {
@@ -125,7 +167,7 @@ export function useTabInteractions({
   const navigateToTab = useEventCallback((key: string) => {
     const from = tabs.findIndex((t) => t.key === activeKey);
     const to = tabs.findIndex((t) => t.key === key);
-    navigateWithDirection(navigate, key, from >= 0 && to >= 0 && to < from);
+    navigateWithDirection(navigate, locations.get(key) ?? key, from >= 0 && to >= 0 && to < from);
   });
 
   const doRemoveTab = (key: string) => {

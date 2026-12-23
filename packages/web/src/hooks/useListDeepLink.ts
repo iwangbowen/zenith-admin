@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { useRouterState } from '@tanstack/react-router';
 import { searchParamsFromLocation } from '@/lib/router-core';
+import { usePageLocation } from '@/lib/page-route-context';
 import { useReplaceRouterSearch } from '@/hooks/useReplaceRouterSearch';
 
 export function collectDeepLinkParams(params: URLSearchParams, keys: readonly string[]): Record<string, string> {
@@ -37,8 +37,8 @@ export function useListDeepLink(
   apply: (picked: Record<string, string>) => void,
   options?: { getNextParams?: (picked: Record<string, string>) => Record<string, string> | undefined },
 ): void {
-  const location = useRouterState({ select: (state) => state.location });
-  const searchParams = useMemo(() => searchParamsFromLocation(location.searchStr), [location.searchStr]);
+  const { pathname, search } = usePageLocation();
+  const searchParams = useMemo(() => searchParamsFromLocation(search), [search]);
   const replaceSearch = useReplaceRouterSearch();
   const applyRef = useRef(apply);
   applyRef.current = apply;
@@ -50,8 +50,8 @@ export function useListDeepLink(
     if (Object.keys(picked).length === 0) return;
     applyRef.current(picked);
     const additions = optionsRef.current?.getNextParams?.(picked);
-    replaceSearch(buildDeepLinkNextSearch(searchParams, Object.keys(picked), additions));
+    replaceSearch((current) => buildDeepLinkNextSearch(current, Object.keys(picked), additions), { pathname });
     // keys 为页面字面量数组，按值快照做依赖
     // oxlint-disable-next-line react/exhaustive-deps
-  }, [searchParams, replaceSearch, JSON.stringify(keys)]);
+  }, [pathname, searchParams, replaceSearch, JSON.stringify(keys)]);
 }

@@ -531,6 +531,7 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
     unpinTab,
     navigate,
     location,
+    tabSessionKey: `${user.id}:${viewingTenantId ?? user.tenantId ?? 'platform'}`,
     preferences,
     menuTree,
     toggleFavorite,

@@ -104,6 +104,7 @@ type PageResolution =
 
 interface CacheEntry {
   element: ReactElement | null;
+  location: Location;
   version: number;
   scrollTop: number;
 }
@@ -217,10 +218,11 @@ export default function AdminPageHost({
 
   if (isCacheable) {
     const existing = cache.get(pathname);
-    if (!existing || existing.version !== currentVersion) {
+    if (!existing || existing.version !== currentVersion || existing.location !== location) {
       cache.delete(pathname);
       cache.set(pathname, {
         element: resolution.kind === 'page' ? createElement(resolution.page, pathname, location) : null,
+        location,
         version: currentVersion,
         scrollTop: existing?.scrollTop ?? 0,
       });

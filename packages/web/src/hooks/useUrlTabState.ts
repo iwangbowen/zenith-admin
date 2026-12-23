@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useRouterState } from '@tanstack/react-router';
 import { searchParamsFromLocation } from '@/lib/router-core';
+import { usePageLocation } from '@/lib/page-route-context';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
 import { useReplaceRouterSearch } from '@/hooks/useReplaceRouterSearch';
 
@@ -30,8 +30,8 @@ export function useUrlTabState<T extends string>(
   defaultTab: T,
   paramName = 'tab',
 ): [T, (tab: T) => void] {
-  const location = useRouterState({ select: (state) => state.location });
-  const searchParams = useMemo(() => searchParamsFromLocation(location.searchStr), [location.searchStr]);
+  const { pathname, search: locationSearch } = usePageLocation();
+  const searchParams = useMemo(() => searchParamsFromLocation(locationSearch), [locationSearch]);
   const replaceSearch = useReplaceRouterSearch();
   const prefs = useOptionalPreferences();
   const syncToUrl = prefs ? (prefs.preferences.syncPageStateToUrl ?? false) : true;
@@ -78,8 +78,17 @@ export function useUrlTabState<T extends string>(
     configRef.current = configKey;
 
     if (nextTab !== activeTab) setActiveTab(nextTab);
-    if (nextSearch !== search) replaceSearch(nextSearch);
-  }, [activeTab, searchParams, configKey, defaultTab, paramName, search, replaceSearch, syncToUrl]);
+    if (nextSearch !== search) {
+      replaceSearch(
+        (current) => {
+          if (!syncToUrl || nextTab === defaultTab) current.delete(paramName);
+          else current.set(paramName, nextTab);
+          return current;
+        },
+        { pathname },
+      );
+    }
+  }, [activeTab, searchParams, configKey, defaultTab, paramName, pathname, search, replaceSearch, syncToUrl]);
 
   return [activeTab, setActiveTab];
 }
