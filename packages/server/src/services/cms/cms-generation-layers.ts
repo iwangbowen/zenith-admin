@@ -10,6 +10,7 @@ export interface CmsDeploymentLayer {
 export interface CmsGenerationChain extends CmsDeploymentLayer {
   schemas: string[];
   configGenerationIds: number[];
+  storageAvailable: boolean;
 }
 
 export function cmsGenerationSchemaName(id: number): string {
@@ -29,7 +30,7 @@ export async function readCmsDeploymentLayer(executor: DbExecutor, generationId:
 /** Follow configuration fallback links from a generation. Content layers lead to their configuration parent. */
 export async function readCmsGenerationChain(executor: DbExecutor, generationId: number): Promise<CmsGenerationChain> {
   const own = cmsGenerationSchemaName(generationId);
-  const rows = await executor.execute<{ id: number; contentOnly: boolean; configGenerationId: number | null }>(sql`
+  const rows = await executor.execute<{ id: number; contentOnly: boolean; configGenerationId: number | null; storageState: string | null }>(sql`
     WITH RECURSIVE layers AS (
       SELECT id, content_only, config_generation_id, ARRAY[id] AS visited, 1 AS depth
       FROM public.cms_deployments WHERE id = ${generationId}
@@ -38,14 +39,18 @@ export async function readCmsGenerationChain(executor: DbExecutor, generationId:
       FROM layers JOIN public.cms_deployments parent ON parent.id = layers.config_generation_id
       WHERE layers.depth < 100 AND parent.id > 0 AND NOT (parent.id = ANY(layers.visited))
     )
-    SELECT id, content_only AS "contentOnly", config_generation_id AS "configGenerationId"
-    FROM layers ORDER BY depth
+    SELECT layers.id, layers.content_only AS "contentOnly", layers.config_generation_id AS "configGenerationId",
+      storage.storage_state AS "storageState"
+    FROM layers
+    LEFT JOIN public.cms_deployment_storage storage ON storage.deployment_id = layers.id
+    ORDER BY layers.depth
   `);
   const configGenerationIds = rows.slice(1).map(row => row.id);
   const head = rows[0];
   const directConfigId = head?.configGenerationId ?? 0;
   return {
     schemas: [own, ...configGenerationIds.map(cmsGenerationSchemaName)], configGenerationIds,
+    storageAvailable: rows.every(row => row.storageState == null || row.storageState === 'available'),
     contentOnly: head?.contentOnly === true, configGenerationId: directConfigId > 0 ? directConfigId : null,
   };
 }

@@ -29,6 +29,7 @@ describe.skipIf(!connection)('CMS retained generation read lifetime', () => {
         await review.execute(sql`insert into ${name}.cms_site_projection values (${marker})`);
       }
       await review.insert(schema.cmsSiteGenerations).values({ siteId, activeGenerationId: ids[0] });
+      await review.insert(schema.cmsDeliveryStates).values({ siteId, visibilityEpoch: 4 });
       // An active reader holds the same generation lock exclusively required by DROP.
       await review.transaction(async tx => {
         await pinCmsGenerationRead(tx, ids[0]);
@@ -46,6 +47,7 @@ describe.skipIf(!connection)('CMS retained generation read lifetime', () => {
             if (!switched && dialect.sqlToQuery(statement).sql.includes('pg_advisory_xact_lock_shared')) {
               switched = true;
               await review.update(schema.cmsSiteGenerations).set({ activeGenerationId: ids[1] }).where(eq(schema.cmsSiteGenerations.siteId, siteId!));
+              await review.update(schema.cmsDeliveryStates).set({ visibilityEpoch: 5 }).where(eq(schema.cmsDeliveryStates.siteId, siteId!));
               await review.update(schema.cmsDeploymentStorage).set({ storageState: 'purging' }).where(eq(schema.cmsDeploymentStorage.deploymentId, ids[0]));
               await drop(ids[0]);
             }
@@ -55,8 +57,9 @@ describe.skipIf(!connection)('CMS retained generation read lifetime', () => {
         } })), ...options]);
         const value = Reflect.get(target, property, receiver); return typeof value === 'function' ? value.bind(target) : value;
       } });
-      const result = await readCmsGenerationSnapshot(siteId, async (tx, generation) => {
+      const result = await readCmsGenerationSnapshot(siteId, async (tx, generation, delivery) => {
         expect(generation).not.toBeNull();
+        expect(delivery).toEqual({ generationId: ids[1], releaseId: releases[1], visibilityEpoch: 5, capturedVisibilityEpoch: 0 });
         const [row] = await tx.execute<{ marker: string }>(sql`select marker from ${sql.identifier(generation!.chain.schemas[0])}.cms_site_projection`);
         return row.marker;
       }, executor);

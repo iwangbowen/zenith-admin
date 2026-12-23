@@ -9,7 +9,6 @@ import { cmsDeploymentStorage, type CmsDeploymentSnapshot } from '../../db/schem
 import { cmsDeployments } from '../../db/schema/cms-releases';
 import { cmsDeliverySnapshot, cmsGenerationContext, withCmsDeliverySnapshot, withCmsGenerationContext } from './cms-generation-context';
 import { readCmsGenerationDelivery } from './cms-generation-delivery';
-import { readCmsVisibilityEpoch } from './cms-delivery-state';
 import { cmsDeliveryEpochRequiresDynamic } from './cms-delivery-markers';
 import { CMS_STATIC_ROOT, isStrictlyWithin } from './cms-static-path';
 import { canonicalCmsJson } from './cms-content-revisions.service';
@@ -323,15 +322,13 @@ export async function withCmsGenerationTransaction<T>(
 /** Capture the pointer and all public reads in one MVCC snapshot. No streaming response is held here. */
 export async function withCmsPublicGeneration<T>(siteId: number, fn: () => Promise<T>): Promise<T> {
   if (cmsGenerationContext()) return fn();
-  return readCmsGenerationSnapshot(siteId, async (tx, generation) => {
-    if (!generation) return withDbExecutor(tx, async () => withCmsDeliverySnapshot({
-      generationId: null, releaseId: null, visibilityEpoch: await readCmsVisibilityEpoch(tx, siteId), capturedVisibilityEpoch: null,
-    }, fn));
+  return readCmsGenerationSnapshot(siteId, async (tx, generation, delivery) => {
+    if (!generation) return withDbExecutor(tx, () => withCmsDeliverySnapshot(delivery, fn));
     const { id: generationId, chain } = generation;
-    await tx.execute(sql`select set_config('search_path', ${cmsChainSearchPath(chain)}, true)`);
-    await tx.execute(sql`select set_config('statement_timeout', '15000', true)`);
-    const delivery = await readCmsGenerationDelivery(tx, siteId, generationId, false);
-    return withDbExecutor(tx, () => withCmsGenerationContext({ siteId, generationId, candidate: false, ...delivery,
+    await tx.execute(sql`select set_config('search_path', ${cmsChainSearchPath(chain)}, true), set_config('statement_timeout', '15000', true)`);
+    return withDbExecutor(tx, () => withCmsGenerationContext({
+      siteId, generationId, candidate: false, releaseId: delivery.releaseId ?? undefined,
+      visibilityEpoch: delivery.visibilityEpoch, capturedVisibilityEpoch: delivery.capturedVisibilityEpoch ?? 0,
       generationSchemas: chain.schemas, ...(chain.contentOnly ? { contentOnly: true, configGenerationId: chain.configGenerationId } : {}) }, fn));
   });
 }

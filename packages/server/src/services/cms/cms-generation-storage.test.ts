@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cmsDeployments, cmsSiteGenerations } from '../../db/schema';
+import { cmsDeployments } from '../../db/schema';
 import type { DbTransaction } from '../../db/types';
 const mocks = vi.hoisted(() => ({ transaction: vi.fn(), execute: vi.fn() }));
 vi.mock('../../db', () => ({ db: { transaction: mocks.transaction, execute: mocks.execute }, withDbExecutor: (_tx: unknown, fn: () => unknown) => fn() }));
@@ -9,8 +9,12 @@ import { cmsGenerationSchemaName, hashCmsDeploymentManifest, withCmsGenerationTr
 
 describe('CMS publication isolation', () => {
   it('reads the active generation once and keeps it for every query in the request', async () => {
-    const limit = vi.fn().mockResolvedValue([{ id: 17 }]);
-    const tx = { select: () => ({ from: (table: unknown) => ({ where: () => ({ limit: table === cmsSiteGenerations ? limit : async () => table === cmsDeployments ? [{ releaseId: 8, visibilityEpoch: 2 }] : [] }) }) }), execute: vi.fn().mockResolvedValue([{ present: 'cms_generation_17.cms_site_projection' }]) } as unknown as DbTransaction;
+    const limit = vi.fn().mockResolvedValue([{ generationId: 17, releaseId: 8, capturedVisibilityEpoch: 2, visibilityEpoch: null }]);
+    const query = { leftJoin: vi.fn().mockReturnThis(), where: () => ({ limit }) };
+    const tx = {
+      select: () => ({ from: () => query }),
+      execute: vi.fn().mockResolvedValue([{ id: 17, storageState: 'available' }]),
+    } as unknown as DbTransaction;
     mocks.transaction.mockImplementationOnce((fn: (tx: DbTransaction) => unknown) => fn(tx));
     const values = await withCmsPublicGeneration(2, async () => {
       const before = cmsGenerationContext()?.generationId;
