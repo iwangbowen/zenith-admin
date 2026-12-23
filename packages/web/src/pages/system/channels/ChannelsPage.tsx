@@ -38,10 +38,7 @@ const ChannelSubscribersDrawer = lazy(() =>
 export default function ChannelsPage() {
   const { hasPermission } = usePermission();
   const { options: statusOptions } = useDictItems('common_status');
-  const page = useListPage({
-    contract: channelContract,
-    useList: useChannelList,
-  });
+  const page = useListPage({ urlKey: 'list', contract: channelContract, useList: useChannelList });
   const { tableProps, listQuery } = page;
 
   const [avatarUrl, setAvatarUrl] = useState('');

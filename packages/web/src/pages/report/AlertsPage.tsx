@@ -116,9 +116,10 @@ export default function AlertsPage() {
   const metrics = metricsQuery.data ?? [];
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
-  const { sort, sortColumn, changeSort } = useServerTableSort(reportAlertSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(reportAlertSortFields, { urlKey: 'list' });
   const { draftParams, setDraftParams, bind, bindKeyword, handleSearch, handleReset, resetPage, tableProps } =
     useListPage({
+      urlKey: 'list',
       defaults: defaultSearchParams,
       listKey: reportAlertKeys.lists,
       useList: useReportAlertList,

@@ -125,9 +125,11 @@ export default function ExportJobsPage() {
   const [downloadLoadingId, setDownloadLoadingId] = useState<number | null>(null);
   const { selectedRowKeys, setSelectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
   const { sort, sortColumn, changeSort } = useServerTableSort(exportJobSortFields, {
+    urlKey: 'list',
     defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
   });
   const page = useListPage({
+    urlKey: 'list',
     contract: exportJobContract,
     useList: useExportJobList,
     extraQuery: sort,

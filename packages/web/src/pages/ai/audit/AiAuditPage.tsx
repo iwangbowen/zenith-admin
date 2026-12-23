@@ -51,9 +51,11 @@ interface AuditSearch {
 export default function AiAuditPage() {
   const defaultSearchParams: AuditSearch = { keyword: '', range: null };
   const { sort, sortColumn, changeSort } = useServerTableSort(aiAuditSortFields, {
+    urlKey: 'list',
     defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
   });
   const { bind, bindKeyword, handleSearch, handleReset, resetPage, tableProps } = useListPage({
+    urlKey: 'list',
     pageSizeOpts: [10, 20, 50],
     defaults: defaultSearchParams,
     listKey: auditKeys.lists,

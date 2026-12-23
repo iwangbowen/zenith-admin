@@ -271,11 +271,14 @@ export default function PaymentLedgerPage() {
     [merchants],
   );
 
-  const accountSort = useServerTableSort(['createdAt', 'balance', 'available'] as const);
-  const journalSort = useServerTableSort(['postedAt'] as const);
-  const reservationSort = useServerTableSort(['createdAt', 'expiresAt', 'amount', 'finalizedAt'] as const);
+  const accountSort = useServerTableSort(['createdAt', 'balance', 'available'] as const, { urlKey: 'account' });
+  const journalSort = useServerTableSort(['postedAt'] as const, { urlKey: 'journal' });
+  const reservationSort = useServerTableSort(['createdAt', 'expiresAt', 'amount', 'finalizedAt'] as const, {
+    urlKey: 'reservation',
+  });
   const defaultSearchParams: AccountSearchParams = { keyword: '', currency: undefined, status: undefined };
   const accountSearch = useListPage({
+    urlKey: 'account',
     defaults: defaultSearchParams,
     listKey: paymentLedgerAccountKeys.lists,
     useList: usePaymentLedgerAccountList,
@@ -292,6 +295,7 @@ export default function PaymentLedgerPage() {
   });
   const journalSearchDefaults: JournalSearchParams = { sourceType: '', currency: undefined, timeRange: null };
   const journalSearch = useListPage({
+    urlKey: 'journal',
     defaults: journalSearchDefaults,
     listKey: paymentJournalKeys.lists,
     useList: usePaymentJournalList,
@@ -308,6 +312,7 @@ export default function PaymentLedgerPage() {
   });
   const reservationSearchDefaults: ReservationSearchParams = { status: undefined, sourceType: '', timeRange: null };
   const reservationSearch = useListPage({
+    urlKey: 'reservation',
     defaults: reservationSearchDefaults,
     listKey: paymentFundReservationKeys.lists,
     useList: usePaymentFundReservationList,

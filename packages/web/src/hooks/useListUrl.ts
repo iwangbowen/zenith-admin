@@ -1,0 +1,58 @@
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { usePageRouteSnapshot } from '@/lib/page-route-context';
+import { searchParamsFromLocation } from '@/lib/router-core';
+import { listUrlPage, listUrlPageSize, parseListUrlValue } from '@/lib/list-url-state';
+import { useReplaceRouterSearch } from './useReplaceRouterSearch';
+
+interface ListUrlValues {
+  filters?: string | null;
+  page?: number | null;
+  pageSize?: number | null;
+  sortBy?: string | null;
+  sortOrder?: 'asc' | 'desc' | '' | null;
+}
+
+/** Each list owns a named set of URL keys within its page. */
+export function useListUrl(key?: string) {
+  const router = useRouter({ warn: false });
+  const snapshot = usePageRouteSnapshot();
+  const replaceSearch = useReplaceRouterSearch();
+  const subscribe = useCallback(
+    (listener: () => void) => (key ? router?.subscribe('onResolved', listener) : undefined) ?? (() => {}),
+    [key, router],
+  );
+  const getLocation = () => (key ? router?.state.location : undefined);
+  const location = useSyncExternalStore(subscribe, getLocation, getLocation);
+  const pathname = snapshot?.pathname ?? location?.pathname;
+  const searchString =
+    snapshot && snapshot.pathname !== location?.pathname ? snapshot.location.search : (location?.searchStr ?? '');
+  const search = useMemo(() => searchParamsFromLocation(key ? searchString : ''), [key, searchString]);
+  const read = (field: keyof ListUrlValues) => (key ? search.get(`${key}.${field}`) : null);
+  const filters = read('filters');
+  const page = parseListUrlValue(listUrlPage, read('page'));
+  const pageSize = parseListUrlValue(listUrlPageSize, read('pageSize'));
+  const sortBy = read('sortBy');
+  const sortOrder = read('sortOrder');
+  const update = useCallback(
+    (values: ListUrlValues, replace = false) => {
+      if (!key || !pathname) return;
+      replaceSearch(
+        (current) => {
+          for (const [field, value] of Object.entries(values)) {
+            const name = `${key}.${field}`;
+            if (value == null) current.delete(name);
+            else current.set(name, String(value));
+          }
+          return current;
+        },
+        { pathname, replace },
+      );
+    },
+    [key, pathname, replaceSearch],
+  );
+
+  return { active: !!(key && pathname), filters, page, pageSize, sortBy, sortOrder, update };
+}
+
+export type ListUrl = ReturnType<typeof useListUrl>;

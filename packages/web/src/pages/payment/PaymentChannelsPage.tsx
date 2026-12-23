@@ -66,8 +66,9 @@ function normalizeChannelFormValues(values: Record<string, unknown>): Record<str
 export default function PaymentChannelsPage() {
   const { items: statusItems, options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
-  const { sort, sortColumn, changeSort } = useServerTableSort(paymentChannelSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentChannelSortFields, { urlKey: 'list' });
   const { bind, bindKeyword, handleSearch, handleReset, resetPage, tableProps } = useListPage({
+    urlKey: 'list',
     defaults: defaultSearch,
     listKey: paymentChannelKeys.lists,
     useList: usePaymentChannelList,

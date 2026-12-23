@@ -65,8 +65,9 @@ const statusColor = { draft: 'grey', published: 'green', deprecated: 'red' } as 
 
 export default function MetricsPage() {
   const { hasPermission } = usePermission();
-  const { sort, sortColumn, changeSort } = useServerTableSort(reportMetricSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(reportMetricSortFields, { urlKey: 'list' });
   const { bind, bindKeyword, handleSearch, handleReset, tableProps, listQuery, resetPage } = useListPage({
+    urlKey: 'list',
     defaults: defaultSearch,
     listKey: reportMetricKeys.lists,
     useList: useReportMetricList,

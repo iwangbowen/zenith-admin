@@ -112,10 +112,7 @@ interface CreatePayDemoFormValues {
 }
 
 export default function PayDemoPage() {
-  const page = useListPage({
-    contract: bizPayDemoContract,
-    useList: useBizPayDemoList,
-  });
+  const page = useListPage({ urlKey: 'list', contract: bizPayDemoContract, useList: useBizPayDemoList });
   const { tableProps } = page;
 
   const [payTarget, setPayTarget] = useState<BizPayDemo | null>(null);

@@ -52,8 +52,9 @@ function renderDaysRemaining(daysRemaining: number | null) {
 
 export default function SslCertificatesPage() {
   const { hasPermission } = usePermission();
-  const { sort, sortColumn, changeSort } = useServerTableSort(sslCertificateSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(sslCertificateSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     contract: sslCertificateContract,
     useList: useSslCertificateList,
     params: sort,

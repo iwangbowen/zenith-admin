@@ -102,8 +102,9 @@ function UsageLine({
 
 export default function MyAppsPage() {
   const navigate = useNavigate();
-  const { sort, sortColumn, changeSort } = useServerTableSort(oauth2ClientSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(oauth2ClientSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     contract: developerAppContract,
     useList: useMyAppList,

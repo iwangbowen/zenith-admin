@@ -150,8 +150,9 @@ function PushStatsSection() {
 }
 
 export default function PushSendLogsPage() {
-  const { sort, sortColumn, changeSort } = useServerTableSort(pushSendLogSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(pushSendLogSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     contract: pushSendLogContract,
     useList: usePushSendLogList,
     extraQuery: sort,

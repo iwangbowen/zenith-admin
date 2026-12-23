@@ -97,8 +97,9 @@ function TestSendModal({ config, onClose }: { config: PushConfig | null; onClose
 
 export default function PushConfigsPage() {
   const { hasPermission } = usePermission();
-  const { sort, sortColumn, changeSort } = useServerTableSort(pushConfigSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(pushConfigSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     contract: pushConfigContract,
     useList: usePushConfigList,

@@ -86,8 +86,9 @@ export default function FileStorageConfigsPage() {
   const { hasPermission } = usePermission();
   const canCreateConfig = hasPermission('system:file:config:create');
   const canManageBucketAccess = hasPermission('system:file:config:bucket-access');
-  const { sort, sortColumn, changeSort } = useServerTableSort(fileStorageConfigSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(fileStorageConfigSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     contract: fileStorageConfigContract,
     useList: useFileStorageConfigList,

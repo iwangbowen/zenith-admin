@@ -53,8 +53,9 @@ export default function PrintTemplatesPage() {
   const exportResolveRef = useRef<((value: Record<string, unknown> | null) => void) | null>(null);
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
-  const { sort, sortColumn, changeSort } = useServerTableSort(reportPrintSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(reportPrintSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     contract: reportPrintContract,
     useList: useReportPrintTemplateList,
     extraQuery: sort,

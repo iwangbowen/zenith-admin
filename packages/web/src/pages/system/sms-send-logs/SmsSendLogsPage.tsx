@@ -37,7 +37,7 @@ interface TestSmsFormValues {
 }
 
 export default function SmsSendLogsPage() {
-  const { sort, sortColumn, changeSort } = useServerTableSort(smsSendLogSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(smsSendLogSortFields, { urlKey: 'list' });
   const { hasPermission: can } = usePermission();
 
   interface SearchParams {
@@ -53,6 +53,7 @@ export default function SmsSendLogsPage() {
     filterSource: undefined,
   };
   const { bind, bindKeyword, handleSearch, handleReset, setPage, tableProps, filterQuery } = useListPage({
+    urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: smsSendLogKeys.lists,
     useList: useSmsSendLogList,

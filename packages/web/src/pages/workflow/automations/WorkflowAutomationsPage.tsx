@@ -437,8 +437,9 @@ export default function WorkflowAutomationsPage() {
   const { options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
   const canEditAutomation = hasPermission('workflow:definition:edit');
-  const { sort, sortColumn, changeSort } = useServerTableSort(workflowAutomationSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowAutomationSortFields, { urlKey: 'list' });
   const listPage = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     contract: workflowAutomationContract,
     useList: useWorkflowAutomationList,

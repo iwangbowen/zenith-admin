@@ -33,6 +33,7 @@ export default function IdentitySecurityPage() {
   // useEditModal 例外：页面级全局配置表单，版本切换/明确恢复继承时重挂载。
   const formApi = useRef<FormApi | null>(null);
   const page = useListPage({
+    urlKey: 'list',
     op: identitySecurityContract.riskEvents,
     useList: useLoginRiskEventList,
     enabled: canReadRiskEvents && activeTab === 'risk',

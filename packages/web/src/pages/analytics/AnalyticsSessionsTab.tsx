@@ -115,9 +115,11 @@ export default function AnalyticsSessionsTab() {
   const { siteId, appId, environment } = useBehaviorScope();
   // 搜索状态：draft 绑输入框，submitted 进 query key；查询 / 重置回到第 1 页并失效会话列表
   const { sort, sortColumn, changeSort } = useServerTableSort(analyticsSessionSortFields, {
+    urlKey: 'analyticsSessions',
     defaultSort: { sortBy: 'startedAt', sortOrder: 'desc' },
   });
   const { bind, bindKeyword, handleSearch, handleReset, resetPage, tableProps } = useListPage({
+    urlKey: 'analyticsSessions',
     defaults: defaultSearchParams,
     listKey: analyticsKeys.sessionsLists,
     pageSize: 20,

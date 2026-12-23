@@ -65,6 +65,7 @@ export default function DirectorySyncConflictsPage() {
   });
 
   const page = useListPage({
+    urlKey: 'list',
     op: directorySyncContract.listConflicts,
     defaults: { status: 'pending' },
     onSearch: clearSelection,

@@ -74,8 +74,9 @@ export default function PaymentLogsPage() {
     if (linkedLogId === undefined) return;
     setPageSearch({ notifyLogId: undefined }, { replace: true });
   }
-  const { sort, sortColumn, changeSort } = useServerTableSort(paymentNotifyLogSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentNotifyLogSortFields, { urlKey: 'list' });
   const { bind, bindKeyword, handleSearch, handleReset, setPage, tableProps } = useListPage({
+    urlKey: 'list',
     defaults: defaultSearch,
     listKey: paymentLogKeys.lists,
     useList: usePaymentLogList,

@@ -167,7 +167,7 @@ const ENABLED_OPTIONS = [
 export default function QualityPage() {
   const { hasPermission } = usePermission();
   const [activeTab, setActiveTab] = useUrlTabState(['rules', 'scores', 'anomalies', 'runs'] as const, 'rules');
-  const { sort, sortColumn, changeSort } = useServerTableSort(['lastRunAt', 'severity'] as const);
+  const { sort, sortColumn, changeSort } = useServerTableSort(['lastRunAt', 'severity'] as const, { urlKey: 'list' });
   const {
     sort: runSort,
     sortColumn: runSortColumn,
@@ -202,6 +202,7 @@ export default function QualityPage() {
     tableProps,
     listQuery: rulesQuery,
   } = useListPage({
+    urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: reportDqKeys.lists,
     extraKeys: [reportDqKeys.runLists, reportDqKeys.anomalyLists, reportDqKeys.scoreLists, reportDqKeys.currentScores],

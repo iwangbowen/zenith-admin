@@ -67,8 +67,9 @@ export default function CouponsPage() {
   const { hasPermission } = usePermission();
   // useEditModal 例外：向指定会员发放优惠券的动作表单，非实体新增 / 编辑
   const issueFormApi = useRef<FormApi | null>(null);
-  const { sort, sortColumn, changeSort } = useServerTableSort(couponSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(couponSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     contract: couponContract,
     useList: useCouponList,
     extraQuery: sort,

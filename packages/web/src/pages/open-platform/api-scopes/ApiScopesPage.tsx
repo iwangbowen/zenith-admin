@@ -25,6 +25,7 @@ export default function ApiScopesPage() {
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
   const page = useListPage({
+    urlKey: 'list',
     contract: apiScopeContract,
     useList: useApiScopeList,
     table: { empty: '暂无数据', rowSelection: canManage ? rowSelection : undefined },

@@ -41,10 +41,7 @@ interface TenantFormValues extends Partial<
 export default function TenantsPage() {
   const { hasPermission } = usePermission();
   const { options: statusOptions } = useDictItems('common_status');
-  const page = useListPage({
-    contract: tenantContract,
-    useList: useTenantList,
-  });
+  const page = useListPage({ urlKey: 'list', contract: tenantContract, useList: useTenantList });
   const { tableProps, filterQuery } = page;
 
   const saveMutation = useSaveTenant();

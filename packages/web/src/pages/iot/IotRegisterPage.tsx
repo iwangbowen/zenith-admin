@@ -32,6 +32,7 @@ export default function IotRegisterPage() {
   const canManage = hasPermission('iot:register:manage');
 
   const page = useListPage({
+    urlKey: 'list',
     contract: iotWhitelistContract,
     useList: useIotWhitelistList,
     table: { empty: '暂无白名单，点击「批量导入 SN」把产线 SN 加入白名单' },

@@ -32,12 +32,14 @@ const METHOD_OPTIONS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEA
 
 export default function ApiAccessLogsPage() {
   const { sort, sortColumn, changeSort } = useServerTableSort(apiAccessLogSortFields, {
+    urlKey: 'list',
     defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
   });
   const [detailId, setDetailId] = useState<number>();
   const { hasPermission } = usePermission();
   const cleanLogsMutation = useCleanApiAccessLogs();
   const page = useListPage({
+    urlKey: 'list',
     contract: apiAccessLogContract,
     useList: useApiAccessLogList,
     extraQuery: sort,

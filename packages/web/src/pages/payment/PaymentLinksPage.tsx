@@ -80,8 +80,9 @@ const paymentAppOptionLabel = (app: PaymentApp) => `${app.name} · ${app.openCli
 export default function PaymentLinksPage() {
   const { hasPermission } = usePermission();
   const qrContainerRef = useRef<HTMLDivElement | null>(null);
-  const { sort, sortColumn, changeSort } = useServerTableSort(paymentLinkSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentLinkSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     contract: paymentLinkContract,
     useList: usePaymentLinkList,
     extraQuery: sort,

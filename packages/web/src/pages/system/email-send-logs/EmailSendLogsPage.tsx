@@ -38,7 +38,7 @@ interface TestEmailFormValues {
 }
 
 export default function EmailSendLogsPage() {
-  const { sort, sortColumn, changeSort } = useServerTableSort(emailSendLogSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(emailSendLogSortFields, { urlKey: 'list' });
   const { hasPermission: can } = usePermission();
 
   interface SearchParams {
@@ -54,6 +54,7 @@ export default function EmailSendLogsPage() {
     filterSource: undefined,
   };
   const { bind, bindKeyword, handleSearch, handleReset, setPage, tableProps, filterQuery } = useListPage({
+    urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: emailSendLogKeys.lists,
     useList: useEmailSendLogList,

@@ -74,8 +74,9 @@ function normalizeNullable(value: unknown) {
 export default function PromptTemplatesPage() {
   const { hasPermission } = usePermission();
   const queryClient = useQueryClient();
-  const { sort, sortColumn, changeSort } = useServerTableSort(aiPromptTemplateSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(aiPromptTemplateSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     contract: aiPromptTemplateContract,
     useList: useAiPromptList,

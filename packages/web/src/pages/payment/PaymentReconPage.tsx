@@ -243,12 +243,14 @@ export default function PaymentReconPage() {
   );
   const summary = usePaymentReconSummary(accountId);
   const periodSort = useServerTableSort(paymentStatementPeriodSortFields, {
+    urlKey: 'periods',
     defaultSort: { sortBy: 'billDate', sortOrder: 'desc' },
   });
-  const caseSort = useServerTableSort(paymentReconCaseSortFields);
-  const runSort = useServerTableSort(paymentReconRunSortFields);
-  const adjustmentSort = useServerTableSort(paymentReconAdjustmentSortFields);
+  const caseSort = useServerTableSort(paymentReconCaseSortFields, { urlKey: 'cases' });
+  const runSort = useServerTableSort(paymentReconRunSortFields, { urlKey: 'runs' });
+  const adjustmentSort = useServerTableSort(paymentReconAdjustmentSortFields, { urlKey: 'adjustments' });
   const periods = useListPage({
+    urlKey: 'periods',
     contract: paymentReconContract,
     useList: usePaymentStatementPeriods,
     params: { accountId },
@@ -256,6 +258,7 @@ export default function PaymentReconPage() {
     extraQuery: periodSort.sort,
   });
   const cases = useListPage({
+    urlKey: 'cases',
     op: paymentReconContract.cases,
     useList: usePaymentReconCases,
     params: { accountId },
@@ -263,6 +266,7 @@ export default function PaymentReconPage() {
     extraQuery: caseSort.sort,
   });
   const runs = useListPage({
+    urlKey: 'runs',
     op: paymentReconContract.runs,
     useList: usePaymentReconRuns,
     params: { accountId },
@@ -270,6 +274,7 @@ export default function PaymentReconPage() {
     extraQuery: runSort.sort,
   });
   const adjustments = useListPage({
+    urlKey: 'adjustments',
     op: paymentReconContract.adjustments,
     useList: usePaymentReconAdjustments,
     extraQuery: adjustmentSort.sort,

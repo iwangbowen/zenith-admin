@@ -33,8 +33,9 @@ export default function IotProductsPage() {
   const { hasPermission } = usePermission();
   const [modelProduct, setModelProduct] = useState<IotProduct | null>(null);
 
-  const { sort, sortColumn, changeSort } = useServerTableSort(iotProductSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(iotProductSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     contract: iotProductContract,
     useList: useIotProductList,

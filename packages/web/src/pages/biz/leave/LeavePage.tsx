@@ -103,8 +103,9 @@ export default function LeavePage() {
   const deepLinked = useBizLeaveRecord(deepLinkedId);
   const { hasPermission } = usePermission();
   const { options: leaveTypeOptions, getLabel: getLeaveTypeLabel } = useDictItems('leave_type');
-  const { sort, sortColumn, changeSort } = useServerTableSort(bizLeaveSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(bizLeaveSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     contract: bizLeaveContract,
     useList: useBizLeaveList,
     extraQuery: sort,

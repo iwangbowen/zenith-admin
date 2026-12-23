@@ -780,6 +780,7 @@ function PolicyDetailSheet({
 function RequestsTab() {
   const { hasPermission } = usePermission();
   const page = useListPage({
+    urlKey: 'requests',
     op: accessGovernanceContract.requestList,
     useList: useAccessRequestList,
     table: { rowKey: 'id', empty: '暂无发放记录', loadingMode: 'initial' },
@@ -872,6 +873,7 @@ function RequestsTab() {
 function GrantsTab() {
   const { hasPermission } = usePermission();
   const page = useListPage({
+    urlKey: 'grants',
     op: accessGovernanceContract.grantList,
     useList: useAccessGrantList,
     table: { rowKey: 'id', empty: '暂无授权记录' },
@@ -1010,6 +1012,7 @@ function ReviewsTab() {
 
 function PoliciesTab() {
   const page = useListPage({
+    urlKey: 'policies',
     op: accessGovernanceContract.policyList,
     useList: usePermissionPolicyList,
     table: { rowKey: 'permissionCode', empty: '暂无权限策略' },

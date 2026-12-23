@@ -454,6 +454,7 @@ function RunDetail({ runId, onClose }: { runId: number | null; onClose: () => vo
 
 function RunsTab({ onOpen }: { active: boolean; onOpen: (id: number) => void }) {
   const page = useListPage({
+    urlKey: 'runs',
     contract: deployRunContract,
     useList: useDeployRunList,
     table: { rowKey: 'id', empty: '暂无部署记录' },
@@ -499,6 +500,7 @@ function RunsTab({ onOpen }: { active: boolean; onOpen: (id: number) => void }) 
 
 function ReleasesTab({ onRollback }: { active: boolean; onRollback: (r: DeployRelease) => void }) {
   const page = useListPage({
+    urlKey: 'releases',
     contract: deployReleaseContract,
     useList: useDeployReleaseList,
     table: { rowKey: 'id', empty: '暂无发布备份' },

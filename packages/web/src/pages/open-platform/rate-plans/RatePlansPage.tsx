@@ -21,6 +21,7 @@ export default function RatePlansPage() {
   const { hasPermission } = usePermission();
   const canManage = hasPermission('open:rate-plan:manage');
   const page = useListPage({
+    urlKey: 'list',
     contract: ratePlanContract,
     useList: useRatePlanList,
     table: { empty: '暂无数据' },

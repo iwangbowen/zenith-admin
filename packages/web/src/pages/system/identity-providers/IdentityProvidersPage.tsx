@@ -120,8 +120,9 @@ export default function IdentityProvidersPage() {
   const [ldapSearchVisible, setLdapSearchVisible] = useState(false);
   const [ldapSearchProvider, setLdapSearchProvider] = useState<TenantIdentityProvider | null>(null);
   const [ldapSearchKeyword, setLdapSearchKeyword] = useState('');
-  const { sort, sortColumn, changeSort } = useServerTableSort(identityProviderSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(identityProviderSortFields, { urlKey: 'list' });
   const { bind, bindKeyword, handleSearch, handleReset, tableProps, resetPage } = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     defaults: defaultSearchParams,
     listKey: identityProviderKeys.lists,

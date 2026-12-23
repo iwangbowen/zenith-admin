@@ -74,6 +74,7 @@ export default function InAppMessagesPage() {
     filterSource: undefined,
   };
   const { bind, bindKeyword, handleSearch, handleReset, tableProps } = useListPage({
+    urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: inAppMessageKeys.lists,
     useList: useInAppMessageList,

@@ -180,6 +180,7 @@ export default function CmsEditorialTasks({
     }
   }, [initialTaskId, selected.data, siteId, editor.openEdit, onTaskOpened]);
   const page = useListPage({
+    urlKey: 'cmsEditorialTasks',
     op: cmsOperationsContract.tasks,
     useList: useCmsEditorialTasks,
     params: { siteId },

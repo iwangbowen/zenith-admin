@@ -16,6 +16,7 @@ import { EditFormModal } from '@/components/EditFormModal';
 export default function SensitiveWordsPage() {
   const { hasPermission } = usePermission();
   const page = useListPage({
+    urlKey: 'list',
     contract: cmsSensitiveWordContract,
     useList: useCmsSensitiveWordList,
     table: { empty: '暂无敏感词' },

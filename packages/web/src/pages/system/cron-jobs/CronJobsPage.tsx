@@ -119,6 +119,7 @@ export default function CronJobsPage() {
   const { options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
   const page = useListPage({
+    urlKey: 'cronJobs',
     contract: cronJobContract,
     useList: useCronJobList,
     table: { empty: '暂无数据' },

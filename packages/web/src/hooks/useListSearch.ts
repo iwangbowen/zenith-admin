@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { QueryKey } from '@tanstack/react-query';
@@ -6,6 +6,9 @@ import { usePagination, type UsePaginationReturn } from '@/hooks/usePagination';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
 import { clearListFilterSnapshot, readListFilterSnapshot, writeListFilterSnapshot } from '@/lib/list-filter-memory';
 import { readRelationListSnapshot, registerRelationList } from '@/lib/entity-relation-navigation';
+import { decodeListFilters, encodeListFilters } from '@/lib/list-url-state';
+import { useListUrl } from './useListUrl';
+import type { ZodRawShape } from 'zod';
 
 /** 可选读取当前 pathname：在 RouterProvider 之外（嵌入式列表、单测）返回 undefined。 */
 function useOptionalPathname(): string | undefined {
@@ -22,6 +25,10 @@ function useOptionalPathname(): string | undefined {
 }
 
 export interface UseListSearchOptions<T> {
+  /** URL namespace of a list that can be reopened independently. */
+  readonly urlKey?: string;
+  readonly urlFields?: ZodRawShape;
+  readonly urlFixedFields?: readonly string[];
   /**
    * 搜索条件的初始值；「重置」会回到这里。
    * 传函数时按 React 的惰性初始化约定处理，且**每次重置都会重新求值**——
@@ -121,6 +128,9 @@ export interface UseListSearchReturn<T> extends UsePaginationReturn {
  * <StatusSelect items={statusItems} {...bind('status')} />
  */
 export function useListSearch<T>({
+  urlKey,
+  urlFields,
+  urlFixedFields,
   defaults,
   listKey,
   extraKeys,
@@ -131,12 +141,14 @@ export function useListSearch<T>({
   onSearch,
   onReset,
 }: UseListSearchOptions<T>): UseListSearchReturn<T> {
+  const listUrl = useListUrl(urlKey);
   const queryClient = useQueryClient();
   // The optional Router context keeps this hook usable outside a route (embedded lists/tests).
   const pathname = useOptionalPathname();
   const relationListKey = JSON.stringify([listKey, resetKey]);
   const [relationRestore] = useState(() => readRelationListSnapshot<T>(pathname, relationListKey));
   const pagination = usePagination({
+    listUrl,
     pageSize: overridePageSize,
     pageSizeOpts,
     resetKey,
@@ -152,7 +164,7 @@ export function useListSearch<T>({
   memoryRef.current = { remember, listKey };
   const [initialParams] = useState<T>(() => {
     const base = typeof defaults === 'function' ? (defaults as () => T)() : defaults;
-    if (!remember) return base;
+    if (listUrl.active || !remember) return base;
     const snapshot = readListFilterSnapshot<Partial<T>>(listKey);
     return snapshot ? { ...base, ...snapshot } : base;
   });
@@ -162,8 +174,22 @@ export function useListSearch<T>({
   const forgetSubmitted = useCallback(() => {
     clearListFilterSnapshot(memoryRef.current.listKey);
   }, []);
-  const [draftParams, setDraftParams] = useState<T>(relationRestore?.draft ?? initialParams);
-  const [submittedParams, setSubmittedParams] = useState<T>(relationRestore?.submitted ?? initialParams);
+  const fixedKey = JSON.stringify(urlFixedFields ?? []);
+  const urlFilters = useMemo(
+    () =>
+      listUrl.filters === null
+        ? undefined
+        : decodeListFilters(listUrl.filters, initialParams, urlFields, JSON.parse(fixedKey)),
+    [listUrl.filters, initialParams, urlFields, fixedKey],
+  );
+  const [draftParams, setDraftParams] = useState<T>(() => relationRestore?.draft ?? urlFilters ?? initialParams);
+  const [localFilters, setLocalFilters] = useState<T>(relationRestore?.submitted ?? initialParams);
+  const submittedParams = listUrl.active ? (urlFilters ?? initialParams) : localFilters;
+  const [previousUrlFilters, setPreviousUrlFilters] = useState(listUrl.filters);
+  if (listUrl.active && previousUrlFilters !== listUrl.filters) {
+    setPreviousUrlFilters(listUrl.filters);
+    setDraftParams(submittedParams);
+  }
   // 每次用户主动查询 / 重置递增；配合 useManualSearchLoading 驱动轮询列表的手动加载态
   const [searchVersion, setSearchVersion] = useState(0);
   const markSearch = useCallback(() => setSearchVersion((version) => version + 1), []);
@@ -204,39 +230,49 @@ export function useListSearch<T>({
     // oxlint-disable-next-line react/exhaustive-deps
   }, [queryClient, refetchOnSearch, JSON.stringify(listKey), JSON.stringify(extraKeys)]);
 
+  const { active: urlActive, update: updateUrl } = listUrl;
+  const commitSearch = useCallback(
+    (params: T) => {
+      if (urlActive)
+        updateUrl({ filters: encodeListFilters(params, initialParams), page: null, pageSize: pagination.pageSize });
+      else {
+        setPage(1);
+        setLocalFilters(params);
+      }
+    },
+    [urlActive, updateUrl, initialParams, pagination.pageSize, setPage],
+  );
+
   const applySearch = useCallback(
     (params: T) => {
-      setPage(1);
+      commitSearch(params);
       setDraftParams(params);
-      setSubmittedParams(params);
       rememberSubmitted(params);
       invalidate();
       markSearch();
       onSearch?.();
     },
-    [setPage, invalidate, markSearch, onSearch, rememberSubmitted],
+    [commitSearch, invalidate, markSearch, onSearch, rememberSubmitted],
   );
 
   const handleSearch = useCallback(() => {
-    setPage(1);
-    setSubmittedParams(draftParams);
+    commitSearch(draftParams);
     rememberSubmitted(draftParams);
     invalidate();
     markSearch();
     onSearch?.();
-  }, [setPage, draftParams, invalidate, markSearch, onSearch, rememberSubmitted]);
+  }, [commitSearch, draftParams, invalidate, markSearch, onSearch, rememberSubmitted]);
 
   const handleReset = useCallback(() => {
     // defaults 为函数时每次重置都重新求值，保证「最近 7 天」这类相对区间是最新的
     const next = typeof defaults === 'function' ? (defaults as () => T)() : defaults;
-    setPage(1);
     setDraftParams(next);
-    setSubmittedParams(next);
+    commitSearch(next);
     forgetSubmitted();
     invalidate();
     markSearch();
     onReset?.();
-  }, [setPage, invalidate, markSearch, onReset, defaults, forgetSubmitted]);
+  }, [commitSearch, invalidate, markSearch, onReset, defaults, forgetSubmitted]);
 
   const bind = useCallback(
     <K extends keyof T, R>(key: K, parse?: (raw: R) => T[K]) => {

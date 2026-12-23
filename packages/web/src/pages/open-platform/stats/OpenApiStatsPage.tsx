@@ -71,6 +71,7 @@ export default function OpenApiStatsPage() {
     tableProps,
     filterQuery,
   } = useListPage({
+    urlKey: 'list',
     defaults: createDefaultParams,
     listKey: openApiStatsKeys.all,
     useList: useOpenApiCallLogs,

@@ -53,8 +53,9 @@ export default function WorkflowTriggerExecutionsPage() {
     nodeKey: string;
   }
   const defaultSearchParams: SearchParams = { status: undefined, instanceId: undefined, nodeKey: '' };
-  const { sort, sortColumn, changeSort } = useServerTableSort(workflowTriggerExecutionSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowTriggerExecutionSortFields, { urlKey: 'list' });
   const { bind, handleSearch, handleReset, resetPage, tableProps } = useListPage({
+    urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: workflowTriggerExecutionKeys.lists,
     useList: useWorkflowTriggerExecutionList,

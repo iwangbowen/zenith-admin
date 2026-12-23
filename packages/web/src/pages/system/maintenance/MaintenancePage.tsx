@@ -16,8 +16,9 @@ import { useServerTableSort, dateTimeColumn, renderEllipsis } from '@/utils/tabl
 import './maintenance.css';
 
 function MaintenanceHistory() {
-  const { sort, sortColumn, changeSort } = useServerTableSort(maintenanceLogSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(maintenanceLogSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     op: maintenanceContract.logs,
     useList: useMaintenanceLogs,

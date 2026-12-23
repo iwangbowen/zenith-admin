@@ -35,6 +35,7 @@ export default function CmsFeedbackList({
   const [localId, setLocalId] = useState<number>();
   const select = onSelect ?? setLocalId;
   const page = useListPage({
+    urlKey: 'cmsFeedbackList',
     op: cmsOperationsContract.feedback,
     useList: useCmsFeedbackList,
     params: { siteId: siteId ?? 0, formId },

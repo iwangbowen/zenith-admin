@@ -32,8 +32,9 @@ const channelOptions = (Object.keys(PAYMENT_CHANNEL_LABELS) as PaymentChannel[])
 }));
 
 export default function MemberRechargesPage() {
-  const { sort, sortColumn, changeSort } = useServerTableSort(memberRechargeSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(memberRechargeSortFields, { urlKey: 'list' });
   const { bind, bindKeyword, handleSearch, handleReset, applySearch, setPage, tableProps, filterQuery } = useListPage({
+    urlKey: 'list',
     defaults: defaultSearch,
     listKey: memberAdminKeys.rechargeLists,
     useList: useMemberRechargeList,

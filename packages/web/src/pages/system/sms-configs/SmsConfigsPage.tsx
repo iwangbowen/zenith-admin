@@ -22,10 +22,7 @@ import { EditFormModal } from '@/components/EditFormModal';
 export default function SmsConfigsPage() {
   const { hasPermission: can } = usePermission();
   const { options: statusOptions } = useDictItems('common_status');
-  const page = useListPage({
-    contract: smsConfigContract,
-    useList: useSmsConfigList,
-  });
+  const page = useListPage({ urlKey: 'list', contract: smsConfigContract, useList: useSmsConfigList });
   const { tableProps } = page;
 
   const saveMutation = useSaveSmsConfig();

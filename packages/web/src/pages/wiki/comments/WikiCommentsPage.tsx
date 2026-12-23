@@ -15,10 +15,7 @@ export default function WikiCommentsPage() {
   const { hasPermission } = usePermission();
   const navigate = useNavigate();
 
-  const page = useListPage({
-    contract: wikiCommentContract,
-    useList: useWikiCommentList,
-  });
+  const page = useListPage({ urlKey: 'list', contract: wikiCommentContract, useList: useWikiCommentList });
   const { tableProps } = page;
 
   const statusMutation = useUpdateWikiCommentStatus();

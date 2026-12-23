@@ -74,8 +74,9 @@ function templateStatusTag(status: ReportFillTemplate['status']) {
 export default function FillTemplatesPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
-  const { sort, sortColumn, changeSort } = useServerTableSort(reportFillTemplateSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(reportFillTemplateSortFields, { urlKey: 'list' });
   const { bind, bindKeyword, handleSearch, handleReset, tableProps, listQuery, resetPage } = useListPage({
+    urlKey: 'list',
     defaults: DEFAULT_SEARCH,
     listKey: reportFillKeys.templateLists,
     useList: useReportFillTemplateList,

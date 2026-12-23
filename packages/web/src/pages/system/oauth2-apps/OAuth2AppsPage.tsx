@@ -77,8 +77,9 @@ export default function OAuth2AppsPage() {
     disabled: !canManage,
     messages: { disabled: '已禁用' },
   });
-  const { sort, sortColumn, changeSort } = useServerTableSort(oauth2ClientSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(oauth2ClientSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     contract: oauth2ClientContract,
     useList: useOAuth2AppList,

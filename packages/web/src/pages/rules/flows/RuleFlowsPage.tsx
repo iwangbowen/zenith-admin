@@ -53,8 +53,9 @@ export default function RuleFlowsPage() {
   const canEdit = hasPermission('rule:flow:update');
   const canDelete = hasPermission('rule:flow:delete');
   const canPublish = hasPermission('rule:flow:publish');
-  const { sort, sortColumn, changeSort } = useServerTableSort(decisionFlowSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(decisionFlowSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     contract: decisionFlowContract,
     useList: useRuleFlowList,

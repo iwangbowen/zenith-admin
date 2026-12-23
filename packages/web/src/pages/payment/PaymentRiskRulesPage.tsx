@@ -128,13 +128,16 @@ export default function PaymentRiskRulesPage() {
   const [reviewRemark, setReviewRemark] = useState('');
 
   // ── 规则 ──
-  const { sort, sortColumn, changeSort } = useServerTableSort(paymentRiskRuleSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentRiskRuleSortFields, {
+    urlKey: 'paymentRiskRules',
+  });
   const {
     sort: hitSort,
     sortColumn: hitSortColumn,
     changeSort: changeHitSort,
   } = useServerTableSort(paymentRiskHitSortFields);
   const { bind, handleSearch, handleReset, resetPage, tableProps } = useListPage({
+    urlKey: 'paymentRiskRules',
     defaults: defaultSearch,
     listKey: paymentRiskKeys.lists,
     useList: usePaymentRiskRuleList,

@@ -107,8 +107,9 @@ export default function WorkflowDefinitionsPage() {
   const queryClient = useQueryClient();
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
   const canBatchOperate = hasPermission('workflow:definition:publish') || hasPermission('workflow:definition:delete');
-  const { sort, sortColumn, changeSort } = useServerTableSort(workflowDefinitionSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowDefinitionSortFields, { urlKey: 'list' });
   const { draftParams, bind, handleSearch, applySearch, handleReset, tableProps, resetPage } = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     defaults: defaultSearchParams,
     listKey: workflowDefinitionKeys.lists,

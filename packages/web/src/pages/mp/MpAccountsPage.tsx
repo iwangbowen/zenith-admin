@@ -48,10 +48,7 @@ function buildCallbackUrl(id: number): string {
 export default function MpAccountsPage() {
   const { hasPermission: can } = usePermission();
   const { options: statusOptions } = useDictItems('common_status');
-  const page = useListPage({
-    contract: mpAccountContract,
-    useList: useMpAccountList,
-  });
+  const page = useListPage({ urlKey: 'list', contract: mpAccountContract, useList: useMpAccountList });
   const { tableProps } = page;
 
   const [configRecord, setConfigRecord] = useState<MpAccount | null>(null);

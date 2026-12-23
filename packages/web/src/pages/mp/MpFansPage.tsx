@@ -42,8 +42,9 @@ export default function MpFansPage() {
   const tagsQuery = useMpTagOptions(currentId);
   const tags = tagsQuery.data?.list ?? [];
   const tagMap = new Map(tags.map((t) => [t.id, t.name]));
-  const { sort, sortColumn, changeSort } = useServerTableSort(mpFanSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(mpFanSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     contract: mpFanContract,
     resetKey: currentId,

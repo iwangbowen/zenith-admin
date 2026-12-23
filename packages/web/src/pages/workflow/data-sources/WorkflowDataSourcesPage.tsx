@@ -42,8 +42,9 @@ interface DataSourceFormValues {
 export default function WorkflowDataSourcesPage() {
   const { options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
-  const { sort, sortColumn, changeSort } = useServerTableSort(workflowDataSourceSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowDataSourceSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     contract: workflowDataSourceContract,
     extraQuery: sort,
     useList: useWorkflowDataSourceList,

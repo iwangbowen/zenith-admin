@@ -36,6 +36,7 @@ type ComponentEditorRecord = CmsComponentListItem & Partial<Pick<CmsComponent, '
 export default function CmsComponentsPanel({ siteId }: Readonly<{ siteId?: number }>) {
   const [publishing, setPublishing] = useState<CmsComponentListItem | null>(null);
   const page = useListPage({
+    urlKey: 'cmsComponents',
     contract: cmsComponentContract,
     useList: useCmsComponentList,
     params: { siteId },

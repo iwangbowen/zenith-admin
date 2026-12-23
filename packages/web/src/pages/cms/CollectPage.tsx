@@ -50,6 +50,7 @@ export default function CollectPage() {
   const { hasPermission } = usePermission();
   const [siteId, setSiteId] = useState<number | undefined>(undefined);
   const { resetPage, bindKeyword, handleSearch, handleReset, tableProps } = useListPage({
+    urlKey: 'collect',
     defaults: defaultSearchParams,
     listKey: cmsCollectKeys.lists,
     useList: useCmsCollectRules,

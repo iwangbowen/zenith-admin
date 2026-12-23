@@ -56,11 +56,13 @@ export default function AccessReviews({ onDetail }: Readonly<{ onDetail: (item: 
     return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
   });
   const campaigns = useListPage({
+    urlKey: 'accessReviewsCampaigns',
     op: accessGovernanceContract.reviewCampaignList,
     useList: useAccessReviewCampaignList,
     table: { rowKey: 'id', empty: '暂无复核批次', loadingMode: 'initial' },
   });
   const items = useListPage({
+    urlKey: 'accessReviewsItems',
     op: accessGovernanceContract.reviewItemList,
     useList: useAccessReviewItemList,
     enabled: campaignId !== null,

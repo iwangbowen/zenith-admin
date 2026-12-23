@@ -41,6 +41,7 @@ export function useReplaceRouterSearch(): (next: RouterSearchInput, options?: Re
         .navigate({
           href: buildLocationHref(current, search),
           replace: options?.replace ?? true,
+          resetScroll: false,
           state,
         })
         .catch(() => {});

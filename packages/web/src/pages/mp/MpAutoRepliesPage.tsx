@@ -67,6 +67,7 @@ export default function MpAutoRepliesPage() {
   const { options: statusOptions } = useDictItems('common_status');
   const { accounts, currentId, setCurrentId, loading: accountsLoading } = useMpAccounts();
   const page = useListPage({
+    urlKey: 'list',
     contract: mpAutoReplyContract,
     resetKey: currentId,
     useList: useMpAutoReplyList,

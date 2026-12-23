@@ -21,10 +21,7 @@ import { EditFormModal } from '@/components/EditFormModal';
 export default function WikiTemplatesPage() {
   const { hasPermission } = usePermission();
 
-  const page = useListPage({
-    contract: wikiTemplateContract,
-    useList: useWikiTemplateList,
-  });
+  const page = useListPage({ urlKey: 'list', contract: wikiTemplateContract, useList: useWikiTemplateList });
   const { tableProps } = page;
 
   const modal = useEditModal<WikiTemplate, Partial<CreateWikiTemplateInput>>({

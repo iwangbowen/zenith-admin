@@ -23,8 +23,9 @@ import { EditFormModal } from '@/components/EditFormModal';
 export default function SmsTemplatesPage() {
   const { hasPermission: can } = usePermission();
   const { options: statusOptions } = useDictItems('common_status');
-  const { sort, sortColumn, changeSort } = useServerTableSort(smsTemplateSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(smsTemplateSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     contract: smsTemplateContract,
     useList: useSmsTemplateList,

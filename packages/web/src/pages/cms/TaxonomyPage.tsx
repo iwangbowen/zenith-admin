@@ -19,6 +19,7 @@ export default function TaxonomyPage() {
   const [selected, setSelected] = useState<CmsVocabulary>();
   const models = useAllCmsModels(siteId);
   const page = useListPage({
+    urlKey: 'list',
     contract: cmsVocabularyContract,
     useList: useCmsVocabularyList,
     params: { siteId: siteId ?? 0 },

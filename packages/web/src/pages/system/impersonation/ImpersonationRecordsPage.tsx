@@ -26,10 +26,12 @@ const STATUS_COLORS: Record<ImpersonationStatus, TagColor> = {
 
 export default function ImpersonationRecordsPage() {
   const { sort, sortColumn, changeSort } = useServerTableSort(impersonationSortFields, {
+    urlKey: 'list',
     defaultSort: { sortBy: 'startedAt', sortOrder: 'desc' },
   });
   const { hasPermission } = usePermission();
   const page = useListPage({
+    urlKey: 'list',
     contract: impersonationContract,
     useList: useImpersonationList,
     extraQuery: sort,

@@ -85,8 +85,9 @@ export default function RuleScorecardsPage() {
   const canDelete = hasPermission('rule:scorecard:delete');
   const canPublish = hasPermission('rule:scorecard:publish');
   const canEvaluate = hasPermission('rule:scorecard:evaluate');
-  const { sort, sortColumn, changeSort } = useServerTableSort(ruleScorecardSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(ruleScorecardSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     contract: ruleScorecardContract,
     useList: useRuleScorecardList,

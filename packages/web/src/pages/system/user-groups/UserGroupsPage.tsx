@@ -57,6 +57,7 @@ export default function UserGroupsPage() {
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
   const page = useListPage({
+    urlKey: 'list',
     contract: userGroupContract,
     useList: useUserGroupList,
     table: { empty: '暂无数据', rowSelection },

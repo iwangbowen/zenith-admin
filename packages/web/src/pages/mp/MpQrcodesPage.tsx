@@ -32,6 +32,7 @@ export default function MpQrcodesPage() {
   const { hasPermission: can } = usePermission();
   const { accounts, currentId, setCurrentId, loading: accountsLoading } = useMpAccounts();
   const page = useListPage({
+    urlKey: 'list',
     contract: mpQrcodeContract,
     resetKey: currentId,
     useList: useMpQrcodeList,

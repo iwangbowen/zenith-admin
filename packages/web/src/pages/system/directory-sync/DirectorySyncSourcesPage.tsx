@@ -63,6 +63,7 @@ export default function DirectorySyncSourcesPage() {
   const { hasPermission } = usePermission();
 
   const page = useListPage({
+    urlKey: 'list',
     contract: directorySyncSourceContract,
     useList: useDirectorySyncSourceList,
     table: { empty: '暂无同步源，点击「新增」接入 LDAP/AD 或钉钉通讯录' },

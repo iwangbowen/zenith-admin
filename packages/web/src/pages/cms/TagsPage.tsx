@@ -21,6 +21,7 @@ export default function TagsPage({ vocabulary }: Readonly<{ vocabulary?: CmsVoca
   const { hasPermission } = usePermission();
   const [siteId, setSiteId] = useState<number | undefined>(vocabulary?.siteId);
   const page = useListPage({
+    urlKey: 'list',
     contract: cmsTagContract,
     useList: useCmsTagList,
     params: { siteId: siteId ?? 0, vocabularyId: vocabulary?.id },

@@ -303,8 +303,9 @@ export default function MyApplicationsPage() {
     // 草稿不参与批量操作
     extra: { getCheckboxProps: (record: WorkflowInstance) => ({ disabled: record.status === 'draft' }) },
   });
-  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const);
+  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     contract: workflowInstanceContract,
     useList: useMyWorkflowInstances,
     extraQuery: sort,

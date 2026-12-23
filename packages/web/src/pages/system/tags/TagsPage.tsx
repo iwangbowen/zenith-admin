@@ -64,6 +64,7 @@ export default function TagsPage() {
 
   const { selectedRowKeys, setSelectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
   const page = useListPage({
+    urlKey: 'list',
     contract: tagContract,
     useList: useTagList,
     table: { rowSelection: can('system:tag:delete') ? rowSelection : undefined },

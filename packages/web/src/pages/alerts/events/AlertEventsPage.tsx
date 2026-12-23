@@ -184,8 +184,9 @@ export function AlertEventsPanel({
     ...defaultSearchParams,
     ...initialFilters,
   });
-  const { sort, sortColumn, changeSort } = useServerTableSort(monitorAlertEventSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(monitorAlertEventSortFields, { urlKey: 'list' });
   const { bind, bindKeyword, handleSearch, handleReset, resetPage, tableProps, filterQuery } = useListPage({
+    urlKey: 'list',
     defaults: searchDefaults,
     listKey: monitorAlertKeys.eventLists,
     onSearch: clearSelection,

@@ -60,8 +60,9 @@ export default function PaymentAppsPage() {
   const { hasPermission } = usePermission();
   const canManage = hasPermission('payment:app:manage');
   const [environmentWatch, setEnvironmentWatch] = useState<PaymentApp['environment'] | null>(null);
-  const { sort, sortColumn, changeSort } = useServerTableSort(paymentAppSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentAppSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     contract: paymentAppContract,
     useList: usePaymentAppList,
     extraQuery: sort,

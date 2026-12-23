@@ -123,13 +123,14 @@ export default function PaymentSharingPage() {
     sort: receiverSort,
     sortColumn: receiverSortColumn,
     changeSort: changeReceiverSort,
-  } = useServerTableSort(paymentSharingReceiverSortFields);
+  } = useServerTableSort(paymentSharingReceiverSortFields, { urlKey: 'receiver' });
   const {
     sort: orderSort,
     sortColumn: orderSortColumn,
     changeSort: changeOrderSort,
-  } = useServerTableSort(paymentSharingOrderSortFields);
+  } = useServerTableSort(paymentSharingOrderSortFields, { urlKey: 'order' });
   const receiverSearch = useListPage({
+    urlKey: 'receiver',
     defaults: defaultSearchParams,
     listKey: paymentSharingKeys.receiverLists,
     useList: usePaymentSharingReceivers,
@@ -139,6 +140,7 @@ export default function PaymentSharingPage() {
   });
   const orderSearchDefaults: { keyword: string; status?: string } = { keyword: '' };
   const orderSearch = useListPage({
+    urlKey: 'order',
     defaults: orderSearchDefaults,
     listKey: paymentSharingKeys.orderLists,
     useList: usePaymentSharingOrders,
@@ -148,6 +150,7 @@ export default function PaymentSharingPage() {
   });
   const reversalSearchDefaults: { status?: string } = {};
   const reversalSearch = useListPage({
+    urlKey: 'reversal',
     defaults: reversalSearchDefaults,
     listKey: paymentSharingKeys.reversalLists,
     useList: usePaymentSharingReversals,

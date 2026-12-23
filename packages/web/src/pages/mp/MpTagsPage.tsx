@@ -19,6 +19,7 @@ export default function MpTagsPage() {
   const { hasPermission: can } = usePermission();
   const { accounts, currentId, setCurrentId, loading: accountsLoading } = useMpAccounts();
   const page = useListPage({
+    urlKey: 'list',
     contract: mpTagContract,
     resetKey: currentId,
     useList: useMpTagList,

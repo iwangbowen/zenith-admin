@@ -50,8 +50,9 @@ export default function DataSourcesPage() {
   const navigate = useNavigate();
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
-  const { sort, sortColumn, changeSort } = useServerTableSort(reportDatasourceSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(reportDatasourceSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     contract: reportDatasourceContract,
     useList: useReportDatasourceList,
     extraQuery: sort,

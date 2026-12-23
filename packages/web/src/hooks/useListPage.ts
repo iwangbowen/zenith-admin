@@ -214,6 +214,8 @@ export function useListPage(
           | Record<string, unknown>
           | (() => Record<string, unknown>),
         listKey: contractKey(listOp),
+        urlFields: (listOp.query as z.ZodObject | undefined)?.shape,
+        urlFixedFields: Object.keys(params ?? {}),
       }
     : (options as UseListSearchOptions<Record<string, unknown>>);
   const search = useListSearch<Record<string, unknown>>(searchOptions);

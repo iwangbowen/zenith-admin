@@ -77,7 +77,7 @@ export default function DashboardListPage() {
   const queryClient = useQueryClient();
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
-  const { sort, sortColumn, changeSort } = useServerTableSort(reportDashboardSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(reportDashboardSortFields, { urlKey: 'list' });
   const {
     draftParams,
     setDraftParams,
@@ -89,6 +89,7 @@ export default function DashboardListPage() {
     resetPage,
     tableProps,
   } = useListPage({
+    urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: reportDashboardKeys.lists,
     useList: useReportDashboardList,

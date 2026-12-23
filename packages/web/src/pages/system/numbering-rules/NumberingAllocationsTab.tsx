@@ -16,8 +16,11 @@ import { numberingBusinessRef } from './numbering-business-link';
 export function NumberingAllocationsTab() {
   const { hasPermission } = usePermission();
   const allowed = hasPermission('system:numbering:allocation');
-  const { sort, sortColumn, changeSort } = useServerTableSort(numberingAllocationSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(numberingAllocationSortFields, {
+    urlKey: 'numberingAllocations',
+  });
   const page = useListPage({
+    urlKey: 'numberingAllocations',
     extraQuery: sort,
     contract: numberingAllocationContract,
     useList: useNumberingAllocations,

@@ -98,8 +98,11 @@ export default function WorkflowEventSubscriptionsPage() {
   const { hasPermission } = usePermission();
   const canManageEventSubscription = hasPermission('workflow:event-subscription:edit');
   const canRetryEventDelivery = hasPermission('workflow:event-delivery:retry');
-  const { sort, sortColumn, changeSort } = useServerTableSort(workflowEventSubscriptionSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowEventSubscriptionSortFields, {
+    urlKey: 'workflowEventSubscriptions',
+  });
   const page = useListPage({
+    urlKey: 'workflowEventSubscriptions',
     extraQuery: sort,
     contract: workflowEventSubscriptionContract,
     useList: useWorkflowEventSubscriptionList,

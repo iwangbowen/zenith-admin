@@ -139,8 +139,9 @@ export default function DatasetsPage() {
   }, [datasources]);
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
-  const { sort, sortColumn, changeSort } = useServerTableSort(reportDatasetSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(reportDatasetSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     contract: reportDatasetContract,
     useList: useReportDatasetList,
     extraQuery: sort,

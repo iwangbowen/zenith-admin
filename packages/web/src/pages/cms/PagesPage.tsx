@@ -129,6 +129,7 @@ export default function PagesPage() {
   const { hasPermission } = usePermission();
   const [siteId, setSiteId] = useState<number | undefined>(undefined);
   const { resetPage, bindKeyword, handleSearch, handleReset, tableProps } = useListPage({
+    urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: cmsPageKeys.lists,
     useList: useCmsPageList,

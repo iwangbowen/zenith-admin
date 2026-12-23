@@ -41,10 +41,7 @@ export default function RolesPage() {
   const canListDepartments = hasPermission('system:department:list');
   const canAssignUsers = hasPermission('system:role:assign') && hasPermission('system:user:list');
   const { options: statusOptions } = useDictItems('common_status');
-  const page = useListPage({
-    contract: roleContract,
-    useList: useRoleList,
-  });
+  const page = useListPage({ urlKey: 'list', contract: roleContract, useList: useRoleList });
   const { tableProps, filterQuery } = page;
   const [menuModalVisible, setMenuModalVisible] = useState(false);
   const [menuRole, setMenuRole] = useState<Role | null>(null);

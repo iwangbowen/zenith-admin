@@ -51,8 +51,11 @@ type ExceptionInput = BodyOf<typeof paymentOpsContract.handleException>;
 type ExceptionForm = Omit<ExceptionInput, 'dueAt'> & { dueAt?: Date };
 
 export default function PaymentExceptionsPanel() {
-  const { sort, sortColumn, changeSort } = useServerTableSort(paymentExceptionSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentExceptionSortFields, {
+    urlKey: 'paymentExceptions',
+  });
   const { bind, bindKeyword, handleSearch, handleReset, setPage, tableProps } = useListPage({
+    urlKey: 'paymentExceptions',
     defaults: defaultSearch,
     listKey: paymentEventKeys.exceptionLists,
     useList: usePaymentExceptionList,

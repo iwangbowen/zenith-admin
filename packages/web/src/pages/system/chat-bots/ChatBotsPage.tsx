@@ -63,10 +63,7 @@ function maskToken(token: string): string {
 
 export default function ChatBotsPage() {
   const { hasPermission } = usePermission();
-  const page = useListPage({
-    contract: chatBotContract,
-    useList: useChatBotList,
-  });
+  const page = useListPage({ urlKey: 'list', contract: chatBotContract, useList: useChatBotList });
   const { tableProps } = page;
   const [secretInfo, setSecretInfo] = useState<ChatWebhook | null>(null);
 

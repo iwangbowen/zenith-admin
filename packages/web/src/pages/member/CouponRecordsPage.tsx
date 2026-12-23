@@ -42,8 +42,9 @@ const STATUS_COLORS = {
 
 export default function CouponRecordsPage() {
   const { hasPermission } = usePermission();
-  const { sort, sortColumn, changeSort } = useServerTableSort(memberCouponRecordSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(memberCouponRecordSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     op: couponContract.records,
     useList: useCouponRecordList,
     extraQuery: sort,

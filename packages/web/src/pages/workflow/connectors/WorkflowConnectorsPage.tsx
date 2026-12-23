@@ -109,8 +109,9 @@ function parseJsonObject(text: string | undefined, label: string): Record<string
 export default function WorkflowConnectorsPage() {
   const { options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
-  const { sort, sortColumn, changeSort } = useServerTableSort(workflowConnectorSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowConnectorSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     contract: workflowConnectorContract,
     extraQuery: sort,
     useList: useWorkflowConnectorList,

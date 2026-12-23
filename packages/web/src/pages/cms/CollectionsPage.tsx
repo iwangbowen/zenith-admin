@@ -40,6 +40,7 @@ export default function CollectionsPage() {
   const tags = useAllCmsTags(siteId);
   const channels = useCmsChannelTree(siteId);
   const page = useListPage({
+    urlKey: 'list',
     contract: cmsContentCollectionContract,
     useList: useCmsCollectionList,
     params: { siteId: siteId ?? 0 },

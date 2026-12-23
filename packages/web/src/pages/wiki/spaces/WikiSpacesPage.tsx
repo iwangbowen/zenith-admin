@@ -44,8 +44,9 @@ export default function WikiSpacesPage() {
   const { hasPermission } = usePermission();
   const navigate = useNavigate();
 
-  const { sort, sortColumn, changeSort } = useServerTableSort(wikiSpaceSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(wikiSpaceSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     contract: wikiSpaceContract,
     useList: useWikiSpaceList,

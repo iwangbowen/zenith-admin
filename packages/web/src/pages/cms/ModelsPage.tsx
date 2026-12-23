@@ -40,6 +40,7 @@ export default function ModelsPage() {
   const [tab, setTab] = useUrlTabState(['models', 'components'] as const, 'models');
   const [publishing, setPublishing] = useState<CmsModel | null>(null);
   const page = useListPage({
+    urlKey: 'list',
     contract: cmsModelContract,
     useList: useCmsModelList,
     params: { siteId },

@@ -70,8 +70,9 @@ export default function RuleListsPage() {
   const canEdit = hasPermission('rule:list:update');
   const canDelete = hasPermission('rule:list:delete');
   const canManageItems = hasPermission('rule:list:item');
-  const { sort, sortColumn, changeSort } = useServerTableSort(ruleListSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(ruleListSortFields, { urlKey: 'ruleLists' });
   const page = useListPage({
+    urlKey: 'ruleLists',
     extraQuery: sort,
     contract: ruleListContract,
     useList: useRuleListList,

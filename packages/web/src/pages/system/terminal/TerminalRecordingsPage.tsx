@@ -112,9 +112,11 @@ function getKeyCommandLabel(cmd: string): string | null {
 export default function TerminalRecordingsPage() {
   const queryClient = useQueryClient();
   const { sort, sortColumn, changeSort } = useServerTableSort(terminalRecordingSortFields, {
+    urlKey: 'list',
     defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
   });
   const page = useListPage({
+    urlKey: 'list',
     contract: terminalRecordingContract,
     useList: useTerminalRecordingList,
     extraQuery: sort,

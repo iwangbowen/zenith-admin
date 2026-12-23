@@ -87,6 +87,7 @@ export default function CmsReleasesPanel() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewPath, setPreviewPath] = useState('/');
   const page = useListPage({
+    urlKey: 'cmsReleases',
     contract: cmsReleaseContract,
     useList: useCmsReleaseList,
     params: { siteId: siteId ?? 0 },

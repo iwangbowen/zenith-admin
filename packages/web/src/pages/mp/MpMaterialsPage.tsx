@@ -29,8 +29,9 @@ import { EditFormModal } from '@/components/EditFormModal';
 export default function MpMaterialsPage() {
   const { hasPermission: can } = usePermission();
   const { accounts, currentId, setCurrentId, loading: accountsLoading } = useMpAccounts();
-  const { sort, sortColumn, changeSort } = useServerTableSort(mpMaterialSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(mpMaterialSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     resetKey: currentId,
     contract: mpMaterialContract,

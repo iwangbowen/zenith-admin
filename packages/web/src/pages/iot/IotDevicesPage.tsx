@@ -198,7 +198,7 @@ export default function IotDevicesPage() {
     clearSelection();
   }
 
-  const { sort, sortColumn, changeSort } = useServerTableSort(iotDeviceSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(iotDeviceSortFields, { urlKey: 'list' });
   const columns: ColumnProps<IotDevice>[] = [
     copyableNoColumn('SN', 'sn', { width: 190 }),
     {
@@ -366,6 +366,7 @@ export default function IotDevicesPage() {
 
   const canBatch = hasPermission('iot:device:batch');
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     contract: iotDeviceContract,
     useList: useIotDeviceList,

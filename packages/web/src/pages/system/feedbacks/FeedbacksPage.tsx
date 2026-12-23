@@ -70,8 +70,9 @@ export default function FeedbacksPage() {
 
   // ─── 批量选择 ──────────────────────────────────────────────────────────
   const { selectedRowKeys, setSelectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
-  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const);
+  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const, { urlKey: 'list' });
   const { bind, bindKeyword, handleSearch, handleReset, setPage, tableProps, filterQuery } = useListPage({
+    urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: userFeedbackKeys.lists,
     extraQuery: sort,

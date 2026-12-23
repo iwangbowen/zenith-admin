@@ -84,6 +84,7 @@ export default function AiFeedbackPage() {
   // useEditModal 例外：反馈处理动作表单（标记处理结果 / 备注），非实体新增 / 编辑
   const formApi = useRef<FormApi | null>(null);
   const { bind, handleSearch, handleReset, tableProps, filterQuery, listQuery } = useListPage({
+    urlKey: 'list',
     pageSizeOpts: [10, 20, 50],
     defaults: defaultSearchParams,
     listKey: aiFeedbackKeys.lists,

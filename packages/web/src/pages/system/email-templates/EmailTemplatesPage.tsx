@@ -21,8 +21,9 @@ import { EditFormModal } from '@/components/EditFormModal';
 export default function EmailTemplatesPage() {
   const { hasPermission: can } = usePermission();
   const { options: statusOptions } = useDictItems('common_status');
-  const { sort, sortColumn, changeSort } = useServerTableSort(emailTemplateSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(emailTemplateSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     contract: emailTemplateContract,
     useList: useEmailTemplateList,

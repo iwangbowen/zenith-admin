@@ -44,8 +44,9 @@ export default function WorkflowFormsPage() {
   const { hasPermission } = usePermission();
   const navigate = useNavigate();
   const { items: statusItems } = useDictItems('common_status');
-  const { sort, sortColumn, changeSort } = useServerTableSort(workflowFormSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowFormSortFields, { urlKey: 'list' });
   const { bind, bindKeyword, handleSearch, handleReset, tableProps, resetPage } = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     defaults: defaultSearchParams,
     listKey: workflowFormKeys.lists,

@@ -31,6 +31,7 @@ export default function MpKfAccountsPage() {
   const { hasPermission: can } = usePermission();
   const { accounts, currentId, setCurrentId, loading: accountsLoading } = useMpAccounts();
   const page = useListPage({
+    urlKey: 'list',
     contract: mpKfAccountContract,
     resetKey: currentId,
     useList: useMpKfAccountList,

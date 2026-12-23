@@ -233,8 +233,9 @@ export function NumberingRulesTab() {
   const [details, setDetails] = useState<NumberingRule | null>(null);
   const [defaultsVisible, setDefaultsVisible] = useState(false);
   const copySource = useRef<NumberingRule | null>(null);
-  const { sort, sortColumn, changeSort } = useServerTableSort(numberingRuleSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(numberingRuleSortFields, { urlKey: 'numberingRules' });
   const page = useListPage({
+    urlKey: 'numberingRules',
     extraQuery: sort,
     contract: numberingRuleContract,
     useList: useNumberingRuleList,

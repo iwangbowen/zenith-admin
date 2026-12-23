@@ -25,10 +25,7 @@ const TAG_COLOR_OPTIONS = THEME_COLOR_PRESETS.map((preset) => ({
 export default function WikiTagsPage() {
   const { hasPermission } = usePermission();
 
-  const page = useListPage({
-    contract: wikiTagContract,
-    useList: useWikiTagList,
-  });
+  const page = useListPage({ urlKey: 'list', contract: wikiTagContract, useList: useWikiTagList });
   const { tableProps } = page;
 
   const [colorValue, setColorValue] = useState('');

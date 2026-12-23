@@ -18,8 +18,9 @@ export default function WikiRecyclePage() {
   const { data: mySpaces } = useMyWikiSpaces();
   const roleBySpace = new Map((mySpaces ?? []).map((s) => [s.id, s.myRole]));
 
-  const { sort, sortColumn, changeSort } = useServerTableSort(wikiDocSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(wikiDocSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     op: wikiDocContract.recycle,
     useList: useWikiDocRecycleList,

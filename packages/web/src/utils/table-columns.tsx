@@ -4,7 +4,7 @@
  * 提供常用的预置列对象和 render 辅助函数，避免在每个页面重复手写。
  */
 /* oxlint-disable react/only-export-components -- 纯工具模块（列工厂 / render 辅助 / 常量再导出），不导出组件 */
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Popover, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps, Data, TableProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Check } from 'lucide-react';
@@ -14,6 +14,7 @@ import OverflowTagList, { type OverflowTagItem } from '@/components/OverflowTagL
 import { formatDate } from './date';
 import { dateTimeSorter, enumSorter } from './table-sorters';
 import { EMPTY_PLACEHOLDER } from './empty-placeholder';
+import { useListUrl } from '@/hooks/useListUrl';
 
 export { EMPTY_PLACEHOLDER };
 
@@ -29,15 +30,28 @@ type SortChange = Pick<TableChange, 'extra'> & {
  */
 export function useServerTableSort<Field extends string>(
   fields: readonly Field[],
-  options?: { defaultSort?: { sortBy: Field; sortOrder: 'asc' | 'desc' } },
+  options?: { defaultSort?: { sortBy: Field; sortOrder: 'asc' | 'desc' }; urlKey?: string },
 ) {
-  const [sort, setSort] = useState<{ sortBy?: Field; sortOrder?: 'asc' | 'desc' }>(options?.defaultSort ?? {});
+  const url = useListUrl(options?.urlKey);
+  const [localSort, setSort] = useState<{ sortBy?: Field; sortOrder?: 'asc' | 'desc' }>(options?.defaultSort ?? {});
+  const urlField = enumValueOf(fields, url.sortBy);
+  const urlOrder = url.sortOrder === 'asc' || url.sortOrder === 'desc' ? url.sortOrder : undefined;
+  const defaultSort = options?.defaultSort;
+  const sort = useMemo(() => {
+    if (!url.active) return localSort;
+    if (urlField && urlOrder) return { sortBy: urlField, sortOrder: urlOrder };
+    return url.sortOrder === '' ? {} : (defaultSort ?? {});
+  }, [url.active, url.sortOrder, localSort, urlField, urlOrder, defaultSort]);
 
   const changeSort = ({ extra, sorter }: SortChange, resetPage?: () => void) => {
     if (extra?.changeType !== 'sorter' || !sorter) return;
     const sortBy = enumValueOf(fields, sorter.dataIndex);
     if (!sortBy) return;
     const order = sorter.sortOrder === 'ascend' ? 'asc' : sorter.sortOrder === 'descend' ? 'desc' : undefined;
+    if (url.active) {
+      url.update({ sortBy: order ? sortBy : null, sortOrder: order ?? (defaultSort ? '' : null), page: null });
+      return;
+    }
     setSort(order ? { sortBy, sortOrder: order } : {});
     resetPage?.();
   };

@@ -77,8 +77,11 @@ function renderDeliveryDetails(record?: ReportDeliveryRun) {
 }
 
 export default function SubscriptionRunsView({ active }: Readonly<{ active: boolean }>) {
-  const { sort, sortColumn, changeSort } = useServerTableSort(['startedAt', 'completedAt', 'nextRetryAt'] as const);
+  const { sort, sortColumn, changeSort } = useServerTableSort(['startedAt', 'completedAt', 'nextRetryAt'] as const, {
+    urlKey: 'subscriptionRuns',
+  });
   const page = useListPage({
+    urlKey: 'subscriptionRuns',
     op: reportDeliveryRunContract.list,
     useList: useReportDeliveryRunList,
     enabled: active,

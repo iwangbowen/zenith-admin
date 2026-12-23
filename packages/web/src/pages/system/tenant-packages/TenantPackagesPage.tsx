@@ -40,6 +40,7 @@ export default function TenantPackagesPage() {
   const { selectedRowKeys, hasSelection, clear: clearSelection, rowSelection } = useRowSelection();
   // 搜索状态 → 已提交筛选映射 → 列表查询 → 表格接线，一次接好
   const page = useListPage({
+    urlKey: 'list',
     contract: tenantPackageContract,
     useList: useTenantPackageList,
     table: { rowSelection },

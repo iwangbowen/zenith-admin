@@ -23,8 +23,9 @@ import { useListPage } from '@/hooks/useListPage';
 function IpAccessLogsTab() {
   const [detail, setDetail] = useState<IpAccessLog | null>(null);
   const health = useIpAccessLogHealth();
-  const { sort, sortColumn, changeSort } = useServerTableSort(ipAccessLogSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(ipAccessLogSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     contract: ipAccessLogContract,
     useList: useIpAccessLogs,

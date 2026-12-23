@@ -114,8 +114,9 @@ export default function RuleTablesPage() {
   const canCreate = hasPermission('rule:table:create');
   const canDelete = hasPermission('rule:table:delete');
   const canPublish = hasPermission('rule:table:publish');
-  const { sort, sortColumn, changeSort } = useServerTableSort(decisionTableSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(decisionTableSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     contract: decisionTableContract,
     useList: useRuleDecisionTableList,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PaginationProps } from '@douyinfe/semi-ui/lib/es/pagination';
 import { defaultPreferences, useOptionalPreferences } from '@/hooks/usePreferences';
+import { useListUrl, type ListUrl } from './useListUrl';
 
 export const TABLE_PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 
@@ -52,6 +53,10 @@ export interface UsePaginationReturn {
 }
 
 export interface UsePaginationOptions {
+  /** URL key for a standalone page-level list. */
+  urlKey?: string;
+  /** Existing URL state when composed by useListSearch. */
+  listUrl?: ListUrl;
   /** 一次性恢复关联导航来源页的分页，不改变默认分页偏好。 */
   initialPage?: number;
   initialPageSize?: number;
@@ -94,26 +99,57 @@ export function usePagination(options?: number | UsePaginationOptions): UsePagin
     resetKey,
     initialPage,
     initialPageSize,
+    urlKey,
+    listUrl,
   } = typeof options === 'number' ? { pageSize: options } : (options ?? {});
+  const standaloneUrl = useListUrl(urlKey);
+  const { active, page: urlPage, pageSize: urlPageSize, update } = listUrl ?? standaloneUrl;
   const preferences = useOptionalPreferences()?.preferences ?? defaultPreferences;
   const defaultPageSize = overrideDefaultPageSize ?? preferences.tablePageSize ?? 10;
-  const [page, setPage] = useState(initialPage ?? 1);
+  const [localPage, setLocalPage] = useState(initialPage ?? 1);
   // 未在本页选择过条数时持续继承默认值，覆盖策略冷加载及在线变更；临时选择后保持本页选择。
-  const [selectedPageSize, setPageSize] = useState<number | null>(initialPageSize ?? null);
+  const [localPageSize, setLocalPageSize] = useState<number | null>(initialPageSize ?? null);
+  const selectedPageSize = active ? (urlPageSize ?? null) : localPageSize;
   const pageSize = selectedPageSize ?? defaultPageSize;
   const [previousDefaultPageSize, setPreviousDefaultPageSize] = useState(defaultPageSize);
   if (previousDefaultPageSize !== defaultPageSize) {
     setPreviousDefaultPageSize(defaultPageSize);
-    if (selectedPageSize === null) setPage(1);
+    if (selectedPageSize === null && !active) setLocalPage(1);
   }
 
   // 作用域切换回第 1 页：按 React「根据 prop 变化调整状态」的约定在渲染期派生，
   // 新作用域的首个请求就带 page=1，而不是先用旧页码请求一次再由 effect 纠正
-  const [scopeKey, setScopeKey] = useState(resetKey);
-  if (!sameResetKey(scopeKey, resetKey)) {
-    setScopeKey(resetKey);
-    setPage(1);
+  const [scope, setScope] = useState({ key: resetKey, resetPage: undefined as number | undefined });
+  let page = active ? (urlPage ?? 1) : localPage;
+  if (!sameResetKey(scope.key, resetKey)) {
+    setScope({ key: resetKey, resetPage: active ? urlPage : undefined });
+    if (!active) setLocalPage(1);
+    page = 1;
+  } else if (scope.resetPage !== undefined) {
+    if (scope.resetPage === urlPage) page = 1;
+    else setScope({ key: resetKey, resetPage: undefined });
   }
+
+  useEffect(() => {
+    if (scope.resetPage !== undefined && scope.resetPage === urlPage) update({ page: null }, true);
+  }, [scope.resetPage, urlPage, update]);
+
+  const setPage = useCallback(
+    (next: number) => {
+      if (active && (urlPage ?? 1) === next) return;
+      if (active) update({ page: next === 1 ? null : next, pageSize });
+      else setLocalPage(next);
+    },
+    [active, urlPage, pageSize, update],
+  );
+
+  const setPageSize = useCallback(
+    (size: number) => {
+      if (active) update({ pageSize: size, page: null });
+      else setLocalPageSize(size);
+    },
+    [active, update],
+  );
 
   // 渲染期由 buildPagination 收集最近一次的数据总数，用于页码越界钳制
   const lastTotalRef = useRef<number | null>(null);
@@ -126,10 +162,13 @@ export function usePagination(options?: number | UsePaginationOptions): UsePagin
     const total = lastTotalRef.current;
     if (!total) return;
     const maxPage = Math.max(1, Math.ceil(total / pageSize));
-    if (page > maxPage) setPage(maxPage);
+    if (page > maxPage) {
+      if (active) update({ page: maxPage === 1 ? null : maxPage, pageSize }, true);
+      else setLocalPage(maxPage);
+    }
   });
 
-  const resetPage = useCallback(() => setPage(1), []);
+  const resetPage = useCallback(() => setPage(1), [setPage]);
 
   const buildPagination = useCallback(
     (total: number, onFetch?: (page: number, pageSize: number) => void): PaginationConfig => {
@@ -145,12 +184,12 @@ export function usePagination(options?: number | UsePaginationOptions): UsePagin
         },
         onPageSizeChange: (size: number) => {
           setPageSize(size);
-          setPage(1);
+          if (!active) setLocalPage(1);
           onFetch?.(1, size);
         },
       };
     },
-    [page, pageSize, pageSizeOpts],
+    [active, page, pageSize, pageSizeOpts, setPage, setPageSize],
   );
 
   return { page, pageSize, setPage, setPageSize, resetPage, buildPagination };

@@ -16,8 +16,9 @@ import { useListPage } from '@/hooks/useListPage';
 
 export default function OnlineSessionsPage() {
   const { hasPermission } = usePermission();
-  const { sort, sortColumn, changeSort } = useServerTableSort(onlineSessionSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(onlineSessionSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     contract: sessionContract,
     useList: useSessionList,
     extraQuery: sort,

@@ -682,6 +682,7 @@ export default function AnalyticsSegmentsTab() {
   const { hasPermission } = usePermission();
   const canManage = hasPermission('analytics:manage');
   const { bind, bindKeyword, handleSearch, handleReset, tableProps } = useListPage({
+    urlKey: 'analyticsSegments',
     defaults: defaultFilter,
     listKey: analyticsKeys.data.segmentsLists,
     pageSize: PAGE_SIZE,

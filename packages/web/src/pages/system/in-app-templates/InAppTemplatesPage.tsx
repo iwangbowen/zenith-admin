@@ -27,10 +27,7 @@ import { EditFormModal } from '@/components/EditFormModal';
 export default function InAppTemplatesPage() {
   const { hasPermission: can } = usePermission();
   const { options: statusOptions } = useDictItems('common_status');
-  const page = useListPage({
-    contract: inAppTemplateContract,
-    useList: useInAppTemplateList,
-  });
+  const page = useListPage({ urlKey: 'list', contract: inAppTemplateContract, useList: useInAppTemplateList });
   const { tableProps } = page;
 
   const saveMutation = useSaveInAppTemplate();

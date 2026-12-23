@@ -74,10 +74,7 @@ interface BroadcastFormValues {
 export default function BroadcastsPage() {
   const { hasPermission } = usePermission();
   const qc = useQueryClient();
-  const page = useListPage({
-    contract: broadcastContract,
-    useList: useBroadcastList,
-  });
+  const page = useListPage({ urlKey: 'list', contract: broadcastContract, useList: useBroadcastList });
   const { tableProps } = page;
   useListDeepLink(['status'], (picked) => page.applySearch({ status: enumValueOf(BROADCAST_STATUSES, picked.status) }));
 

@@ -63,8 +63,9 @@ export default function SubscriptionsPage() {
   const queryClient = useQueryClient();
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
-  const { sort, sortColumn, changeSort } = useServerTableSort(reportSubscriptionSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(reportSubscriptionSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     contract: reportSubscriptionContract,
     useList: useReportSubscriptionList,
     extraQuery: sort,

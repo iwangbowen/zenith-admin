@@ -85,6 +85,7 @@ export default function AlertRulesPage() {
   const canUpdate = hasPermission('alert:rule:update');
   const canDelete = hasPermission('alert:rule:delete');
   const page = useListPage({
+    urlKey: 'list',
     contract: monitorAlertContract,
     onSearch: clearSelection,
     onReset: clearSelection,

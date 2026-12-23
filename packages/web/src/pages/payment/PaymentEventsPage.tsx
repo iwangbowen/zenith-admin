@@ -129,8 +129,9 @@ function PaymentEventExpandedDetail({ event }: Readonly<{ event: PaymentOutboxEv
 export default function PaymentEventsPage() {
   const { hasPermission } = usePermission();
   const [activeTab, setActiveTab] = useUrlTabState(['events', 'exceptions'] as const, 'events');
-  const { sort, sortColumn, changeSort } = useServerTableSort(paymentOutboxEventSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentOutboxEventSortFields, { urlKey: 'list' });
   const { bind, bindKeyword, handleSearch, handleReset, applySearch, setPage, tableProps } = useListPage({
+    urlKey: 'list',
     defaults: defaultSearch,
     listKey: paymentEventKeys.lists,
     useList: usePaymentEventList,

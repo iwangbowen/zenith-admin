@@ -36,6 +36,7 @@ export default function PositionsPage() {
   const { hasPermission } = usePermission();
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
   const page = useListPage({
+    urlKey: 'list',
     contract: positionContract,
     useList: usePositionList,
     table: { empty: '暂无数据', rowSelection },

@@ -15,6 +15,7 @@ const { Text } = Typography;
 
 export default function ReplayAccessLogsTab({ onOpenReplay }: Readonly<{ onOpenReplay: (id: string) => void }>) {
   const page = useListPage({
+    urlKey: 'replayAccessLogs',
     op: sessionReplayContract.accessLogs,
     useList: useReplayAccessLogs,
     table: { empty: '暂无访问记录（同一用户对同一回放 10 分钟内只留痕一次）' },

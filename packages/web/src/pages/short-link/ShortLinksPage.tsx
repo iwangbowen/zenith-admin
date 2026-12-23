@@ -73,8 +73,9 @@ export default function ShortLinksPage() {
   const [qrLink, setQrLink] = useState<ShortLink | null>(null);
   const [statsLink, setStatsLink] = useState<ShortLink | null>(null);
 
-  const { sort, sortColumn, changeSort } = useServerTableSort(shortLinkSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(shortLinkSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     contract: shortLinkContract,
     onSearch: clearSelection,
     onReset: clearSelection,

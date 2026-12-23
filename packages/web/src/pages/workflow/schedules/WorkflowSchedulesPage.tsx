@@ -69,8 +69,9 @@ export default function WorkflowSchedulesPage() {
   const { options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
 
-  const { sort, sortColumn, changeSort } = useServerTableSort(workflowScheduleSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowScheduleSortFields, { urlKey: 'list' });
   const page = useListPage({
+    urlKey: 'list',
     extraQuery: sort,
     contract: workflowScheduleContract,
     useList: useWorkflowScheduleList,

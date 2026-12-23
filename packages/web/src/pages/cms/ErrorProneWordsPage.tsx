@@ -16,6 +16,7 @@ import { EditFormModal } from '@/components/EditFormModal';
 export default function ErrorProneWordsPage() {
   const { hasPermission } = usePermission();
   const page = useListPage({
+    urlKey: 'list',
     contract: cmsErrorProneWordContract,
     useList: useCmsErrorProneWordList,
     table: { empty: '暂无易错词' },

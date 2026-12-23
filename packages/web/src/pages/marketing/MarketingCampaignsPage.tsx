@@ -43,10 +43,7 @@ export default function MarketingCampaignsPage() {
   const [prizesCampaign, setPrizesCampaign] = useState<MarketingCampaign | null>(null);
   const [recordsCampaign, setRecordsCampaign] = useState<MarketingCampaign | null>(null);
 
-  const page = useListPage({
-    contract: marketingCampaignContract,
-    useList: useMarketingCampaignList,
-  });
+  const page = useListPage({ urlKey: 'list', contract: marketingCampaignContract, useList: useMarketingCampaignList });
   const { tableProps } = page;
 
   const modal = useEditModal<MarketingCampaign, MarketingCampaignFormValues, Partial<CreateMarketingCampaignInput>>({
