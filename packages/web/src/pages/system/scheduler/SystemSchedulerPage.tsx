@@ -241,7 +241,7 @@ export default function SystemSchedulerPage() {
     sortColumn: runSortColumn,
     changeSort: changeRunSort,
   } = useServerTableSort(systemSchedulerRunSortFields, {
-    urlKey: 'list',
+    urlKey: 'run',
     defaultSort: { sortBy: 'startedAt', sortOrder: 'desc' },
   });
   const runsQuery = useSystemSchedulerRuns({ page, pageSize, ...runFilterQuery, ...runSort }, activeTab === 'runs');

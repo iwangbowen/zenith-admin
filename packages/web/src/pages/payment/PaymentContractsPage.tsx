@@ -162,7 +162,7 @@ export default function PaymentContractsPage() {
     }),
     [submittedParams, effectiveContractAppId],
   );
-  const { sort, sortColumn, changeSort } = useServerTableSort(paymentContractSortFields, { urlKey: 'list' });
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentContractSortFields, { urlKey: 'c' });
   const contractQuery = usePaymentContractList(
     {
       page: cPage,

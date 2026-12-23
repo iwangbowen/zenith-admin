@@ -107,8 +107,12 @@ export default function FillRecordsPage() {
   const canCreate = hasPermission('report:fill:record:create');
   const canReview = shouldShowFillReviewTab(hasPermission('report:fill:record:review'));
   const [activeTab, setActiveTab] = useUrlTabState(['mine', 'admin'] as const, 'mine');
-  const { sort, sortColumn, changeSort } = useServerTableSort(['submittedAt'] as const, {
-    urlKey: 'list',
+  const mineSort = useServerTableSort(['submittedAt'] as const, {
+    urlKey: 'mine',
+    defaultSort: { sortBy: 'submittedAt', sortOrder: 'desc' },
+  });
+  const adminSort = useServerTableSort(['submittedAt'] as const, {
+    urlKey: 'admin',
     defaultSort: { sortBy: 'submittedAt', sortOrder: 'desc' },
   });
   const mineSearch = useListSearch<MineFilters>({
@@ -147,14 +151,14 @@ export default function FillRecordsPage() {
     page: mineSearch.page,
     pageSize: mineSearch.pageSize,
     ...mineFilterQuery,
-    ...sort,
+    ...mineSort.sort,
   });
   const adminQuery = useReportFillRecordAdmin(
     {
       page: adminSearch.page,
       pageSize: adminSearch.pageSize,
       ...adminFilterQuery,
-      ...sort,
+      ...adminSort.sort,
     },
     canReview,
   );
@@ -302,7 +306,7 @@ export default function FillRecordsPage() {
           EMPTY_PLACEHOLDER
         ),
     },
-    { ...dateTimeColumn('提交时间', 'submittedAt'), ...sortColumn('submittedAt') },
+    { ...dateTimeColumn('提交时间', 'submittedAt'), ...(admin ? adminSort : mineSort).sortColumn('submittedAt') },
     dateTimeColumn('更新时间', 'updatedAt'),
     {
       title: '状态',
@@ -412,7 +416,7 @@ export default function FillRecordsPage() {
           />
           <ConfigurableTable<ReportFillRecord>
             columns={mineColumns}
-            onChange={(change) => changeSort(change, () => mineSearch.setPage(1))}
+            onChange={mineSort.changeSort}
             {...listTableProps(mineQuery, { pagination: mineSearch.buildPagination })}
             columnSettingsKey="report-fill-records-mine"
           />
@@ -446,7 +450,7 @@ export default function FillRecordsPage() {
             />
             <ConfigurableTable<ReportFillRecord>
               columns={adminColumns}
-              onChange={(change) => changeSort(change, () => adminSearch.setPage(1))}
+              onChange={adminSort.changeSort}
               {...listTableProps(adminQuery, { pagination: adminSearch.buildPagination })}
               columnSettingsKey="report-fill-records-admin"
             />

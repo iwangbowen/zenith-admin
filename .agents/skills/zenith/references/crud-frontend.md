@@ -252,6 +252,7 @@ export default function XxxPage() {
 | `refetchOnSearch: false` | 关闭「查询 / 重置」的回源，用于一次取全量且仅在客户端过滤的稳定数据集，例如 `staleTime: Infinity` 的接口目录 |
 | `pageSize` / `pageSizeOpts` | 覆盖默认页大小（默认取用户偏好）/ 每页条数候选 |
 | `resetKey` | 外部作用域（当前站点 / 公众号…）变化时回到第 1 页 |
+| `resetPageKeys` | 提交共用筛选时，一并重置这些 URL 列表的页码 |
 | `onSearch` / `onReset` | 查询 / 重置后的额外副作用，如清空已选中的行 |
 | `defaults` 传函数 | 「最近 7 天」这类相对当前时间的默认条件，每次重置重新求值 |
 

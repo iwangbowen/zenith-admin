@@ -133,7 +133,7 @@ function AlarmRecordsTab({
     listKey: iotAlarmKeys.lists,
   });
   const { sort, sortColumn, changeSort } = useServerTableSort(iotAlarmSortFields, {
-    urlKey: 'list',
+    urlKey: 'alarmRecords',
     defaultSort: { sortBy: 'firedAt', sortOrder: 'desc' },
   });
 

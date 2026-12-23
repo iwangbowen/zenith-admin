@@ -64,6 +64,7 @@ import {
   useUploadFile,
 } from '@/hooks/queries/files';
 import type { FileListParams } from '@/hooks/queries/files';
+import { useListUrl } from '@/hooks/useListUrl';
 import { useListSearch } from '@/hooks/useListSearch';
 import { BatchDeleteButton } from '@/components/toolbar-controls';
 import { confirmAndDelete, ListSearchToolbar, listTableProps } from '@/components/list-page';
@@ -123,7 +124,6 @@ export default function FilesPage() {
     pageSize,
     setPage,
     setPageSize,
-    resetPage,
     buildPagination,
     handleSearch,
     handleReset,
@@ -162,7 +162,10 @@ export default function FilesPage() {
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
 
-  const [fileSort, setFileSort] = useState<Pick<FileListParams, 'sortBy' | 'sortOrder'>>({});
+  const fileUrl = useListUrl('list');
+  const sortBy = enumValueOf(['size', 'createdAt', 'name'] as const, fileUrl.sortBy);
+  const sortOrder = enumValueOf(['asc', 'desc'] as const, fileUrl.sortOrder);
+  const fileSort = sortBy && sortOrder ? { sortBy, sortOrder } : {};
   const listQuery = useFileList({ page, pageSize, ...filterQuery, ...fileSort }, !canAuditFiles);
   const auditListQuery = useFileAuditList({ page, pageSize, ...auditFilterQuery, ...fileSort }, canAuditFiles);
   const activeListQuery = canAuditFiles ? auditListQuery : listQuery;
@@ -171,8 +174,11 @@ export default function FilesPage() {
     const { dataIndex, sortOrder } = sorter;
     if (dataIndex !== 'size' && dataIndex !== 'createdAt' && dataIndex !== 'originalName') return;
     const order = sortOrder === 'ascend' ? 'asc' : sortOrder === 'descend' ? 'desc' : undefined;
-    setFileSort(order ? { sortBy: dataIndex === 'originalName' ? 'name' : dataIndex, sortOrder: order } : {});
-    resetPage();
+    fileUrl.update({
+      sortBy: order ? (dataIndex === 'originalName' ? 'name' : dataIndex) : null,
+      sortOrder: order,
+      page: null,
+    });
   };
   const columnSortOrder = (field: NonNullable<FileListParams['sortBy']>) => {
     if (fileSort.sortBy !== field) return false;

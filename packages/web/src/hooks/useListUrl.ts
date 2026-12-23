@@ -47,7 +47,7 @@ export function useListUrl(key?: string) {
   const sortBy = read('sortBy');
   const sortOrder = read('sortOrder');
   const update = useCallback(
-    (values: ListUrlValues, replace = false) => {
+    (values: ListUrlValues, replace = false, resetPageKeys?: readonly string[]) => {
       if (!key || !pathname) return;
       replaceSearch(
         (current) => {
@@ -56,6 +56,7 @@ export function useListUrl(key?: string) {
             if (value == null) current.delete(name);
             else current.set(name, String(value));
           }
+          for (const pageKey of resetPageKeys ?? []) current.delete(`${pageKey}.page`);
           return current;
         },
         { pathname, replace },

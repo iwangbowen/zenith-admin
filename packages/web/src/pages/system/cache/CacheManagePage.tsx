@@ -645,6 +645,7 @@ export default function CacheManagePage() {
               )}
             </div>
             <ConfigurableTable<CacheItem>
+              clientPaginationKey="list"
               bordered
               size="small"
               columns={keyColumns}

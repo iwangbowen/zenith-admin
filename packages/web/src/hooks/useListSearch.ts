@@ -29,6 +29,8 @@ export interface UseListSearchOptions<T> {
   readonly urlKey?: string;
   readonly urlFields?: ZodRawShape;
   readonly urlFixedFields?: readonly string[];
+  /** Other lists using the same submitted filters. Reset their pages in the same URL update. */
+  readonly resetPageKeys?: readonly string[];
   /**
    * 搜索条件的初始值；「重置」会回到这里。
    * 传函数时按 React 的惰性初始化约定处理，且**每次重置都会重新求值**——
@@ -131,6 +133,7 @@ export function useListSearch<T>({
   urlKey,
   urlFields,
   urlFixedFields,
+  resetPageKeys,
   defaults,
   listKey,
   extraKeys,
@@ -235,13 +238,17 @@ export function useListSearch<T>({
   const commitSearch = useCallback(
     (params: T) => {
       if (urlActive)
-        updateUrl({ filters: encodeListFilters(params, initialParams), page: null, pageSize: pagination.pageSize });
+        updateUrl(
+          { filters: encodeListFilters(params, initialParams), page: null, pageSize: pagination.pageSize },
+          false,
+          resetPageKeys,
+        );
       else {
         setPage(1);
         setLocalFilters(params);
       }
     },
-    [urlActive, updateUrl, initialParams, pagination.pageSize, setPage],
+    [urlActive, updateUrl, initialParams, pagination.pageSize, resetPageKeys, setPage],
   );
 
   const applySearch = useCallback(

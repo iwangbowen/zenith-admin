@@ -102,7 +102,7 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
     status?: string;
   }
   const defaultSearchParams: SearchParams = { keyword: '', clientId: undefined, status: undefined };
-  const { sort, sortColumn, changeSort } = useServerTableSort(appWebhookSortFields, { urlKey: 'list' });
+  const { sort, sortColumn, changeSort } = useServerTableSort(appWebhookSortFields, { urlKey: 'webhooks' });
   const { page, pageSize, buildPagination, resetPage, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
     useListSearch<SearchParams>({
       urlKey: 'webhooks',

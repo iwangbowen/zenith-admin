@@ -115,7 +115,7 @@ export const useAssignXxxMenus = () =>
 
 `<key>.filters` 保存筛选对象，`<key>.page`、`<key>.pageSize`、`<key>.sortBy`、`<key>.sortOrder` 保存列表导航状态。契约模式复用 query schema。映射模式通过 `defaults` 声明可恢复字段，可选字段也要声明，或者通过 `urlFields` 显式校验领域枚举和复杂值。可切换的业务作用域（例如站点）用 `useListScope` 或 `usePageSearch` 声明，修改时一起重置受影响列表的页码。即时搜索可用 `useListKeyword(key)`，写入 `<key>.keyword` 并替换当前历史条目。
 
-提交查询、改变排序和改变每页条数时，将所属列表切回第一页。分享视图使用当前地址。一次性详情入口可用 `useListDeepLink`，消费时仅移除入口参数。切回标签与重新挂载的行为见[标签页与页面缓存](./routing.md#标签页与页面缓存)。
+提交查询、改变排序和改变每页条数时，将所属列表切回第一页。多个列表共用已提交筛选时，在搜索选项的 `resetPageKeys` 声明需要一起重置的列表，切换页签时恢复各自的分页和排序。分享视图使用当前地址。一次性详情入口可用 `useListDeepLink`，消费时仅移除入口参数。切回标签与重新挂载的行为见[标签页与页面缓存](./routing.md#标签页与页面缓存)。
 
 临时弹窗、资源选择器、任意 SQL 工作区和无限滚动的加载进度由组件管理。无限滚动列表的已提交筛选仍同步到 URL。
 
@@ -188,8 +188,8 @@ const columns: ColumnProps<Xxx>[] = [
 
 接口一次返回全量数据时，为列设置 `sorter`，使用 `numberSorter`、`textSorter`、`dateTimeSorter`、
 `booleanSorter` 或 `enumSorter` 从记录读取原始值。可独立访问的列表为 `ConfigurableTable` 传 `clientSortKey={urlKey}`，
-复用所属列表的 URL 参数。日期列等公共列支持 `sortable` 选项。
-分页由表格管理时，表格会先排序再取页；页面自行切片时，将排序应用于筛选后的完整数组。
+复用所属列表的 URL 参数。日期列等公共列支持 `sortable` 选项。全量数据表格开启内置分页时使用同一个 `clientSortKey`，
+仅需同步分页的表格传 `clientPaginationKey={urlKey}`。客户端先对筛选后的完整数组排序，再取当前页。
 
 `ConfigurableTable` 自动为可排序列启用 `showSortTip`。本地非受控排序使用 Semi 原生提示；列传入 `sortOrder` 时，Semi 会关闭原生提示，
 公共组件通过表头的 `title` 提示下一次点击的动作，点击行为与图标仍由 Semi 渲染。直接使用 Semi `Table` 的场景（例如报表组件）从 `@/utils/table-sorters` 导入 `withTableSortTips`，传入 `columns={withTableSortTips(columns)}`。

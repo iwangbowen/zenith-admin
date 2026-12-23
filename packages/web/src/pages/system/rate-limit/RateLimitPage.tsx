@@ -486,6 +486,7 @@ export default function RateLimitPage() {
           />
           <ConfigurableTable
             {...listTableProps(bans, { loadingMode: 'initial', rowKey: (r) => (r?.name ?? '') + '|' + (r?.key ?? '') })}
+            clientPaginationKey="bans"
             columns={[
               { title: '规则', dataIndex: 'name', width: 180 },
               { title: '身份', dataIndex: 'key', render: renderEllipsis },

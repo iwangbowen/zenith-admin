@@ -90,7 +90,9 @@ export default function DirectorySyncLogsPage() {
     defaults: defaultSearchParams,
     listKey: directorySyncRunKeys.lists,
   });
-  const { sort, sortColumn, changeSort } = useServerTableSort(directorySyncRunSortFields, { urlKey: 'list' });
+  const { sort, sortColumn, changeSort } = useServerTableSort(directorySyncRunSortFields, {
+    urlKey: 'directorySyncLogs',
+  });
   useListDeepLink(['status'], (params) =>
     applySearch({ ...defaultSearchParams, status: enumValueOf(DIRECTORY_SYNC_RUN_STATUSES, params.status) }),
   );

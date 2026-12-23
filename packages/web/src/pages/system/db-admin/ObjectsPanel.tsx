@@ -168,6 +168,7 @@ export function ObjectsPanel({ active }: Readonly<{ active: boolean }>) {
                 bordered
                 columns={seqColumns}
                 dataSource={data.sequences}
+                clientPaginationKey="sequences"
                 rowKey={(r) => (r ? `${r.schema}.${r.name}` : '')}
                 size="small"
                 pagination={{ pageSize: 10 }}
@@ -185,6 +186,7 @@ export function ObjectsPanel({ active }: Readonly<{ active: boolean }>) {
                 bordered
                 columns={fnColumns}
                 dataSource={data.functions}
+                clientPaginationKey="functions"
                 rowKey={(r) => (r ? `${r.schema}.${r.name}.${r.args}` : '')}
                 size="small"
                 pagination={{ pageSize: 10 }}
@@ -199,6 +201,7 @@ export function ObjectsPanel({ active }: Readonly<{ active: boolean }>) {
                 bordered
                 columns={trgColumns}
                 dataSource={data.triggers}
+                clientPaginationKey="triggers"
                 rowKey={(r) => (r ? `${r.schema}.${r.table}.${r.name}` : '')}
                 size="small"
                 pagination={{ pageSize: 10 }}
@@ -213,6 +216,7 @@ export function ObjectsPanel({ active }: Readonly<{ active: boolean }>) {
                 bordered
                 columns={enumColumns}
                 dataSource={data.enums}
+                clientPaginationKey="enums"
                 rowKey={(r) => (r ? `${r.schema}.${r.name}` : '')}
                 size="small"
                 pagination={{ pageSize: 15 }}

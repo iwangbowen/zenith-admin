@@ -67,6 +67,7 @@ import {
 } from './report-platform-utils';
 import { CreateButton } from '@/components/toolbar-controls';
 import { ListSearchToolbar, listTableProps, useStatusToggle, useCrudOperationColumn } from '@/components/list-page';
+import { usePagination } from '@/hooks/usePagination';
 
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { FilterSelect } from '@/components/search-filters';
@@ -163,6 +164,7 @@ const ENABLED_OPTIONS = [
   { value: 'true', label: '启用' },
   { value: 'false', label: '停用' },
 ] as const;
+const QUALITY_LIST_PAGES = ['run', 'anomaly', 'score'] as const;
 
 export default function QualityPage() {
   const { hasPermission } = usePermission();
@@ -186,7 +188,7 @@ export default function QualityPage() {
     urlKey: 'score',
     defaultSort: { sortBy: 'measuredAt', sortOrder: 'desc' },
   });
-  // 四个页签共用一组筛选与分页
+  // 四个页签共用已提交的筛选，各自保存分页和排序。
   const defaultSearchParams: DqSearch = {
     datasetId: undefined,
     ruleType: undefined,
@@ -195,10 +197,6 @@ export default function QualityPage() {
     runStatus: undefined,
   };
   const {
-    page,
-    pageSize,
-    setPage,
-    buildPagination,
     draftParams,
     setField,
     bind,
@@ -210,6 +208,7 @@ export default function QualityPage() {
     listQuery: rulesQuery,
   } = useListPage({
     urlKey: 'list',
+    resetPageKeys: QUALITY_LIST_PAGES,
     defaults: defaultSearchParams,
     listKey: reportDqKeys.lists,
     extraKeys: [reportDqKeys.runLists, reportDqKeys.anomalyLists, reportDqKeys.scoreLists, reportDqKeys.currentScores],
@@ -232,6 +231,9 @@ export default function QualityPage() {
 
   const datasetsQuery = useEnabledReportDatasets();
   const datasetOptions = (datasetsQuery.data ?? []).map((item) => ({ value: item.id, label: item.name }));
+  const runPagination = usePagination({ urlKey: 'run' });
+  const anomalyPagination = usePagination({ urlKey: 'anomaly' });
+  const scorePagination = usePagination({ urlKey: 'score' });
   const runFilterQuery = useFilterQuery({
     datasetId: submitted.datasetId,
     status: submitted.runStatus,
@@ -240,13 +242,23 @@ export default function QualityPage() {
     datasetId: submitted.datasetId,
     status: submitted.anomalyStatus,
   });
-  const runsQuery = useReportDqRunList({ page, pageSize, ...runFilterQuery, ...runSort });
+  const runsQuery = useReportDqRunList({
+    page: runPagination.page,
+    pageSize: runPagination.pageSize,
+    ...runFilterQuery,
+    ...runSort,
+  });
   const historyQuery = useReportDqRunList({ page: 1, pageSize: 30, ruleId: historyRule?.id });
-  const anomaliesQuery = useReportDqAnomalyList({ page, pageSize, ...anomalyFilterQuery, ...anomalySort });
+  const anomaliesQuery = useReportDqAnomalyList({
+    page: anomalyPagination.page,
+    pageSize: anomalyPagination.pageSize,
+    ...anomalyFilterQuery,
+    ...anomalySort,
+  });
   const currentScoreQuery = useCurrentReportDqScore(submitted.datasetId, activeTab === 'scores');
   const scoresQuery = useReportDqScoreHistory(
     submitted.datasetId,
-    { page, pageSize, ...scoreSort },
+    { page: scorePagination.page, pageSize: scorePagination.pageSize, ...scoreSort },
     activeTab === 'scores',
   );
   const saveMutation = useSaveReportDqRule();
@@ -541,10 +553,7 @@ export default function QualityPage() {
         collapsible="auto"
         type="line"
         activeKey={activeTab}
-        onChange={(key) => {
-          setActiveTab(key as typeof activeTab);
-          setPage(1);
-        }}
+        onChange={(key) => setActiveTab(key as typeof activeTab)}
       >
         <TabPane tab="质量规则" itemKey="rules">
           {commonToolbar(
@@ -561,11 +570,7 @@ export default function QualityPage() {
               description={rulesQuery.error instanceof Error ? rulesQuery.error.message : '质量规则加载失败'}
             />
           )}
-          <ConfigurableTable<ReportDqRule>
-            columns={ruleColumns}
-            onChange={(change) => changeSort(change, () => setPage(1))}
-            {...tableProps}
-          />
+          <ConfigurableTable<ReportDqRule> columns={ruleColumns} onChange={changeSort} {...tableProps} />
         </TabPane>
         <TabPane tab="数据集评分" itemKey="scores">
           {commonToolbar()}
@@ -584,8 +589,11 @@ export default function QualityPage() {
           )}
           <ConfigurableTable<ReportDqScore>
             columns={scoreColumns}
-            onChange={(change) => changeScoreSort(change, () => setPage(1))}
-            {...listTableProps(scoresQuery, { pagination: buildPagination, empty: <Empty title="暂无评分历史" /> })}
+            onChange={changeScoreSort}
+            {...listTableProps(scoresQuery, {
+              pagination: scorePagination.buildPagination,
+              empty: <Empty title="暂无评分历史" />,
+            })}
           />
         </TabPane>
         <TabPane tab="质量异常" itemKey="anomalies">
@@ -600,8 +608,11 @@ export default function QualityPage() {
           {anomaliesQuery.isError && <Banner type="danger" description="质量异常加载失败" />}
           <ConfigurableTable<ReportDqAnomaly>
             columns={anomalyColumns}
-            onChange={(change) => changeAnomalySort(change, () => setPage(1))}
-            {...listTableProps(anomaliesQuery, { pagination: buildPagination, empty: <Empty title="暂无质量异常" /> })}
+            onChange={changeAnomalySort}
+            {...listTableProps(anomaliesQuery, {
+              pagination: anomalyPagination.buildPagination,
+              empty: <Empty title="暂无质量异常" />,
+            })}
           />
         </TabPane>
         <TabPane tab="运行历史" itemKey="runs">
@@ -620,8 +631,11 @@ export default function QualityPage() {
           {runsQuery.isError && <Banner type="danger" description="运行历史加载失败" />}
           <ConfigurableTable<ReportDqRun>
             columns={runColumns}
-            onChange={(change) => changeRunSort(change, () => setPage(1))}
-            {...listTableProps(runsQuery, { pagination: buildPagination, empty: <Empty title="暂无运行记录" /> })}
+            onChange={changeRunSort}
+            {...listTableProps(runsQuery, {
+              pagination: runPagination.buildPagination,
+              empty: <Empty title="暂无运行记录" />,
+            })}
           />
         </TabPane>
       </Tabs>

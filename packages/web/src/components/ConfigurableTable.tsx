@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { usePreferences } from '@/hooks/usePreferences';
 import { useIsMobile } from '@/hooks/useMediaQuery';
-import { COMPACT_PAGINATION_PROPS, DESKTOP_PAGINATION_PROPS } from '@/hooks/usePagination';
+import { COMPACT_PAGINATION_PROPS, DESKTOP_PAGINATION_PROPS, usePagination } from '@/hooks/usePagination';
 import { Button, Checkbox, Dropdown, Radio, RadioGroup, Space, Switch, Table } from '@douyinfe/semi-ui';
 import { RotateCcw, Rows3, Settings, Settings2, Maximize2, Minimize2, RefreshCw } from 'lucide-react';
 import type { ColumnProps, Data, TableProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -69,6 +69,8 @@ interface ConfigurableTableProps<RecordType extends TableRecord = TableRecord> e
   columnSettingsLabel?: string;
   /** URL namespace for tables that sort data in the browser. */
   clientSortKey?: string;
+  /** URL namespace for a full-data table with pagination and no clientSortKey. */
+  clientPaginationKey?: string;
   onRefresh?: () => void;
   refreshLoading?: boolean;
   /** 虚拟列表填满有明确高度的父容器，滚动由表体处理。 */
@@ -228,6 +230,7 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
   columnSettingsKey,
   columnSettingsLabel = '列设置',
   clientSortKey,
+  clientPaginationKey,
   onRefresh,
   refreshLoading = false,
   fitVirtualizedHeight = false,
@@ -287,13 +290,24 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
     return { ...components, header: { ...components?.header, outer: VirtualizedHeaderTable } };
   }, [components, virtualized, VirtualizedHeaderTable]);
 
+  const clientPagingKey =
+    pagination && typeof pagination === 'object' && pagination.currentPage == null
+      ? (clientPaginationKey ?? clientSortKey)
+      : undefined;
+  const clientPaging = usePagination({
+    urlKey: clientPagingKey,
+    pageSize: typeof pagination === 'object' ? (pagination.pageSize ?? 10) : 10,
+  });
+  const clientPagination = clientPagingKey
+    ? clientPaging.buildPagination(restTableProps.dataSource?.length ?? 0)
+    : undefined;
   const effectivePagination = useMemo(() => {
     if (!pagination || typeof pagination === 'boolean') return pagination;
     // 移动端走紧凑分页预设（小尺寸 + hover 页码快速切换），桌面端展示总数与每页条数选择器；
     // 页面显式传入的分页配置仍可覆盖预设
     const defaults = isMobile ? COMPACT_PAGINATION_PROPS : DESKTOP_PAGINATION_PROPS;
-    return { ...defaults, ...pagination };
-  }, [pagination, isMobile]);
+    return { ...defaults, ...pagination, ...clientPagination };
+  }, [pagination, isMobile, clientPagination]);
   const effectiveColumnSettings = (preferences.showTableColumnSettings ?? true) && columnSettings;
   const rawColumns = useMemo(() => (columns ?? []) as ConfigurableColumn<RecordType>[], [columns]);
   const columnOptions = useMemo(() => collectColumnOptions(rawColumns), [rawColumns]);
@@ -423,6 +437,38 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
   ]);
   const clientSort = useListUrl(clientSortKey);
   const { active: clientSortActive, sortBy, sortOrder, update: updateClientSort } = clientSort;
+  const clientPageRows = useMemo(() => {
+    const rows = restTableProps.dataSource;
+    if (!clientPagingKey || !rows) return rows;
+    const sortColumn = resolvedLayout.columns.find(
+      (column) =>
+        typeof column.sorter === 'function' &&
+        (sortBy === column.dataIndex || (sortBy === null && sortOrder === null && column.defaultSortOrder)),
+    );
+    const direction =
+      sortBy === null && sortOrder === null
+        ? sortColumn?.defaultSortOrder
+        : sortOrder === 'asc'
+          ? 'ascend'
+          : sortOrder === 'desc'
+            ? 'descend'
+            : undefined;
+    const compare = sortColumn?.sorter;
+    const sorted =
+      typeof compare === 'function' && (direction === 'ascend' || direction === 'descend')
+        ? rows.toSorted((a, b) => (direction === 'ascend' ? 1 : -1) * compare(a, b, direction))
+        : rows;
+    const offset = (clientPaging.page - 1) * clientPaging.pageSize;
+    return sorted.slice(offset, offset + clientPaging.pageSize);
+  }, [
+    restTableProps.dataSource,
+    clientPagingKey,
+    resolvedLayout.columns,
+    sortBy,
+    sortOrder,
+    clientPaging.page,
+    clientPaging.pageSize,
+  ]);
   const columnsWithSortTips = useMemo(() => {
     const configured = clientSortActive
       ? resolvedLayout.columns.map((column) => {
@@ -431,12 +477,13 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
           const defaultOrder = sortBy === null && sortOrder === null ? column.defaultSortOrder : undefined;
           return {
             ...column,
+            sorter: clientPagingKey ? true : column.sorter,
             sortOrder: current ? (sortOrder === 'asc' ? 'ascend' : 'descend') : (defaultOrder ?? false),
           } as typeof column;
         })
       : resolvedLayout.columns;
     return withTableSortTips(configured);
-  }, [clientSortActive, resolvedLayout.columns, sortBy, sortOrder]);
+  }, [clientSortActive, clientPagingKey, resolvedLayout.columns, sortBy, sortOrder]);
   const handleTableChange: TableProps<RecordType>['onChange'] = (change) => {
     const sorter = change.sorter;
     if (
@@ -645,6 +692,7 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
       </div>
       <Table<RecordType>
         {...restTableProps}
+        dataSource={clientPageRows}
         loading={effectiveLoading}
         bordered={effectiveBordered}
         className={tableClassName}

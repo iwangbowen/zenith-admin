@@ -222,7 +222,7 @@ export default function TaskCenterPage() {
     createdBy: submittedParams.createdBy,
   });
 
-  const { sort, sortColumn, changeSort } = useServerTableSort(asyncTaskSortFields, { urlKey: 'list' });
+  const { sort, sortColumn, changeSort } = useServerTableSort(asyncTaskSortFields, { urlKey: 'taskCenter' });
   const listQuery = useAsyncTaskList({ page, pageSize, ...filterQuery, ...sort }, { refetchInterval });
   const statsQuery = useAsyncTaskStats({ refetchInterval });
   const typesQuery = useAsyncTaskTypes();
