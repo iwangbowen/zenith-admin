@@ -1,6 +1,6 @@
 export type FlowTone = 'blue' | 'violet' | 'cyan' | 'amber' | 'green' | 'red' | 'neutral';
 export type FlowBandKind = 'live' | 'sample';
-/** flow = 粒子持续流动；none = 不绘制底流粒子，仅用流带宽度与标签表达体量 */
+/** flow = 粒子持续流动；none = 不绘制底流粒子，仅用流带宽度与标签表达流量 / 样本体量 */
 export type FlowBandMotion = 'flow' | 'none';
 export type FlowBandState = 'running' | 'queued';
 export type FlowStationState = FlowBandState | 'stale';

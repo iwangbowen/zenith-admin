@@ -54,12 +54,12 @@ describe('dispatch flow layout', () => {
 
     const byId = new Map(layout.bands.map((band) => [band.id, band]));
     const running = byId.get(dispatchEdgeId('cron', 'scheduled'))!;
-    expect(running).toMatchObject({ kind: 'live', motion: 'flow', state: 'running', weight: 3, tone: 'violet' });
+    expect(running).toMatchObject({ kind: 'live', motion: 'none', state: 'running', weight: 3, tone: 'violet' });
     expect(running.thickness0).toBeGreaterThan(0);
     expect(running.thickness3).toBeGreaterThan(0);
 
     const queued = byId.get(dispatchEdgeId('queue', 'pending'))!;
-    expect(queued).toMatchObject({ kind: 'live', motion: 'flow', state: 'queued', weight: 1 });
+    expect(queued).toMatchObject({ kind: 'live', motion: 'none', state: 'queued', weight: 1 });
     expect(queued.thickness0).toBeGreaterThan(0);
 
     const success = byId.get(dispatchEdgeId('worker:node:a', 'success'))!;

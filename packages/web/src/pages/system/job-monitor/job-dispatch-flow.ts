@@ -27,7 +27,7 @@ export interface DispatchFlowLayoutInput {
   orientation: FlowOrientation;
 }
 
-/** 调度拓扑适配：把来源 / 闸门活跃流与结果侧样本权重合并成通用流场权重。 */
+/** 调度拓扑适配：把来源 / 闸门活跃流与结果侧样本权重合并成通用流场权重；仅在真实事件脉冲时播放亮粒子。 */
 export function buildDispatchFlowLayout(input: DispatchFlowLayoutInput): FlowFieldLayout {
   const { columns, routes, flows, samples } = input;
   const weights = new Map<string, FlowBandWeight>();
@@ -35,7 +35,7 @@ export function buildDispatchFlowLayout(input: DispatchFlowLayoutInput): FlowFie
     const id = dispatchEdgeId(route.from, route.to);
     const flow = flows.get(id);
     if (flow && flow.count > 0) {
-      weights.set(id, { count: flow.count, tone: flow.tone, kind: 'live', state: flow.state });
+      weights.set(id, { count: flow.count, tone: flow.tone, kind: 'live', motion: 'none', state: flow.state });
       continue;
     }
     const sample = samples.get(id);

@@ -215,13 +215,15 @@ export class FlowFieldScene {
   /** 把新出现的真实调度事件加入脉冲队列（同一事件不重复播放）。 */
   enqueueMotions(motions: ReadonlyMap<string, readonly FlowPulseMotion[]>) {
     this.pulses = this.pulses.filter((pulse) => pulse.startAt + pulse.duration > this.clock);
-    const nextSeen = new Set(this.pulses.map((pulse) => pulse.key));
+    const liveKeys = new Set<string>();
     for (const [bandId, list] of motions) {
       if (!this.bandMap.has(bandId)) continue;
       for (const motion of list) {
         const key = `${bandId}::${motion.id}`;
-        nextSeen.add(key);
-        if (this.seenPulses.has(key) || this.pulses.length >= MAX_PULSES) continue;
+        liveKeys.add(key);
+        if (this.seenPulses.has(key)) continue;
+        this.seenPulses.add(key);
+        if (this.pulses.length >= MAX_PULSES) continue;
         this.pulses.push({
           key,
           bandId,
@@ -231,7 +233,10 @@ export class FlowFieldScene {
         });
       }
     }
-    this.seenPulses = nextSeen;
+    // 只为当前仍在 6 秒事件窗口内的键保留去重状态；窗口外的键及时清理，避免无限增长
+    for (const key of this.seenPulses) {
+      if (!liveKeys.has(key) && !this.pulses.some((pulse) => pulse.key === key)) this.seenPulses.delete(key);
+    }
   }
 
   setStatic(staticMode: boolean) {
@@ -421,7 +426,7 @@ export class FlowFieldScene {
       ctx.fill(path);
     }
 
-    // 粒子：flow 带随流量运动；motion=none 的结果侧样本带只保留流带宽度与标签，不画底流粒子
+    // 粒子：flow 带随流量运动；motion=none 的流带只保留流带宽度与标签，不画底流粒子
     for (const band of layout.bands) {
       if (band.weight <= 0 || band.motion === 'none') continue;
       const alpha = this.bandAlphas.get(band.id) ?? 1;
