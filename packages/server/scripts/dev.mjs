@@ -9,6 +9,7 @@
 // 启动配置（ws-terminal 会检测 inspector 并禁用 Web 终端）。
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, promises as fs, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { context as esbuildContext } from 'esbuild';
@@ -21,6 +22,10 @@ const WATCHED_ROOTS = [
   path.resolve(ROOT, '../analytics-sdk/src'),
 ];
 const SPLIT = process.argv.includes('--split');
+const serverRequire = createRequire(path.join(ROOT, 'package.json'));
+const canResolveFromServer = (specifier) => {
+  try { serverRequire.resolve(specifier); return true; } catch { return false; }
+};
 
 const env = { ...process.env };
 env.NODE_ENV ??= 'development';
@@ -131,6 +136,9 @@ const devBundlePlugin = {
       if (p.startsWith('node:') || p.startsWith('data:') || p.startsWith('file:') || p.startsWith('bun:')) return null;
       if (p === '@zenith/shared' || p.startsWith('@zenith/shared/')) return null;
       if (p === '@zenith/analytics-sdk' || p.startsWith('@zenith/analytics-sdk/')) return null;
+      // 工作区源码会打进 .dev 输出：其依赖若不在 server 可见的 node_modules（pnpm 严格布局不会提升），
+      // 交由 esbuild 从来源包解析并打包，避免运行时在 .dev/build-N/chunks 下找不到包。
+      if (isLocalSource(args.importer) && !canResolveFromServer(p)) return null;
       return { path: p, external: true };
     });
 
