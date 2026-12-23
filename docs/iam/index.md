@@ -229,15 +229,16 @@ MFA 当前落库类型包括 `totp`、`passkey`、`recovery_code`，接口实现
 
 ### 企业身份源
 
-企业身份源类型为 `oidc`、`saml`、`ldap`、`ad`，配置保存在 `tenant_identity_providers`，外部身份与本地用户绑定在 `user_identity_accounts`。核心字段包括 OIDC discovery/授权/token/userinfo/JWKS 端点、SAML SSO URL/Entity ID/证书、LDAP URL/Base DN/Bind DN/搜索过滤器/同步过滤器、属性映射、JIT 开关、按邮箱自动关联开关（`autoLinkByEmail`）与默认角色。
+企业身份源类型为 `oidc`、`saml`、`ldap`、`ad`，配置保存在 `tenant_identity_providers`，外部身份与本地用户绑定在 `user_identity_accounts`。核心字段包括 OIDC Issuer/授权/token/userinfo/JWKS 端点、SAML SSO URL/Entity ID/证书、LDAP URL/Base DN/Bind DN/搜索过滤器/同步过滤器、属性映射（缺省时由服务端按身份源类型补默认值）、JIT 开关、按邮箱自动关联开关（`autoLinkByEmail`）与默认角色。OIDC 授权强制 PKCE S256 + nonce，回调使用 JWKS 校验 `id_token` 签名、`iss`、`aud`、`exp`/`nbf` 与 `nonce` 并核对 UserInfo 的 `sub`；LDAP `ldaps://` 直接 TLS、`ldap://` 为明文连接并在开启 StartTLS 时升级，`ldapSkipTlsVerify` 分别作用于 TLS 校验。
 
 安全边界（服务端强制，前端仅做展示裁剪）：
 
 - **归属由调用者决定**：`tenantId` 只有平台管理员可以指定（`null` 为平台级）；租户管理员创建 / 更新的身份源与同步源一律落到自身租户，显式传入其他归属返回 403。列表、详情、更新、删除、测试连接、目录搜索与同步全部按调用者租户作用域过滤，越界返回 404。
 - **默认角色不变式**：保存时校验默认角色归属目标租户且调用者可见；任何自动建号路径（SSO JIT、身份源同步、SCIM、通讯录同步）**永不授予平台保留角色**（`super_admin`），建号时再过滤一次已删除 / 禁用 / 越界 / 保留的角色。平台超管只能由平台管理员手动分配。
-- **不做隐式账号关联**：外部身份首次出现时不再按用户名匹配本地账号。只有身份源显式开启 `autoLinkByEmail`，且邮箱在身份源租户内唯一命中、账号启用、OIDC 断言 `email_verified`，才会在登录时关联既有账号；持有平台超管角色的账号在任何自动路径（登录关联、管理员同步、SCIM、通讯录同步）中都不会被关联或接管。未命中且未开启 JIT 时返回 403，需管理员先同步或绑定。
+- **不做隐式账号关联**：外部身份首次出现时不再按用户名匹配本地账号。只有身份源显式开启 `autoLinkByEmail`，且邮箱在身份源租户内唯一命中、账号启用、OIDC 断言 `email_verified`，才会在登录时关联既有账号；持有平台超管角色的账号在任何自动路径（登录关联、管理员同步、SCIM、通讯录同步）中都不会被关联或接管。未命中且未开启 JIT 时返回 403，需管理员先同步或绑定。邮箱统一小写比较；邮箱已存在但不可关联（未开启 `autoLinkByEmail`、未验证、账号禁用、平台超管或多命中）时登录直接返回 403，不会回退 JIT 创建重复邮箱账号；JIT 建号前预检用户名 / 邮箱冲突并返回 409，平台级（`tenant_id IS NULL`）与租户内账号均受唯一约束保护。
 - **同步覆盖邮箱受控**：管理员触发的目录同步允许按邮箱关联既有账号，但只有开启 `autoLinkByEmail` 的身份源才会用目录邮箱覆盖本地邮箱（邮箱是找回密码的凭证通道）。
 - **SSO 复用 MFA 决策**：LDAP / OIDC / SAML 登录在签发 token 前执行与密码登录相同的 `shouldRequireMfa`，命中时返回 `mfaRequired` 挑战（SAML 通过一次性票据带回前端），由 `POST /api/auth/mfa/verify` 完成。
+- **登录状态绑定浏览器与安全回跳**：OIDC `state` / SAML RelayState 在跳转前写入当前标签页 `sessionStorage`，企业回调页校验一致后才兑换，且 SAML 回调 URL 带回 `state` 供比对；登录后回跳地址仅接受站内相对路径（服务端授权链接与 LDAP 登录入参、前端登录 / 回调页均校验）。
 
 身份源发现、OIDC/SAML 授权链接与 LDAP/AD 登录使用同一个 `tenantCode`。空编码选择平台身份源。回调从服务端登录状态中读取身份源 ID 和租户 ID，并重新检查两者的归属与状态。登录、续签、个人资料和模拟登录读取账号实际租户内的角色。
 
