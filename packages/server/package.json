@@ -118,7 +118,7 @@
     "svg-captcha": "^1.4.0",
     "tencentcloud-sdk-nodejs-sms": "^4.1.364",
     "ua-parser-js": "^2.0.11",
-    "undici": "7.29.0",
+    "undici": "7.30.1",
     "ws": "^8.23.4",
     "xml-crypto": "^6.4.0",
     "zod": "^4.6.7"

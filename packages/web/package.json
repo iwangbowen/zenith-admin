@@ -129,7 +129,7 @@
     "postcss-custom-media": "^12.0.4",
     "stylelint": "^18.2.0",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
   },
