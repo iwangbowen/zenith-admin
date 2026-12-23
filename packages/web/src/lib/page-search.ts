@@ -15,7 +15,7 @@ export type PageSearchValues<S extends PageSearchSchema> = {
 
 interface PageSearchUpdateOptions {
   replace?: boolean;
-  resetListPages?: true | string;
+  resetListPages?: true | string | readonly string[];
 }
 
 export function stringField(defaultValue = ''): PageSearchField<string> {
@@ -180,8 +180,10 @@ export function usePageSearch<const S extends PageSearchSchema>(schema: S, optio
             const scope = setOptions.resetListPages;
             if (scope === true) {
               for (const key of [...next.keys()]) if (key.endsWith('.page')) next.delete(key);
-            } else {
+            } else if (typeof scope === 'string') {
               next.delete(`${scope}.page`);
+            } else {
+              for (const key of scope) next.delete(`${key}.page`);
             }
           }
           return next;

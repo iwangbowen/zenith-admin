@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
+import { customField, enumField, optionalEnumField, optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { formatYuan } from '@/utils/payment';
 import { Banner, Select } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
@@ -16,6 +17,9 @@ import {
 } from '@/components/charts';
 import {
   PAYMENT_APP_ENVIRONMENT_OPTIONS,
+  PAYMENT_APP_ENVIRONMENTS,
+  PAYMENT_CHANNELS,
+  PAYMENT_METHODS,
   PAYMENT_CHANNEL_LABELS,
   PAYMENT_CHANNEL_OPTIONS,
   PAYMENT_METHOD_LABELS,
@@ -46,6 +50,17 @@ const DAYS_OPTIONS = [
   { label: '最近 30 天', value: 30 },
   { label: '最近 90 天', value: 90 },
 ];
+const statsSearch = {
+  'stats.days': customField<number>({
+    parse: (raw) => DAYS_OPTIONS.find(({ value }) => String(value) === raw)?.value ?? 30,
+    serialize: (value) => (value === 30 ? null : String(value)),
+  }),
+  'stats.environment': enumField(PAYMENT_APP_ENVIRONMENTS, 'production'),
+  'stats.applicationId': optionalNumberField({ integer: true, positive: true }),
+  'stats.accountId': optionalNumberField({ integer: true, positive: true }),
+  'stats.channel': optionalEnumField(PAYMENT_CHANNELS),
+  'stats.payMethod': optionalEnumField(PAYMENT_METHODS),
+};
 
 const sectionTitleStyle: React.CSSProperties = {
   fontSize: 14,
@@ -56,8 +71,16 @@ const sectionTitleStyle: React.CSSProperties = {
 
 export default function PaymentStatsPanel() {
   const palette = useChartPalette();
-  const [days, setDays] = useState(30);
-  const [filters, setFilters] = useState<PaymentStatsFilters>({ environment: 'production' });
+  const { values, set: setStatsSearch } = usePageSearch(statsSearch);
+  const {
+    'stats.days': days,
+    'stats.environment': environment,
+    'stats.applicationId': applicationId,
+    'stats.accountId': accountId,
+    'stats.channel': channel,
+    'stats.payMethod': payMethod,
+  } = values;
+  const filters = { environment, applicationId, accountId, channel, payMethod };
   const statsQuery = usePaymentStats(filters);
   const trendQuery = usePaymentTrend(days, filters);
   const apps = usePaymentAppList({ page: 1, pageSize: 100 });
@@ -66,7 +89,7 @@ export default function PaymentStatsPanel() {
   const trend = trendQuery.data ?? [];
 
   function handleDaysChange(d: number) {
-    setDays(d);
+    setStatsSearch({ 'stats.days': d });
   }
 
   const channelData = (stats?.byChannel ?? []).map((c) => ({
@@ -193,7 +216,15 @@ export default function PaymentStatsPanel() {
           aria-label="统计环境"
           value={filters.environment}
           optionList={[...PAYMENT_APP_ENVIRONMENT_OPTIONS]}
-          onChange={(value) => setFilters({ environment: value as PaymentStatsFilters['environment'] })}
+          onChange={(value) =>
+            setStatsSearch({
+              'stats.environment': value as typeof environment,
+              'stats.applicationId': undefined,
+              'stats.accountId': undefined,
+              'stats.channel': undefined,
+              'stats.payMethod': undefined,
+            })
+          }
         />
         <Select
           aria-label="支付应用"
@@ -203,9 +234,7 @@ export default function PaymentStatsPanel() {
           optionList={(apps.data?.list ?? [])
             .filter((app) => app.environment === filters.environment)
             .map((app) => ({ value: app.id, label: app.name }))}
-          onChange={(value) =>
-            setFilters((prev) => ({ ...prev, applicationId: value == null ? undefined : Number(value) }))
-          }
+          onChange={(value) => setStatsSearch({ 'stats.applicationId': value == null ? undefined : Number(value) })}
         />
         <Select
           aria-label="渠道商户号"
@@ -215,9 +244,7 @@ export default function PaymentStatsPanel() {
           optionList={(accounts.data ?? [])
             .filter((account) => account.environment === filters.environment)
             .map((account) => ({ value: account.id, label: account.name }))}
-          onChange={(value) =>
-            setFilters((prev) => ({ ...prev, accountId: value == null ? undefined : Number(value) }))
-          }
+          onChange={(value) => setStatsSearch({ 'stats.accountId': value == null ? undefined : Number(value) })}
         />
         <Select
           aria-label="支付渠道"
@@ -226,7 +253,7 @@ export default function PaymentStatsPanel() {
           value={filters.channel}
           optionList={PAYMENT_CHANNEL_OPTIONS}
           onChange={(value) =>
-            setFilters((prev) => ({ ...prev, channel: (value as PaymentStatsFilters['channel']) ?? undefined }))
+            setStatsSearch({ 'stats.channel': (value as PaymentStatsFilters['channel']) ?? undefined })
           }
         />
         <Select
@@ -236,7 +263,7 @@ export default function PaymentStatsPanel() {
           value={filters.payMethod}
           optionList={PAYMENT_METHOD_OPTIONS}
           onChange={(value) =>
-            setFilters((prev) => ({ ...prev, payMethod: (value as PaymentStatsFilters['payMethod']) ?? undefined }))
+            setStatsSearch({ 'stats.payMethod': (value as PaymentStatsFilters['payMethod']) ?? undefined })
           }
         />
       </div>

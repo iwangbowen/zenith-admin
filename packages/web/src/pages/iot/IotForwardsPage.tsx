@@ -20,7 +20,13 @@ import { useEditModal } from '@/hooks/useEditModal';
 import { usePermission } from '@/hooks/usePermission';
 import { useListSearch } from '@/hooks/useListSearch';
 import { usePagination } from '@/hooks/usePagination';
-import { useUrlTabState } from '@/hooks/useUrlTabState';
+import {
+  enumField,
+  optionalEnumField,
+  optionalNumberField,
+  usePageSearch,
+  usePageSearchValue,
+} from '@/lib/page-search';
 import { useDictItems } from '@/hooks/useDictItems';
 import { deleteAction, ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { FormStatusRadioGroup } from '@/components/FormStatusRadioGroup';
@@ -325,17 +331,19 @@ function ForwardLogsTab({
   filterRule,
   onClearFilter,
 }: Readonly<{
-  filterRule: IotForwardRule | null;
+  filterRule: number | undefined;
   onClearFilter: () => void;
 }>) {
-  const { page, pageSize, setPage, buildPagination } = usePagination({ pageSize: 10, urlKey: 'forwardLogs' });
-  const [statusFilter, setStatusFilter] = useState<string | undefined>();
+  const { page, pageSize, buildPagination } = usePagination({ pageSize: 10, urlKey: 'forwardLogs' });
+  const [statusFilter, setStatusFilter] = usePageSearchValue('forwardLogs.status', forwardStatus, {
+    resetListPages: 'forwardLogs',
+  });
   const [detailLog, setDetailLog] = useState<IotForwardLog | null>(null);
 
   const listQuery = useIotForwardLogList({
     page,
     pageSize,
-    ruleId: filterRule?.id,
+    ruleId: filterRule,
     status: enumValueOf(IOT_FORWARD_STATUSES, statusFilter),
   });
   const columns: ColumnProps<IotForwardLog>[] = [
@@ -392,7 +400,7 @@ function ForwardLogsTab({
           <>
             {filterRule && (
               <Tag closable onClose={onClearFilter} color="blue">
-                规则：{filterRule.name}
+                规则：{listQuery.data?.list[0]?.ruleName ?? `#${filterRule}`}
               </Tag>
             )}
             <FilterSelect
@@ -400,8 +408,7 @@ function ForwardLogsTab({
               items={IOT_FORWARD_STATUS_OPTIONS}
               value={statusFilter}
               onChange={(v) => {
-                setStatusFilter(v);
-                setPage(1);
+                setStatusFilter(enumValueOf(IOT_FORWARD_STATUSES, v));
               }}
             />
           </>
@@ -424,17 +431,23 @@ function ForwardLogsTab({
 
 // ─── 页面 ─────────────────────────────────────────────────────────────────────
 const FORWARD_TABS = ['rules', 'logs'] as const;
+const forwardStatus = optionalEnumField(IOT_FORWARD_STATUSES);
+const forwardSearch = {
+  tab: enumField(FORWARD_TABS, 'rules'),
+  'forwardLogs.ruleId': optionalNumberField({ integer: true, positive: true }),
+};
 
 export default function IotForwardsPage() {
-  const [activeTab, setActiveTab] = useUrlTabState(FORWARD_TABS, 'rules');
-  const [logsFilter, setLogsFilter] = useState<IotForwardRule | null>(null);
+  const {
+    values: { tab: activeTab, 'forwardLogs.ruleId': logsFilter },
+    set: setSearch,
+  } = usePageSearch(forwardSearch);
 
   const showLogs = useMemo(
     () => (rule: IotForwardRule) => {
-      setLogsFilter(rule);
-      setActiveTab('logs');
+      setSearch({ tab: 'logs', 'forwardLogs.ruleId': rule.id }, { resetListPages: 'forwardLogs' });
     },
-    [setActiveTab],
+    [setSearch],
   );
 
   return (
@@ -443,13 +456,16 @@ export default function IotForwardsPage() {
         type="line"
         collapsible="auto"
         activeKey={activeTab}
-        onChange={(k) => setActiveTab(k as (typeof FORWARD_TABS)[number])}
+        onChange={(k) => setSearch({ tab: k as (typeof FORWARD_TABS)[number] }, { replace: true })}
       >
         <TabPane tab="流转规则" itemKey="rules">
           <ForwardRulesTab onShowLogs={showLogs} />
         </TabPane>
         <TabPane tab="投递日志" itemKey="logs">
-          <ForwardLogsTab filterRule={logsFilter} onClearFilter={() => setLogsFilter(null)} />
+          <ForwardLogsTab
+            filterRule={logsFilter}
+            onClearFilter={() => setSearch({ 'forwardLogs.ruleId': undefined }, { resetListPages: 'forwardLogs' })}
+          />
         </TabPane>
       </Tabs>
     </div>

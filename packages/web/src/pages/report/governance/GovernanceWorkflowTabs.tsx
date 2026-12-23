@@ -1,10 +1,12 @@
 import { FormJsonEditor } from '@/components/JsonEditor';
+import { optionalEnumField, usePageSearch } from '@/lib/page-search';
 import { useState } from 'react';
 import { Banner, Button, Col, Empty, Form, Modal, Row, Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import {
   REPORT_APPROVAL_ACTION_LABELS,
   REPORT_APPROVAL_STATUS_LABELS,
+  REPORT_RESOURCE_TYPES,
   REPORT_TRANSFER_STATUS_LABELS,
 } from '@zenith/shared/report';
 import type {
@@ -43,6 +45,14 @@ import { EditFormModal } from '@/components/EditFormModal';
 
 const approvalStatuses = ['pending', 'approved', 'rejected', 'cancelled'] as const;
 const transferStatuses = ['pending', 'accepted', 'rejected', 'cancelled'] as const;
+const approvalSearch = {
+  'governanceWorkflowTabs.status': optionalEnumField(approvalStatuses),
+  'governanceWorkflowTabs.resourceType': optionalEnumField(REPORT_RESOURCE_TYPES),
+};
+const transferSearch = {
+  'governanceWorkflowTabs2.status': optionalEnumField(transferStatuses),
+  'governanceWorkflowTabs2.resourceType': optionalEnumField(REPORT_RESOURCE_TYPES),
+};
 const statusColor: Record<string, 'grey' | 'green' | 'red' | 'orange'> = {
   pending: 'orange',
   approved: 'green',
@@ -53,12 +63,15 @@ const statusColor: Record<string, 'grey' | 'green' | 'red' | 'orange'> = {
 
 export function GovernanceApprovalTab() {
   const { hasPermission } = usePermission();
-  const { page, pageSize, setPage, buildPagination } = usePagination({ urlKey: 'governanceWorkflowTabs' });
-  const [status, setStatus] = useState<ReportApprovalStatus | undefined>();
-  const [resourceType, setResourceType] = useState<ReportResourceType | undefined>();
+  const { page, pageSize, buildPagination } = usePagination({ urlKey: 'governanceWorkflowTabs' });
+  const {
+    values: { 'governanceWorkflowTabs.status': status, 'governanceWorkflowTabs.resourceType': resourceType },
+    set: setApprovalSearch,
+  } = usePageSearch(approvalSearch);
   const listQuery = useReportApprovalList({ page, pageSize, status, resourceType });
+  const [formResourceType, setFormResourceType] = useState<ReportResourceType>();
   const assetsQuery = useReportAssetCatalog(
-    { page: 1, pageSize: 100, types: resourceType },
+    { page: 1, pageSize: 100, types: formResourceType },
     hasPermission('report:asset:list'),
   );
   const createMutation = useCreateReportApproval();
@@ -172,8 +185,10 @@ export function GovernanceApprovalTab() {
           items={approvalStatuses.map((value) => ({ value, label: REPORT_APPROVAL_STATUS_LABELS[value] }))}
           value={status}
           onChange={(v) => {
-            setPage(1);
-            setStatus(v as ReportApprovalStatus | undefined);
+            setApprovalSearch(
+              { 'governanceWorkflowTabs.status': v as ReportApprovalStatus | undefined },
+              { resetListPages: 'governanceWorkflowTabs' },
+            );
           }}
           width={140}
         />
@@ -182,13 +197,22 @@ export function GovernanceApprovalTab() {
           items={REPORT_RESOURCE_TYPE_OPTIONS}
           value={resourceType}
           onChange={(v) => {
-            setPage(1);
-            setResourceType(v as ReportResourceType | undefined);
+            setApprovalSearch(
+              { 'governanceWorkflowTabs.resourceType': v as ReportResourceType | undefined },
+              { resetListPages: 'governanceWorkflowTabs' },
+            );
           }}
           width={150}
         />
         {hasPermission('report:approval:request') ? (
-          <Button type="primary" icon={<Plus size={14} />} onClick={approvalModal.openCreate}>
+          <Button
+            type="primary"
+            icon={<Plus size={14} />}
+            onClick={() => {
+              setFormResourceType(undefined);
+              approvalModal.openCreate();
+            }}
+          >
             申请发布
           </Button>
         ) : null}
@@ -207,7 +231,7 @@ export function GovernanceApprovalTab() {
               style={{ width: '100%' }}
               optionList={REPORT_RESOURCE_TYPE_OPTIONS}
               rules={[{ required: true }]}
-              onChange={(v) => setResourceType(v as ReportResourceType)}
+              onChange={(v) => setFormResourceType(v as ReportResourceType)}
             />
           </Col>
           <Col xs={24} md={12}>
@@ -252,12 +276,15 @@ export function GovernanceApprovalTab() {
 
 export function GovernanceTransferTab() {
   const { hasPermission } = usePermission();
-  const { page, pageSize, setPage, buildPagination } = usePagination({ urlKey: 'governanceWorkflowTabs2' });
-  const [status, setStatus] = useState<ReportTransferStatus | undefined>();
-  const [resourceType, setResourceType] = useState<ReportResourceType | undefined>();
+  const { page, pageSize, buildPagination } = usePagination({ urlKey: 'governanceWorkflowTabs2' });
+  const {
+    values: { 'governanceWorkflowTabs2.status': status, 'governanceWorkflowTabs2.resourceType': resourceType },
+    set: setTransferSearch,
+  } = usePageSearch(transferSearch);
   const listQuery = useReportTransferList({ page, pageSize, status, resourceType });
+  const [formResourceType, setFormResourceType] = useState<ReportResourceType>();
   const assetsQuery = useReportAssetCatalog(
-    { page: 1, pageSize: 100, types: resourceType },
+    { page: 1, pageSize: 100, types: formResourceType },
     hasPermission('report:asset:list'),
   );
   const usersQuery = useAllUsers({ enabled: hasPermission('system:user:list') });
@@ -362,8 +389,10 @@ export function GovernanceTransferTab() {
           items={transferStatuses.map((value) => ({ value, label: REPORT_TRANSFER_STATUS_LABELS[value] }))}
           value={status}
           onChange={(v) => {
-            setPage(1);
-            setStatus(v as ReportTransferStatus | undefined);
+            setTransferSearch(
+              { 'governanceWorkflowTabs2.status': v as ReportTransferStatus | undefined },
+              { resetListPages: 'governanceWorkflowTabs2' },
+            );
           }}
           width={140}
         />
@@ -372,13 +401,22 @@ export function GovernanceTransferTab() {
           items={REPORT_RESOURCE_TYPE_OPTIONS}
           value={resourceType}
           onChange={(v) => {
-            setPage(1);
-            setResourceType(v as ReportResourceType | undefined);
+            setTransferSearch(
+              { 'governanceWorkflowTabs2.resourceType': v as ReportResourceType | undefined },
+              { resetListPages: 'governanceWorkflowTabs2' },
+            );
           }}
           width={150}
         />
         {hasPermission('report:resource:transfer') ? (
-          <Button type="primary" icon={<Plus size={14} />} onClick={transferModal.openCreate}>
+          <Button
+            type="primary"
+            icon={<Plus size={14} />}
+            onClick={() => {
+              setFormResourceType(undefined);
+              transferModal.openCreate();
+            }}
+          >
             申请转移
           </Button>
         ) : null}
@@ -397,7 +435,7 @@ export function GovernanceTransferTab() {
               style={{ width: '100%' }}
               optionList={REPORT_RESOURCE_TYPE_OPTIONS}
               rules={[{ required: true }]}
-              onChange={(v) => setResourceType(v as ReportResourceType)}
+              onChange={(v) => setFormResourceType(v as ReportResourceType)}
             />
           </Col>
           <Col xs={24} md={12}>

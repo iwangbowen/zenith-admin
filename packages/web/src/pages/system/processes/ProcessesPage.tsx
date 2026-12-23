@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { optionalNumberField, optionalStringField, usePageSearch, useListKeyword } from '@/lib/page-search';
+import {
+  optionalEnumField,
+  optionalNumberField,
+  optionalStringField,
+  usePageSearch,
+  usePageSearchValue,
+  useListKeyword,
+} from '@/lib/page-search';
 import { Button, Descriptions, Form, InputNumber, Space, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Activity } from 'lucide-react';
@@ -56,6 +63,7 @@ const STATUS_META: Record<string, { color: string; label: string }> = {
 };
 
 type SseStatus = 'idle' | 'connecting' | 'open' | 'error';
+const processStatus = optionalEnumField(Object.keys(STATUS_META));
 
 const SSE_STATUS_META: Record<SseStatus, { color: string; text: string }> = {
   idle: { color: 'var(--semi-color-text-2)', text: '未连接' },
@@ -107,7 +115,9 @@ export default function ProcessesPage() {
     setKeyword(pidParam);
     setPageSearch({ pid: undefined, hostId: hostId ?? undefined }, { replace: true });
   }, [pidParam, setPageSearch, hostId]);
-  const [filterStatus, setFilterStatus] = useState<string | undefined>();
+  const [filterStatus, setFilterStatus] = usePageSearchValue('processes.status', processStatus, {
+    resetListPages: 'processes',
+  });
 
   // ─── 详情弹窗 ──────────────────────────────────────────────────────────
   const [detailVisible, setDetailVisible] = useState(false);

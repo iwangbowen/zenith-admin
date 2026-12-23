@@ -18,6 +18,7 @@ import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Paperclip } from 'lucide-react';
 import { WORKFLOW_COMPENSATION_STATUSES, type WorkflowCompensation } from '@zenith/shared/workflow';
 import { enumValueOf } from '@zenith/shared/core';
+import { enumField, usePageSearchValue } from '@/lib/page-search';
 import { useUploadWorkflowAttachment } from '@/hooks/queries/workflow-monitor';
 import { createdAtColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
 import { formatDateTime } from '@/utils/date';
@@ -70,12 +71,15 @@ const LOG_LABEL: Record<string, string> = {
   terminate: '终止',
 };
 type Attachment = { fileId: string; name: string };
+const compensationStatus = enumField(['all', ...WORKFLOW_COMPENSATION_STATUSES] as const, 'pending');
 
 export default function WorkflowCompensationsView() {
   const { hasPermission } = usePermission();
   const canOperate = hasPermission('workflow:engine:operate');
   const { page, pageSize, buildPagination } = usePagination({ urlKey: 'workflowCompensations' });
-  const [status, setStatus] = useState<string | undefined>('pending');
+  const [status, setStatus] = usePageSearchValue('workflowCompensations.status', compensationStatus, {
+    resetListPages: 'workflowCompensations',
+  });
   const listQuery = useWorkflowCompensationList({
     page,
     pageSize,
@@ -209,8 +213,8 @@ export default function WorkflowCompensationsView() {
                 { value: 'resolved', label: '已闭环' },
                 { value: 'terminated', label: '已终止' },
               ]}
-              value={status}
-              onChange={(v) => setStatus(v as string)}
+              value={status === 'all' ? undefined : status}
+              onChange={(v) => setStatus(enumValueOf(WORKFLOW_COMPENSATION_STATUSES, v) ?? 'all')}
             />
             <RefreshButton onClick={() => void listQuery.refetch()} loading={listQuery.isFetching} />
             <Typography.Text type="tertiary" size="small">

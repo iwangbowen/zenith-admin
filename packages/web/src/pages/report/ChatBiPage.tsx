@@ -1,4 +1,5 @@
 import PageLoading from '@/components/PageLoading';
+import { enumField, usePageSearchValue } from '@/lib/page-search';
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import {
@@ -156,13 +157,15 @@ function StructuredAnswer({
   );
 }
 
+const chatBiStatus = enumField(['active', 'archived'] as const, 'active');
+
 export default function ChatBiPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
   const { page, pageSize, setPage, draftParams, setField, submittedParams, handleSearch } = useListSearch<{
     keyword: string;
   }>({ urlKey: 'list', defaults: { keyword: '' }, listKey: reportChatbiKeys.lists, pageSize: 20 });
-  const [status, setStatus] = useState<'active' | 'archived'>('active');
+  const [status, setStatus] = usePageSearchValue('list.status', chatBiStatus, { resetListPages: 'list' });
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({
     keyword: submittedParams.keyword.trim(),
@@ -410,7 +413,6 @@ export default function ChatBiPage() {
           value={status}
           onChange={(event) => {
             setStatus(event.target.value as 'active' | 'archived');
-            setPage(1);
           }}
         >
           <Radio value="active">进行中</Radio>

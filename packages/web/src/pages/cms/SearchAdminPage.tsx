@@ -1,4 +1,4 @@
-import { useListScope } from '@/lib/page-search';
+import { jsonField, optionalNumberField, stringField, useListScope, usePageSearch } from '@/lib/page-search';
 import { useState } from 'react';
 import { compactParams } from '@/lib/query';
 import { Button, Form, Input, Tag, Toast, Typography, Tabs, TabPane, Modal, Select } from '@douyinfe/semi-ui';
@@ -424,14 +424,28 @@ function DictTab({
 }
 
 // ─── 搜索热词 Tab ─────────────────────────────────────────────────────────────
+const hotKeywordSearch = {
+  'hot.groupId': optionalNumberField({ integer: true, positive: true }),
+  'hot.keyword': stringField(),
+  'hot.timeRange': jsonField<[string, string] | null>(
+    null,
+    (value): value is [string, string] | null =>
+      value === null ||
+      (Array.isArray(value) &&
+        value.length === 2 &&
+        value.every((part) => typeof part === 'string' && Number.isFinite(Date.parse(part)))),
+  ),
+};
+
 function HotKeywordsTab({
   siteId,
   onSiteChange,
 }: Readonly<{ siteId: number | undefined; onSiteChange: (v: number) => void }>) {
   const { hasPermission } = usePermission();
-  const [groupId, setGroupId] = useState<number | undefined>(undefined);
-  const [keyword, setKeyword] = useState('');
-  const [timeRange, setTimeRange] = useState<[Date, Date] | null>(null);
+  const { values, set: setHotSearch } = usePageSearch(hotKeywordSearch);
+  const { 'hot.groupId': groupId, 'hot.keyword': keyword, 'hot.timeRange': storedRange } = values;
+  const timeRange: [Date, Date] | null = storedRange ? [new Date(storedRange[0]), new Date(storedRange[1])] : null;
+  const setGroupId = (id: number | undefined) => setHotSearch({ 'hot.groupId': id });
   const groupsQuery = useCmsHotwordGroups(siteId);
   // 选中即查询（无查询按钮语义），筛选值直接进查询参数
   const hotQuery = useCmsHotKeywords({
@@ -513,8 +527,18 @@ function HotKeywordsTab({
           onChange={(value) => setGroupId(value as number | undefined)}
           width={150}
         />
-        <KeywordInput placeholder="关键词" value={keyword} onChange={setKeyword} width={150} />
-        <DateRangeFilter value={timeRange} onChange={setTimeRange} />
+        <KeywordInput
+          placeholder="关键词"
+          value={keyword}
+          onChange={(value) => setHotSearch({ 'hot.keyword': value }, { replace: true })}
+          width={150}
+        />
+        <DateRangeFilter
+          value={timeRange}
+          onChange={(range) =>
+            setHotSearch({ 'hot.timeRange': range ? [range[0].toISOString(), range[1].toISOString()] : undefined })
+          }
+        />
         {canManage && siteId ? (
           <Button
             icon={<Plus size={14} />}

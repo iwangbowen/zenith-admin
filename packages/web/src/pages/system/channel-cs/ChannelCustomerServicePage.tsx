@@ -1,4 +1,4 @@
-import { useListKeyword } from '@/lib/page-search';
+import { optionalEnumField, optionalNumberField, stringField, usePageSearch } from '@/lib/page-search';
 /**
  * 客服工作台（运营号双向客服）
  *
@@ -60,17 +60,26 @@ const EMPTY_CONVERSATIONS: NonNullable<ReturnType<typeof useChannelConversations
 const EMPTY_MESSAGES: ChannelMessage[] = [];
 const EMPTY_QUICK_REPLIES: NonNullable<ReturnType<typeof useChannelQuickReplies>['data']> = [];
 const EMPTY_AGENTS: NonNullable<ReturnType<typeof useChannelCsAgents>['data']> = [];
+const serviceSearch = {
+  channelId: optionalNumberField({ integer: true, positive: true }),
+  'list.status': optionalEnumField(['open', 'processing', 'resolved'] as const),
+  'list.assignee': optionalEnumField(['mine', 'unassigned'] as const),
+  'list.keyword': stringField(),
+};
 
 export default function ChannelCustomerServicePage() {
   const queryClient = useQueryClient();
-  const [channelId, setChannelId] = useState<number | null>(null);
+  const { values, set: setSearch } = usePageSearch(serviceSearch);
+  const { 'list.status': statusFilter, 'list.assignee': assigneeFilter, 'list.keyword': keyword } = values;
   const [activeUserId, setActiveUserId] = useState<number | null>(null);
   const [reply, setReply] = useState('');
   const [manageVisible, setManageVisible] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>();
-  const [assigneeFilter, setAssigneeFilter] = useState<AssigneeFilter>();
-  const [keywordInput, setKeywordInput] = useState('');
-  const [keyword, setKeyword] = useListKeyword('list');
+  const [keywordInput, setKeywordInput] = useState(keyword);
+  const [previousKeyword, setPreviousKeyword] = useState(keyword);
+  if (keyword !== previousKeyword) {
+    setPreviousKeyword(keyword);
+    setKeywordInput(keyword);
+  }
   const [tagModalVisible, setTagModalVisible] = useState(false);
   const [performanceVisible, setPerformanceVisible] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -80,6 +89,7 @@ export default function ChannelCustomerServicePage() {
 
   const channelsQuery = useCsChannels();
   const channels = channelsQuery.data ?? EMPTY_CHANNELS;
+  const channelId = values.channelId ?? channels[0]?.id ?? null;
   const agentsQuery = useChannelCsAgents();
   const agents = agentsQuery.data ?? EMPTY_AGENTS;
   const conversationParams = useMemo(
@@ -118,10 +128,6 @@ export default function ChannelCustomerServicePage() {
       if (el) el.scrollTop = el.scrollHeight;
     });
   }, []);
-
-  useEffect(() => {
-    if (channels.length > 0) setChannelId((prev) => prev ?? channels[0].id);
-  }, [channels]);
 
   // 保持当前频道 / 会话引用，供 WS 回调读取最新值
   useEffect(() => {
@@ -225,10 +231,10 @@ export default function ChannelCustomerServicePage() {
   }, [channelId, activeUserId, opLoading, resolveMutation, refreshAfterOp]);
 
   const handleSearch = useCallback(() => {
-    setKeyword(keywordInput.trim());
+    setSearch({ 'list.keyword': keywordInput.trim(), channelId: channelId ?? undefined });
     // 关键词未变时 query key 不变，不显式失效就不会真正回源刷新会话列表
     void queryClient.invalidateQueries({ queryKey: channelCsKeys.conversationsAll });
-  }, [keywordInput, queryClient]);
+  }, [channelId, keywordInput, queryClient, setSearch]);
 
   return (
     <div className="page-container" style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
@@ -236,7 +242,7 @@ export default function ChannelCustomerServicePage() {
         <Text strong>运营号</Text>
         <Select
           value={channelId ?? undefined}
-          onChange={(v) => setChannelId(v as number)}
+          onChange={(v) => setSearch({ channelId: v as number })}
           placeholder="选择运营号"
           style={{ width: 220 }}
           optionList={channels.map((c) => ({ label: c.name, value: c.id }))}
@@ -304,7 +310,7 @@ export default function ChannelCustomerServicePage() {
                 showClear
                 onClear={() => {
                   setKeywordInput('');
-                  setKeyword('');
+                  setSearch({ 'list.keyword': '' });
                 }}
               />
               <div style={{ display: 'flex', gap: 8 }}>
@@ -315,7 +321,9 @@ export default function ChannelCustomerServicePage() {
                     { label: CHANNEL_CONVERSATION_STATUS_LABELS.resolved, value: 'resolved' },
                   ]}
                   value={statusFilter}
-                  onChange={setStatusFilter}
+                  onChange={(value: StatusFilter) =>
+                    setSearch({ 'list.status': value, channelId: channelId ?? undefined })
+                  }
                   style={{ flex: 1 }}
                 />
                 <FilterSelect
@@ -325,7 +333,9 @@ export default function ChannelCustomerServicePage() {
                     { label: '未分配', value: 'unassigned' },
                   ]}
                   value={assigneeFilter}
-                  onChange={setAssigneeFilter}
+                  onChange={(value: AssigneeFilter) =>
+                    setSearch({ 'list.assignee': value, channelId: channelId ?? undefined })
+                  }
                   style={{ flex: 1 }}
                 />
               </div>

@@ -32,7 +32,13 @@ import { useEditModal } from '@/hooks/useEditModal';
 import { usePermission } from '@/hooks/usePermission';
 import { useListSearch } from '@/hooks/useListSearch';
 import { usePagination } from '@/hooks/usePagination';
-import { useUrlTabState } from '@/hooks/useUrlTabState';
+import {
+  enumField,
+  optionalEnumField,
+  optionalNumberField,
+  usePageSearch,
+  usePageSearchValue,
+} from '@/lib/page-search';
 import { useDictItems } from '@/hooks/useDictItems';
 import { deleteAction, ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { FormStatusRadioGroup } from '@/components/FormStatusRadioGroup';
@@ -634,17 +640,19 @@ function AutomationRunsTab({
   filterAutomation,
   onClearFilter,
 }: Readonly<{
-  filterAutomation: IotAutomation | null;
+  filterAutomation: number | undefined;
   onClearFilter: () => void;
 }>) {
-  const { page, pageSize, setPage, buildPagination } = usePagination({ pageSize: 10, urlKey: 'automationRuns' });
-  const [successFilter, setSuccessFilter] = useState<string | undefined>();
+  const { page, pageSize, buildPagination } = usePagination({ pageSize: 10, urlKey: 'automationRuns' });
+  const [successFilter, setSuccessFilter] = usePageSearchValue('automationRuns.success', automationSuccess, {
+    resetListPages: 'automationRuns',
+  });
   const [detailRun, setDetailRun] = useState<IotAutomationRun | null>(null);
 
   const listQuery = useIotAutomationRunList({
     page,
     pageSize,
-    automationId: filterAutomation?.id,
+    automationId: filterAutomation,
     success: successFilter ? successFilter === 'true' : undefined,
   });
   const columns: ColumnProps<IotAutomationRun>[] = [
@@ -700,7 +708,7 @@ function AutomationRunsTab({
           <>
             {filterAutomation && (
               <Tag closable onClose={onClearFilter} color="blue">
-                联动：{filterAutomation.name}
+                联动：{listQuery.data?.list[0]?.automationName ?? `#${filterAutomation}`}
               </Tag>
             )}
             <FilterSelect
@@ -711,8 +719,7 @@ function AutomationRunsTab({
               ]}
               value={successFilter}
               onChange={(v) => {
-                setSuccessFilter(v);
-                setPage(1);
+                setSuccessFilter(v === 'true' || v === 'false' ? v : undefined);
               }}
             />
           </>
@@ -780,17 +787,23 @@ function AutomationRunsTab({
 
 // ─── 页面 ─────────────────────────────────────────────────────────────────────
 const AUTOMATION_TABS = ['rules', 'runs'] as const;
+const automationSuccess = optionalEnumField(['true', 'false'] as const);
+const automationSearch = {
+  tab: enumField(AUTOMATION_TABS, 'rules'),
+  'automationRuns.automationId': optionalNumberField({ integer: true, positive: true }),
+};
 
 export default function IotAutomationsPage() {
-  const [activeTab, setActiveTab] = useUrlTabState(AUTOMATION_TABS, 'rules');
-  const [runsFilter, setRunsFilter] = useState<IotAutomation | null>(null);
+  const {
+    values: { tab: activeTab, 'automationRuns.automationId': runsFilter },
+    set: setSearch,
+  } = usePageSearch(automationSearch);
 
   const showRuns = useMemo(
     () => (automation: IotAutomation) => {
-      setRunsFilter(automation);
-      setActiveTab('runs');
+      setSearch({ tab: 'runs', 'automationRuns.automationId': automation.id }, { resetListPages: 'automationRuns' });
     },
-    [setActiveTab],
+    [setSearch],
   );
 
   return (
@@ -799,13 +812,18 @@ export default function IotAutomationsPage() {
         type="line"
         collapsible="auto"
         activeKey={activeTab}
-        onChange={(k) => setActiveTab(k as (typeof AUTOMATION_TABS)[number])}
+        onChange={(k) => setSearch({ tab: k as (typeof AUTOMATION_TABS)[number] }, { replace: true })}
       >
         <TabPane tab="联动规则" itemKey="rules">
           <AutomationRulesTab onShowRuns={showRuns} />
         </TabPane>
         <TabPane tab="执行记录" itemKey="runs">
-          <AutomationRunsTab filterAutomation={runsFilter} onClearFilter={() => setRunsFilter(null)} />
+          <AutomationRunsTab
+            filterAutomation={runsFilter}
+            onClearFilter={() =>
+              setSearch({ 'automationRuns.automationId': undefined }, { resetListPages: 'automationRuns' })
+            }
+          />
         </TabPane>
       </Tabs>
     </div>

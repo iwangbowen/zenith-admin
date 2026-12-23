@@ -1,4 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import {
+  booleanField,
+  enumField,
+  optionalEnumField,
+  optionalStringField,
+  stringField,
+  usePageSearch,
+} from '@/lib/page-search';
 import { Button, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import {
@@ -101,17 +109,39 @@ interface WsMessageFlowProps {
   readonly metrics: MonitorWsMetrics;
   readonly refreshing: boolean;
   readonly onRefresh: () => void;
-  readonly initialKeyword?: string;
 }
 
+export const wsMessageSearch = {
+  'messages.scope': enumField(WS_MESSAGE_STREAM_SCOPES, 'business'),
+  'messages.keyword': stringField(),
+  'messages.type': optionalStringField(),
+  'messages.node': optionalStringField(),
+  'messages.direction': optionalEnumField(['inbound', 'outbound'] as const),
+  'messages.failedOnly': booleanField(),
+};
+
 /** 三个独立采样窗口的只读视图；不接触消息正文。 */
-export default function WsMessageFlow({ metrics, refreshing, onRefresh, initialKeyword = '' }: WsMessageFlowProps) {
-  const [scope, setScope] = useState<WsMessageStreamScope>('business');
-  const [keyword, setKeyword] = useState(initialKeyword);
-  const [type, setType] = useState<string>();
-  const [node, setNode] = useState<string>();
-  const [direction, setDirection] = useState<MonitorWsMessage['direction']>();
-  const [failedOnly, setFailedOnly] = useState(false);
+export default function WsMessageFlow({ metrics, refreshing, onRefresh }: WsMessageFlowProps) {
+  const { values, set: setSearch } = usePageSearch(wsMessageSearch);
+  const {
+    'messages.scope': scope,
+    'messages.keyword': keyword,
+    'messages.type': type,
+    'messages.node': node,
+    'messages.direction': direction,
+    'messages.failedOnly': failedOnly,
+  } = values;
+  const setKeyword = (value: string) =>
+    setSearch(
+      { 'messages.keyword': value },
+      { replace: true, resetListPages: ['wsMessageFlow', 'wsMessageFlowHeartbeat'] },
+    );
+  const setNode = (value: string | undefined) =>
+    setSearch({ 'messages.node': value }, { resetListPages: ['wsMessageFlow', 'wsMessageFlowHeartbeat'] });
+  const setType = (value: string | undefined) =>
+    setSearch({ 'messages.type': value }, { resetListPages: 'wsMessageFlow' });
+  const setDirection = (value: MonitorWsMessage['direction'] | undefined) =>
+    setSearch({ 'messages.direction': value }, { resetListPages: 'wsMessageFlow' });
   const samples = useMemo(
     () => selectWsMessageSamples(metrics, scope === 'heartbeats' ? 'control' : scope),
     [metrics, scope],
@@ -187,10 +217,15 @@ export default function WsMessageFlow({ metrics, refreshing, onRefresh, initialK
   };
   const hasFilter = Boolean(keyword || type || node || direction || failedOnly);
   const changeScope = (value: WsMessageStreamScope) => {
-    setScope(value);
-    setType(undefined);
-    setDirection(undefined);
-    setFailedOnly(false);
+    setSearch(
+      {
+        'messages.scope': value,
+        'messages.type': undefined,
+        'messages.direction': undefined,
+        'messages.failedOnly': undefined,
+      },
+      { resetListPages: ['wsMessageFlow', 'wsMessageFlowHeartbeat'] },
+    );
   };
   const renderMessages = () => (
     <ConfigurableTable<MonitorWsMessage>
@@ -268,7 +303,16 @@ export default function WsMessageFlow({ metrics, refreshing, onRefresh, initialK
             </Button>
           </div>
         )}
-        <Button size="small" theme={failedOnly ? 'solid' : 'light'} onClick={() => setFailedOnly((value) => !value)}>
+        <Button
+          size="small"
+          theme={failedOnly ? 'solid' : 'light'}
+          onClick={() =>
+            setSearch(
+              { 'messages.failedOnly': !failedOnly },
+              { resetListPages: ['wsMessageFlow', 'wsMessageFlowHeartbeat'] },
+            )
+          }
+        >
           仅失败
         </Button>
         {hasFilter && (
@@ -276,11 +320,16 @@ export default function WsMessageFlow({ metrics, refreshing, onRefresh, initialK
             size="small"
             theme="borderless"
             onClick={() => {
-              setKeyword('');
-              setType(undefined);
-              setNode(undefined);
-              setDirection(undefined);
-              setFailedOnly(false);
+              setSearch(
+                {
+                  'messages.keyword': '',
+                  'messages.type': undefined,
+                  'messages.node': undefined,
+                  'messages.direction': undefined,
+                  'messages.failedOnly': undefined,
+                },
+                { resetListPages: ['wsMessageFlow', 'wsMessageFlowHeartbeat'] },
+              );
             }}
           >
             清除筛选

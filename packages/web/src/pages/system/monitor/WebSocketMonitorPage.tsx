@@ -1,4 +1,4 @@
-import { useListKeyword } from '@/lib/page-search';
+import { enumField, stringField, usePageSearch } from '@/lib/page-search';
 import PageLoading from '@/components/PageLoading';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banner, Button, Empty, Input, Select, SideSheet, Tag, Typography } from '@douyinfe/semi-ui';
@@ -31,8 +31,8 @@ import type { WsNodeRate } from './WsTopologyView';
 import { WsReconnectSection } from './WsTopologyInsights';
 import WsOverviewPane from './WsOverviewPane';
 import WsMonitorTabs, { type WsMonitorView } from './WsMonitorTabs';
-import { WsConnectionStatusTag, toStatus, type ConnectionStatus } from './WsConnectionStatus';
-import WsMessageFlow from './WsMessageFlow';
+import { WsConnectionStatusTag, toStatus } from './WsConnectionStatus';
+import WsMessageFlow, { wsMessageSearch } from './WsMessageFlow';
 import './WebSocketMonitorPage.css';
 
 const { Title, Text } = Typography;
@@ -58,6 +58,16 @@ const WS_FANOUT_STATE_COLORS: Record<WsFanoutState, 'green' | 'red' | 'grey'> = 
 
 /** 租户分布的分组键：平台侧用户（tenantId 为空）单独一组 */
 const PLATFORM_TENANT_KEY = 'platform';
+const wsMonitorSearch = {
+  ...wsMessageSearch,
+  tab: enumField(['overview', 'connections', 'disconnects', 'messages', 'topology'] as const, 'overview'),
+  'connections.keyword': stringField(),
+  'connections.status': enumField(['all', 'active', 'idle'] as const, 'all'),
+  'connections.node': stringField('all'),
+  'connections.tenant': stringField('all'),
+  'disconnects.reason': stringField('all'),
+  'disconnects.node': stringField('all'),
+};
 const connectionKey = (connection: { nodeId: string; connId: string }) => `${connection.nodeId}:${connection.connId}`;
 const tenantKey = (tenantId: number | null) => (tenantId === null ? PLATFORM_TENANT_KEY : String(tenantId));
 
@@ -106,14 +116,34 @@ export default function WebSocketMonitorPage() {
   const metrics = live ? (query.data ?? null) : (frozen?.metrics ?? null);
   const liveRef = useRef(live);
   liveRef.current = live;
-  const [keyword, setKeyword] = useListKeyword('connections');
-  const [status, setStatus] = useState<ConnectionStatus | 'all'>('all');
-  const [nodeFilter, setNodeFilter] = useState<string>('all');
-  const [tenantFilter, setTenantFilter] = useState<string>('all');
-  const [activeView, setActiveView] = useState<WsMonitorView>('overview');
-  const [messageFocus, setMessageFocus] = useState({ keyword: '', key: 0 });
-  const [reasonFilter, setReasonFilter] = useState<string>('all');
-  const [disconnectNode, setDisconnectNode] = useState<string>('all');
+  const { values, set: setSearch } = usePageSearch(wsMonitorSearch);
+  const {
+    'connections.keyword': keyword,
+    'connections.status': status,
+    'connections.node': nodeFilter,
+    'connections.tenant': tenantFilter,
+    'disconnects.reason': reasonFilter,
+    'disconnects.node': disconnectNode,
+    tab: activeView,
+  } = values;
+  const setActiveView = (tab: WsMonitorView) => setSearch({ tab }, { replace: true });
+  const setKeyword = (value: string) =>
+    setSearch({ 'connections.keyword': value }, { replace: true, resetListPages: 'connections' });
+  const setStatus = (value: typeof status) =>
+    setSearch({ 'connections.status': value }, { resetListPages: 'connections' });
+  const setNodeFilter = (value: string) => setSearch({ 'connections.node': value }, { resetListPages: 'connections' });
+  const setTenantFilter = (value: string | ((previous: string) => string)) =>
+    setSearch(
+      (prev) => ({ 'connections.tenant': typeof value === 'string' ? value : value(prev['connections.tenant']) }),
+      { resetListPages: 'connections' },
+    );
+  const setReasonFilter = (value: string | ((previous: string) => string)) =>
+    setSearch(
+      (prev) => ({ 'disconnects.reason': typeof value === 'string' ? value : value(prev['disconnects.reason']) }),
+      { resetListPages: 'disconnects' },
+    );
+  const setDisconnectNode = (value: string) =>
+    setSearch({ 'disconnects.node': value }, { resetListPages: 'disconnects' });
   /** 节点与连接复合身份，避免跨节点的进程内连接序号碰撞。 */
   const [selectedConnKey, setSelectedConnKey] = useState<string | null>(null);
   /** 连接断开后仍可查看的最后一次快照（配合「已断开」提示） */
@@ -754,14 +784,29 @@ export default function WebSocketMonitorPage() {
               clientStats={clientStats}
               onOpenConnection={openConnection}
               onInspectTopic={(topic) => {
-                setMessageFocus((previous) => ({ keyword: topic, key: previous.key + 1 }));
-                setActiveView('messages');
+                setSearch(
+                  {
+                    tab: 'messages',
+                    'messages.keyword': topic,
+                    'messages.scope': 'business',
+                    'messages.type': undefined,
+                    'messages.node': undefined,
+                    'messages.direction': undefined,
+                    'messages.failedOnly': undefined,
+                  },
+                  { resetListPages: ['wsMessageFlow', 'wsMessageFlowHeartbeat'] },
+                );
               }}
               onSelectNode={(nodeId) => {
-                setKeyword('');
-                setStatus('all');
-                setNodeFilter(nodeId);
-                setActiveView('connections');
+                setSearch(
+                  {
+                    tab: 'connections',
+                    'connections.keyword': '',
+                    'connections.status': 'all',
+                    'connections.node': nodeId,
+                  },
+                  { resetListPages: 'connections' },
+                );
               }}
             />
           )}
@@ -815,10 +860,15 @@ export default function WebSocketMonitorPage() {
                         theme="borderless"
                         size="small"
                         onClick={() => {
-                          setKeyword('');
-                          setStatus('all');
-                          setNodeFilter('all');
-                          setTenantFilter('all');
+                          setSearch(
+                            {
+                              'connections.keyword': '',
+                              'connections.status': 'all',
+                              'connections.node': 'all',
+                              'connections.tenant': 'all',
+                            },
+                            { resetListPages: 'connections' },
+                          );
                         }}
                       >
                         清除
@@ -918,8 +968,10 @@ export default function WebSocketMonitorPage() {
                         theme="borderless"
                         size="small"
                         onClick={() => {
-                          setReasonFilter('all');
-                          setDisconnectNode('all');
+                          setSearch(
+                            { 'disconnects.reason': 'all', 'disconnects.node': 'all' },
+                            { resetListPages: 'disconnects' },
+                          );
                         }}
                       >
                         清除
@@ -965,13 +1017,7 @@ export default function WebSocketMonitorPage() {
           )}
           {activeView === 'messages' && (
             <div className="ws-monitor-view-pane">
-              <WsMessageFlow
-                key={messageFocus.key}
-                metrics={metrics}
-                refreshing={query.isFetching}
-                onRefresh={() => void refresh()}
-                initialKeyword={messageFocus.keyword}
-              />
+              <WsMessageFlow metrics={metrics} refreshing={query.isFetching} onRefresh={() => void refresh()} />
             </div>
           )}
           {activeView === 'topology' && (
