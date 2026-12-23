@@ -162,6 +162,9 @@ describe('handleOAuthCallback（登录）', () => {
       expect.objectContaining({ id: 42 }),
       expect.objectContaining({ ip: '1.1.1.1', deviceId: 'd1' }),
       expect.stringContaining('github'),
+      expect.objectContaining({
+        loginAudit: expect.objectContaining({ protocol: 'oauth', providerName: 'GitHub' }),
+      }),
     );
     expect(result.data).toEqual({ token: { accessToken: 'a', refreshToken: 'r' } });
     expect(result.message).toBe('登录成功');

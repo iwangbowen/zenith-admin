@@ -551,6 +551,14 @@ describe('handleEnterpriseOidcCallback（SSO 复用 MFA 决策）', () => {
       expect.objectContaining({ id: 42 }),
       expect.objectContaining({ ip: '1.1.1.1', ua: 'ua', deviceId: 'device-1' }),
       expect.stringContaining('Okta'),
+      expect.objectContaining({
+        loginAudit: expect.objectContaining({
+          protocol: 'oidc',
+          providerId: 1,
+          providerName: 'Okta',
+          externalSubject: 'sub-1',
+        }),
+      }),
     );
   });
 

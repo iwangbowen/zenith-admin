@@ -168,6 +168,26 @@ export const LOGIN_STATUS_OPTIONS: Array<{ value: LoginStatus; label: string }> 
   LOGIN_STATUS_LABELS,
 );
 
+// ─── 登录方式（审计） ─────────────────────────────────────────────────────────
+
+export const LOGIN_AUTH_PROTOCOLS = ['password', 'oidc', 'saml', 'ldap', 'ad', 'oauth'] as const;
+
+export type LoginAuthProtocol = (typeof LOGIN_AUTH_PROTOCOLS)[number];
+
+export const LOGIN_AUTH_PROTOCOL_LABELS: Record<LoginAuthProtocol, string> = {
+  password: '账号密码',
+  oidc: 'OIDC',
+  saml: 'SAML',
+  ldap: 'LDAP',
+  ad: 'AD',
+  oauth: '第三方 OAuth',
+};
+
+export const LOGIN_AUTH_PROTOCOL_OPTIONS: Array<{ value: LoginAuthProtocol; label: string }> = createLabelOptions(
+  LOGIN_AUTH_PROTOCOLS,
+  LOGIN_AUTH_PROTOCOL_LABELS,
+);
+
 export const IDENTITY_PROVIDER_TYPES = ['oidc', 'saml', 'ldap', 'ad'] as const;
 
 export type IdentityProviderType = (typeof IDENTITY_PROVIDER_TYPES)[number];

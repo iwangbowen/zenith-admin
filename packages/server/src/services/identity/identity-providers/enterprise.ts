@@ -624,7 +624,7 @@ export async function handleEnterpriseLdapLogin(input: {
     await client.unbind().catch(() => undefined);
   }
 
-  const { profile } = mapDirectoryProfile(provider, entry);
+  const { profile, user: directoryUser } = mapDirectoryProfile(provider, entry);
   const user = await findOrCreateUserForProvider(provider, profile);
   if (user.status === 'disabled') {
     await recordLoginLog({
@@ -643,6 +643,14 @@ export async function handleEnterpriseLdapLogin(input: {
     user,
     { ip: input.ip, ua: input.ua, deviceInfo: input.deviceInfo, deviceId: input.deviceId },
     `企业身份源 ${provider.name} LDAP 登录成功`,
+    {
+      loginAudit: {
+        protocol: provider.type === 'ad' ? 'ad' : 'ldap',
+        providerId: provider.id,
+        providerName: provider.name,
+        externalSubject: directoryUser.subject,
+      },
+    },
   );
   return { loginResult, redirectTo: input.redirectTo ?? null };
 }
@@ -672,12 +680,22 @@ export async function handleEnterpriseOidcCallback(
   if (idTokenPayload?.sub && profileSub && profileSub !== idTokenPayload.sub) {
     throw new HTTPException(400, { message: 'OIDC id_token 与 UserInfo 的用户标识不一致' });
   }
+  const external = normalizeExternalProfile(provider, profile);
   const user = await findOrCreateUserForProvider(provider, profile);
   if (user.status === 'disabled') throw new HTTPException(403, { message: '账号已被禁用' });
   const loginResult = await completeEnterpriseLogin(
     user,
     { ip: payload.ip, ua: payload.ua, deviceInfo, deviceId },
     `企业身份源 ${provider.name} 登录成功`,
+    {
+      loginAudit: {
+        protocol: 'oidc',
+        providerId: provider.id,
+        providerName: provider.name,
+        externalSubject: external.subject,
+        idpSessionIndex: typeof idTokenPayload?.sid === 'string' ? idTokenPayload.sid : null,
+      },
+    },
   );
   return { loginResult, redirectTo: payload.redirectTo ?? null };
 }
@@ -706,6 +724,7 @@ export async function handleEnterpriseSamlAcs(samlResponse: string, relayState: 
     throw new HTTPException(400, { message: 'SAML 响应与本次登录请求不匹配' });
   }
 
+  const external = normalizeExternalProfile(provider, profileRecord);
   const user = await findOrCreateUserForProvider(provider, profileRecord);
   if (user.status === 'disabled') throw new HTTPException(403, { message: '账号已被禁用' });
   // 票据里可能是登录结果，也可能是 MFA 挑战：前端兑换后按 mfaRequired 分流
@@ -713,6 +732,15 @@ export async function handleEnterpriseSamlAcs(samlResponse: string, relayState: 
     user,
     { ip: payload.ip, ua: payload.ua },
     `企业身份源 ${provider.name} SAML 登录成功`,
+    {
+      loginAudit: {
+        protocol: 'saml',
+        providerId: provider.id,
+        providerName: provider.name,
+        externalSubject: external.subject,
+        idpSessionIndex: readMappedString(profileRecord, 'sessionIndex'),
+      },
+    },
   );
   const ticket = randomToken(32);
   const ticketPayload: SamlLoginTicketPayload = {

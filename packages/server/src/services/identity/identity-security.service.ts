@@ -6,6 +6,7 @@ import { db } from '../../db';
 import { loginRiskEvents, userMfaFactors, userTrustedDevices, users, type UserRow } from '../../db/schema';
 import { currentUser } from '../../lib/context';
 import { formatDateTime } from '../../lib/datetime';
+import type { LoginAuditInfo } from './login-log.service';
 import { lookupIpLocation } from '../../lib/ip-location';
 import { decryptSecret, encryptSecret, SecretDecryptError } from '../../lib/secret-crypto';
 import { getSettings } from '../../lib/settings';
@@ -40,6 +41,8 @@ export interface MfaChallengePayload {
   logMessage?: string;
   /** 强制 MFA 策略但用户尚未绑定因子：挑战用于完成首次 TOTP 绑定 */
   enrollmentRequired?: boolean;
+  /** 登录鉴权审计信息（协议 / 身份源 / 外部主体），MFA 验证后写入登录日志 */
+  loginAudit?: LoginAuditInfo;
   createdAt: number;
   expiresAt: number;
 }

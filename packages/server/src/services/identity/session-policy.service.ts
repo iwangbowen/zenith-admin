@@ -21,7 +21,7 @@ import { config } from '../../config';
 import { listUserSessions, revokeSessions, type SessionInfo } from '../../lib/session-manager';
 import { getSettings } from '../../lib/settings';
 import { closeTokenConnection, sendToToken } from '../../lib/ws-manager';
-import type { DeviceInfo } from './auth.service';
+import type { DeviceInfo, LoginAuditInfo } from './auth.service';
 
 /** 触发并发判定的新登录 */
 export interface NewLoginContext {
@@ -139,6 +139,7 @@ export interface SessionConflictTicketPayload {
   browser?: string;
   os?: string;
   logMessage: string;
+  loginAudit?: LoginAuditInfo;
   expiresAt: number;
 }
 

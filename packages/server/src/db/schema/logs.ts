@@ -36,6 +36,12 @@ export const loginLogs = pgTable(
     eventType: loginEventTypeEnum().notNull().default('login'),
     status: loginStatusEnum().notNull(),
     message: varchar({ length: 256 }),
+    /** 登录鉴权方式（password / oidc / saml / ldap / ad / oauth） */
+    authProtocol: varchar({ length: 16 }),
+    identityProviderId: integer(),
+    identityProviderName: varchar({ length: 100 }),
+    externalSubject: varchar({ length: 256 }),
+    idpSessionIndex: varchar({ length: 256 }),
     tenantId: tenantIdColumn(),
     // 设备信息（登录时由前端上报）
     screenWidth: smallint(),
@@ -53,6 +59,7 @@ export const loginLogs = pgTable(
     index('login_logs_created_at_idx').on(t.createdAt),
     index('login_logs_user_idx').on(t.userId),
     index('login_logs_status_idx').on(t.status),
+    index('login_logs_tenant_auth_protocol_idx').on(t.tenantId, t.authProtocol),
   ],
 );
 

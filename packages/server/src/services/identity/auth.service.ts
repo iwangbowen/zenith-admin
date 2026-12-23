@@ -25,11 +25,9 @@ import {
 import { SessionRevokedException } from '../../lib/session-liveness';
 import type { JwtPayload } from '../../middleware/auth';
 import { formatDateTime, formatTimestamps } from '../../lib/datetime';
-import { normalizeClientLabel, parseUserAgent, resolveReportedClient } from '../../lib/request-helpers';
+import { parseUserAgent, resolveReportedClient } from '../../lib/request-helpers';
 import { buildWhere, dateRangeConditions, keywordCondition } from '../../lib/where-helpers';
 import { lookupIpLocation } from '../../lib/ip-location';
-import { clampSmallint, truncateVarchar } from '../../lib/sanitize';
-import logger from '../../lib/logger';
 import { getSettings } from '../../lib/settings';
 import {
   validatePassword,
@@ -41,6 +39,7 @@ import {
   SESSION_CLIENT_KIND_LABELS,
   type authContract,
   type LoginEventType as SharedLoginEventType,
+  type LoginLog,
   type SessionClientKind,
   type UpdateProfileInput,
 } from '@zenith/shared/identity';
@@ -58,6 +57,9 @@ import {
   findConflictingSessions,
   issueSessionConflict,
 } from './session-policy.service';
+import { recordLoginLog, type LoginAuditInfo, type LoginLogParams } from './login-log.service';
+export { recordLoginLog };
+export type { LoginAuditInfo, LoginLogParams };
 
 // ─── 获取用户角色列表 ─────────────────────────────────────────────────────────
 
@@ -123,56 +125,6 @@ export interface DeviceInfo {
 }
 
 export type LoginEventType = SharedLoginEventType;
-
-export interface LoginLogParams {
-  username: string;
-  eventType?: LoginEventType;
-  status: 'success' | 'fail';
-  message: string;
-  userId?: number;
-  tenantId?: number | null;
-  ip: string;
-  ua: string;
-  /** 无 UA 可解析时（如记录被挤下线的旧会话）直接给出浏览器 / 操作系统 */
-  browser?: string;
-  os?: string;
-  deviceInfo?: DeviceInfo;
-}
-
-export async function recordLoginLog(params: LoginLogParams) {
-  const { username, eventType = 'login', status, message, userId, tenantId, ip, ua, deviceInfo } = params;
-  const { browser, os } = resolveReportedClient(params, ua);
-  try {
-    // 各列按 schema 长度截断兜底：ip / ua / browser / os 等源自不可信请求头
-    await db.insert(loginLogs).values({
-      username: truncateVarchar(username, 64) ?? '',
-      userId,
-      ip: truncateVarchar(ip, 64),
-      location: ip ? truncateVarchar(lookupIpLocation(ip), 128) : null,
-      browser: truncateVarchar(normalizeClientLabel(browser), 64),
-      os: truncateVarchar(normalizeClientLabel(os), 64),
-      userAgent: truncateVarchar(ua, 512),
-      eventType,
-      status,
-      message: truncateVarchar(message, 256),
-      tenantId: tenantId ?? null,
-      screenWidth: clampSmallint(deviceInfo?.screenWidth),
-      screenHeight: clampSmallint(deviceInfo?.screenHeight),
-      devicePixelRatio: truncateVarchar(deviceInfo?.devicePixelRatio, 8),
-      gpu: truncateVarchar(deviceInfo?.gpu, 256),
-      cpuCores: clampSmallint(deviceInfo?.cpuCores),
-      memoryGb: truncateVarchar(deviceInfo?.memoryGb, 8),
-    });
-  } catch (err) {
-    // 与操作日志策略对齐：登录日志写入失败只告警，不阻断登录 / 登出主流程
-    logger.warn('登录日志写入失败', {
-      username,
-      eventType,
-      status,
-      error: err instanceof Error ? err.message : String(err),
-    });
-  }
-}
 
 // ─── 以下为下沉后的登录/注册/会话业务逻辑 ─────────────────────────────────────
 import { hashPassword, verifyPassword } from '../../lib/password';
@@ -243,6 +195,7 @@ export async function finalizeLogin(
     requirePasswordChange?: boolean;
     sessionPolicy?: SessionConcurrencyPolicy;
     evictOthers?: boolean;
+    loginAudit?: LoginAuditInfo;
   },
 ) {
   const userRoleList = await getUserRoles(user.id, user.tenantId);
@@ -291,6 +244,11 @@ export async function finalizeLogin(
       userId: user.id,
       tenantId,
       deviceInfo: input.deviceInfo,
+      authProtocol: options.loginAudit?.protocol ?? null,
+      identityProviderId: options.loginAudit?.providerId ?? null,
+      identityProviderName: options.loginAudit?.providerName ?? null,
+      externalSubject: options.loginAudit?.externalSubject ?? null,
+      idpSessionIndex: options.loginAudit?.idpSessionIndex ?? null,
     }),
     ...kicked.map((victim) =>
       recordLoginLog({
@@ -344,7 +302,7 @@ export async function completeLoginWithMfa(
   user: UserRow,
   client: AuthenticatedLoginClient,
   logMessage: string,
-  options: { policy?: IdentitySecuritySettings; evictOthers?: boolean } = {},
+  options: { policy?: IdentitySecuritySettings; evictOthers?: boolean; loginAudit?: LoginAuditInfo } = {},
 ) {
   const tenantId = user.tenantId ?? null;
   const policy = options.policy ?? (await getSettings('identitySecurity', { tenantId }));
@@ -354,7 +312,15 @@ export async function completeLoginWithMfa(
     const conflicts = await findConflictingSessions({ userId: user.id, tenantId, client: clientKind }, policy.session);
     if (conflicts.length > 0) {
       return issueSessionConflict(
-        { userId: user.id, username: user.username, tenantId, ...client, client: clientKind, logMessage },
+        {
+          userId: user.id,
+          username: user.username,
+          tenantId,
+          ...client,
+          client: clientKind,
+          logMessage,
+          loginAudit: options.loginAudit,
+        },
         conflicts,
         policy.session.maxSessions,
       );
@@ -376,6 +342,7 @@ export async function completeLoginWithMfa(
       os: client.os,
       evictOthers: options.evictOthers,
       logMessage,
+      loginAudit: options.loginAudit,
       enrollmentRequired: mfa.enrollmentRequired === true,
     });
     return buildMfaLoginChallenge(challenge, mfa);
@@ -386,6 +353,7 @@ export async function completeLoginWithMfa(
     requirePasswordChange,
     sessionPolicy: policy.session,
     evictOthers: options.evictOthers,
+    loginAudit: options.loginAudit,
   });
 }
 
@@ -408,7 +376,7 @@ export async function resolveSessionConflict(ticket: string) {
       os: payload.os,
     },
     `${payload.logMessage}（已下线其它设备）`,
-    { evictOthers: true },
+    { evictOthers: true, loginAudit: payload.loginAudit },
   );
 }
 
@@ -505,7 +473,7 @@ export async function login(input: LoginInput) {
 
   await clearLoginAttempts(input.username, input.ip);
   // 凭据已通过：会话并发 → MFA → 密码过期 → 签发，与 SSO / OAuth 同一收口
-  return completeLoginWithMfa(user, input, '登录成功', { policy });
+  return completeLoginWithMfa(user, input, '登录成功', { policy, loginAudit: { protocol: 'password' } });
 }
 
 export interface RegisterInput {
@@ -555,7 +523,11 @@ export async function register(input: RegisterInput) {
     return created;
   });
 
-  return finalizeLogin(user, { ip: input.ip, ua: input.ua }, { logMessage: '注册并自动登录成功' });
+  return finalizeLogin(
+    user,
+    { ip: input.ip, ua: input.ua },
+    { logMessage: '注册并自动登录成功', loginAudit: { protocol: 'password' } },
+  );
 }
 
 export async function verifyMfaLogin(challengeId: string, code: string, rememberDevice?: boolean) {
@@ -581,6 +553,7 @@ export async function verifyMfaLogin(challengeId: string, code: string, remember
       logMessage: challenge.logMessage ? `${challenge.logMessage}（MFA 验证）` : 'MFA 验证后登录成功',
       requirePasswordChange,
       evictOthers: challenge.evictOthers,
+      loginAudit: challenge.loginAudit,
     },
   );
 }
@@ -946,7 +919,11 @@ export async function listMyLoginLogs(query: QueryOutputOf<typeof authContract.m
     table: loginLogs,
     where,
     orderBy: [desc(loginLogs.createdAt)],
-    map: (r) => ({ ...r, createdAt: formatDateTime(r.createdAt) }),
+    map: (r) => ({
+      ...r,
+      authProtocol: r.authProtocol as LoginLog['authProtocol'],
+      createdAt: formatDateTime(r.createdAt),
+    }),
   });
 }
 

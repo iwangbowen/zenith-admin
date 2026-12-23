@@ -9,7 +9,7 @@ import {
   logCleanupDaysQuery,
 } from '../../core/api-schemas';
 import { defineContract, op } from '../../core/contract';
-import { LOGIN_EVENT_TYPES, LOGIN_STATUSES } from '../constants';
+import { LOGIN_AUTH_PROTOCOLS, LOGIN_EVENT_TYPES, LOGIN_STATUSES } from '../constants';
 
 // ─── 实体 ────────────────────────────────────────────────────────────────────
 
@@ -31,6 +31,12 @@ export const loginLogSchema = z
     eventType: z.enum(LOGIN_EVENT_TYPES),
     status: z.enum(LOGIN_STATUSES),
     message: z.string().nullable(),
+    /** 登录鉴权方式：password / oidc / saml / ldap / ad / oauth；早期日志或非登录事件可能为 null */
+    authProtocol: z.enum(LOGIN_AUTH_PROTOCOLS).nullable(),
+    identityProviderId: z.int().nullable(),
+    identityProviderName: z.string().nullable(),
+    externalSubject: z.string().nullable(),
+    idpSessionIndex: z.string().nullable(),
     tenantId: z.int().nullable().optional(),
     screenWidth: z.int().nullable().optional(),
     screenHeight: z.int().nullable().optional(),
@@ -93,6 +99,7 @@ export const loginLogListQuery = paginationQuery.extend({
   username: keywordQuery('用户名 / 昵称'),
   eventType: queryEnum(LOGIN_EVENT_TYPES),
   status: queryEnum(LOGIN_STATUSES),
+  authProtocol: queryEnum(LOGIN_AUTH_PROTOCOLS),
   ...dateRangeQuery(),
 });
 

@@ -11,7 +11,7 @@ import { formatDateTime, resolveStatsWindow } from '../../lib/datetime';
 import { getNicknameMap, findUsernamesByNickname } from '../../lib/user-nicknames';
 import { displayClientLabel } from '../../lib/request-helpers';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import type { loginLogContract } from '@zenith/shared/identity';
+import type { LoginLog, loginLogContract } from '@zenith/shared/identity';
 import { localDate, localTime } from '../../lib/datetime-sql';
 import { deleteLogRows } from '../platform/log-cleanup';
 
@@ -31,6 +31,7 @@ export async function buildLoginLogsWhere(q: LoginLogListFilter): Promise<SQL | 
     usernameCondition,
     q.eventType ? eq(loginLogs.eventType, q.eventType) : undefined,
     q.status ? eq(loginLogs.status, q.status) : undefined,
+    q.authProtocol ? eq(loginLogs.authProtocol, q.authProtocol) : undefined,
     ...dateRangeConditions(loginLogs.createdAt, q.startTime, q.endTime),
     tenantCondition(loginLogs, currentUser()),
   );
@@ -61,6 +62,7 @@ export async function listLoginLogs(q: QueryOutputOf<typeof loginLogContract.lis
       const nicknameMap = await getNicknameMap(rows.map((r) => r.username));
       return rows.map((r) => ({
         ...r,
+        authProtocol: r.authProtocol as LoginLog['authProtocol'],
         nickname: nicknameMap.get(r.username) ?? null,
         browser: displayClientLabel(r.browser),
         os: displayClientLabel(r.os),

@@ -239,6 +239,7 @@ MFA 当前落库类型包括 `totp`、`passkey`、`recovery_code`，接口实现
 - **同步覆盖邮箱受控**：管理员触发的目录同步允许按邮箱关联既有账号，但只有开启 `autoLinkByEmail` 的身份源才会用目录邮箱覆盖本地邮箱（邮箱是找回密码的凭证通道）。
 - **SSO 复用 MFA 决策**：LDAP / OIDC / SAML 登录在签发 token 前执行与密码登录相同的 `shouldRequireMfa`，命中时返回 `mfaRequired` 挑战（SAML 通过一次性票据带回前端），由 `POST /api/auth/mfa/verify` 完成。
 - **登录状态绑定浏览器与安全回跳**：OIDC `state` / SAML RelayState 在跳转前写入当前标签页 `sessionStorage`，企业回调页校验一致后才兑换，且 SAML 回调 URL 带回 `state` 供比对；登录后回跳地址仅接受站内相对路径（服务端授权链接与 LDAP 登录入参、前端登录 / 回调页均校验）。
+- **结构化认证审计**：登录日志 `login_logs` 记录 `auth_protocol`（`password` / `oidc` / `saml` / `ldap` / `ad` / `oauth`）、`identity_provider_id`、`identity_provider_name`（登录时快照）、`external_subject` 与 `idp_session_index`（OIDC `sid` / SAML SessionIndex）。字段随登录上下文穿透 MFA 挑战与会话冲突票据，最终签发时落日志；登录日志列表支持按 `authProtocol` 筛选并在详情中展示。
 
 身份源发现、OIDC/SAML 授权链接与 LDAP/AD 登录使用同一个 `tenantCode`。空编码选择平台身份源。回调从服务端登录状态中读取身份源 ID 和租户 ID，并重新检查两者的归属与状态。登录、续签、个人资料和模拟登录读取账号实际租户内的角色。
 

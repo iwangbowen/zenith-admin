@@ -3,7 +3,12 @@ import { Button, Tag } from '@douyinfe/semi-ui';
 import { LoginLogDetailModal } from '@/components/logs/LoginLogDetailModal';
 import type { ColumnProps, TableProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { TagColor } from '@douyinfe/semi-ui/lib/es/tag';
-import { LOGIN_EVENT_TYPE_LABELS, type LoginEventType, type LoginLog } from '@zenith/shared/identity';
+import {
+  LOGIN_AUTH_PROTOCOL_LABELS,
+  LOGIN_EVENT_TYPE_LABELS,
+  type LoginEventType,
+  type LoginLog,
+} from '@zenith/shared/identity';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { formatDateTime } from '@/utils/date';
 import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
@@ -51,6 +56,12 @@ function LoginEventTypeTag({
   );
 }
 
+function loginAuthText(log: Pick<LoginLog, 'authProtocol' | 'identityProviderName'>): string {
+  if (!log.authProtocol) return '-';
+  const protocol = LOGIN_AUTH_PROTOCOL_LABELS[log.authProtocol] ?? log.authProtocol;
+  return log.identityProviderName ? `${protocol} · ${log.identityProviderName}` : protocol;
+}
+
 export function LoginLogsTable({
   dataSource,
   loading,
@@ -77,6 +88,13 @@ export function LoginLogsTable({
         dataIndex: 'eventType',
         width: 110,
         render: (eventType: LoginLog['eventType']) => <LoginEventTypeTag eventType={eventType} />,
+      },
+      {
+        title: '登录方式',
+        dataIndex: 'authProtocol',
+        width: 180,
+        ellipsis: { showTitle: true },
+        render: (_: unknown, record: LoginLog) => loginAuthText(record),
       },
       // 事件信息列加宽并固定单行省略：消息不换行，容器不足时以 tooltip 查看完整内容
       {
@@ -150,6 +168,33 @@ export function LoginLogsTable({
                 { key: '操作系统', value: detailLog.os ?? '-' },
                 { key: '操作时间', value: formatDateTime(detailLog.createdAt), span: 2 },
                 { key: 'User-Agent', value: detailLog.userAgent ?? '-', span: 2 },
+                ...(detailLog.authProtocol
+                  ? [
+                      {
+                        key: '登录方式',
+                        value: LOGIN_AUTH_PROTOCOL_LABELS[detailLog.authProtocol] ?? detailLog.authProtocol,
+                      },
+                      ...(detailLog.identityProviderName || detailLog.identityProviderId
+                        ? [
+                            {
+                              key: '企业身份源',
+                              value: [
+                                detailLog.identityProviderName,
+                                detailLog.identityProviderId ? `#${detailLog.identityProviderId}` : null,
+                              ]
+                                .filter(Boolean)
+                                .join(' '),
+                            },
+                          ]
+                        : []),
+                      ...(detailLog.externalSubject
+                        ? [{ key: '外部主体', value: detailLog.externalSubject, span: 2 }]
+                        : []),
+                      ...(detailLog.idpSessionIndex
+                        ? [{ key: 'IdP 会话索引', value: detailLog.idpSessionIndex, span: 2 }]
+                        : []),
+                    ]
+                  : []),
                 ...(detailLog.screenWidth && detailLog.screenHeight
                   ? [
                       {

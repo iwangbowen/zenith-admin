@@ -16,7 +16,7 @@ import redis from '../../lib/redis';
 import { config } from '../../config';
 import { completeLoginWithMfa, type DeviceInfo } from './auth.service';
 import { userHasPlatformSuperRole } from './role-grant';
-import { OAUTH_PROVIDERS } from '@zenith/shared/identity';
+import { OAUTH_PROVIDERS, OAUTH_PROVIDER_LABELS } from '@zenith/shared/identity';
 import type { OAuthProviderType, SessionClientKind } from '@zenith/shared/identity';
 import { formatDateTime } from '../../lib/datetime';
 
@@ -235,6 +235,12 @@ export async function handleOAuthCallback(
     result.user,
     { ip: client.ip, ua: client.ua, client: client.client, deviceInfo: client.deviceInfo, deviceId: input.deviceId },
     `第三方登录成功（${p}）`,
+    {
+      loginAudit: {
+        protocol: 'oauth',
+        providerName: OAUTH_PROVIDER_LABELS[p as OAuthProviderType] ?? p,
+      },
+    },
   );
   return { data: loginResult, message: 'mfaRequired' in loginResult ? '请完成多因素认证' : '登录成功' };
 }

@@ -105,12 +105,13 @@ function buildLoginLogStats(days: number) {
 
 export const loginLogsHandlers = [
   mock(loginLogContract.list, ({ query, ok, paginate }) => {
-    const { userId, username, eventType, status } = query;
+    const { userId, username, eventType, status, authProtocol } = query;
     const list = mockLoginLogs.filter((log) => {
       if (userId && log.userId !== userId) return false;
       if (username && !log.username.includes(username)) return false;
       if (eventType && log.eventType !== eventType) return false;
       if (status && log.status !== status) return false;
+      if (authProtocol && log.authProtocol !== authProtocol) return false;
       return true;
     });
     if (query.sortBy === 'createdAt') {

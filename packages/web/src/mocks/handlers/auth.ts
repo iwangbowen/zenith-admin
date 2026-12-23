@@ -205,6 +205,11 @@ export const authHandlers = [
       eventType: 'logout',
       status: 'success',
       message: '退出登录成功',
+      authProtocol: 'password',
+      identityProviderId: null,
+      identityProviderName: null,
+      externalSubject: null,
+      idpSessionIndex: null,
       createdAt: mockDateTime(),
     });
     return ok(null);

@@ -10,6 +10,8 @@ import LoginLogStatsPanel from './LoginLogStatsPanel';
 import { loginLogKeys, useCleanLoginLogs, useLoginLogList } from '@/hooks/queries/login-logs';
 import { enumValueOf } from '@zenith/shared/core';
 import {
+  LOGIN_AUTH_PROTOCOL_OPTIONS,
+  LOGIN_AUTH_PROTOCOLS,
   LOGIN_EVENT_TYPE_OPTIONS,
   LOGIN_EVENT_TYPES,
   LOGIN_STATUS_OPTIONS,
@@ -31,10 +33,17 @@ export default function LoginLogsPage() {
     username: string;
     eventType?: string;
     status?: string;
+    authProtocol?: string;
     timeRange: [Date, Date] | null;
   }
 
-  const defaultParams: SearchParams = { username: '', eventType: undefined, status: undefined, timeRange: null };
+  const defaultParams: SearchParams = {
+    username: '',
+    eventType: undefined,
+    status: undefined,
+    authProtocol: undefined,
+    timeRange: null,
+  };
 
   const {
     page,
@@ -69,6 +78,7 @@ export default function LoginLogsPage() {
     username: submittedParams.username,
     eventType: enumValueOf(LOGIN_EVENT_TYPES, submittedParams.eventType),
     status: enumValueOf(LOGIN_STATUSES, submittedParams.status),
+    authProtocol: enumValueOf(LOGIN_AUTH_PROTOCOLS, submittedParams.authProtocol),
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
   const { sort, sortColumn, changeSort } = useServerTableSort(loginLogSortFields, {
@@ -100,6 +110,11 @@ export default function LoginLogsPage() {
             filters={
               <>
                 <FilterSelect placeholder="全部事件" items={LOGIN_EVENT_TYPE_OPTIONS} {...bind('eventType')} />
+                <FilterSelect
+                  placeholder="全部登录方式"
+                  items={LOGIN_AUTH_PROTOCOL_OPTIONS}
+                  {...bind('authProtocol')}
+                />
                 <StatusSelect items={LOGIN_STATUS_OPTIONS} {...bind('status')} />
                 <DateRangeFilter {...bind('timeRange')} />
               </>
