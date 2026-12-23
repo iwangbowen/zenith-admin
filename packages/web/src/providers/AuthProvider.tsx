@@ -534,6 +534,14 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     [activateAddedAccount, activateSession],
   );
 
+  const completeLogin = useCallback<AuthContextValue['completeLogin']>(
+    async (data, options) => {
+      if (options?.addAccount) activateAddedAccount(data);
+      else await activateSession(data.token);
+    },
+    [activateAddedAccount, activateSession],
+  );
+
   const logout = useCallback(() => {
     // 模拟态下「退出」= 结束模拟并回到操作者身份
     if (readImpersonationMarker()) {
@@ -605,6 +613,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       verifyMfaLogin,
       resolveSessionConflict,
       register,
+      completeLogin,
       logout,
       refresh,
       updateUser,
@@ -624,6 +633,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       parkedAccounts,
       refresh,
       register,
+      completeLogin,
       removeAccount,
       resolveSessionConflict,
       session,

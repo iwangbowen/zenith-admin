@@ -8,10 +8,7 @@ import { ApiError } from '@/lib/query';
 import { markPostLoginHome } from '@/lib/post-login';
 import { handoffFromLoginResult, toHistoryState } from '@/lib/mfa-handoff';
 import { takeOAuthPending } from '@/lib/oauth-pending';
-
-function isSafeRedirect(target: string | null | undefined): target is string {
-  return !!target && target.startsWith('/') && !target.startsWith('//') && !target.startsWith('/\\');
-}
+import { resolveSafeInternalPath } from '@/lib/safe-redirect';
 
 const oauthCallbackRoute = getRouteApi('/oauth/callback/$provider');
 
@@ -76,11 +73,10 @@ export default function OAuthCallbackPage() {
         localStorage.setItem(TOKEN_KEY, data.token.accessToken);
         localStorage.setItem(REFRESH_TOKEN_KEY, data.token.refreshToken);
         Toast.success('登录成功');
-        markPostLoginHome();
-        const target = isSafeRedirect(pending.redirectTo) ? pending.redirectTo : '/';
-        void navigate({ href: target, replace: true }).catch(() => {});
-        // 强制刷新以重新获取用户信息（落地首页；redirectTo 由 HomeEntry / 路由守卫接管）
-        globalThis.location.href = import.meta.env.BASE_URL;
+        const target = resolveSafeInternalPath(pending.redirectTo);
+        if (target === '/') markPostLoginHome();
+        // 整页加载目标地址：AuthProvider 重新读取会话，同时保留登录前要回跳的站内路径
+        globalThis.location.replace(target);
       })
       .catch((err: unknown) => failTo('/login', (err instanceof ApiError && err.message) || '第三方登录失败'));
   }, [code, provider, state, navigate]);

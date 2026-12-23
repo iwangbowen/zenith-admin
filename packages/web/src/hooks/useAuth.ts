@@ -59,6 +59,8 @@ export interface AuthContextValue {
   ) => Promise<AuthResponse<LoginResponse>>;
   logout: () => void;
   refresh: () => Promise<void>;
+  /** 接管外部登录流程（LDAP/AD 弹窗等）已拿到的登录结果：写入凭证并同步认证上下文 */
+  completeLogin: (data: LoginResponse, options?: LoginOptions) => Promise<void>;
   updateUser: (user: Omit<User, 'password'>) => void;
   /** 切换到指定停靠账号：refresh 换发新令牌并整页重载 */
   switchAccount: (userId: number) => Promise<SwitchAccountResult>;

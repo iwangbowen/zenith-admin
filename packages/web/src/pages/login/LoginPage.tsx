@@ -14,7 +14,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import dayjs from 'dayjs';
-import { MAX_STORED_ACCOUNTS, REFRESH_TOKEN_KEY, TOKEN_KEY } from '@zenith/shared/core';
+import { MAX_STORED_ACCOUNTS } from '@zenith/shared/core';
 import { OAUTH_PROVIDER_LABELS, enterpriseAuthContract, oauthContract } from '@zenith/shared/identity';
 import type {
   RegisterInput,
@@ -33,6 +33,8 @@ import { config } from '@/config';
 import { markPostLoginHome } from '@/lib/post-login';
 import { readMfaHandoff } from '@/lib/mfa-handoff';
 import { rememberOAuthPending } from '@/lib/oauth-pending';
+import { resolveSafeInternalPath } from '@/lib/safe-redirect';
+import { beginEnterpriseLogin } from './enterprise-login';
 import { useAuth, type LoginOptions } from '@/hooks/useAuth';
 import { UserAvatar } from '@/components/UserAvatar';
 import AppLogo from '@/components/AppLogo';
@@ -127,22 +129,29 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
   const loginSearch = loginRoute.useSearch();
   // 企业 SSO / 第三方 OAuth 回调页命中 MFA 或会话冲突时经 history state 交接，复用本页验证表单 / 确认弹层
   const mfaHandoff = readMfaHandoff(locationState);
-  const redirectTo = mfaHandoff?.redirectTo || loginSearch.redirect || '/';
+  const redirectTo = resolveSafeInternalPath(mfaHandoff?.redirectTo || loginSearch.redirect || '/');
   // 添加账号模式：保留当前登录，成功后停靠原账号并整页切换为新账号
   const addAccountMode = loginSearch.add_account === '1';
   const prefillUsername = loginSearch.username ?? '';
   const loginOptions: LoginOptions | undefined = addAccountMode ? { addAccount: true } : undefined;
-  const { status: authStatus, parkedAccounts, canAddAccount, switchAccount, resolveSessionConflict } = useAuth();
+  const {
+    status: authStatus,
+    parkedAccounts,
+    canAddAccount,
+    switchAccount,
+    resolveSessionConflict,
+    completeLogin,
+  } = useAuth();
   const [resumingId, setResumingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState<'login' | 'register'>('login');
   const [retrySeconds, setRetrySeconds] = useState(0);
 
-  // 登录成功后的统一跳转：落地首页时打标记，供 HomeEntry 按偏好 homePath 二次跳转
+  // 登录成功后的统一跳转：落地首页时打标记，供 HomeEntry 按偏好 homePath 二次跳转；只允许站内路径
   const navigateAfterLogin = (target: string) => {
-    if (target === '/') markPostLoginHome();
-    if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target.trim())) return window.location.assign(target.trim());
-    void navigate({ href: target, replace: true }).catch(() => {});
+    const safeTarget = resolveSafeInternalPath(target);
+    if (safeTarget === '/') markPostLoginHome();
+    void navigate({ href: safeTarget, replace: true }).catch(() => {});
   };
 
   useEffect(() => {
@@ -600,17 +609,9 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
       return;
     }
     try {
-      const { authUrl } = await api(
-        enterpriseAuthContract.authUrl,
-        {
-          params: { id: provider.id },
-          query: { redirect: redirectTo, tenantCode },
-        },
-        { silent: true },
-      );
-      globalThis.location.href = authUrl;
+      globalThis.location.href = await beginEnterpriseLogin(provider, { tenantCode, redirectTo });
     } catch (err) {
-      Toast.warning((err instanceof ApiError && err.message) || '该企业登录方式暂不可用，请联系管理员配置');
+      Toast.warning((err instanceof Error && err.message) || '该企业登录方式暂不可用，请联系管理员配置');
     }
   };
 
@@ -638,10 +639,10 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
         setDirectoryProvider(null);
         return null;
       }
-      localStorage.setItem(TOKEN_KEY, loginResult.token.accessToken);
-      localStorage.setItem(REFRESH_TOKEN_KEY, loginResult.token.refreshToken);
+      if (!('token' in loginResult)) return null;
+      await completeLogin(loginResult, loginOptions);
       setDirectoryProvider(null);
-      navigateAfterLogin(nextRedirect || redirectTo);
+      if (!addAccountMode) navigateAfterLogin(nextRedirect || redirectTo);
       return null;
     } catch (err) {
       return err instanceof Error ? err.message : '登录失败';
