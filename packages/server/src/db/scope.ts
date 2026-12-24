@@ -1,0 +1,91 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { tryGetContext } from 'hono/context-storage';
+import { config } from '../config';
+
+export type DbScope =
+  | { mode: 'tenant'; tenantId: number; reason?: string }
+  | { mode: 'platform'; actorUserId?: number; reason?: string }
+  | { mode: 'tenantless'; actorUserId?: number; reason?: string }
+  | { mode: 'system'; reason: string };
+
+const explicitScope = new AsyncLocalStorage<DbScope>();
+
+export function currentExplicitDbScope(): DbScope | undefined {
+  return explicitScope.getStore();
+}
+
+export function withDbScope<T>(scope: DbScope, fn: () => T | Promise<T>): Promise<T> {
+  return Promise.resolve(explicitScope.run(scope, fn));
+}
+
+export function withSystemDbScope<T>(reason: string, fn: () => T | Promise<T>): Promise<T> {
+  return withDbScope({ mode: 'system', reason }, fn);
+}
+
+type ScopeUser = {
+  userId?: number;
+  roles?: readonly string[];
+  tenantId?: number | null;
+  viewingTenantId?: number | null;
+};
+
+export function scopeFromUser(user: ScopeUser): DbScope {
+  if (!config.multiTenantMode) return { mode: 'system', reason: 'single-tenant' };
+  const isPlatformAdmin = (user.roles ?? []).includes('super_admin') && (user.tenantId ?? null) === null;
+  if (isPlatformAdmin) {
+    if (typeof user.viewingTenantId === 'number') {
+      return { mode: 'tenant', tenantId: user.viewingTenantId, reason: 'platform-viewing-tenant' };
+    }
+    return { mode: 'platform', actorUserId: user.userId, reason: 'platform-admin' };
+  }
+  if (typeof user.tenantId === 'number') return { mode: 'tenant', tenantId: user.tenantId };
+  return { mode: 'tenantless', actorUserId: user.userId };
+}
+
+type HonoContextLike = {
+  get: (key: string) => unknown;
+};
+
+export function resolveDbScope(): DbScope | undefined {
+  const explicit = explicitScope.getStore();
+  if (explicit) return explicit;
+
+  const ctx = tryGetContext<never>() as HonoContextLike | undefined;
+  if (!ctx) return undefined;
+
+  const user = ctx.get('user') as ScopeUser | undefined;
+  if (user) return scopeFromUser(user);
+
+  const member = ctx.get('member') as { memberId?: number; tenantId?: number | null } | undefined;
+  if (member) {
+    if (!config.multiTenantMode) return { mode: 'system', reason: 'single-tenant' };
+    return typeof member.tenantId === 'number'
+      ? { mode: 'tenant', tenantId: member.tenantId }
+      : { mode: 'tenantless', actorUserId: member.memberId };
+  }
+
+  const openPrincipal = ctx.get('openPrincipal') as { tenantId?: number | null; userId?: number | null } | undefined;
+  if (openPrincipal) {
+    if (!config.multiTenantMode) return { mode: 'system', reason: 'single-tenant' };
+    return typeof openPrincipal.tenantId === 'number'
+      ? { mode: 'tenant', tenantId: openPrincipal.tenantId, reason: 'open-platform-app' }
+      : { mode: 'tenantless', actorUserId: openPrincipal.userId ?? undefined, reason: 'open-platform-app' };
+  }
+
+  const iotDevice = ctx.get('iotDevice') as { tenantId?: number | null; id?: number } | undefined;
+  if (iotDevice) {
+    if (!config.multiTenantMode) return { mode: 'system', reason: 'single-tenant' };
+    return typeof iotDevice.tenantId === 'number'
+      ? { mode: 'tenant', tenantId: iotDevice.tenantId, reason: 'iot-device' }
+      : { mode: 'tenantless', reason: 'iot-device' };
+  }
+
+  // 未认证的公开路由 / 登录前置查询等停留在 system scope；受保护路由在认证中间件写入 user 后
+  // 自动切换为 tenant/platform/tenantless scope。
+  return { mode: 'system', reason: config.multiTenantMode ? 'unauthenticated-request' : 'single-tenant' };
+}
+
+export function scopeKey(scope: DbScope): string {
+  if (scope.mode === 'tenant') return `tenant:${scope.tenantId}`;
+  return scope.mode;
+}

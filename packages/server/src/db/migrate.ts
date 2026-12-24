@@ -18,11 +18,15 @@ import { createPgClient } from './client';
 
 const MIGRATIONS_FOLDER = './drizzle';
 
-const client = createPgClient(config.databaseUrl, { max: 1 });
+const client = createPgClient(config.migrationDatabaseUrl, { max: 1 });
 // 迁移直接执行 SQL 文件，无需加载应用的 Drizzle 表与关系。
 const db = drizzle(client);
 
 try {
+  if (config.bootstrapDatabaseUrl) {
+    const { bootstrapDatabaseRoles } = await import('./bootstrap-roles');
+    await bootstrapDatabaseRoles(config.bootstrapDatabaseUrl);
+  }
   logger.info('Running migrations...');
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
   const [schemaState] = await client<{ current: boolean }[]>`
@@ -35,7 +39,8 @@ try {
     throw new Error('当前数据库使用旧权限基线，请在空库执行迁移和 seed。');
   }
   const { provisionScheduler } = await import('../bootstrap/provision-scheduler');
-  await provisionScheduler();
+  const { withSystemDbScope } = await import('./scope');
+  await withSystemDbScope('migrate:provision-scheduler', () => provisionScheduler());
   const { closeDb } = await import('./index');
   await closeDb();
   logger.info('Migrations complete.');

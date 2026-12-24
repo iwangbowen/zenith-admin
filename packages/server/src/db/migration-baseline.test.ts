@@ -3,31 +3,37 @@ import { describe, expect, it } from 'vitest';
 
 const readMigration = (path: string) => readFileSync(new URL(`../../drizzle/${path}`, import.meta.url), 'utf8');
 const baseline = readMigration('0000_baseline.sql');
-const extensions = readMigration('0001_extensions.sql');
+const security = readMigration('0001_security-bootstrap.sql');
+const triggers = readMigration('0002_integrity-triggers.sql');
+const rlsPolicies = readMigration('0003_rls-policies.sql');
 
 describe('空库迁移基准', () => {
-  it('以基线 + 手写扩展两条迁移起步', () => {
+  it('以基线 + 安全基座 + 完整性触发器 + RLS 策略四条迁移起步', () => {
     const journal = JSON.parse(readMigration('meta/_journal.json')) as {
       entries: { idx: number; tag: string; when: number }[];
     };
 
-    expect(journal.entries.slice(0, 2)).toMatchObject([
+    expect(journal.entries.slice(0, 4)).toMatchObject([
       { idx: 0, tag: '0000_baseline' },
-      { idx: 1, tag: '0001_extensions' },
+      { idx: 1, tag: '0001_security-bootstrap' },
+      { idx: 2, tag: '0002_integrity-triggers' },
+      { idx: 3, tag: '0003_rls-policies' },
     ]);
-    expect(journal.entries[0].when).toBeLessThan(journal.entries[1].when);
+    for (let i = 1; i < 4; i++) {
+      expect(journal.entries[i - 1].when).toBeLessThan(journal.entries[i].when);
+    }
   });
 
   it.each([
     ['iot_telemetry', 'reported_at'],
     ['drive_activities', 'created_at'],
     ['drive_share_access_logs', 'created_at'],
-  ])('%s 直接创建 RANGE 父表，扩展迁移只初始化子分区', (table, column) => {
+  ])('%s 直接创建 RANGE 父表，触发器迁移只初始化子分区', (table, column) => {
     const statement = baseline.match(new RegExp(`CREATE TABLE "${table}" \\([\\s\\S]*?\\n\\)[^;]*;`, 'g'));
     expect(statement).toHaveLength(1);
     expect(statement?.[0]).toContain(`PARTITION BY RANGE ("${column}")`);
-    expect(extensions).not.toMatch(new RegExp(`(?:DROP TABLE(?: IF EXISTS)?|CREATE TABLE) "${table}"`));
-    expect(extensions).toContain(`PARTITION OF "${table}"`);
+    expect(triggers).not.toMatch(new RegExp(`(?:DROP TABLE(?: IF EXISTS)?|CREATE TABLE) "${table}"`));
+    expect(triggers).toContain(`PARTITION OF "${table}"`);
   });
 
   it('trigram 扩展先于依赖它的索引创建', () => {
@@ -36,9 +42,9 @@ describe('空库迁移基准', () => {
     expect(baseline.indexOf('gin_trgm_ops')).toBeGreaterThan(extensionIndex);
   });
 
-  it('设置修订的不可变保护随基线安装', () => {
-    expect(extensions).toContain('CREATE OR REPLACE FUNCTION protect_settings_revision()');
-    expect(extensions).toMatch(
+  it('设置修订的不可变保护随完整性触发器安装', () => {
+    expect(triggers).toContain('CREATE OR REPLACE FUNCTION protect_settings_revision()');
+    expect(triggers).toMatch(
       /CREATE TRIGGER system_settings_revisions_immutable BEFORE UPDATE OR DELETE ON system_settings_revisions\s+FOR EACH ROW EXECUTE FUNCTION protect_settings_revision\(\)/,
     );
   });
@@ -49,5 +55,33 @@ describe('空库迁移基准', () => {
     for (const index of baseline.matchAll(/CREATE UNIQUE INDEX/g)) {
       expect(index.index).toBeLessThan(firstForeignKey);
     }
+  });
+
+  it('安全基座声明 RLS 上下文函数与受控运行时角色授权', () => {
+    expect(security).toContain('CREATE SCHEMA IF NOT EXISTS app_security');
+    expect(security).toContain('app_security.tenant_id()');
+    expect(security).toContain("app_security.scope() IN ('platform', 'system')");
+    expect(security).toContain('CREATE ROLE zenith_readonly NOLOGIN');
+    expect(security).toContain('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO zenith_app');
+    expect(security).toContain('NOBYPASSRLS');
+  });
+
+  it('所有带 tenant_id 的表都启用并强制 RLS 且具有策略', () => {
+    const tenantTables = new Set<string>();
+    for (const match of baseline.matchAll(/CREATE TABLE "([^"]+)" \(([\s\S]*?)\n\)(?:\s*PARTITION BY[^;]+)?;/g)) {
+      if (/^\s*"tenant_id"\s/m.test(match[2])) tenantTables.add(match[1]);
+    }
+    const enabled = new Set<string>();
+    for (const match of rlsPolicies.matchAll(
+      /ALTER TABLE "public"\."([^"]+)" ENABLE ROW LEVEL SECURITY;[\s\S]*?ALTER TABLE "public"\."([^"]+)" FORCE ROW LEVEL SECURITY;[\s\S]*?CREATE POLICY tenant_isolation ON "public"\."([^"]+)"/g,
+    )) {
+      expect(match[1]).toBe(match[2]);
+      expect(match[1]).toBe(match[3]);
+      enabled.add(match[1]);
+    }
+    expect([...tenantTables].filter((table) => !enabled.has(table))).toEqual([]);
+    expect([...enabled].filter((table) => !tenantTables.has(table))).toEqual([]);
+    expect(rlsPolicies).toContain('app_security.is_tenantless()');
+    expect(rlsPolicies).toContain("i.inhparent = 'public.drive_activities'::regclass");
   });
 });

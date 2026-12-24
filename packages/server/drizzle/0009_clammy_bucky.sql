@@ -1,1 +1,0 @@
-ALTER TABLE "tenant_identity_providers" ALTER COLUMN "attribute_mapping" SET DEFAULT '{}'::jsonb;

@@ -35,7 +35,10 @@ x-server-env: &server-env
   JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required (run `pnpm run secret:generate`)}
   FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:?FIELD_ENCRYPTION_KEY is required (run `pnpm run secret:generate`)}
   # ── Database ─────────────────────────────────────────────────────────
-  DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/zenith_admin
+  # 运行时使用非超级用户 zenith_app（受 RLS 约束）；迁移用 zenith_owner；bootstrap 用 postgres 一次性建角色
+  DATABASE_URL: postgresql://zenith_app:${ZENITH_APP_PASSWORD:-zenith_app}@postgres:5432/zenith_admin
+  DATABASE_MIGRATION_URL: postgresql://zenith_owner:${ZENITH_OWNER_PASSWORD:-zenith_owner}@postgres:5432/zenith_admin
+  DATABASE_ADMIN_URL: postgresql://zenith_admin:${ZENITH_ADMIN_PASSWORD:-zenith_admin}@postgres:5432/zenith_admin
   # ── Redis（口令来自 REDIS_PASSWORD；外部 Redis 可整体覆盖 REDIS_URL）──────
   REDIS_URL: ${REDIS_URL:-redis://:${REDIS_PASSWORD}@redis:6379/0}
   # ── CORS / Security ───────────────────────────────────────────────────
@@ -119,6 +122,8 @@ services:
         condition: service_healthy
     environment:
       <<: *server-env
+      # 仅迁移容器持有超级用户连接：迁移前幂等创建/更新 zenith_* 角色，随后执行 DDL 与策略
+      DATABASE_BOOTSTRAP_URL: postgresql://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/zenith_admin
 
   # ─── api 角色（HTTP / WebSocket 接入面，只投递作业不执行）────────────────────
   api:

@@ -26,6 +26,7 @@
     "build:studio": "node docker/build-studio.mjs packages/web/dist/studio",
     "build:demo": "pnpm --filter @zenith/shared run build && pnpm --filter @zenith/web run build:demo",
     "db:generate": "pnpm --filter @zenith/server run db:generate",
+    "db:bootstrap": "pnpm --filter @zenith/server run db:bootstrap",
     "db:migrate": "pnpm --filter @zenith/server run db:migrate",
     "db:seed": "pnpm --filter @zenith/server run db:seed",
     "secret:generate": "pnpm --filter @zenith/server run secret:generate",

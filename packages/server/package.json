@@ -14,6 +14,7 @@
     "verify:split": "node scripts/verify-split.mjs",
     "verify:numbering": "tsx scripts/verify-numbering.mts",
     "db:generate": "drizzle-kit generate",
+    "db:bootstrap": "tsx src/db/bootstrap-roles.ts",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "node scripts/seed-state.mjs force",
     "secret:generate": "tsx scripts/generate-secrets.ts",

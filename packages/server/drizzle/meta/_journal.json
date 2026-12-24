@@ -5,99 +5,29 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1797821431707,
+      "when": 1798147359835,
       "tag": "0000_baseline",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1797821441281,
-      "tag": "0001_extensions",
+      "when": 1798147403809,
+      "tag": "0001_security-bootstrap",
       "breakpoints": true
     },
     {
       "idx": 2,
       "version": "7",
-      "when": 1797828329982,
-      "tag": "0002_report_fill_atomic_approval",
+      "when": 1798147406950,
+      "tag": "0002_integrity-triggers",
       "breakpoints": true
     },
     {
       "idx": 3,
       "version": "7",
-      "when": 1797861179355,
-      "tag": "0003_workflow_launch_receipts",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1797861662045,
-      "tag": "0004_workflow_delay_due",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1797880234647,
-      "tag": "0005_outbox_consumer_claim_indexes",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1797882759996,
-      "tag": "0006_workflow_definition_cache_invalidation",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1797897640812,
-      "tag": "0007_workflow_instance_children_index",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "7",
-      "when": 1797999803857,
-      "tag": "0008_previous_wolf_cub",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1798001076927,
-      "tag": "0009_clammy_bucky",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "7",
-      "when": 1798013226374,
-      "tag": "0010_sour_the_hand",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "7",
-      "when": 1798018149283,
-      "tag": "0011_oidc_provider",
-      "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "7",
-      "when": 1798019324451,
-      "tag": "0012_saml_idp",
-      "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "7",
-      "when": 1798035649752,
-      "tag": "0013_oidc_backchannel_delivery",
+      "when": 1798147410659,
+      "tag": "0003_rls-policies",
       "breakpoints": true
     }
   ]

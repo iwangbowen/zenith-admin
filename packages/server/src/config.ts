@@ -93,6 +93,12 @@ const envSchema = z
     /** 管理后台 / 会员前台的前端基地址，用于邮件与推送里的页面深链（密码重置、报表推送）；同源部署时与 PUBLIC_BASE_URL 相同 */
     FRONTEND_BASE_URL: z.string().default('http://localhost:5373'),
     DATABASE_URL: z.string().min(1).default('postgresql://postgres:postgres@localhost:5432/zenith_admin'),
+    /** 迁移专用连接（owner/迁移角色）；未配置时回退 DATABASE_URL */
+    DATABASE_MIGRATION_URL: z.string().min(1).optional(),
+    /** 数据库管理 / 备份等特权运维连接；未配置时回退 DATABASE_URL */
+    DATABASE_ADMIN_URL: z.string().min(1).optional(),
+    /** 角色 bootstrap 连接（仅本地启动 / 迁移前创建运行时角色时使用） */
+    DATABASE_BOOTSTRAP_URL: z.string().min(1).optional(),
     CORS_ORIGIN: z.string().default('*'),
     /**
      * 业务连接池上限（postgres-js `max`）。HTTP、WebSocket、任务 worker、事件订阅、指标采样与 CMS SSR 同进程共用这一个池，
@@ -446,6 +452,9 @@ export const config = {
   /** 前端页面深链基地址（密码重置、报表推送等邮件 / 通知里的链接） */
   frontendBaseUrl: env.FRONTEND_BASE_URL.replace(/\/+$/, ''),
   databaseUrl: env.DATABASE_URL,
+  migrationDatabaseUrl: env.DATABASE_MIGRATION_URL ?? env.DATABASE_URL,
+  adminDatabaseUrl: env.DATABASE_ADMIN_URL ?? env.DATABASE_URL,
+  bootstrapDatabaseUrl: env.DATABASE_BOOTSTRAP_URL,
   corsOrigin: env.CORS_ORIGIN,
   database: {
     maxConnections: env.DATABASE_MAX_CONNECTIONS,
