@@ -101,11 +101,8 @@ export default function ChannelsPage() {
   // useEditModal 例外：右栏是保存后不关闭的栏目编辑工作区（新建成功后停留在编辑态继续补模板 / SEO），
   // 编辑对象由 URL 选中态从栏目树派生而非详情查询
   const formApi = useRef<FormApi | null>(null);
-  // 选中栏目以 ?site=&channel= 复合同步到 URL（栏目 id 不含站点上下文，深链单带 channel
-  // 会落到 localStorage 恢复的站点而查无此栏目）；两参数同一 hook 实例原子写回。
-  // 站点分两层：URL 层（深链 / 选中时盖章）优先，本地层承接站点选择器的恢复与手动切换——
-  // 未选中栏目时站点是共享上下文默认值，不入 URL
-  const [urlSelection, setUrlSelection] = useUrlSelectionParams(['site', 'channel']);
+  // 栏目深链成组传入站点与栏目。无显式站点时回落到选择器的本地上下文。
+  const [urlSelection, setUrlSelection] = useUrlSelectionParams(['site', 'channel'], { replaceOnNavigate: true });
   const [localSiteId, setLocalSiteId] = useState<number | undefined>(undefined);
   const urlSiteId = urlSelection.site !== null ? Number(urlSelection.site) : undefined;
   const siteId = urlSiteId ?? localSiteId;
@@ -130,9 +127,11 @@ export default function ChannelsPage() {
     currentSite?.id,
   );
 
-  // 选中栏目以 ?site=&channel= 复合入 URL（见顶部声明）；新建态不入 URL
   /** 非 null 表示处于新建态，值为新栏目的父栏目 id（0 = 顶级） */
   const [createParentId, setCreateParentId] = useState<number | null>(null);
+  const [previousSiteId, setPreviousSiteId] = useState(siteId);
+  if (previousSiteId !== siteId) setPreviousSiteId(siteId);
+  if (createParentId !== null && (selectedId !== null || previousSiteId !== siteId)) setCreateParentId(null);
   const [channelType, setChannelType] = useState<string>('list');
   const [pageContent, setPageContent] = useState('');
   const saveMutation = useSaveCmsChannel();
