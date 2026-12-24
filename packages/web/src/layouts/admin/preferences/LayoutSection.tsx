@@ -1,6 +1,6 @@
 import { Radio, RadioGroup, Switch, Tooltip } from '@douyinfe/semi-ui';
 import { Info } from 'lucide-react';
-import type { DoubleRailStyle, NavLayout } from '@/hooks/usePreferences';
+import type { DoubleRailStyle, DoubleSubStyle, NavLayout } from '@/hooks/usePreferences';
 import { PreferenceControl, PreferenceSection } from '@/components/settings/SettingRow';
 import type { PrefsSectionBaseProps } from './shared';
 
@@ -68,6 +68,32 @@ export function PrefsLayoutSection({
                 type="button"
                 value={preferences.doubleRailStyle ?? 'icon'}
                 onChange={(e) => setPreferences({ doubleRailStyle: e.target.value as DoubleRailStyle })}
+              >
+                <Radio value="icon">仅图标</Radio>
+                <Radio value="icon-text">图标 + 文字</Radio>
+              </RadioGroup>
+            </div>
+          </PreferenceControl>
+        )}
+
+      {/* ── 双列第二列形式（仅双列布局适用，依赖 navLayout）── */}
+      {navLayout === 'double' &&
+        matchesPref(['双列', '双列菜单', '第二列', '双列第二列', '图标', '图标文字'], 'doubleSubStyle') && (
+          <PreferenceControl path="doubleSubStyle">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                双列第二列形式
+                <Tooltip
+                  content="仅图标：第二列收起为图标栏，名称靠悬浮提示，子菜单经悬浮弹层展开；图标 + 文字：名称直接可读，便于识别子菜单"
+                  position="right"
+                >
+                  <Info size={13} style={{ color: 'var(--semi-color-text-2)', cursor: 'help' }} />
+                </Tooltip>
+              </span>
+              <RadioGroup
+                type="button"
+                value={preferences.doubleSubStyle ?? 'icon-text'}
+                onChange={(e) => setPreferences({ doubleSubStyle: e.target.value as DoubleSubStyle })}
               >
                 <Radio value="icon">仅图标</Radio>
                 <Radio value="icon-text">图标 + 文字</Radio>

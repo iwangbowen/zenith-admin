@@ -52,6 +52,7 @@ export const preferenceValuesSchema = z.strictObject({
   tabStyle: z.enum(C.TAB_STYLES).default('outline'),
   navLayout: z.enum(C.NAV_LAYOUTS).default('vertical'),
   doubleRailStyle: z.enum(C.DOUBLE_RAIL_STYLES).default('icon'),
+  doubleSubStyle: z.enum(C.DOUBLE_SUB_STYLES).default('icon-text'),
   showBreadcrumb: z.boolean().default(false),
   breadcrumbIcon: z.boolean().default(true),
   breadcrumbShowHome: z.boolean().default(true),

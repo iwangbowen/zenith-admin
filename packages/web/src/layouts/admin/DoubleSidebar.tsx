@@ -1,10 +1,12 @@
 import { useMemo, type RefObject } from 'react';
 import { Badge, ConfigProvider, Nav, Tooltip } from '@douyinfe/semi-ui';
 import AppLogo from '@/components/AppLogo';
-import type { DoubleRailStyle } from '@/hooks/usePreferences';
+import type { DoubleRailStyle, DoubleSubStyle } from '@/hooks/usePreferences';
 import { decorateNavItemsWithBadges, type NavItem } from './utils';
 
-// 双列侧边栏（double 布局）：左侧首列（图标 / 图标 + 文字，见偏好 doubleRailStyle）+ 右侧子导航
+const EMPTY_OPEN_KEYS: string[] = [];
+
+// 双列侧边栏（double 布局）：左侧首列（见偏好 doubleRailStyle）+ 右侧子导航（见偏好 doubleSubStyle）
 export function DoubleSidebar({
   sidebarRef,
   doubleSubItems,
@@ -23,6 +25,7 @@ export function DoubleSidebar({
   getPopupContainer,
   toggleIconPosition = 'right',
   railStyle = 'icon',
+  subStyle = 'icon-text',
 }: Readonly<{
   sidebarRef?: RefObject<HTMLElement | null>;
   doubleSubItems: NavItem[];
@@ -45,14 +48,21 @@ export function DoubleSidebar({
   toggleIconPosition?: 'left' | 'right';
   /** 首列形态：仅图标（默认，与单列收起同宽）/ 图标 + 文字 */
   railStyle?: DoubleRailStyle;
+  /** 第二列形态：仅图标（收起为图标栏）/ 图标 + 文字（默认） */
+  subStyle?: DoubleSubStyle;
 }>) {
-  // 子导航未读徽标拼进文字（与垂直侧边栏一致）
-  const decoratedSubItems = useMemo(() => decorateNavItemsWithBadges(doubleSubItems), [doubleSubItems]);
+  const subIconOnly = subStyle === 'icon';
+  // 子导航未读徽标：展开态拼进文字，仅图标态标在图标上（与垂直侧边栏一致）
+  const decoratedSubItems = useMemo(
+    () => decorateNavItemsWithBadges(doubleSubItems, subIconOnly),
+    [doubleSubItems, subIconOnly],
+  );
   const showRailText = railStyle === 'icon-text';
+  const activeTopItem = navItems.find((item) => item.itemKey === effectiveTopKey);
   return (
     <aside
       ref={sidebarRef}
-      className={`admin-sidebar admin-sidebar--double admin-sidebar--double-${railStyle}${doubleSubItems.length === 0 ? ' admin-sidebar--double-no-sub' : ''}${stickyNavClass}${darkClassName}`}
+      className={`admin-sidebar admin-sidebar--double admin-sidebar--double-${railStyle} admin-sidebar--double-sub-${subStyle}${doubleSubItems.length === 0 ? ' admin-sidebar--double-no-sub' : ''}${stickyNavClass}${darkClassName}`}
     >
       <ConfigProvider getPopupContainer={getPopupContainer}>
         {/* Left rail：仅图标时名称只走 Tooltip / aria-label */}
@@ -95,12 +105,20 @@ export function DoubleSidebar({
             })}
           </div>
         </div>
-        {/* Right sub-nav */}
+        {/* Right sub-nav：仅图标时复用 Semi Nav 收起形态（悬浮提示 + 子菜单弹层） */}
         <div className="double-sidebar__sub">
           {doubleSubItems.length > 0 && (
             <>
               <div className="double-sidebar__sub-title">
-                {navItems.find((i) => i.itemKey === effectiveTopKey)?.text ?? ''}
+                {subIconOnly ? (
+                  activeTopItem ? (
+                    <Tooltip content={activeTopItem.text} position="right">
+                      <span className="double-sidebar__sub-title-icon">{activeTopItem.icon}</span>
+                    </Tooltip>
+                  ) : null
+                ) : (
+                  (activeTopItem?.text ?? '')
+                )}
               </div>
               <Nav
                 className="admin-sidebar__nav double-sidebar__sub-nav"
@@ -109,9 +127,9 @@ export function DoubleSidebar({
                 toggleIconPosition={toggleIconPosition}
                 style={{ height: 'calc(100% - 48px)', overflow: 'hidden' }}
                 bodyStyle={{ paddingTop: 8 }}
-                isCollapsed={false}
+                isCollapsed={subIconOnly}
                 selectedKeys={currentSelectedKeys}
-                openKeys={openKeys}
+                openKeys={subIconOnly ? EMPTY_OPEN_KEYS : openKeys}
                 onOpenChange={handleSidebarOpenChange}
                 renderWrapper={renderWrapper}
               />

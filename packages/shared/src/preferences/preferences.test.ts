@@ -19,9 +19,9 @@ import {
 } from './index';
 
 describe('偏好策略与个人覆盖', () => {
-  it('保留全部现有默认值，110 项偏好目录覆盖全部字段', () => {
+  it('保留全部现有默认值，111 项偏好目录覆盖全部字段', () => {
     const policy = preferencePolicySchema.parse({});
-    expect(preferenceDefinitions).toHaveLength(110);
+    expect(preferenceDefinitions).toHaveLength(111);
     expect(defaultPreferences.tableHeaderBackground).toBe(false);
     expect(defaultPreferences.filesPreviewMode).toBe('sidebar');
     expect(defaultPreferences.enableCharacterShortcuts).toBe(true);
@@ -173,7 +173,10 @@ describe('偏好依赖与互斥', () => {
     expect(isPreferenceApplicable('doubleRailStyle', resolvePreferences(policy, { navLayout: 'vertical' }))).toBe(
       false,
     );
+    expect(isPreferenceApplicable('doubleSubStyle', resolvePreferences(policy, { navLayout: 'double' }))).toBe(true);
+    expect(isPreferenceApplicable('doubleSubStyle', resolvePreferences(policy, { navLayout: 'vertical' }))).toBe(false);
     expect(resolvePreferences(policy, {}).doubleRailStyle).toBe('icon');
+    expect(resolvePreferences(policy, {}).doubleSubStyle).toBe('icon-text');
   });
 
   it('垂直页签折叠只在左右位置适用，默认折叠', () => {

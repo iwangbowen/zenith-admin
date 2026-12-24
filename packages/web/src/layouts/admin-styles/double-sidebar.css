@@ -1,12 +1,16 @@
 /* ===== 双列侧边栏布局 =====
    首列两种形态由偏好 doubleRailStyle 决定（见 DoubleSidebar.tsx）：
    - .admin-sidebar--double-icon：仅图标，宽度与单列「收起侧边栏」一致（--sidebar-collapsed-width）；
-   - .admin-sidebar--double-icon-text：图标 + 文字，名称直接可读，但条目更高。 */
+   - .admin-sidebar--double-icon-text：图标 + 文字，名称直接可读，但条目更高。
+   第二列两种形态由偏好 doubleSubStyle 决定：
+   - .admin-sidebar--double-sub-icon：仅图标，复用 Semi Nav 收起形态，宽度与收起侧边栏一致；
+   - .admin-sidebar--double-sub-icon-text：图标 + 文字（默认）。 */
 
 .admin-sidebar--double {
   --double-rail-width: var(--sidebar-double-rail-width);
+  --double-sub-width: var(--sidebar-double-sub-width);
 
-  width: calc(var(--double-rail-width) + var(--sidebar-double-sub-width));
+  width: calc(var(--double-rail-width) + var(--double-sub-width));
   display: flex;
   flex-direction: row;
   overflow: hidden;
@@ -14,6 +18,10 @@
 
 .admin-sidebar--double.admin-sidebar--double-icon {
   --double-rail-width: var(--sidebar-collapsed-width);
+}
+
+.admin-sidebar--double.admin-sidebar--double-sub-icon {
+  --double-sub-width: var(--sidebar-collapsed-width);
 }
 
 .double-sidebar__rail {
@@ -148,6 +156,19 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.admin-sidebar--double-sub-icon .double-sidebar__sub-title {
+  justify-content: center;
+  padding: 0;
+}
+
+.double-sidebar__sub-title-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  color: var(--color-sidebar-text);
 }
 
 /* Sub-nav inside double sidebar: remove right border */

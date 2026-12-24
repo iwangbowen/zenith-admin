@@ -26,6 +26,13 @@ const metadata: Record<PreferencePath, Entry> = {
     applicableWhen: { field: 'navLayout', equals: 'double' },
     description: '仅图标与单列收起侧边栏同宽，名称靠悬浮提示；图标 + 文字直接显示名称，占用更多高度。',
   },
+  doubleSubStyle: {
+    label: '双列第二列形式',
+    group: 'layout',
+    options: options(C.DOUBLE_SUB_STYLES, ['仅图标', '图标 + 文字']),
+    applicableWhen: { field: 'navLayout', equals: 'double' },
+    description: '仅图标时第二列收起为图标栏，名称靠悬浮提示，子菜单经悬浮弹层展开；图标 + 文字直接显示名称。',
+  },
   contentWidth: {
     label: '内容宽度',
     group: 'layout',

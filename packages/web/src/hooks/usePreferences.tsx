@@ -50,6 +50,7 @@ export type {
   TopbarClockMode,
   UserDisplayMode,
   DoubleRailStyle,
+  DoubleSubStyle,
   HeaderDropdownTrigger,
   ScheduledDarkMode,
   TerminalFavorite,

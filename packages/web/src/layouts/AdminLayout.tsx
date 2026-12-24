@@ -736,7 +736,7 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
 
   const sidebarTransitionKey =
     navLayout === 'double'
-      ? `double:${doubleSubItems.length === 0}:${preferences.doubleRailStyle ?? 'icon'}`
+      ? `double:${doubleSubItems.length === 0}:${preferences.doubleRailStyle ?? 'icon'}:${preferences.doubleSubStyle ?? 'icon-text'}`
       : `single:${effectiveCollapsed}`;
   useScrollMenuIntoView(currentSelectedKeys, effectiveCollapsed, preferences.scrollMenuIntoView, reduceMotion);
   useSidebarTransition(sidebarRef, mainRef, contentRef, sidebarTransitionKey, reduceMotion);
@@ -1010,6 +1010,7 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
               getPopupContainer={getSidebarPopupContainer}
               toggleIconPosition={preferences.sidebarToggleIconPosition ?? 'right'}
               railStyle={preferences.doubleRailStyle ?? 'icon'}
+              subStyle={preferences.doubleSubStyle ?? 'icon-text'}
             />
           ) : (
             <SidebarNav
