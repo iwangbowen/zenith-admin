@@ -29,6 +29,7 @@ interface ColumnOption {
 interface TableDisplaySettings {
   bordered?: boolean;
   striped?: boolean;
+  headerBackground?: boolean;
   size?: TableSizePreference;
 }
 
@@ -43,6 +44,9 @@ function readTableDisplaySettings(key: string): TableDisplaySettings {
     const result: TableDisplaySettings = {};
     if ('bordered' in settings && typeof settings.bordered === 'boolean') result.bordered = settings.bordered;
     if ('striped' in settings && typeof settings.striped === 'boolean') result.striped = settings.striped;
+    if ('headerBackground' in settings && typeof settings.headerBackground === 'boolean') {
+      result.headerBackground = settings.headerBackground;
+    }
     if ('size' in settings && typeof settings.size === 'string') result.size = settings.size as TableSizePreference;
     return result;
   } catch {
@@ -343,6 +347,9 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
   const effectiveStriped = canOverridePreference('tableStriped')
     ? (tableSettings.striped ?? preferences.tableStriped ?? false)
     : preferences.tableStriped;
+  const effectiveHeaderBackground = canOverridePreference('tableHeaderBackground')
+    ? (tableSettings.headerBackground ?? preferences.tableHeaderBackground ?? false)
+    : preferences.tableHeaderBackground;
   const effectiveSize = canOverridePreference('tableSize')
     ? (tableSettings.size ?? preferences.tableSize ?? size)
     : preferences.tableSize;
@@ -392,7 +399,11 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
       };
     };
   }, [effectiveStriped, onRow]);
-  const tableClassName = joinClassNames(className, effectiveStriped && 'configurable-table__table--striped');
+  const tableClassName = joinClassNames(
+    className,
+    effectiveStriped && 'configurable-table__table--striped',
+    effectiveHeaderBackground && 'configurable-table__table--header-background',
+  );
   const effectiveColumns = effectiveColumnSettings ? visibleColumns : responsiveColumns;
 
   // 弹性主列：按当前可见列求和写入 scroll.x，防止 fixed 布局下操作列被按比例拉宽；
@@ -616,6 +627,16 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
             />
           </div>
         )}
+        {canEditPreference('tableHeaderBackground') && (
+          <div className="table-display-settings-item">
+            <span>启用表头背景</span>
+            <Switch
+              size="small"
+              checked={!!effectiveHeaderBackground}
+              onChange={(checked) => updateTableSettings({ headerBackground: checked })}
+            />
+          </div>
+        )}
       </div>
       <div className="table-display-settings-footer">
         <Button theme="borderless" size="small" icon={<RotateCcw size={14} />} onClick={handleResetDisplaySettings}>
@@ -670,7 +691,9 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
             />
           </Dropdown>
         )}
-        {(canEditPreference('tableBordered') || canEditPreference('tableStriped')) && (
+        {(canEditPreference('tableBordered') ||
+          canEditPreference('tableStriped') ||
+          canEditPreference('tableHeaderBackground')) && (
           <Dropdown trigger="click" render={displaySettingsPanelContent}>
             <Button
               type="tertiary"

@@ -91,6 +91,7 @@ export const preferenceValuesSchema = z.strictObject({
   showTableColumnSettings: z.boolean().default(true),
   tableBordered: z.boolean().default(true),
   tableStriped: z.boolean().default(false),
+  tableHeaderBackground: z.boolean().default(false),
   tableSize: z.enum(C.TABLE_SIZES).default('small'),
   tablePageSize: z.union(C.TABLE_PAGE_SIZES.map((value) => z.literal(value))).default(10),
   enableLockScreen: z.boolean().default(false),

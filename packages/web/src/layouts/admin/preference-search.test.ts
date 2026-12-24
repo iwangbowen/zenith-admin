@@ -24,12 +24,14 @@ describe('preferenceSearchMatches', () => {
     const tablePaths = [
       'tableBordered',
       'tableStriped',
+      'tableHeaderBackground',
       'tableSize',
       'tablePageSize',
       'showTableColumnSettings',
     ] as const;
     expect(preferenceSearchMatches([], '启用表格斑马纹', tablePaths)).toBe(true);
     expect(preferenceSearchMatches([], '显示表格边框', tablePaths)).toBe(true);
+    expect(preferenceSearchMatches([], '启用表头背景', tablePaths)).toBe(true);
   });
 
   it('保留手写别名，空查询始终命中', () => {

@@ -11,8 +11,15 @@ export function PrefsTableSection({ prefSection, matchesPref, preferences, setPr
     <PreferenceSection title={prefSection('表格')}>
       {/* ── 表格设置 ── */}
       {matchesPref(
-        ['表格', '边框', '斑马纹', '启用斑马纹', '尺寸', '分页', '列设置', '显示表格'],
-        ['tableBordered', 'tableStriped', 'tableSize', 'tablePageSize', 'showTableColumnSettings'],
+        ['表格', '边框', '斑马纹', '启用斑马纹', '表头', '表头背景', '尺寸', '分页', '列设置', '显示表格'],
+        [
+          'tableBordered',
+          'tableStriped',
+          'tableHeaderBackground',
+          'tableSize',
+          'tablePageSize',
+          'showTableColumnSettings',
+        ],
       ) && (
         <>
           <PreferenceControl path="tableBordered">
@@ -30,6 +37,15 @@ export function PrefsTableSection({ prefSection, matchesPref, preferences, setPr
               <Switch
                 checked={preferences.tableStriped ?? false}
                 onChange={(v) => setPreferences({ tableStriped: v })}
+              />
+            </div>
+          </PreferenceControl>
+          <PreferenceControl path="tableHeaderBackground">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>启用表头背景</span>
+              <Switch
+                checked={preferences.tableHeaderBackground ?? false}
+                onChange={(v) => setPreferences({ tableHeaderBackground: v })}
               />
             </div>
           </PreferenceControl>

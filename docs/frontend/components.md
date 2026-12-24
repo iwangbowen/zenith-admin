@@ -8,7 +8,7 @@
 
 ### ConfigurableTable
 
-`ConfigurableTable` 基于 Semi `Table`，提供列显隐、刷新、表格尺寸、边框、斑马纹和全屏展示。标准分页页面可以直接展开 `useListPage()` 返回的 `tableProps`。 [列表页模式](./data-fetching.md#列表页模式)
+`ConfigurableTable` 基于 Semi `Table`，提供列显隐、刷新、表格尺寸、边框、斑马纹、表头背景和全屏展示。标准分页页面可以直接展开 `useListPage()` 返回的 `tableProps`。 [列表页模式](./data-fetching.md#列表页模式)
 
 | 扩展 Prop | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |

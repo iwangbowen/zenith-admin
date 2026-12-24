@@ -238,6 +238,11 @@ const metadata: Record<PreferencePath, Entry> = {
   },
   tableBordered: { label: '显示表格边框', group: 'table' },
   tableStriped: { label: '启用表格斑马纹', group: 'table' },
+  tableHeaderBackground: {
+    label: '启用表头背景',
+    group: 'table',
+    description: '开启后表头使用区别于数据行的底色。',
+  },
   tableSize: { label: '表格尺寸', group: 'table', options: options(C.TABLE_SIZES, ['紧凑', '宽松', '适中']) },
   tablePageSize: {
     label: '默认分页大小',
