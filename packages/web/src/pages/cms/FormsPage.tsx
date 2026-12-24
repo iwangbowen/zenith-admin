@@ -32,7 +32,9 @@ import { abortSubmit } from '@/lib/abort-submit';
 import { deleteAction, listTableProps } from '@/components/list-page';
 import { FormStatusRadioGroup } from '@/components/FormStatusRadioGroup';
 import { EditFormSheet } from '@/components/EditFormModal';
-import { useUrlSelectionParams } from '@/hooks/useUrlSelectionState';
+import { useListScope } from '@/lib/page-search';
+import { parseListDeepLinkId, useListDeepLink } from '@/hooks/useListDeepLink';
+import { useTabScopedSelection } from '@/hooks/useTabScopedSelection';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import CmsFeedbackList, { useCmsHandlingPolicyEditor } from './CmsFeedbackList';
 
@@ -90,12 +92,32 @@ function SubmissionsSheet({ form, onClose }: Readonly<{ form: CmsForm | null; on
 
 export default function FormsPage() {
   const { hasPermission } = usePermission();
-  const [siteId, setSiteId] = useState<number | undefined>(undefined);
-  const [selection, setSelection] = useUrlSelectionParams(['site', 'feedback']);
-  const selectedSiteId = selection.site ? Number(selection.site) : siteId;
+  const [selectedSiteId, setSiteId] = useListScope('site');
   const [activeTab, setActiveTab] = useUrlTabState(['forms', 'feedback'] as const, 'forms');
+  const [feedback, setFeedback] = useTabScopedSelection<{ id: number; siteId?: number }>(activeTab, 'feedback');
+  const [previousSite, setPreviousSite] = useState(selectedSiteId);
+  if (previousSite !== selectedSiteId) {
+    setPreviousSite(selectedSiteId);
+    if (feedback?.siteId !== undefined && feedback.siteId !== selectedSiteId) setFeedback(undefined);
+  }
+  useListDeepLink(
+    ['feedback', 'siteId'],
+    ({ feedback, siteId }) => {
+      const id = parseListDeepLinkId(feedback);
+      if (id !== undefined) setFeedback({ id, siteId: selectedSiteId ?? parseListDeepLinkId(siteId) });
+    },
+    {
+      getNextParams: ({ feedback, siteId }) => {
+        const additions: Record<string, string> = {};
+        const site = parseListDeepLinkId(siteId);
+        if (site && selectedSiteId === undefined) additions.site = String(site);
+        if (parseListDeepLinkId(feedback)) additions.tab = 'feedback';
+        return additions;
+      },
+    },
+  );
   const policyEditor = useCmsHandlingPolicyEditor();
-  const { page, pageSize, setPage, buildPagination } = usePagination({ urlKey: 'list' });
+  const { page, pageSize, buildPagination } = usePagination({ urlKey: 'list' });
   const [viewingForm, setViewingForm] = useState<CmsForm | null>(null);
   const [previewingForm, setPreviewingForm] = useState<CmsForm | null>(null);
 
@@ -198,22 +220,14 @@ export default function FormsPage() {
         <CmsSiteSelect
           value={selectedSiteId}
           onChange={(v) => {
+            if (v !== selectedSiteId) setFeedback(undefined);
             setSiteId(v);
-            setSelection({ site: v ? String(v) : null, feedback: null });
-            setPage(1);
           }}
           width={200}
         />
         {canManage && activeTab === 'forms' ? <CreateButton onClick={modal.openCreate}>新增表单</CreateButton> : null}
       </SearchToolbar>
-      <Tabs
-        collapsible="auto"
-        activeKey={selection.feedback ? 'feedback' : activeTab}
-        onChange={(value) => {
-          setActiveTab(value as typeof activeTab);
-          if (value !== 'feedback') setSelection((previous) => ({ ...previous, feedback: null }));
-        }}
-      >
+      <Tabs collapsible="auto" activeKey={activeTab} onChange={(value) => setActiveTab(value as typeof activeTab)}>
         <TabPane tab="表单配置" itemKey="forms">
           <ConfigurableTable<CmsForm>
             columns={columns}
@@ -226,10 +240,8 @@ export default function FormsPage() {
         <TabPane tab="读者反馈办理" itemKey="feedback">
           <CmsFeedbackList
             siteId={selectedSiteId}
-            selectedId={selection.feedback ? Number(selection.feedback) : undefined}
-            onSelect={(id) =>
-              setSelection({ site: selectedSiteId ? String(selectedSiteId) : null, feedback: id ? String(id) : null })
-            }
+            selectedId={feedback?.id}
+            onSelect={(id) => setFeedback(id === undefined ? undefined : { id, siteId: selectedSiteId })}
           />
         </TabPane>
       </Tabs>

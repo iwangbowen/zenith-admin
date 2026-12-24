@@ -389,9 +389,7 @@ export default function CmsEditorialTaskSheet({
               ) : null}
               {task.feedbackId && hasPermission('cms:form:list') ? (
                 <Button
-                  onClick={() =>
-                    void navigate({ href: `/cms/forms?siteId=${task.siteId}&feedback=${task.feedbackId}` })
-                  }
+                  onClick={() => void navigate({ href: `/cms/forms?site=${task.siteId}&feedback=${task.feedbackId}` })}
                 >
                   来源来信
                 </Button>

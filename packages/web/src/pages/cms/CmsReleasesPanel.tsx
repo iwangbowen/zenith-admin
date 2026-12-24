@@ -1,4 +1,3 @@
-import { useListScope } from '@/lib/page-search';
 import { CmsReleaseDelivery } from './CmsDeliveryPanel';
 import { useId, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
@@ -28,7 +27,6 @@ import { ModalFooter } from '@/components/ModalFooter';
 import { CreateButton } from '@/components/toolbar-controls';
 import { useListPage } from '@/hooks/useListPage';
 import { usePermission } from '@/hooks/usePermission';
-import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { formatDateTimeForApi } from '@/utils/date';
 import { DEFAULT_TIMEZONE } from '@/utils/timezones';
@@ -72,21 +70,31 @@ const RELEASE_COLORS: Record<CmsRelease['status'], 'grey' | 'orange' | 'blue' | 
 const releaseLabelWidth = 152;
 const releaseFieldLayout = { labelPosition: 'left', style: { width: '100%', paddingBlock: 0 } } as const;
 
-export default function CmsReleasesPanel() {
+export default function CmsReleasesPanel({
+  siteId,
+  onSiteChange,
+  detailId,
+  setDetailId,
+}: Readonly<{
+  siteId: number | undefined;
+  onSiteChange: (id: number) => void;
+  detailId: number | undefined;
+  setDetailId: (id: number | undefined) => void;
+}>) {
   const releaseNameId = useId();
   const activationLabelId = useId();
   const { hasPermission } = usePermission();
   const canBuild = hasPermission('cms:publish:build');
   const canManage = hasPermission('cms:publish:manage');
-  const [siteId, setSiteId] = useListScope('siteId');
-  const [detailId, setDetailId] = useState<number>();
-  useListDeepLink(['release', 'site'], (picked) => {
-    if (Number.isSafeInteger(Number(picked.site)) && Number(picked.site) > 0) setSiteId(Number(picked.site));
-    if (Number.isSafeInteger(Number(picked.release)) && Number(picked.release) > 0) setDetailId(Number(picked.release));
-  });
   const detail = useCmsReleaseDetail(detailId);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewPath, setPreviewPath] = useState('/');
+  const [previousDetailId, setPreviousDetailId] = useState(detailId);
+  if (previousDetailId !== detailId) {
+    setPreviousDetailId(detailId);
+    setPreviewOpen(false);
+    setPreviewPath('/');
+  }
   const page = useListPage({
     urlKey: 'cmsReleases',
     contract: cmsReleaseContract,
@@ -223,7 +231,7 @@ export default function CmsReleasesPanel() {
           <CmsSiteSelect
             value={siteId}
             onChange={(id) => {
-              setSiteId(id);
+              onSiteChange(id);
               page.setPage(1);
             }}
           />

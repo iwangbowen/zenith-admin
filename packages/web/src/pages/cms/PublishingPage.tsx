@@ -63,6 +63,9 @@ import { DateRangeFilter, FilterSelect, KeywordInput } from '@/components/search
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 
 import { useUrlTabState } from '@/hooks/useUrlTabState';
+import { useListScope } from '@/lib/page-search';
+import { parseListDeepLinkId, useListDeepLink } from '@/hooks/useListDeepLink';
+import { useTabScopedSelection } from '@/hooks/useTabScopedSelection';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 
 const CmsReleasesPanel = lazy(() => import('./CmsReleasesPanel'));
@@ -101,6 +104,21 @@ export default function PublishingPage() {
   const [activeTab, setActiveTab] = useUrlTabState(
     ['releases', 'queue', 'history', 'artifacts', 'failed', 'capacity', 'delivery'] as const,
     'releases',
+  );
+  const [releaseSiteId, setReleaseSiteId] = useListScope('siteId');
+  const [releaseId, setReleaseId] = useTabScopedSelection<number>(activeTab, 'releases');
+  useListDeepLink(
+    ['release', 'site'],
+    ({ site, release }) => {
+      const siteId = parseListDeepLinkId(site);
+      const id = parseListDeepLinkId(release);
+      if (siteId !== undefined) setReleaseSiteId(siteId);
+      if (siteId !== undefined || id !== undefined) setReleaseId(id);
+    },
+    {
+      getNextParams: ({ site, release }) =>
+        parseListDeepLinkId(site) || parseListDeepLinkId(release) ? { tab: 'releases' } : undefined,
+    },
   );
   const [selected, setSelected] = useState<number[]>([]);
   // 同一组筛选驱动任务列表与产物列表：任务列表分页由 useListSearch 托管，产物列表另有独立分页，查询 / 重置时同步回首页
@@ -509,9 +527,19 @@ export default function PublishingPage() {
         }}
       >
         <TabPane tab="发布单" itemKey="releases">
-          <Suspense fallback={<PageLoading inline />}>
-            <CmsReleasesPanel />
-          </Suspense>
+          {activeTab === 'releases' && (
+            <Suspense fallback={<PageLoading inline />}>
+              <CmsReleasesPanel
+                siteId={releaseSiteId}
+                onSiteChange={(siteId) => {
+                  if (releaseSiteId !== undefined && releaseSiteId !== siteId) setReleaseId(undefined);
+                  setReleaseSiteId(siteId);
+                }}
+                detailId={releaseId}
+                setDetailId={setReleaseId}
+              />
+            </Suspense>
+          )}
         </TabPane>
         <TabPane tab="队列" itemKey="queue">
           {taskPane}
