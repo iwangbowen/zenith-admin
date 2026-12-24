@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { JsonBlock } from '@/components/JsonBlock';
+import PageLoading from '@/components/PageLoading';
 import { useDebouncedValue } from '@tanstack/react-pacer';
 import { confirmAndDelete } from '@/components/list-page/deleteAction';
 import {
@@ -14,7 +15,6 @@ import {
   RadioGroup,
   SideSheet,
   Space,
-  Spin,
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
@@ -175,7 +175,7 @@ export default function ExportConfigPanel({
         error ? (
           <Button onClick={() => setRefresh((value) => value + 1)}>重试预检</Button>
         ) : (
-          <Spin tip="正在校验权限和导出规格" />
+          <PageLoading inline label="正在校验权限和导出规格" />
         )
       ) : (
         <div className="export-config-content">

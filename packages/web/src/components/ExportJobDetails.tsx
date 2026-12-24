@@ -1,5 +1,6 @@
 import { JsonBlock } from '@/components/JsonBlock';
-import { Banner, Button, Descriptions, SideSheet, Space, Spin, Tag, Typography } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
+import { Banner, Button, Descriptions, SideSheet, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { useExportJobDetail } from '@/hooks/queries/export-jobs';
 import { EXPORT_SCOPE_LABELS } from '@zenith/shared/tasks';
 import AsyncTaskProgress from '@/components/AsyncTaskProgress';
@@ -11,7 +12,7 @@ export default function ExportJobDetails({ id, onClose }: Readonly<{ id: number;
   const task = taskQuery.data;
   return (
     <SideSheet title={'导出任务 #' + id} visible onCancel={onClose} width={720}>
-      {detail.isPending && <Spin tip="正在加载导出任务" />}
+      {detail.isPending && <PageLoading inline label="正在加载导出任务" />}
       {detail.isError && (
         <Banner
           type="danger"
