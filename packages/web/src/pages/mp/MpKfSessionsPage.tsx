@@ -1,5 +1,5 @@
 import PageLoading from '@/components/PageLoading';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ListSearchToolbar } from '@/components/list-page';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -90,9 +90,18 @@ export default function MpKfSessionsPage() {
       // 切公众号或切换页签都回到第 1 页，避免旧页码落到另一作用域的空页
       resetKey: [currentId, tab],
     });
-  // 页面已用 ?tab= 承载页签态，选中会话不再入 URL（同页两个写 URL 的 hook 会竞写震荡，以 tab 为准）
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selection, setSelection] = useState<{ accountId: number | null; tab: MpKfSessionStatus; id: number | null }>({
+    accountId: currentId,
+    tab,
+    id: null,
+  });
   const [replyText, setReplyText] = useState('');
+  const selectedId = selection.accountId === currentId && selection.tab === tab ? selection.id : null;
+  const selectSession = (id: number | null) => {
+    if (id === selectedId) return;
+    setSelection({ accountId: currentId, tab, id });
+    setReplyText('');
+  };
   const [pickModal, setPickModal] = useState<{ mode: 'accept' | 'transfer'; visible: boolean }>({
     mode: 'accept',
     visible: false,
@@ -110,11 +119,13 @@ export default function MpKfSessionsPage() {
   const filterQuery = useFilterQuery({
     keyword: submittedParams.keyword,
   });
-  // 切公众号必须清掉上一个公众号的选中会话与回复草稿，否则详情/草稿会串到错误账号的粉丝上
-  useEffect(() => {
-    setSelectedId(null);
+  if (selection.accountId !== currentId || selection.tab !== tab) {
+    setSelection({ accountId: currentId, tab, id: null });
     setReplyText('');
-  }, [currentId]);
+    setPickModal({ mode: 'accept', visible: false });
+    setRateVisible(false);
+    if (selection.accountId !== currentId) setConfigVisible(false);
+  }
 
   const listQuery = useMpKfSessionList(
     {
@@ -132,6 +143,7 @@ export default function MpKfSessionsPage() {
   const sessions = listQuery.data?.list ?? [];
   const stats = statsQuery.data ?? null;
   const detail = detailQuery.data ?? null;
+  const detailAgentId = detail?.kfId;
   const config = configQuery.data ?? null;
 
   const rateMutation = useRateMpKfSession();
@@ -169,18 +181,9 @@ export default function MpKfSessionsPage() {
     setRateVisible(false);
   };
 
-  const selectSession = (id: number) => {
-    setSelectedId(id);
-  };
-
-  const handleTabChange = (key: string) => {
-    setTab(key as MpKfSessionStatus);
-    setSelectedId(null);
-  };
-
   const openPick = (mode: 'accept' | 'transfer') => {
     const agents = (stats?.agents ?? []).filter(
-      (a) => a.status === 'enabled' && (mode === 'accept' || a.kfId !== detail?.kfId),
+      (a) => a.status === 'enabled' && (mode === 'accept' || a.kfId !== detailAgentId),
     );
     setPickKfId(agents[0]?.kfId ?? null);
     setPickRemark('');
@@ -249,7 +252,7 @@ export default function MpKfSessionsPage() {
   };
 
   const agentOptions = (stats?.agents ?? []).filter(
-    (a) => a.status === 'enabled' && (pickModal.mode === 'accept' || a.kfId !== detail?.kfId),
+    (a) => a.status === 'enabled' && (pickModal.mode === 'accept' || a.kfId !== detailAgentId),
   );
   const acting = acceptMutation.isPending || transferMutation.isPending;
 
@@ -338,7 +341,7 @@ export default function MpKfSessionsPage() {
           maxSize={480}
           persistKey="mpKfSessions"
           showDetail={selectedId != null}
-          onBack={() => setSelectedId(null)}
+          onBack={() => selectSession(null)}
           master={
             <>
               <MasterDetailLayout.Header style={{ padding: '0 8px' }}>
@@ -346,7 +349,7 @@ export default function MpKfSessionsPage() {
                   collapsible="auto"
                   type="line"
                   activeKey={tab}
-                  onChange={handleTabChange}
+                  onChange={(key) => setTab(key as MpKfSessionStatus)}
                   style={{ flex: 1, minWidth: 0 }}
                 >
                   <TabPane tab="待接入" itemKey="waiting" />
