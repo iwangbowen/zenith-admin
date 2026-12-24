@@ -8,13 +8,13 @@ import {
   Form,
   Modal,
   SideSheet,
-  Spin,
   TabPane,
   Tabs,
   Tag,
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
 import {
@@ -398,58 +398,62 @@ function RunDetail({ runId, onClose }: { runId: number | null; onClose: () => vo
       width={880}
       closeOnEsc
     >
-      <Spin spinning={runId != null && detailQuery.isPending}>
-        {detailQuery.isError && !run && <Typography.Text type="danger">部署记录不存在或无权查看</Typography.Text>}
-        {run && (
-          <>
-            <Descriptions
-              row
-              size="small"
-              style={{ marginBottom: 16 }}
-              data={[
-                { key: '状态', value: runStatus(run.status) },
-                { key: '类型', value: DEPLOY_RUN_KIND_LABELS[run.kind] },
-                { key: '目标', value: run.targetName ?? run.targetId },
-                { key: 'release', value: run.releaseName ?? EMPTY_PLACEHOLDER },
-                { key: '结果', value: `${run.hostSucceeded}/${run.hostTotal} 台成功` },
-                { key: '错误', value: run.error ?? EMPTY_PLACEHOLDER },
-              ]}
-            />
-            <Card title="主机状态" style={{ marginBottom: 12 }}>
-              {run.hosts?.map((h) => (
-                <div key={h.id} className="deploy-host-line">
-                  <Text strong>{h.hostName}</Text>
-                  <Tag
-                    color={
-                      h.status === 'succeeded'
-                        ? 'green'
-                        : h.status === 'rolled_back'
-                          ? 'orange'
-                          : h.status === 'failed'
-                            ? 'red'
-                            : 'blue'
-                    }
-                    size="small"
-                  >
-                    {h.status}
-                  </Tag>
-                  <Text type="tertiary">
-                    {h.step ?? '—'} · {h.releaseName ?? '—'}
-                  </Text>
-                  {h.error && <Text type="danger">{h.error}</Text>}
-                </div>
-              ))}
-            </Card>
-            <Card title="部署日志" bodyStyle={{ padding: 0 }}>
-              <pre className="deploy-log-console">
-                {logs
-                  .map((l) => `[${l.createdAt}] ${l.level.toUpperCase()} ${l.step ? `[${l.step}] ` : ''}${l.line}`)
-                  .join('\n') || '暂无日志'}
-              </pre>
-            </Card>
-          </>
-        )}
-      </Spin>
+      {runId != null && detailQuery.isPending ? (
+        <PageLoading inline />
+      ) : (
+        <>
+          {detailQuery.isError && !run && <Typography.Text type="danger">部署记录不存在或无权查看</Typography.Text>}
+          {run && (
+            <>
+              <Descriptions
+                row
+                size="small"
+                style={{ marginBottom: 16 }}
+                data={[
+                  { key: '状态', value: runStatus(run.status) },
+                  { key: '类型', value: DEPLOY_RUN_KIND_LABELS[run.kind] },
+                  { key: '目标', value: run.targetName ?? run.targetId },
+                  { key: 'release', value: run.releaseName ?? EMPTY_PLACEHOLDER },
+                  { key: '结果', value: `${run.hostSucceeded}/${run.hostTotal} 台成功` },
+                  { key: '错误', value: run.error ?? EMPTY_PLACEHOLDER },
+                ]}
+              />
+              <Card title="主机状态" style={{ marginBottom: 12 }}>
+                {run.hosts?.map((h) => (
+                  <div key={h.id} className="deploy-host-line">
+                    <Text strong>{h.hostName}</Text>
+                    <Tag
+                      color={
+                        h.status === 'succeeded'
+                          ? 'green'
+                          : h.status === 'rolled_back'
+                            ? 'orange'
+                            : h.status === 'failed'
+                              ? 'red'
+                              : 'blue'
+                      }
+                      size="small"
+                    >
+                      {h.status}
+                    </Tag>
+                    <Text type="tertiary">
+                      {h.step ?? '—'} · {h.releaseName ?? '—'}
+                    </Text>
+                    {h.error && <Text type="danger">{h.error}</Text>}
+                  </div>
+                ))}
+              </Card>
+              <Card title="部署日志" bodyStyle={{ padding: 0 }}>
+                <pre className="deploy-log-console">
+                  {logs
+                    .map((l) => `[${l.createdAt}] ${l.level.toUpperCase()} ${l.step ? `[${l.step}] ` : ''}${l.line}`)
+                    .join('\n') || '暂无日志'}
+                </pre>
+              </Card>
+            </>
+          )}
+        </>
+      )}
     </SideSheet>
   );
 }

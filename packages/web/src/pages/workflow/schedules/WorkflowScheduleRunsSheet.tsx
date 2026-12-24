@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Empty, Modal, SideSheet, Space, Spin, Tag, Timeline, Toast, Typography } from '@douyinfe/semi-ui';
+import { Empty, Modal, SideSheet, Space, Tag, Timeline, Toast, Typography } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import {
   WORKFLOW_SCHEDULE_RUN_TRIGGER_LABELS,
@@ -146,57 +147,61 @@ export default function WorkflowScheduleRunsSheet({
         width={620}
         closeOnEsc
       >
-        <Spin spinning={detail.isLoading}>
-          {detail.data && (
-            <Space vertical align="start" style={{ width: '100%' }} spacing={16}>
-              <Typography.Text>
-                原计划时间：
-                <DateTimeText value={detail.data.scheduledAt} />
-              </Typography.Text>
-              <WorkflowInstanceCell
-                instanceId={detail.data.instanceId}
-                title={detail.data.instanceTitle}
-                onOpen={setInstanceId}
-                emptyText="尚未创建审批实例"
-              />
-              <Timeline>
-                {[...detail.data.executions]
-                  .sort((a, b) => a.generation - b.generation || a.attempt - b.attempt)
-                  .map((attempt) => (
-                    <Timeline.Item
-                      key={attempt.id}
-                      type={
-                        attempt.status === 'succeeded' ? 'success' : attempt.status === 'failed' ? 'error' : 'ongoing'
-                      }
-                      time={<DateTimeText value={attempt.finishedAt ?? attempt.startedAt ?? attempt.createdAt} />}
-                    >
-                      <Space vertical align="start" spacing={4}>
-                        <Typography.Text strong>
-                          第 {attempt.generation + 1} 轮 · 第 {attempt.attempt} 次
-                        </Typography.Text>
-                        <Typography.Text>
-                          {attempt.status === 'succeeded'
-                            ? '成功'
-                            : attempt.status === 'running'
-                              ? '执行中'
-                              : attempt.status === 'canceled'
-                                ? '已取消'
-                                : attempt.status === 'skipped'
-                                  ? '已跳过'
-                                  : '失败'}
-                          {attempt.durationMs != null ? ` · ${attempt.durationMs} ms` : ''}
-                        </Typography.Text>
-                        {attempt.errorMessage && (
-                          <Typography.Paragraph type="danger">{attempt.errorMessage}</Typography.Paragraph>
-                        )}
-                      </Space>
-                    </Timeline.Item>
-                  ))}
-              </Timeline>
-            </Space>
-          )}
-          {detail.data?.executions.length === 0 && <Empty description="等待首次执行" />}
-        </Spin>
+        {detail.isLoading ? (
+          <PageLoading inline />
+        ) : (
+          <>
+            {detail.data && (
+              <Space vertical align="start" style={{ width: '100%' }} spacing={16}>
+                <Typography.Text>
+                  原计划时间：
+                  <DateTimeText value={detail.data.scheduledAt} />
+                </Typography.Text>
+                <WorkflowInstanceCell
+                  instanceId={detail.data.instanceId}
+                  title={detail.data.instanceTitle}
+                  onOpen={setInstanceId}
+                  emptyText="尚未创建审批实例"
+                />
+                <Timeline>
+                  {[...detail.data.executions]
+                    .sort((a, b) => a.generation - b.generation || a.attempt - b.attempt)
+                    .map((attempt) => (
+                      <Timeline.Item
+                        key={attempt.id}
+                        type={
+                          attempt.status === 'succeeded' ? 'success' : attempt.status === 'failed' ? 'error' : 'ongoing'
+                        }
+                        time={<DateTimeText value={attempt.finishedAt ?? attempt.startedAt ?? attempt.createdAt} />}
+                      >
+                        <Space vertical align="start" spacing={4}>
+                          <Typography.Text strong>
+                            第 {attempt.generation + 1} 轮 · 第 {attempt.attempt} 次
+                          </Typography.Text>
+                          <Typography.Text>
+                            {attempt.status === 'succeeded'
+                              ? '成功'
+                              : attempt.status === 'running'
+                                ? '执行中'
+                                : attempt.status === 'canceled'
+                                  ? '已取消'
+                                  : attempt.status === 'skipped'
+                                    ? '已跳过'
+                                    : '失败'}
+                            {attempt.durationMs != null ? ` · ${attempt.durationMs} ms` : ''}
+                          </Typography.Text>
+                          {attempt.errorMessage && (
+                            <Typography.Paragraph type="danger">{attempt.errorMessage}</Typography.Paragraph>
+                          )}
+                        </Space>
+                      </Timeline.Item>
+                    ))}
+                </Timeline>
+              </Space>
+            )}
+            {detail.data?.executions.length === 0 && <Empty description="等待首次执行" />}
+          </>
+        )}
       </SideSheet>
       <WorkflowInstanceDetailSheet
         instanceId={instanceId}

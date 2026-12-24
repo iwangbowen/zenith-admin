@@ -1,19 +1,8 @@
 import { FormJsonEditor } from '@/components/JsonEditor';
 import { useState } from 'react';
 import { Bell, BellOff } from 'lucide-react';
-import {
-  Button,
-  Descriptions,
-  Empty,
-  Form,
-  List,
-  Select,
-  Space,
-  Spin,
-  Timeline,
-  Toast,
-  Typography,
-} from '@douyinfe/semi-ui';
+import { Button, Descriptions, Empty, Form, List, Select, Space, Timeline, Toast, Typography } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import {
   DRIVE_ACTIVITY_ACTION_LABELS,
   driveMetadataSchema,
@@ -100,29 +89,29 @@ export function DriveProfilePanel({ node }: { readonly node: DriveNode }) {
   const profile = query.data;
   return (
     <div className="drive-panel">
-      <Spin spinning={query.isFetching}>
-        {query.isError ? (
-          <Empty title="属性读取失败">
-            <Button onClick={() => void query.refetch()}>重试</Button>
-          </Empty>
-        ) : (
-          <>
-            <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-              {profile?.description || '尚未填写文件说明'}
-            </Typography.Paragraph>
-            <Descriptions
-              align="left"
-              data={Object.entries(profile?.metadata ?? {}).map(([key, value]) => ({
-                key,
-                value: String(value ?? ''),
-              }))}
-            />
-            {profile && roleAtLeast(node.myRole, 'editor') && hasPermission('drive:node:edit') && (
-              <Button onClick={() => modal.openEdit({ ...profile, id: node.id })}>编辑说明与属性</Button>
-            )}
-          </>
-        )}
-      </Spin>
+      {query.isFetching && !profile ? (
+        <PageLoading inline />
+      ) : query.isError ? (
+        <Empty title="属性读取失败">
+          <Button onClick={() => void query.refetch()}>重试</Button>
+        </Empty>
+      ) : (
+        <>
+          <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+            {profile?.description || '尚未填写文件说明'}
+          </Typography.Paragraph>
+          <Descriptions
+            align="left"
+            data={Object.entries(profile?.metadata ?? {}).map(([key, value]) => ({
+              key,
+              value: String(value ?? ''),
+            }))}
+          />
+          {profile && roleAtLeast(node.myRole, 'editor') && hasPermission('drive:node:edit') && (
+            <Button onClick={() => modal.openEdit({ ...profile, id: node.id })}>编辑说明与属性</Button>
+          )}
+        </>
+      )}
       <EditFormModal modal={modal} width={620}>
         <Form.TextArea field="description" label="文件说明" maxLength={2000} autosize />
         <FormJsonEditor
@@ -154,17 +143,22 @@ export function DriveSpaceActivitiesModal({
       footer={null}
       width={720}
     >
-      <Spin spinning={!!space && query.isFetching}>
-        <Timeline>
-          {(query.data?.list ?? []).map((activity) => (
-            <Timeline.Item key={activity.id} time={activity.createdAt}>
-              {activity.actorName ?? '匿名访客'} {DRIVE_ACTIVITY_ACTION_LABELS[activity.action]}「{activity.nodeName}」
-            </Timeline.Item>
-          ))}
-        </Timeline>
-        {!query.isPending && !query.data?.list.length && <Empty description="暂无可见动态" />}
-        <ListPagination pagination={buildPagination(query.data?.total ?? 0)} />
-      </Spin>
+      {!!space && query.isFetching && !query.data ? (
+        <PageLoading inline />
+      ) : (
+        <>
+          <Timeline>
+            {(query.data?.list ?? []).map((activity) => (
+              <Timeline.Item key={activity.id} time={activity.createdAt}>
+                {activity.actorName ?? '匿名访客'} {DRIVE_ACTIVITY_ACTION_LABELS[activity.action]}「{activity.nodeName}
+                」
+              </Timeline.Item>
+            ))}
+          </Timeline>
+          {!query.isPending && !query.data?.list.length && <Empty description="暂无可见动态" />}
+          <ListPagination pagination={buildPagination(query.data?.total ?? 0)} />
+        </>
+      )}
     </AppModal>
   );
 }

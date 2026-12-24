@@ -23,6 +23,7 @@ import {
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { FileText, ChevronDown, ChevronUp, Activity, Info, Download, Trash2 } from 'lucide-react';
 import ConfigurableTable from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import OverflowTagList from '@/components/OverflowTagList';
 import { MetricMeter } from '@/components/data-viz/MetricMeter';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
@@ -522,9 +523,7 @@ function ContainersTab() {
         placement="right"
       >
         {logsLoading ? (
-          <div style={{ textAlign: 'center', padding: 40 }}>
-            <Typography.Text type="tertiary">加载中...</Typography.Text>
-          </div>
+          <PageLoading inline />
         ) : (
           <pre
             ref={logsPreRef}
@@ -621,13 +620,7 @@ function ContainersTab() {
         style={{ top: 40 }}
         bodyStyle={{ padding: 0 }}
       >
-        {inspectLoading ? (
-          <div style={{ textAlign: 'center', padding: 40 }}>
-            <Typography.Text type="tertiary">加载中...</Typography.Text>
-          </div>
-        ) : (
-          <JsonBlock value={inspectData || '（暂无数据）'} maxHeight={480} />
-        )}
+        {inspectLoading ? <PageLoading inline /> : <JsonBlock value={inspectData || '（暂无数据）'} maxHeight={480} />}
       </Modal>
     </>
   );

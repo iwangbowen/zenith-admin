@@ -2149,34 +2149,34 @@ export default function ContentEditPage() {
         width={760}
         closeOnEsc
       >
-        <Spin spinning={diffQuery.isFetching}>
-          {diffQuery.data && diffQuery.data.length > 0 ? (
-            <div style={{ maxHeight: '60vh', overflow: 'auto' }}>
-              {diffQuery.data.map((d) => (
-                <div key={d.field} style={{ marginBottom: 16 }}>
-                  <Typography.Title heading={6} style={{ marginBottom: 8 }}>
-                    {d.label}
-                  </Typography.Title>
-                  {d.bodyChanges?.length ? (
-                    <CmsBodyDiff
-                      changes={d.bodyChanges}
-                      onLocate={(nodeId) => {
-                        setDiffVersionId(undefined);
-                        locateEditorField('body', nodeId);
-                      }}
-                    />
-                  ) : (
-                    <CmsValueDiff before={d.before} after={d.after} html={d.field === 'body'} />
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div style={{ color: 'var(--semi-color-text-2)', padding: 24, textAlign: 'center' }}>
-              {diffQuery.isFetching ? '对比中…' : '该版本与当前内容无差异'}
-            </div>
-          )}
-        </Spin>
+        {diffQuery.isFetching && !diffQuery.data ? (
+          <PageLoading inline />
+        ) : diffQuery.data && diffQuery.data.length > 0 ? (
+          <div style={{ maxHeight: '60vh', overflow: 'auto' }}>
+            {diffQuery.data.map((d) => (
+              <div key={d.field} style={{ marginBottom: 16 }}>
+                <Typography.Title heading={6} style={{ marginBottom: 8 }}>
+                  {d.label}
+                </Typography.Title>
+                {d.bodyChanges?.length ? (
+                  <CmsBodyDiff
+                    changes={d.bodyChanges}
+                    onLocate={(nodeId) => {
+                      setDiffVersionId(undefined);
+                      locateEditorField('body', nodeId);
+                    }}
+                  />
+                ) : (
+                  <CmsValueDiff before={d.before} after={d.after} html={d.field === 'body'} />
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div style={{ color: 'var(--semi-color-text-2)', padding: 24, textAlign: 'center' }}>
+            该版本与当前内容无差异
+          </div>
+        )}
       </Modal>
 
       {/* 操作记录抽屉 */}

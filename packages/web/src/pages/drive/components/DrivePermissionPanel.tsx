@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import PageLoading from '@/components/PageLoading';
 import { Button, Switch, Toast, Typography } from '@douyinfe/semi-ui';
 import { Save } from 'lucide-react';
 import { DRIVE_ROLE_LABELS, DRIVE_SUBJECT_TYPE_LABELS, type DriveNode } from '@zenith/shared/drive';
@@ -47,7 +48,7 @@ export function DrivePermissionPanel({ node }: DrivePermissionPanelProps) {
     Toast.success('授权已保存');
   };
 
-  if (!query.data) return <Typography.Text type="tertiary">加载中…</Typography.Text>;
+  if (!query.data) return <PageLoading inline />;
   const { effectiveRole, spaceRole, inherited, inheritPermissions } = query.data;
 
   return (

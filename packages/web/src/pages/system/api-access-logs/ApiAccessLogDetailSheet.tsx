@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Button, Descriptions, Empty, SideSheet, Space, Spin, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
+import { Button, Descriptions, Empty, SideSheet, Space, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import { useNavigate } from '@tanstack/react-router';
 import { API_ACCESS_CREDENTIAL_LABELS, API_ACCESS_ACCESSOR_TYPE_LABELS } from '@zenith/shared/platform';
 import JsonBlock from '@/components/JsonBlock';
@@ -124,9 +125,7 @@ export function ApiAccessLogDetailSheet({ id, onClose }: Readonly<{ id: number |
     >
       {id !== undefined &&
         (query.isLoading ? (
-          <Spin spinning>
-            <Text>正在加载访问日志…</Text>
-          </Spin>
+          <PageLoading inline />
         ) : query.isError ? (
           <Empty title="日志详情加载失败" description={query.error.message}>
             <RefreshButton onClick={() => void query.refetch()} loading={query.isFetching} />

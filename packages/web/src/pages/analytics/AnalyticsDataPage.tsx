@@ -435,7 +435,7 @@ export default function AnalyticsDataPage() {
   ];
 
   const renderEventDetail = () => {
-    if (detailLoading) return <Typography.Text type="tertiary">加载中...</Typography.Text>;
+    if (detailLoading) return <PageLoading inline />;
     if (!eventDetail) return <Typography.Text type="tertiary">暂无详情</Typography.Text>;
     // 与异常事件详情抽屉同一套版式：分节 + size="small" 网格 Description；
     // [标签, 原始值, 定制渲染]：原始值为空的字段不平铺 30+ 个「–」，统一收进底部「未采集」一行

@@ -1,6 +1,7 @@
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useEffect, useState, type CSSProperties } from 'react';
-import { Button, Descriptions, Empty, Form, SideSheet, Spin, Toast, Tag, Typography } from '@douyinfe/semi-ui';
+import { Button, Descriptions, Empty, Form, SideSheet, Toast, Tag, Typography } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
@@ -267,43 +268,43 @@ export default function PaymentChannelsPage() {
         width={680}
         closeOnEsc
       >
-        <Spin spinning={diagnostics.isFetching}>
-          {diagnostics.data ? (
-            <Descriptions
-              data={[
-                { key: '环境', value: diagnostics.data.environment === 'sandbox' ? '沙箱' : '生产' },
-                { key: '渠道商户号', value: diagnostics.data.merchantId ?? EMPTY_PLACEHOLDER },
-                { key: '凭证版本', value: diagnostics.data.credentialVersion },
-                {
-                  key: '验签方式',
-                  value: {
-                    public_key: '微信支付公钥',
-                    certificate: '微信支付平台证书',
-                    provider: '渠道签名',
-                    sandbox: '沙箱签名',
-                  }[diagnostics.data.signatureMode],
-                },
-                { key: '商户证书序列号', value: diagnostics.data.merchantCertificateHint ?? EMPTY_PLACEHOLDER },
-                { key: '最近验签回调', value: diagnostics.data.lastVerifiedCallbackAt ?? EMPTY_PLACEHOLDER },
-                { key: '最近成功收款', value: diagnostics.data.lastPaidAt ?? EMPTY_PLACEHOLDER },
-                { key: '最近账单日期', value: diagnostics.data.lastBillDate ?? EMPTY_PLACEHOLDER },
-                { key: '投诉 2.0', value: diagnostics.data.complaintsEnabled ? '已配置' : '未配置' },
-                {
-                  key: '投诉回调地址',
-                  value: diagnostics.data.complaintNotifyUrl ? (
-                    <Typography.Text copyable={{ content: diagnostics.data.complaintNotifyUrl }}>
-                      {diagnostics.data.complaintNotifyUrl}
-                    </Typography.Text>
-                  ) : (
-                    EMPTY_PLACEHOLDER
-                  ),
-                },
-              ]}
-            />
-          ) : diagnostics.isError ? (
-            <Empty description="读取诊断失败" />
-          ) : null}
-        </Spin>
+        {diagnostics.isFetching && !diagnostics.data ? (
+          <PageLoading inline />
+        ) : diagnostics.data ? (
+          <Descriptions
+            data={[
+              { key: '环境', value: diagnostics.data.environment === 'sandbox' ? '沙箱' : '生产' },
+              { key: '渠道商户号', value: diagnostics.data.merchantId ?? EMPTY_PLACEHOLDER },
+              { key: '凭证版本', value: diagnostics.data.credentialVersion },
+              {
+                key: '验签方式',
+                value: {
+                  public_key: '微信支付公钥',
+                  certificate: '微信支付平台证书',
+                  provider: '渠道签名',
+                  sandbox: '沙箱签名',
+                }[diagnostics.data.signatureMode],
+              },
+              { key: '商户证书序列号', value: diagnostics.data.merchantCertificateHint ?? EMPTY_PLACEHOLDER },
+              { key: '最近验签回调', value: diagnostics.data.lastVerifiedCallbackAt ?? EMPTY_PLACEHOLDER },
+              { key: '最近成功收款', value: diagnostics.data.lastPaidAt ?? EMPTY_PLACEHOLDER },
+              { key: '最近账单日期', value: diagnostics.data.lastBillDate ?? EMPTY_PLACEHOLDER },
+              { key: '投诉 2.0', value: diagnostics.data.complaintsEnabled ? '已配置' : '未配置' },
+              {
+                key: '投诉回调地址',
+                value: diagnostics.data.complaintNotifyUrl ? (
+                  <Typography.Text copyable={{ content: diagnostics.data.complaintNotifyUrl }}>
+                    {diagnostics.data.complaintNotifyUrl}
+                  </Typography.Text>
+                ) : (
+                  EMPTY_PLACEHOLDER
+                ),
+              },
+            ]}
+          />
+        ) : diagnostics.isError ? (
+          <Empty description="读取诊断失败" />
+        ) : null}
       </SideSheet>
 
       <EditFormSheet

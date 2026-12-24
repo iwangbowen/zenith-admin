@@ -4,13 +4,13 @@ import {
   Descriptions,
   Divider,
   Table,
-  Spin,
   Avatar,
   Typography,
   Button,
   Empty,
   Space,
 } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { AdminNavLink } from '@/layouts/admin/navigation';
@@ -207,179 +207,183 @@ export function MemberDetailDrawer({ memberId, onClose }: Readonly<Props>) {
       width={680}
       bodyStyle={{ padding: 0, overflow: 'auto' }}
     >
-      <Spin spinning={overviewQuery.isFetching}>
-        {overviewQuery.isError && !overview && (
-          <Empty description="无法打开会员档案，请检查会员状态和当前权限。">
-            <Button onClick={() => void overviewQuery.refetch()}>重试</Button>
-          </Empty>
-        )}
-        {overview && (
-          <div style={{ padding: '20px 24px' }}>
-            {/* 会员头像 + 昵称：与订单详情一致的无卡片形态 */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 4 }}>
-              <Avatar size="default" src={m?.avatar ?? undefined} style={{ flexShrink: 0, background: '#07c160' }}>
-                {!m?.avatar && (m?.nickname?.charAt(0) ?? '?')}
-              </Avatar>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
-                <span style={{ fontSize: 16, fontWeight: 600 }}>{m?.nickname}</span>
-                <Tag color={MEMBER_STATUS_COLORS[m?.status ?? 'inactive']} size="small">
-                  {MEMBER_STATUS_LABELS[m?.status as keyof typeof MEMBER_STATUS_LABELS]}
-                </Tag>
-                {m?.levelName && (
-                  <Tag color="amber" size="small">
-                    {m.levelName}
+      {overviewQuery.isFetching && !overview ? (
+        <PageLoading inline />
+      ) : (
+        <>
+          {overviewQuery.isError && !overview && (
+            <Empty description="无法打开会员档案，请检查会员状态和当前权限。">
+              <Button onClick={() => void overviewQuery.refetch()}>重试</Button>
+            </Empty>
+          )}
+          {overview && (
+            <div style={{ padding: '20px 24px' }}>
+              {/* 会员头像 + 昵称：与订单详情一致的无卡片形态 */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 4 }}>
+                <Avatar size="default" src={m?.avatar ?? undefined} style={{ flexShrink: 0, background: '#07c160' }}>
+                  {!m?.avatar && (m?.nickname?.charAt(0) ?? '?')}
+                </Avatar>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
+                  <span style={{ fontSize: 16, fontWeight: 600 }}>{m?.nickname}</span>
+                  <Tag color={MEMBER_STATUS_COLORS[m?.status ?? 'inactive']} size="small">
+                    {MEMBER_STATUS_LABELS[m?.status as keyof typeof MEMBER_STATUS_LABELS]}
                   </Tag>
+                  {m?.levelName && (
+                    <Tag color="amber" size="small">
+                      {m.levelName}
+                    </Tag>
+                  )}
+                  {m?.tags?.map((t) => (
+                    <Tag key={t.id} size="small" color={(t.color || 'blue') as 'blue'}>
+                      {t.name}
+                    </Tag>
+                  ))}
+                  {overview.mpFans.map((f) => (
+                    <Tag key={`fan-${f.id}`} size="small" color="lime">
+                      公众号粉丝 · {f.nickname || f.openid.slice(0, 8)}
+                    </Tag>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ marginBottom: 20 }}>
+                <Divider align="left" style={{ margin: '12px 0 10px' }}>
+                  基本信息
+                </Divider>
+                <Descriptions
+                  layout="horizontal"
+                  column={2}
+                  size="small"
+                  data={[
+                    { key: '用户名', value: m?.username ?? '—' },
+                    { key: '手机', value: m?.phone ?? '—' },
+                    {
+                      key: '邮箱',
+                      value: (
+                        <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
+                          {m?.email ?? '—'}
+                        </Text>
+                      ),
+                    },
+                    { key: '注册来源', value: m?.registerSource ?? '—' },
+                    { key: '最后登录', value: m?.lastLoginAt ?? '—' },
+                    { key: '成长值', value: `${m?.growthValue ?? 0}（经验 ${m?.experience ?? 0}）` },
+                    {
+                      key: '邀请人',
+                      value: overview.inviter ? (
+                        <Text link>
+                          <AdminNavLink
+                            to={entityDetailRoute({ type: 'member.member', key: String(overview.inviter.id) }) ?? '.'}
+                          >
+                            {overview.inviter.nickname} #{overview.inviter.id}
+                          </AdminNavLink>
+                        </Text>
+                      ) : (
+                        '—'
+                      ),
+                    },
+                    { key: '邀请码', value: overview.inviteCode ?? '—' },
+                    { key: '已邀请', value: `${overview.invitedCount} 人` },
+                  ]}
+                />
+              </div>
+
+              {/* 核心数据卡片：点击跳到对应管理页并按当前会员筛选 */}
+              <StatGrid minItemWidth={150} style={{ marginBottom: 20 }}>
+                <StatCard
+                  title="积分余额"
+                  value={overview.points.balance}
+                  sub={`累计 ${overview.points.totalEarned}`}
+                  onClick={() => goTo('/member/points')}
+                />
+                <StatCard
+                  title="钱包余额(元)"
+                  value={(overview.wallet.balance / 100).toFixed(2)}
+                  sub={`累计充值 ${(overview.wallet.totalRecharge / 100).toFixed(2)} 元`}
+                  onClick={() => goTo('/member/wallets')}
+                />
+                <StatCard
+                  title="可用卡券"
+                  value={overview.activeCouponCount}
+                  onClick={() => goTo('/member/coupon-records')}
+                />
+                <StatCard
+                  title="累计签到"
+                  value={overview.checkinTotal}
+                  sub={`登录 ${overview.loginLogCount} 次`}
+                  onClick={() => goTo('/member/checkin-logs')}
+                />
+              </StatGrid>
+              <Space wrap style={{ marginBottom: 20 }}>
+                {hasPermission('member:level:list') && (
+                  <Text link>
+                    <AdminNavLink to="/member/levels">等级规则</AdminNavLink>
+                  </Text>
                 )}
-                {m?.tags?.map((t) => (
-                  <Tag key={t.id} size="small" color={(t.color || 'blue') as 'blue'}>
-                    {t.name}
-                  </Tag>
-                ))}
-                {overview.mpFans.map((f) => (
-                  <Tag key={`fan-${f.id}`} size="small" color="lime">
-                    公众号粉丝 · {f.nickname || f.openid.slice(0, 8)}
-                  </Tag>
-                ))}
+                {hasPermission('analytics:data:view') && (
+                  <Text link>
+                    <AdminNavLink to="/analytics/data?tab=segments">分群与触达</AdminNavLink>
+                  </Text>
+                )}
+                {hasPermission('marketing:campaign:list') && (
+                  <Text link>
+                    <AdminNavLink to="/growth/marketing-campaigns">营销活动</AdminNavLink>
+                  </Text>
+                )}
+              </Space>
+
+              {/* 最近积分流水 */}
+              <div style={{ marginBottom: 20 }}>
+                {sectionTitle('最近积分记录', '/member/points')}
+                <Table
+                  columns={pointTxCols}
+                  dataSource={overview.recentPointTxs}
+                  rowKey="id"
+                  size="small"
+                  bordered
+                  pagination={false}
+                  empty={<div style={{ textAlign: 'center', padding: '16px 0', color: '#9ca3af' }}>暂无记录</div>}
+                />
+              </div>
+
+              {/* 最近钱包流水 */}
+              <div style={{ marginBottom: 20 }}>
+                {sectionTitle('最近钱包记录', '/member/wallets')}
+                <Table
+                  columns={walletTxCols}
+                  dataSource={overview.recentWalletTxs}
+                  rowKey="id"
+                  size="small"
+                  bordered
+                  pagination={false}
+                  empty={<div style={{ textAlign: 'center', padding: '16px 0', color: '#9ca3af' }}>暂无记录</div>}
+                />
+              </div>
+
+              <div style={{ marginBottom: 20 }}>
+                <EntityContextView
+                  entityType="member.member"
+                  entityKey={memberId === null ? undefined : String(memberId)}
+                />
+              </div>
+
+              {/* 最近登录记录 */}
+              <div>
+                {sectionTitle('最近登录记录', '/member/login-logs')}
+                <Table
+                  columns={loginLogCols}
+                  dataSource={overview.recentLoginLogs}
+                  rowKey="id"
+                  size="small"
+                  bordered
+                  pagination={false}
+                  empty={<div style={{ textAlign: 'center', padding: '16px 0', color: '#9ca3af' }}>暂无记录</div>}
+                />
               </div>
             </div>
-
-            <div style={{ marginBottom: 20 }}>
-              <Divider align="left" style={{ margin: '12px 0 10px' }}>
-                基本信息
-              </Divider>
-              <Descriptions
-                layout="horizontal"
-                column={2}
-                size="small"
-                data={[
-                  { key: '用户名', value: m?.username ?? '—' },
-                  { key: '手机', value: m?.phone ?? '—' },
-                  {
-                    key: '邮箱',
-                    value: (
-                      <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
-                        {m?.email ?? '—'}
-                      </Text>
-                    ),
-                  },
-                  { key: '注册来源', value: m?.registerSource ?? '—' },
-                  { key: '最后登录', value: m?.lastLoginAt ?? '—' },
-                  { key: '成长值', value: `${m?.growthValue ?? 0}（经验 ${m?.experience ?? 0}）` },
-                  {
-                    key: '邀请人',
-                    value: overview.inviter ? (
-                      <Text link>
-                        <AdminNavLink
-                          to={entityDetailRoute({ type: 'member.member', key: String(overview.inviter.id) }) ?? '.'}
-                        >
-                          {overview.inviter.nickname} #{overview.inviter.id}
-                        </AdminNavLink>
-                      </Text>
-                    ) : (
-                      '—'
-                    ),
-                  },
-                  { key: '邀请码', value: overview.inviteCode ?? '—' },
-                  { key: '已邀请', value: `${overview.invitedCount} 人` },
-                ]}
-              />
-            </div>
-
-            {/* 核心数据卡片：点击跳到对应管理页并按当前会员筛选 */}
-            <StatGrid minItemWidth={150} style={{ marginBottom: 20 }}>
-              <StatCard
-                title="积分余额"
-                value={overview.points.balance}
-                sub={`累计 ${overview.points.totalEarned}`}
-                onClick={() => goTo('/member/points')}
-              />
-              <StatCard
-                title="钱包余额(元)"
-                value={(overview.wallet.balance / 100).toFixed(2)}
-                sub={`累计充值 ${(overview.wallet.totalRecharge / 100).toFixed(2)} 元`}
-                onClick={() => goTo('/member/wallets')}
-              />
-              <StatCard
-                title="可用卡券"
-                value={overview.activeCouponCount}
-                onClick={() => goTo('/member/coupon-records')}
-              />
-              <StatCard
-                title="累计签到"
-                value={overview.checkinTotal}
-                sub={`登录 ${overview.loginLogCount} 次`}
-                onClick={() => goTo('/member/checkin-logs')}
-              />
-            </StatGrid>
-            <Space wrap style={{ marginBottom: 20 }}>
-              {hasPermission('member:level:list') && (
-                <Text link>
-                  <AdminNavLink to="/member/levels">等级规则</AdminNavLink>
-                </Text>
-              )}
-              {hasPermission('analytics:data:view') && (
-                <Text link>
-                  <AdminNavLink to="/analytics/data?tab=segments">分群与触达</AdminNavLink>
-                </Text>
-              )}
-              {hasPermission('marketing:campaign:list') && (
-                <Text link>
-                  <AdminNavLink to="/growth/marketing-campaigns">营销活动</AdminNavLink>
-                </Text>
-              )}
-            </Space>
-
-            {/* 最近积分流水 */}
-            <div style={{ marginBottom: 20 }}>
-              {sectionTitle('最近积分记录', '/member/points')}
-              <Table
-                columns={pointTxCols}
-                dataSource={overview.recentPointTxs}
-                rowKey="id"
-                size="small"
-                bordered
-                pagination={false}
-                empty={<div style={{ textAlign: 'center', padding: '16px 0', color: '#9ca3af' }}>暂无记录</div>}
-              />
-            </div>
-
-            {/* 最近钱包流水 */}
-            <div style={{ marginBottom: 20 }}>
-              {sectionTitle('最近钱包记录', '/member/wallets')}
-              <Table
-                columns={walletTxCols}
-                dataSource={overview.recentWalletTxs}
-                rowKey="id"
-                size="small"
-                bordered
-                pagination={false}
-                empty={<div style={{ textAlign: 'center', padding: '16px 0', color: '#9ca3af' }}>暂无记录</div>}
-              />
-            </div>
-
-            <div style={{ marginBottom: 20 }}>
-              <EntityContextView
-                entityType="member.member"
-                entityKey={memberId === null ? undefined : String(memberId)}
-              />
-            </div>
-
-            {/* 最近登录记录 */}
-            <div>
-              {sectionTitle('最近登录记录', '/member/login-logs')}
-              <Table
-                columns={loginLogCols}
-                dataSource={overview.recentLoginLogs}
-                rowKey="id"
-                size="small"
-                bordered
-                pagination={false}
-                empty={<div style={{ textAlign: 'center', padding: '16px 0', color: '#9ca3af' }}>暂无记录</div>}
-              />
-            </div>
-          </div>
-        )}
-      </Spin>
+          )}
+        </>
+      )}
     </SideSheet>
   );
 }

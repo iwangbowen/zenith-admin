@@ -748,7 +748,7 @@ export default function PublishingPage() {
             )}
           </Space>
         ) : (
-          <Typography.Text>加载中…</Typography.Text>
+          <PageLoading inline />
         )}
       </SideSheet>
     </div>

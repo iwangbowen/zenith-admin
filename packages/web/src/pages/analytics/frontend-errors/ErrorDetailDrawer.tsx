@@ -15,6 +15,7 @@ import {
   Typography,
 } from '@douyinfe/semi-ui';
 import { JsonBlock } from '@/components/JsonBlock';
+import PageLoading from '@/components/PageLoading';
 import {
   CodeBlock as TextBlock,
   ErrorLevelTag as LevelTag,
@@ -219,8 +220,10 @@ export function ErrorDetailDrawer({
             )}
           </Card>
         </Space>
+      ) : failed ? (
+        <Empty title="错误详情不存在或无权查看" />
       ) : (
-        <Empty title={failed ? '错误详情不存在或无权查看' : '正在加载错误详情…'} />
+        <PageLoading inline />
       )}
     </SideSheet>
   );

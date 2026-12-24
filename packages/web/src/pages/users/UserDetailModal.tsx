@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Empty, Spin, Tag } from '@douyinfe/semi-ui';
+import { Empty, Tag } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import { BriefcaseBusiness, ShieldCheck, UserRound } from 'lucide-react';
 import { AppModal } from '@/components/AppModal';
 import DateTimeText from '@/components/DateTimeText';
@@ -49,7 +50,9 @@ export function UserDetailModal({ userId, visible, onClose }: UserDetailModalPro
 
   return (
     <AppModal title="用户详情" visible={visible} onCancel={onClose} footer={null} width={760}>
-      <Spin spinning={visible && query.isFetching}>
+      {visible && query.isFetching && !user && !query.isError ? (
+        <PageLoading inline />
+      ) : (
         <div className="users-detail-modal">
           {query.isError ? (
             <Empty title="用户详情加载失败" description={query.error.message}>
@@ -152,7 +155,7 @@ export function UserDetailModal({ userId, visible, onClose }: UserDetailModalPro
             <Empty description="暂无用户信息" />
           ) : null}
         </div>
-      </Spin>
+      )}
     </AppModal>
   );
 }

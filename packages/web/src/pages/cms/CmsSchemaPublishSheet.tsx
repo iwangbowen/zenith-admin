@@ -1,4 +1,5 @@
-import { Banner, Descriptions, SideSheet, Space, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { Banner, Descriptions, SideSheet, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import type { CmsComponentListItem, CmsModel, CmsModelFieldChange } from '@zenith/shared/cms';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { ModalFooter } from '@/components/ModalFooter';
@@ -77,22 +78,21 @@ export function CmsModelPublishSheet({
         />
       }
     >
-      <Spin spinning={query.isFetching}>
-        {query.isError && <Banner type="danger" description="影响分析加载失败，请关闭后重试。" />}
-        {query.data && (
-          <>
-            <Descriptions
-              data={[
-                { key: '工作稿', value: query.data.affected.workingCopies },
-                { key: '已发布内容', value: query.data.affected.publishedContents },
-                { key: '引用栏目', value: query.data.affected.channels },
-                { key: '引用站点', value: query.data.affected.sites },
-              ]}
-            />
-            <Changes changes={query.data.changes} breaking={query.data.breaking} />
-          </>
-        )}
-      </Spin>
+      {query.isFetching && !query.data && <PageLoading inline />}
+      {query.isError && <Banner type="danger" description="影响分析加载失败，请关闭后重试。" />}
+      {query.data && (
+        <>
+          <Descriptions
+            data={[
+              { key: '工作稿', value: query.data.affected.workingCopies },
+              { key: '已发布内容', value: query.data.affected.publishedContents },
+              { key: '引用栏目', value: query.data.affected.channels },
+              { key: '引用站点', value: query.data.affected.sites },
+            ]}
+          />
+          <Changes changes={query.data.changes} breaking={query.data.breaking} />
+        </>
+      )}
     </SideSheet>
   );
 }
@@ -137,37 +137,36 @@ export function CmsComponentPublishSheet({
         />
       }
     >
-      <Spin spinning={query.isFetching}>
-        {query.isError && <Banner type="danger" description="影响分析加载失败，请关闭后重试。" />}
-        {query.data && (
-          <>
-            <Changes changes={query.data.changes} breaking={query.data.breaking} />
-            <Typography.Title heading={6}>引用此组件的模型</Typography.Title>
-            <Typography.Paragraph type="tertiary">
-              新组件版本发布后，以下模型须明确选用新版本。线上模型不会被自动替换。
-            </Typography.Paragraph>
-            <ConfigurableTable
-              pagination={false}
-              rowKey="id"
-              dataSource={query.data.models}
-              columns={[
-                { title: '模型', dataIndex: 'name', minWidth: 160 },
-                {
-                  title: '使用范围',
-                  dataIndex: 'workingCopy',
-                  width: 200,
-                  render: (_value, record) => (
-                    <Space>
-                      {record.workingCopy && <Tag>工作稿</Tag>}
-                      {record.publishedVersion && <Tag>发布版本</Tag>}
-                    </Space>
-                  ),
-                },
-              ]}
-            />
-          </>
-        )}
-      </Spin>
+      {query.isFetching && !query.data && <PageLoading inline />}
+      {query.isError && <Banner type="danger" description="影响分析加载失败，请关闭后重试。" />}
+      {query.data && (
+        <>
+          <Changes changes={query.data.changes} breaking={query.data.breaking} />
+          <Typography.Title heading={6}>引用此组件的模型</Typography.Title>
+          <Typography.Paragraph type="tertiary">
+            新组件版本发布后，以下模型须明确选用新版本。线上模型不会被自动替换。
+          </Typography.Paragraph>
+          <ConfigurableTable
+            pagination={false}
+            rowKey="id"
+            dataSource={query.data.models}
+            columns={[
+              { title: '模型', dataIndex: 'name', minWidth: 160 },
+              {
+                title: '使用范围',
+                dataIndex: 'workingCopy',
+                width: 200,
+                render: (_value, record) => (
+                  <Space>
+                    {record.workingCopy && <Tag>工作稿</Tag>}
+                    {record.publishedVersion && <Tag>发布版本</Tag>}
+                  </Space>
+                ),
+              },
+            ]}
+          />
+        </>
+      )}
     </SideSheet>
   );
 }

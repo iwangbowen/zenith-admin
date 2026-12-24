@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import PageLoading from '@/components/PageLoading';
 import { Empty, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import type { CmsChannel, CmsContent, CmsModel, CmsModelField, CmsTag } from '@zenith/shared/cms';
 import type { UserSelectOptionSource } from '@/components/UserSelect';
@@ -26,7 +27,7 @@ export default function CmsContentConflictView({
   users?: readonly UserSelectOptionSource[];
   tags?: CmsTag[];
 }>) {
-  if (!server) return <Typography.Text>正在加载服务器稿件…</Typography.Text>;
+  if (!server) return <PageLoading inline />;
   const rows = buildCmsContentConflictRows(base, server, local, fields);
   const names = {
     channels: new Map(flattenChannels(channels ?? []).map((item) => [item.id, item.name])),

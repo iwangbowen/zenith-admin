@@ -5,13 +5,13 @@ import {
   Form,
   SideSheet,
   Space,
-  Spin,
   Tag,
   Toast,
   Typography,
   useFormApi,
   useFormState,
 } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import type { BodyOf } from '@zenith/shared/core';
 import { cmsResourceContract, type CmsResource } from '@zenith/shared/cms';
 import { useCmsMedia, useCmsMediaTask, useProcessCmsMedia } from '@/hooks/queries/cms-resources';
@@ -155,8 +155,10 @@ export default function CmsMediaProcessingSheet({
         <Banner type="danger" description="媒体信息加载失败">
           <Button onClick={() => void query.refetch()}>重试</Button>
         </Banner>
+      ) : query.isLoading ? (
+        <PageLoading inline />
       ) : (
-        <Spin spinning={query.isLoading}>
+        <>
           <Space vertical align="start" spacing="medium" style={{ width: '100%' }}>
             <Typography.Text type="tertiary">
               处理结果用于新保存的内容修订，已发布内容保持原来的媒体版本。
@@ -275,7 +277,7 @@ export default function CmsMediaProcessingSheet({
               )}
             </Form>
           ) : null}
-        </Spin>
+        </>
       )}
     </SideSheet>
   );

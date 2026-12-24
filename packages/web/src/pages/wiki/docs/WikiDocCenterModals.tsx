@@ -1,4 +1,5 @@
-import { Button, Checkbox, Select, Space, Spin, Tag, TextArea, TreeSelect, Typography } from '@douyinfe/semi-ui';
+import { Button, Checkbox, Select, Space, Tag, TextArea, TreeSelect, Typography } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { WikiDocReadReceipts, WikiDocTreeNode } from '@zenith/shared/wiki';
 import AppModal from '@/components/AppModal';
@@ -115,7 +116,9 @@ export function ReadReceiptsModal({
 }) {
   return (
     <AppModal title="阅读确认情况" visible={visible} closeOnEsc width={520} footer={null} onCancel={onClose}>
-      <Spin spinning={spinning}>
+      {spinning && !data ? (
+        <PageLoading inline />
+      ) : (
         <div style={{ maxHeight: '50vh', overflowY: 'auto' }}>
           <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 8 }}>
             应确认范围为空间成员；空间成员之外的确认单独计入已确认，不计入未确认分母。
@@ -165,7 +168,7 @@ export function ReadReceiptsModal({
             {!isError && data?.unconfirmed.length === 0 ? <Text type="tertiary">空间成员均已确认</Text> : null}
           </div>
         </div>
-      </Spin>
+      )}
     </AppModal>
   );
 }

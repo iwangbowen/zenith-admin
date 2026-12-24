@@ -14,6 +14,7 @@ import {
 } from '@douyinfe/semi-ui';
 import { Search } from 'lucide-react';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import { CMS_INTERACTION_QUESTION_TYPE_LABELS } from '@zenith/shared/cms';
 import type { CmsInteraction, CmsInteractionQuestionStats } from '@zenith/shared/cms';
 import {
@@ -314,26 +315,26 @@ export default function InteractionResultsSheet({
       onCancel={onClose}
       width={640}
     >
-      <Spin spinning={query.isFetching}>
-        {query.data && id ? (
-          <Tabs collapsible="auto" type="line" lazyRender>
-            <TabPane tab="题目分布" itemKey="questions">
-              <Typography.Text type="tertiary">共收集 {query.data.responseCount} 份答卷</Typography.Text>
-              <div className="interaction-stats">
-                {query.data.questions.map((question, index) => (
-                  <QuestionStatsBlock key={question.id} interactionId={id} question={question} index={index} />
-                ))}
-              </div>
-            </TabPane>
-            <TabPane tab="交叉分析" itemKey="cross">
-              <CrossAnalysis interactionId={id} questions={query.data.questions} />
-            </TabPane>
-            <TabPane tab="提交趋势" itemKey="trend">
-              <TrendView interactionId={id} />
-            </TabPane>
-          </Tabs>
-        ) : null}
-      </Spin>
+      {query.isFetching && !query.data ? (
+        <PageLoading inline />
+      ) : query.data && id ? (
+        <Tabs collapsible="auto" type="line" lazyRender>
+          <TabPane tab="题目分布" itemKey="questions">
+            <Typography.Text type="tertiary">共收集 {query.data.responseCount} 份答卷</Typography.Text>
+            <div className="interaction-stats">
+              {query.data.questions.map((question, index) => (
+                <QuestionStatsBlock key={question.id} interactionId={id} question={question} index={index} />
+              ))}
+            </div>
+          </TabPane>
+          <TabPane tab="交叉分析" itemKey="cross">
+            <CrossAnalysis interactionId={id} questions={query.data.questions} />
+          </TabPane>
+          <TabPane tab="提交趋势" itemKey="trend">
+            <TrendView interactionId={id} />
+          </TabPane>
+        </Tabs>
+      ) : null}
     </SideSheet>
   );
 }

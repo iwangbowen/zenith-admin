@@ -52,6 +52,7 @@ import {
   useServerTableSort,
 } from '@/utils/table-columns';
 import { ListSearchToolbar, listTableProps, useRowSelection } from '@/components/list-page';
+import PageLoading from '@/components/PageLoading';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { compactParams } from '@/lib/query';
@@ -1029,7 +1030,7 @@ function JobTypePanel({
         onCancel={() => onDetailChange()}
         width="min(720px, 96vw)"
       >
-        {detailLoading && <Empty description="加载中…" />}
+        {detailLoading && <PageLoading inline />}
         {detailQuery.isError && <Empty description="作业不存在或无权查看" />}
         {!detailLoading && detail && (
           <Space vertical align="start" style={{ width: '100%' }} spacing={16}>
@@ -1242,7 +1243,7 @@ function JobTypePanel({
         }}
         width="min(720px, 96vw)"
       >
-        {chainLoading && <Empty description="加载中…" />}
+        {chainLoading && <PageLoading inline />}
         {!chainLoading && chain && (
           <Space vertical align="start" style={{ width: '100%' }} spacing={12}>
             <div

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Card, Radio, RadioGroup, SideSheet, Spin } from '@douyinfe/semi-ui';
+import { Card, Radio, RadioGroup, SideSheet } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import { Eye, MousePointerClick, TrendingUp, Users } from 'lucide-react';
 import {
   AreaChart,
@@ -127,53 +128,57 @@ export default function ShortLinkStatsDrawer({ link, onClose }: ShortLinkStatsDr
           </RadioGroup>
         </div>
 
-        <Spin spinning={link !== null && statsQuery.isPending}>
-          <StatGrid>
-            <StatCard title="累计访问（PV）" value={stats?.totals.pv ?? 0} icon={<MousePointerClick size={16} />} />
-            <StatCard title="访客数（UV）" value={stats?.totals.uv ?? 0} icon={<Users size={16} />} />
-            <StatCard title="今日访问" value={stats?.totals.todayPv ?? 0} icon={<TrendingUp size={16} />} />
-            <StatCard title="今日访客" value={stats?.totals.todayUv ?? 0} icon={<Eye size={16} />} />
-          </StatGrid>
+        {link !== null && statsQuery.isPending ? (
+          <PageLoading inline />
+        ) : (
+          <>
+            <StatGrid>
+              <StatCard title="累计访问（PV）" value={stats?.totals.pv ?? 0} icon={<MousePointerClick size={16} />} />
+              <StatCard title="访客数（UV）" value={stats?.totals.uv ?? 0} icon={<Users size={16} />} />
+              <StatCard title="今日访问" value={stats?.totals.todayPv ?? 0} icon={<TrendingUp size={16} />} />
+              <StatCard title="今日访客" value={stats?.totals.todayUv ?? 0} icon={<Eye size={16} />} />
+            </StatGrid>
 
-          <Card title="访问趋势" style={{ marginTop: 16 }}>
-            {isEmptyValues((stats?.trend ?? []).map((p) => ({ value: p.pv + p.uv }))) ? (
-              <EmptyChart height={220} />
-            ) : (
-              <AreaChart {...trendSpec} options={chartOptions} height={220} />
-            )}
-          </Card>
+            <Card title="访问趋势" style={{ marginTop: 16 }}>
+              {isEmptyValues((stats?.trend ?? []).map((p) => ({ value: p.pv + p.uv }))) ? (
+                <EmptyChart height={220} />
+              ) : (
+                <AreaChart {...trendSpec} options={chartOptions} height={220} />
+              )}
+            </Card>
 
-          <div className="chart-grid" style={{ marginTop: 16 }}>
-            <Card title="设备分布">
-              {(stats?.devices.length ?? 0) === 0 ? (
-                <EmptyChart height={220} />
-              ) : (
-                <PieChart {...deviceSpec} options={chartOptions} height={220} />
-              )}
-            </Card>
-            <Card title="地域分布 Top 10">
-              {(stats?.regions.length ?? 0) === 0 ? (
-                <EmptyChart height={220} />
-              ) : (
-                <BarChart {...regionSpec} options={chartOptions} height={220} />
-              )}
-            </Card>
-            <Card title="来源分布 Top 10">
-              {(stats?.referers.length ?? 0) === 0 ? (
-                <EmptyChart height={220} />
-              ) : (
-                <BarChart {...refererSpec} options={chartOptions} height={220} />
-              )}
-            </Card>
-            <Card title="浏览器分布 Top 10">
-              {(stats?.browsers.length ?? 0) === 0 ? (
-                <EmptyChart height={220} />
-              ) : (
-                <BarChart {...browserSpec} options={chartOptions} height={220} />
-              )}
-            </Card>
-          </div>
-        </Spin>
+            <div className="chart-grid" style={{ marginTop: 16 }}>
+              <Card title="设备分布">
+                {(stats?.devices.length ?? 0) === 0 ? (
+                  <EmptyChart height={220} />
+                ) : (
+                  <PieChart {...deviceSpec} options={chartOptions} height={220} />
+                )}
+              </Card>
+              <Card title="地域分布 Top 10">
+                {(stats?.regions.length ?? 0) === 0 ? (
+                  <EmptyChart height={220} />
+                ) : (
+                  <BarChart {...regionSpec} options={chartOptions} height={220} />
+                )}
+              </Card>
+              <Card title="来源分布 Top 10">
+                {(stats?.referers.length ?? 0) === 0 ? (
+                  <EmptyChart height={220} />
+                ) : (
+                  <BarChart {...refererSpec} options={chartOptions} height={220} />
+                )}
+              </Card>
+              <Card title="浏览器分布 Top 10">
+                {(stats?.browsers.length ?? 0) === 0 ? (
+                  <EmptyChart height={220} />
+                ) : (
+                  <BarChart {...browserSpec} options={chartOptions} height={220} />
+                )}
+              </Card>
+            </div>
+          </>
+        )}
       </div>
     </SideSheet>
   );

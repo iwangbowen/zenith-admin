@@ -19,6 +19,7 @@ import {
 } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import AppModal from '@/components/AppModal';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
 import {
@@ -722,69 +723,78 @@ export default function WorkflowConnectorsPage() {
         onCancel={() => setMonitorVisible(false)}
         width={760}
       >
-        <Spin spinning={monitorQuery.isFetching}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-            <Typography.Text type="tertiary" size="small">
-              统计窗口
+        {monitorQuery.isFetching && !monitorStats ? (
+          <PageLoading inline />
+        ) : (
+          <>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+              <Typography.Text type="tertiary" size="small">
+                统计窗口
+              </Typography.Text>
+              <Select
+                size="small"
+                value={monitorDays}
+                style={{ width: 120 }}
+                onChange={(v) => setMonitorDays(v as number)}
+                optionList={[
+                  { value: 7, label: '近 7 天' },
+                  { value: 30, label: '近 30 天' },
+                  { value: 90, label: '近 90 天' },
+                ]}
+              />
+            </div>
+            <StatGrid minItemWidth={110} style={{ marginBottom: 16 }}>
+              <StatCard title="调用总数" value={monitorStats?.total ?? 0} />
+              <StatCard title="成功" value={monitorStats?.success ?? 0} accent="var(--semi-color-success)" />
+              <StatCard title="失败" value={monitorStats?.failed ?? 0} accent="var(--semi-color-danger)" />
+              <StatCard title="成功率" value={`${Math.round((monitorStats?.successRate ?? 0) * 100)}%`} />
+              <StatCard title="平均耗时" value={`${monitorStats?.avgDurationMs ?? 0}ms`} />
+            </StatGrid>
+            <Typography.Text strong size="small" style={{ display: 'block', marginBottom: 8 }}>
+              最近调用记录
             </Typography.Text>
-            <Select
+            <Table<WorkflowConnectorInvocation>
               size="small"
-              value={monitorDays}
-              style={{ width: 120 }}
-              onChange={(v) => setMonitorDays(v as number)}
-              optionList={[
-                { value: 7, label: '近 7 天' },
-                { value: 30, label: '近 30 天' },
-                { value: 90, label: '近 90 天' },
+              rowKey="id"
+              dataSource={monitorRows}
+              pagination={false}
+              empty="暂无调用记录"
+              columns={[
+                {
+                  title: '来源',
+                  dataIndex: 'source',
+                  width: 100,
+                  render: (s: WorkflowConnectorInvocation['source']) => (
+                    <Tag size="small" color="blue">
+                      {WORKFLOW_CONNECTOR_INVOCATION_SOURCE_LABELS[s] ?? s}
+                    </Tag>
+                  ),
+                },
+                {
+                  title: '结果',
+                  dataIndex: 'ok',
+                  width: 80,
+                  render: (ok: boolean) => (
+                    <Tag size="small" color={ok ? 'green' : 'red'}>
+                      {ok ? '成功' : '失败'}
+                    </Tag>
+                  ),
+                },
+                {
+                  title: '状态码',
+                  dataIndex: 'status',
+                  width: 80,
+                  render: (v: number | null) => v ?? EMPTY_PLACEHOLDER,
+                },
+                { title: '耗时', dataIndex: 'durationMs', width: 80, align: 'right', render: (v: number) => `${v}ms` },
+                { title: '地址', dataIndex: 'requestUrl', width: 200, render: renderEllipsis },
+                { title: '错误', dataIndex: 'error', width: 180, render: renderEllipsis },
+                dateTimeColumn('时间', 'createdAt'),
               ]}
+              scroll={{ y: '50vh' }}
             />
-          </div>
-          <StatGrid minItemWidth={110} style={{ marginBottom: 16 }}>
-            <StatCard title="调用总数" value={monitorStats?.total ?? 0} />
-            <StatCard title="成功" value={monitorStats?.success ?? 0} accent="var(--semi-color-success)" />
-            <StatCard title="失败" value={monitorStats?.failed ?? 0} accent="var(--semi-color-danger)" />
-            <StatCard title="成功率" value={`${Math.round((monitorStats?.successRate ?? 0) * 100)}%`} />
-            <StatCard title="平均耗时" value={`${monitorStats?.avgDurationMs ?? 0}ms`} />
-          </StatGrid>
-          <Typography.Text strong size="small" style={{ display: 'block', marginBottom: 8 }}>
-            最近调用记录
-          </Typography.Text>
-          <Table<WorkflowConnectorInvocation>
-            size="small"
-            rowKey="id"
-            dataSource={monitorRows}
-            pagination={false}
-            empty="暂无调用记录"
-            columns={[
-              {
-                title: '来源',
-                dataIndex: 'source',
-                width: 100,
-                render: (s: WorkflowConnectorInvocation['source']) => (
-                  <Tag size="small" color="blue">
-                    {WORKFLOW_CONNECTOR_INVOCATION_SOURCE_LABELS[s] ?? s}
-                  </Tag>
-                ),
-              },
-              {
-                title: '结果',
-                dataIndex: 'ok',
-                width: 80,
-                render: (ok: boolean) => (
-                  <Tag size="small" color={ok ? 'green' : 'red'}>
-                    {ok ? '成功' : '失败'}
-                  </Tag>
-                ),
-              },
-              { title: '状态码', dataIndex: 'status', width: 80, render: (v: number | null) => v ?? EMPTY_PLACEHOLDER },
-              { title: '耗时', dataIndex: 'durationMs', width: 80, align: 'right', render: (v: number) => `${v}ms` },
-              { title: '地址', dataIndex: 'requestUrl', width: 200, render: renderEllipsis },
-              { title: '错误', dataIndex: 'error', width: 180, render: renderEllipsis },
-              dateTimeColumn('时间', 'createdAt'),
-            ]}
-            scroll={{ y: '50vh' }}
-          />
-        </Spin>
+          </>
+        )}
       </SideSheet>
     </div>
   );

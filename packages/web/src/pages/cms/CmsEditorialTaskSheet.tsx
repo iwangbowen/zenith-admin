@@ -8,12 +8,12 @@ import {
   Select,
   SideSheet,
   Space,
-  Spin,
   Tag,
   TextArea,
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import { useNavigate } from '@tanstack/react-router';
 import {
   CMS_EDITORIAL_TASK_HISTORY_ACTION_LABELS,
@@ -352,131 +352,135 @@ export default function CmsEditorialTaskSheet({
   const task = detail.data;
   return (
     <SideSheet title={task ? `事项复盘 · ${task.title}` : '事项复盘'} visible={!!id} onCancel={onClose} width={1000}>
-      <Spin spinning={detail.isLoading}>
-        {detail.isError ? <Banner type="danger" description={detail.error.message} /> : null}
-        {task ? (
-          <Space vertical align="start" spacing={16} style={{ width: '100%' }}>
-            <Descriptions
-              align="left"
-              data={[
-                { key: '状态', value: CMS_EDITORIAL_TASK_STATUS_LABELS[task.status] },
-                { key: '处理轮次', value: task.roundNo },
-                { key: '来源', value: CMS_EDITORIAL_TASK_SOURCE_LABELS[task.source] },
-                { key: '负责人', value: task.ownerName ?? '未分派' },
-              ]}
-            />
-            <Space wrap>
-              <Button onClick={() => onEdit(task)}>编辑事项信息</Button>
-              {task.contentId && hasPermission('cms:content:list') ? (
-                <Button
-                  onClick={() =>
-                    void navigate({ href: `/cms/contents/edit?id=${task.contentId}&siteId=${task.siteId}` })
-                  }
-                >
-                  查看稿件
-                </Button>
-              ) : null}
-              {hasPermission('cms:stat:view') ? (
-                <Button
-                  onClick={() =>
-                    void navigate({
-                      href: `/cms/stats?siteId=${task.siteId}${task.contentId ? `&contentId=${task.contentId}` : ''}`,
-                    })
-                  }
-                >
-                  访问统计
-                </Button>
-              ) : null}
-              {task.feedbackId && hasPermission('cms:form:list') ? (
-                <Button
-                  onClick={() => void navigate({ href: `/cms/forms?site=${task.siteId}&feedback=${task.feedbackId}` })}
-                >
-                  来源来信
-                </Button>
-              ) : null}
-            </Space>
-            <TaskActions key={`${task.id}:${task.roundNo}:${task.status}`} task={task} />
-            {task.rounds.map((round) => (
-              <Card
-                key={round.id}
-                title={`第 ${round.roundNo} 轮${round.roundNo === task.roundNo ? ' · 当前' : ''}`}
-                style={{ width: '100%' }}
-              >
-                <Typography.Paragraph>{round.sourceEvidence.summary}</Typography.Paragraph>
-                <Typography.Paragraph type="tertiary">
-                  证据采集 <DateTimeText value={round.sourceEvidence.capturedAt} mode="absolute" />
-                  {round.sourceEvidence.snapshot ? (
-                    <>
-                      {' '}
-                      · 来源区间 <DateTimeText
-                        value={round.sourceEvidence.snapshot.window.startTime}
-                        mode="absolute"
-                      />{' '}
-                      至 <DateTimeText value={round.sourceEvidence.snapshot.window.endTime} mode="absolute" />
-                    </>
-                  ) : null}
-                </Typography.Paragraph>
-                {round.goal ? (
-                  <Typography.Paragraph>
-                    目标：{round.goal.description}（{CMS_EDITORIAL_GOAL_METRIC_LABELS[round.goal.metric]}）
-                  </Typography.Paragraph>
+      {detail.isLoading ? (
+        <PageLoading inline />
+      ) : (
+        <>
+          {detail.isError ? <Banner type="danger" description={detail.error.message} /> : null}
+          {task ? (
+            <Space vertical align="start" spacing={16} style={{ width: '100%' }}>
+              <Descriptions
+                align="left"
+                data={[
+                  { key: '状态', value: CMS_EDITORIAL_TASK_STATUS_LABELS[task.status] },
+                  { key: '处理轮次', value: task.roundNo },
+                  { key: '来源', value: CMS_EDITORIAL_TASK_SOURCE_LABELS[task.source] },
+                  { key: '负责人', value: task.ownerName ?? '未分派' },
+                ]}
+              />
+              <Space wrap>
+                <Button onClick={() => onEdit(task)}>编辑事项信息</Button>
+                {task.contentId && hasPermission('cms:content:list') ? (
+                  <Button
+                    onClick={() =>
+                      void navigate({ href: `/cms/contents/edit?id=${task.contentId}&siteId=${task.siteId}` })
+                    }
+                  >
+                    查看稿件
+                  </Button>
                 ) : null}
-                {round.solutionRevisionId ? (
-                  <Typography.Paragraph>
-                    解决修订 #{round.solutionRevisionId} ·{' '}
-                    {round.activatedAt ? (
+                {hasPermission('cms:stat:view') ? (
+                  <Button
+                    onClick={() =>
+                      void navigate({
+                        href: `/cms/stats?siteId=${task.siteId}${task.contentId ? `&contentId=${task.contentId}` : ''}`,
+                      })
+                    }
+                  >
+                    访问统计
+                  </Button>
+                ) : null}
+                {task.feedbackId && hasPermission('cms:form:list') ? (
+                  <Button
+                    onClick={() =>
+                      void navigate({ href: `/cms/forms?site=${task.siteId}&feedback=${task.feedbackId}` })
+                    }
+                  >
+                    来源来信
+                  </Button>
+                ) : null}
+              </Space>
+              <TaskActions key={`${task.id}:${task.roundNo}:${task.status}`} task={task} />
+              {task.rounds.map((round) => (
+                <Card
+                  key={round.id}
+                  title={`第 ${round.roundNo} 轮${round.roundNo === task.roundNo ? ' · 当前' : ''}`}
+                  style={{ width: '100%' }}
+                >
+                  <Typography.Paragraph>{round.sourceEvidence.summary}</Typography.Paragraph>
+                  <Typography.Paragraph type="tertiary">
+                    证据采集 <DateTimeText value={round.sourceEvidence.capturedAt} mode="absolute" />
+                    {round.sourceEvidence.snapshot ? (
                       <>
-                        实际上线 <DateTimeText value={round.activatedAt} mode="absolute" />
+                        {' '}
+                        · 来源区间{' '}
+                        <DateTimeText value={round.sourceEvidence.snapshot.window.startTime} mode="absolute" /> 至{' '}
+                        <DateTimeText value={round.sourceEvidence.snapshot.window.endTime} mode="absolute" />
                       </>
-                    ) : (
-                      '等待发布激活'
-                    )}
-                    {round.releaseId && hasPermission('cms:publish:view') ? (
-                      <Button
-                        theme="borderless"
-                        onClick={() =>
-                          void navigate({
-                            href: `/cms/publishing?tab=releases&site=${task.siteId}&siteId=${task.siteId}&release=${round.releaseId}`,
-                          })
-                        }
-                      >
-                        发布单 #{round.releaseId}
-                      </Button>
                     ) : null}
                   </Typography.Paragraph>
-                ) : null}
-                {round.interruptedAt ? (
-                  <Banner
-                    type="warning"
-                    description={round.interruptionReason ?? '本轮观察已中断，请重开事项继续处理'}
-                  />
-                ) : null}
-                <Space vertical align="start" spacing={12} style={{ width: '100%' }}>
-                  {task.observations
-                    .filter((row) => row.roundId === round.id)
-                    .map((observation) => (
-                      <Observation key={observation.id} observation={observation} goal={round.goal} />
-                    ))}
-                </Space>
-              </Card>
-            ))}
-            <Card title="处理历史" style={{ width: '100%' }}>
-              {task.history.map((item) => (
-                <div key={item.id} style={{ padding: '12px 0', borderBottom: '1px solid var(--semi-color-border)' }}>
-                  <Space wrap>
-                    <Tag>{CMS_EDITORIAL_TASK_HISTORY_ACTION_LABELS[item.action] ?? item.action}</Tag>
-                    <Typography.Text>
-                      第 {item.roundNo} 轮 · {item.actorName ?? '系统'}
-                    </Typography.Text>
-                    <DateTimeText value={item.createdAt} mode="absolute" />
+                  {round.goal ? (
+                    <Typography.Paragraph>
+                      目标：{round.goal.description}（{CMS_EDITORIAL_GOAL_METRIC_LABELS[round.goal.metric]}）
+                    </Typography.Paragraph>
+                  ) : null}
+                  {round.solutionRevisionId ? (
+                    <Typography.Paragraph>
+                      解决修订 #{round.solutionRevisionId} ·{' '}
+                      {round.activatedAt ? (
+                        <>
+                          实际上线 <DateTimeText value={round.activatedAt} mode="absolute" />
+                        </>
+                      ) : (
+                        '等待发布激活'
+                      )}
+                      {round.releaseId && hasPermission('cms:publish:view') ? (
+                        <Button
+                          theme="borderless"
+                          onClick={() =>
+                            void navigate({
+                              href: `/cms/publishing?tab=releases&site=${task.siteId}&siteId=${task.siteId}&release=${round.releaseId}`,
+                            })
+                          }
+                        >
+                          发布单 #{round.releaseId}
+                        </Button>
+                      ) : null}
+                    </Typography.Paragraph>
+                  ) : null}
+                  {round.interruptedAt ? (
+                    <Banner
+                      type="warning"
+                      description={round.interruptionReason ?? '本轮观察已中断，请重开事项继续处理'}
+                    />
+                  ) : null}
+                  <Space vertical align="start" spacing={12} style={{ width: '100%' }}>
+                    {task.observations
+                      .filter((row) => row.roundId === round.id)
+                      .map((observation) => (
+                        <Observation key={observation.id} observation={observation} goal={round.goal} />
+                      ))}
                   </Space>
-                  {item.note ? <Typography.Paragraph>{item.note}</Typography.Paragraph> : null}
-                </div>
+                </Card>
               ))}
-            </Card>
-          </Space>
-        ) : null}
-      </Spin>
+              <Card title="处理历史" style={{ width: '100%' }}>
+                {task.history.map((item) => (
+                  <div key={item.id} style={{ padding: '12px 0', borderBottom: '1px solid var(--semi-color-border)' }}>
+                    <Space wrap>
+                      <Tag>{CMS_EDITORIAL_TASK_HISTORY_ACTION_LABELS[item.action] ?? item.action}</Tag>
+                      <Typography.Text>
+                        第 {item.roundNo} 轮 · {item.actorName ?? '系统'}
+                      </Typography.Text>
+                      <DateTimeText value={item.createdAt} mode="absolute" />
+                    </Space>
+                    {item.note ? <Typography.Paragraph>{item.note}</Typography.Paragraph> : null}
+                  </div>
+                ))}
+              </Card>
+            </Space>
+          ) : null}
+        </>
+      )}
     </SideSheet>
   );
 }

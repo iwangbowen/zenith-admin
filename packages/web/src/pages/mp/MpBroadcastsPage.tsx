@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { listTableProps, ListSearchToolbar, useCrudOperationColumn } from '@/components/list-page';
-import { Form, Modal, Select, Spin, Tag, Toast, Banner, Tooltip, Input, Descriptions } from '@douyinfe/semi-ui';
+import { Form, Modal, Select, Tag, Toast, Banner, Tooltip, Input, Descriptions } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import { MP_BROADCAST_STATUS_OPTIONS, MP_BROADCAST_TYPE_LABELS, MP_BROADCAST_TYPE_OPTIONS } from '@zenith/shared/mp';
 import type {
   CreateMpBroadcastInput,
@@ -351,23 +352,23 @@ export default function MpBroadcastsPage() {
         onCancel={() => setResultState({ visible: false, id: null })}
         width={420}
       >
-        <Spin spinning={resultQuery.isFetching}>
-          {resultQuery.data ? (
-            <Descriptions
-              row
-              size="medium"
-              data={[
-                { key: '发送状态', value: resultQuery.data.msgStatus },
-                { key: '目标总数', value: String(resultQuery.data.totalCount ?? EMPTY_PLACEHOLDER) },
-                { key: '过滤后', value: String(resultQuery.data.filterCount ?? EMPTY_PLACEHOLDER) },
-                { key: '送达数', value: String(resultQuery.data.sentCount ?? EMPTY_PLACEHOLDER) },
-                { key: '失败数', value: String(resultQuery.data.errorCount ?? EMPTY_PLACEHOLDER) },
-              ]}
-            />
-          ) : (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--semi-color-text-2)' }}>暂无数据</div>
-          )}
-        </Spin>
+        {resultQuery.isFetching && !resultQuery.data ? (
+          <PageLoading inline />
+        ) : resultQuery.data ? (
+          <Descriptions
+            row
+            size="medium"
+            data={[
+              { key: '发送状态', value: resultQuery.data.msgStatus },
+              { key: '目标总数', value: String(resultQuery.data.totalCount ?? EMPTY_PLACEHOLDER) },
+              { key: '过滤后', value: String(resultQuery.data.filterCount ?? EMPTY_PLACEHOLDER) },
+              { key: '送达数', value: String(resultQuery.data.sentCount ?? EMPTY_PLACEHOLDER) },
+              { key: '失败数', value: String(resultQuery.data.errorCount ?? EMPTY_PLACEHOLDER) },
+            ]}
+          />
+        ) : (
+          <div style={{ padding: 24, textAlign: 'center', color: 'var(--semi-color-text-2)' }}>暂无数据</div>
+        )}
       </AppModal>
     </div>
   );

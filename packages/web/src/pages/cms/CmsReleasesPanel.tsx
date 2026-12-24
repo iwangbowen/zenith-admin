@@ -1,4 +1,5 @@
 import { CmsReleaseDelivery } from './CmsDeliveryPanel';
+import PageLoading from '@/components/PageLoading';
 import { useId, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import {
@@ -570,7 +571,7 @@ export default function CmsReleasesPanel({
             ))}
           </Space>
         ) : (
-          <Typography.Text>正在加载…</Typography.Text>
+          <PageLoading inline />
         )}
       </SideSheet>
       <CmsWorkbenchPreview

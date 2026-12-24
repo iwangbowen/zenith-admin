@@ -1,19 +1,7 @@
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
 import { useState } from 'react';
 import { formatYuan } from '@/utils/payment';
-import {
-  Button,
-  Descriptions,
-  Empty,
-  Form,
-  SideSheet,
-  Spin,
-  Tabs,
-  TabPane,
-  Tag,
-  TextArea,
-  Toast,
-} from '@douyinfe/semi-ui';
+import { Button, Descriptions, Empty, Form, SideSheet, Tabs, TabPane, Tag, TextArea, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Plus } from 'lucide-react';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -680,32 +668,31 @@ export default function PaymentSharingPage() {
         width={680}
         closeOnEsc
       >
+        {reversalDetailQuery.isFetching && !reversalDetail && <PageLoading inline />}
         {!reversalDetail && reversalDetailQuery.isError && <Empty description="分账冲正不存在或无权查看" />}
-        <Spin spinning={reversalDetailQuery.isFetching}>
-          {reversalDetail && (
-            <Descriptions
-              align="plain"
-              layout="horizontal"
-              column={2}
-              data={[
-                { key: '冲正单号', value: reversalDetail.reversalNo, span: 2 },
-                { key: '分账单号', value: reversalDetail.sharingNo },
-                { key: '订单号', value: reversalDetail.orderNo },
-                { key: '冲正金额', value: yuan(reversalDetail.amount) },
-                { key: '状态', value: PAYMENT_SHARING_REVERSAL_STATUS_LABELS[reversalDetail.status] },
-                { key: '渠道冲正单号', value: reversalDetail.channelReversalNo ?? EMPTY_PLACEHOLDER },
-                { key: '版本', value: `v${reversalDetail.version}` },
-                { key: '尝试/查单', value: `${reversalDetail.attempts} / ${reversalDetail.queryAttempts}` },
-                { key: '完成时间', value: reversalDetail.finishedAt ?? EMPTY_PLACEHOLDER },
-                { key: '冲正原因', value: reversalDetail.reason, span: 2 },
-                { key: '失败原因', value: reversalDetail.errorMessage ?? EMPTY_PLACEHOLDER, span: 2 },
-              ]}
-            />
-          )}
-          {reversalDetail && (
-            <EntityContextView entityType="payment.sharing-reversal" entityKey={String(reversalDetail.id)} />
-          )}
-        </Spin>
+        {reversalDetail && (
+          <Descriptions
+            align="plain"
+            layout="horizontal"
+            column={2}
+            data={[
+              { key: '冲正单号', value: reversalDetail.reversalNo, span: 2 },
+              { key: '分账单号', value: reversalDetail.sharingNo },
+              { key: '订单号', value: reversalDetail.orderNo },
+              { key: '冲正金额', value: yuan(reversalDetail.amount) },
+              { key: '状态', value: PAYMENT_SHARING_REVERSAL_STATUS_LABELS[reversalDetail.status] },
+              { key: '渠道冲正单号', value: reversalDetail.channelReversalNo ?? EMPTY_PLACEHOLDER },
+              { key: '版本', value: `v${reversalDetail.version}` },
+              { key: '尝试/查单', value: `${reversalDetail.attempts} / ${reversalDetail.queryAttempts}` },
+              { key: '完成时间', value: reversalDetail.finishedAt ?? EMPTY_PLACEHOLDER },
+              { key: '冲正原因', value: reversalDetail.reason, span: 2 },
+              { key: '失败原因', value: reversalDetail.errorMessage ?? EMPTY_PLACEHOLDER, span: 2 },
+            ]}
+          />
+        )}
+        {reversalDetail && (
+          <EntityContextView entityType="payment.sharing-reversal" entityKey={String(reversalDetail.id)} />
+        )}
       </SideSheet>
     </div>
   );

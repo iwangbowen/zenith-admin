@@ -1,7 +1,8 @@
 /** 会话列表：按用户名 / 设备筛选，分页浏览会话并可打开单会话事件时间轴 */
 import { useState } from 'react';
 import { ListSearchToolbar } from '@/components/list-page';
-import { Empty, SideSheet, Spin, Tag, Timeline, Typography } from '@douyinfe/semi-ui';
+import { Empty, SideSheet, Tag, Timeline, Typography } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
@@ -46,67 +47,67 @@ function SessionTimelineSheet({ id, onClose }: { id: number | null; onClose: () 
 
   return (
     <SideSheet title="会话时间轴" visible={id != null} onCancel={onClose} width={560}>
-      <Spin spinning={timelineQuery.isFetching}>
-        {!data ? (
-          <Empty description="暂无数据" />
-        ) : (
-          <div style={{ display: 'grid', gap: 16 }}>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <Tag color="blue">{data.username || (data.userId == null ? '匿名访客' : `用户 #${data.userId}`)}</Tag>
-              <Tag>
-                {data.deviceType || 'unknown'} · {data.browser || EMPTY_PLACEHOLDER} / {data.os || EMPTY_PLACEHOLDER}
-              </Tag>
-              {data.startedAt && <Tag color="grey">开始 {data.startedAt}</Tag>}
-              {data.durationMs != null && <Tag color="grey">时长 {msToReadable(data.durationMs)}</Tag>}
-            </div>
-            {data.items.length === 0 ? (
-              <Empty description="该会话暂无事件明细" />
-            ) : (
-              <Timeline mode="left">
-                {data.items.map((item) => {
-                  const meta = TIMELINE_EVENT_META[item.eventType] ?? { label: item.eventType, color: 'grey' as const };
-                  return (
-                    <Timeline.Item
-                      key={item.id}
-                      time={item.createdAt.slice(11)}
-                      type={
-                        item.eventType === 'api_request'
-                          ? 'warning'
-                          : item.eventType === 'page_view'
-                            ? 'ongoing'
-                            : 'default'
-                      }
-                    >
-                      <div style={{ display: 'grid', gap: 2 }}>
-                        <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                          <Tag size="small" color={meta.color}>
-                            {meta.label}
-                          </Tag>
-                          <Typography.Text strong ellipsis={{ showTooltip: true }} style={{ maxWidth: 320 }}>
-                            {item.eventType === 'feature_use' || item.eventType === 'area_click'
-                              ? item.elementLabel || item.eventName || EMPTY_PLACEHOLDER
-                              : item.pageTitle || item.pagePath}
-                          </Typography.Text>
-                        </div>
-                        <Typography.Text
-                          size="small"
-                          type="tertiary"
-                          ellipsis={{ showTooltip: true }}
-                          style={{ maxWidth: 420 }}
-                        >
-                          {item.pagePath}
-                          {item.componentArea ? ` · ${item.componentArea}` : ''}
-                          {item.durationMs != null ? ` · ${msToReadable(item.durationMs)}` : ''}
+      {timelineQuery.isFetching && !data ? (
+        <PageLoading inline />
+      ) : !data ? (
+        <Empty description="暂无数据" />
+      ) : (
+        <div style={{ display: 'grid', gap: 16 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <Tag color="blue">{data.username || (data.userId == null ? '匿名访客' : `用户 #${data.userId}`)}</Tag>
+            <Tag>
+              {data.deviceType || 'unknown'} · {data.browser || EMPTY_PLACEHOLDER} / {data.os || EMPTY_PLACEHOLDER}
+            </Tag>
+            {data.startedAt && <Tag color="grey">开始 {data.startedAt}</Tag>}
+            {data.durationMs != null && <Tag color="grey">时长 {msToReadable(data.durationMs)}</Tag>}
+          </div>
+          {data.items.length === 0 ? (
+            <Empty description="该会话暂无事件明细" />
+          ) : (
+            <Timeline mode="left">
+              {data.items.map((item) => {
+                const meta = TIMELINE_EVENT_META[item.eventType] ?? { label: item.eventType, color: 'grey' as const };
+                return (
+                  <Timeline.Item
+                    key={item.id}
+                    time={item.createdAt.slice(11)}
+                    type={
+                      item.eventType === 'api_request'
+                        ? 'warning'
+                        : item.eventType === 'page_view'
+                          ? 'ongoing'
+                          : 'default'
+                    }
+                  >
+                    <div style={{ display: 'grid', gap: 2 }}>
+                      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <Tag size="small" color={meta.color}>
+                          {meta.label}
+                        </Tag>
+                        <Typography.Text strong ellipsis={{ showTooltip: true }} style={{ maxWidth: 320 }}>
+                          {item.eventType === 'feature_use' || item.eventType === 'area_click'
+                            ? item.elementLabel || item.eventName || EMPTY_PLACEHOLDER
+                            : item.pageTitle || item.pagePath}
                         </Typography.Text>
                       </div>
-                    </Timeline.Item>
-                  );
-                })}
-              </Timeline>
-            )}
-          </div>
-        )}
-      </Spin>
+                      <Typography.Text
+                        size="small"
+                        type="tertiary"
+                        ellipsis={{ showTooltip: true }}
+                        style={{ maxWidth: 420 }}
+                      >
+                        {item.pagePath}
+                        {item.componentArea ? ` · ${item.componentArea}` : ''}
+                        {item.durationMs != null ? ` · ${msToReadable(item.durationMs)}` : ''}
+                      </Typography.Text>
+                    </div>
+                  </Timeline.Item>
+                );
+              })}
+            </Timeline>
+          )}
+        </div>
+      )}
     </SideSheet>
   );
 }

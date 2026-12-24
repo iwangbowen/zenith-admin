@@ -9,13 +9,13 @@ import {
   Form,
   Row,
   SideSheet,
-  Spin,
   Tabs,
   TabPane,
   Tag,
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Download, Plus, Upload } from 'lucide-react';
 import AppModal from '@/components/AppModal';
@@ -650,7 +650,9 @@ export default function IotThingModelDrawer({ product, onClose }: Readonly<IotTh
           </Button>
         )}
       </div>
-      <Spin spinning={modelQuery.isPending}>
+      {modelQuery.isPending ? (
+        <PageLoading inline />
+      ) : (
         <Tabs type="line" collapsible="auto">
           <TabPane tab={`属性（${model?.properties.length ?? 0}）`} itemKey="properties">
             {canEdit && (
@@ -695,7 +697,7 @@ export default function IotThingModelDrawer({ product, onClose }: Readonly<IotTh
             />
           </TabPane>
         </Tabs>
-      </Spin>
+      )}
 
       {/* 属性编辑弹窗 */}
       <AppModal {...propertyModal.modalProps} width={800}>

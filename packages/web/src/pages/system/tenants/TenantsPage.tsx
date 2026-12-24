@@ -1,6 +1,7 @@
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useRef, useState } from 'react';
-import { Button, Modal, Form, Row, Col, Spin, SideSheet, Descriptions, Tag, Divider } from '@douyinfe/semi-ui';
+import { Button, Modal, Form, Row, Col, SideSheet, Descriptions, Tag, Divider } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import { tenantContract, type CreateTenantInput, type Tenant } from '@zenith/shared/identity';
 import ExportButton from '@/components/ExportButton';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -336,55 +337,55 @@ export default function TenantsPage() {
         onCancel={() => setStatsVisible(false)}
         width={420}
       >
-        <Spin spinning={statsQuery.isFetching}>
-          {stats ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div>
-                <div style={{ marginBottom: 6, color: 'var(--semi-color-text-2)', fontSize: 13 }}>用户用量</div>
-                {stats.maxUsers == null ? (
-                  <div style={{ fontSize: 20, fontWeight: 600 }}>
-                    {stats.userCount}
-                    <span style={{ fontSize: 13, color: 'var(--semi-color-text-2)', fontWeight: 400 }}> / 不限</span>
+        {statsQuery.isFetching && !stats ? (
+          <PageLoading inline />
+        ) : stats ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div>
+              <div style={{ marginBottom: 6, color: 'var(--semi-color-text-2)', fontSize: 13 }}>用户用量</div>
+              {stats.maxUsers == null ? (
+                <div style={{ fontSize: 20, fontWeight: 600 }}>
+                  {stats.userCount}
+                  <span style={{ fontSize: 13, color: 'var(--semi-color-text-2)', fontWeight: 400 }}> / 不限</span>
+                </div>
+              ) : (
+                <>
+                  <MetricMeter
+                    value={statsUserPercent}
+                    label="用户用量"
+                    valueText={`${stats.userCount} / ${stats.maxUsers}，${statsUserPercent}%`}
+                    tone={statsUserPercent >= 100 ? 'danger' : statsUserPercent >= 80 ? 'warning' : 'primary'}
+                  />
+                  <div style={{ marginTop: 4, fontSize: 13 }}>
+                    {stats.userCount} / {stats.maxUsers} · {statsUserPercent}%
                   </div>
-                ) : (
-                  <>
-                    <MetricMeter
-                      value={statsUserPercent}
-                      label="用户用量"
-                      valueText={`${stats.userCount} / ${stats.maxUsers}，${statsUserPercent}%`}
-                      tone={statsUserPercent >= 100 ? 'danger' : statsUserPercent >= 80 ? 'warning' : 'primary'}
-                    />
-                    <div style={{ marginTop: 4, fontSize: 13 }}>
-                      {stats.userCount} / {stats.maxUsers} · {statsUserPercent}%
-                    </div>
-                  </>
-                )}
-              </div>
-              <Descriptions
-                row
-                size="small"
-                data={[
-                  {
-                    key: '状态',
-                    value: (
-                      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 租户状态文案为「正常 / 停用」，与通用启用 / 禁用语义不同
-                      <Tag color={stats.status === 'enabled' ? 'green' : 'grey'}>
-                        {stats.status === 'enabled' ? '正常' : '停用'}
-                      </Tag>
-                    ),
-                  },
-                  { key: '租户编码', value: stats.code },
-                  { key: '所用套餐', value: stats.packageName ?? '未分配' },
-                  { key: '套餐功能数', value: stats.packageFeatureCount },
-                  { key: '部门数', value: stats.departmentCount },
-                  { key: '角色数', value: stats.roleCount },
-                  { key: '岗位数', value: stats.positionCount },
-                  { key: '到期', value: renderExpiry(stats.daysToExpire, stats.expireAt) },
-                ]}
-              />
+                </>
+              )}
             </div>
-          ) : null}
-        </Spin>
+            <Descriptions
+              row
+              size="small"
+              data={[
+                {
+                  key: '状态',
+                  value: (
+                    // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 租户状态文案为「正常 / 停用」，与通用启用 / 禁用语义不同
+                    <Tag color={stats.status === 'enabled' ? 'green' : 'grey'}>
+                      {stats.status === 'enabled' ? '正常' : '停用'}
+                    </Tag>
+                  ),
+                },
+                { key: '租户编码', value: stats.code },
+                { key: '所用套餐', value: stats.packageName ?? '未分配' },
+                { key: '套餐功能数', value: stats.packageFeatureCount },
+                { key: '部门数', value: stats.departmentCount },
+                { key: '角色数', value: stats.roleCount },
+                { key: '岗位数', value: stats.positionCount },
+                { key: '到期', value: renderExpiry(stats.daysToExpire, stats.expireAt) },
+              ]}
+            />
+          </div>
+        ) : null}
       </SideSheet>
     </div>
   );

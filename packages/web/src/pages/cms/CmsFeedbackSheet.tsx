@@ -7,12 +7,12 @@ import {
   Descriptions,
   Select,
   Space,
-  Spin,
   Tag,
   TextArea,
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import {
   canTransitionCmsFeedback,
   CMS_FEEDBACK_STATUS_LABELS,
@@ -264,13 +264,11 @@ export default function CmsFeedbackSheet({ id, onClose }: Readonly<{ id?: number
   const feedback = detail.data;
   const content = feedback ? (
     <FeedbackHandling key={feedback.id} feedback={feedback} onNoteChange={scheduleNotePreview} />
-  ) : (
-    <Spin spinning={detail.isLoading}>
-      {detail.isError ? (
-        <Banner type="warning" description={detail.error?.message ?? '来信加载失败，请重试。'} />
-      ) : null}
-    </Spin>
-  );
+  ) : detail.isLoading ? (
+    <PageLoading inline />
+  ) : detail.isError ? (
+    <Banner type="warning" description={detail.error?.message ?? '来信加载失败，请重试。'} />
+  ) : null;
   return (
     <>
       <WorkflowSideSheet

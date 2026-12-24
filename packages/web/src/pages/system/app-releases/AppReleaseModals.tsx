@@ -17,6 +17,7 @@ import {
   Upload,
 } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
+import PageLoading from '@/components/PageLoading';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
 import { UploadCloud } from 'lucide-react';
 import {
@@ -346,102 +347,106 @@ export function ArtifactsSheet({ releaseId, onClose }: { releaseId: number | nul
       width={820}
       closeOnEsc
     >
-      <Spin spinning={detailQuery.isFetching && !release}>
-        {release && (
-          <Space style={{ marginBottom: 12 }} spacing={8}>
-            <Tag color={CHANNEL_TAG_COLORS[release.channel]} size="small">
-              {APP_RELEASE_CHANNEL_LABELS[release.channel]}
-            </Tag>
-            <Tag color={STATUS_TAG_COLORS[release.status]} size="small">
-              {APP_RELEASE_STATUS_LABELS[release.status]}
-            </Tag>
-            <Text type="tertiary" size="small">
-              electron-updater feed：{publicAppReleaseContract.basePath}/{release.appKey}/{release.channel}/
-              {'{platform}'}/latest.yml
-            </Text>
-          </Space>
-        )}
-
-        {canCreate && (
-          <Card style={{ marginBottom: 12 }} bodyStyle={{ padding: 12 }}>
-            <Space wrap spacing={8} style={{ marginBottom: 8 }}>
-              <Select
-                prefix="平台"
-                value={uploadPlatform}
-                onChange={(v) => setUploadPlatform(v as AppPlatform)}
-                optionList={APP_PLATFORM_OPTIONS}
-                style={{ width: 150 }}
-              />
-              <Select
-                prefix="架构"
-                value={uploadArch}
-                onChange={(v) => setUploadArch(v as AppArch)}
-                optionList={APP_ARCH_OPTIONS}
-                style={{ width: 130 }}
-              />
-              <Select
-                prefix="类型"
-                value={uploadKind}
-                onChange={(v) => setUploadKind(v as AppFileArtifactKind)}
-                optionList={APP_FILE_ARTIFACT_KINDS.map((k) => ({ value: k, label: APP_ARTIFACT_KIND_LABELS[k] }))}
-                style={{ width: 150 }}
-              />
-              <Button theme="light" onClick={() => setExternalVisible(true)}>
-                添加外链制品
-              </Button>
+      {detailQuery.isFetching && !release ? (
+        <PageLoading inline />
+      ) : (
+        <>
+          {release && (
+            <Space style={{ marginBottom: 12 }} spacing={8}>
+              <Tag color={CHANNEL_TAG_COLORS[release.channel]} size="small">
+                {APP_RELEASE_CHANNEL_LABELS[release.channel]}
+              </Tag>
+              <Tag color={STATUS_TAG_COLORS[release.status]} size="small">
+                {APP_RELEASE_STATUS_LABELS[release.status]}
+              </Tag>
+              <Text type="tertiary" size="small">
+                electron-updater feed：{publicAppReleaseContract.basePath}/{release.appKey}/{release.channel}/
+                {'{platform}'}/latest.yml
+              </Text>
             </Space>
-            <Upload
-              action=""
-              limit={1}
-              showUploadList={false}
-              disabled={uploadMutation.isPending || releaseId == null}
-              draggable
-              customRequest={async ({ fileInstance, onProgress, onSuccess, onError }) => {
-                if (releaseId == null) return;
-                try {
-                  await uploadMutation.mutateAsync({
-                    releaseId,
-                    file: fileInstance,
-                    platform: uploadPlatform,
-                    arch: uploadArch,
-                    kind: uploadKind,
-                    onProgress: (percent) => onProgress?.({ total: 100, loaded: percent }),
-                  });
-                  Toast.success('上传成功');
-                  onSuccess?.({});
-                } catch {
-                  onError?.({ status: 0 });
-                }
-              }}
-            >
-              <div style={{ padding: '20px 0', textAlign: 'center', color: 'var(--semi-color-text-2)' }}>
-                {uploadMutation.isPending ? (
-                  <Spin />
-                ) : (
-                  <>
-                    <UploadCloud size={26} style={{ marginBottom: 6 }} />
-                    <div>点击或拖拽上传制品（安装包 / 热更包 / latest.yml / blockmap）</div>
-                  </>
-                )}
-              </div>
-            </Upload>
-          </Card>
-        )}
+          )}
 
-        <ConfigurableTable
-          bordered
-          columnSettingsKey="app-release-artifacts"
-          columns={columns}
-          dataSource={release?.artifacts ?? []}
-          loading={detailQuery.isFetching}
-          rowKey="id"
-          size="small"
-          pagination={false}
-          empty="暂无制品，上传安装包或添加外链后才能发布"
-          onRefresh={() => void detailQuery.refetch()}
-          refreshLoading={detailQuery.isFetching}
-        />
-      </Spin>
+          {canCreate && (
+            <Card style={{ marginBottom: 12 }} bodyStyle={{ padding: 12 }}>
+              <Space wrap spacing={8} style={{ marginBottom: 8 }}>
+                <Select
+                  prefix="平台"
+                  value={uploadPlatform}
+                  onChange={(v) => setUploadPlatform(v as AppPlatform)}
+                  optionList={APP_PLATFORM_OPTIONS}
+                  style={{ width: 150 }}
+                />
+                <Select
+                  prefix="架构"
+                  value={uploadArch}
+                  onChange={(v) => setUploadArch(v as AppArch)}
+                  optionList={APP_ARCH_OPTIONS}
+                  style={{ width: 130 }}
+                />
+                <Select
+                  prefix="类型"
+                  value={uploadKind}
+                  onChange={(v) => setUploadKind(v as AppFileArtifactKind)}
+                  optionList={APP_FILE_ARTIFACT_KINDS.map((k) => ({ value: k, label: APP_ARTIFACT_KIND_LABELS[k] }))}
+                  style={{ width: 150 }}
+                />
+                <Button theme="light" onClick={() => setExternalVisible(true)}>
+                  添加外链制品
+                </Button>
+              </Space>
+              <Upload
+                action=""
+                limit={1}
+                showUploadList={false}
+                disabled={uploadMutation.isPending || releaseId == null}
+                draggable
+                customRequest={async ({ fileInstance, onProgress, onSuccess, onError }) => {
+                  if (releaseId == null) return;
+                  try {
+                    await uploadMutation.mutateAsync({
+                      releaseId,
+                      file: fileInstance,
+                      platform: uploadPlatform,
+                      arch: uploadArch,
+                      kind: uploadKind,
+                      onProgress: (percent) => onProgress?.({ total: 100, loaded: percent }),
+                    });
+                    Toast.success('上传成功');
+                    onSuccess?.({});
+                  } catch {
+                    onError?.({ status: 0 });
+                  }
+                }}
+              >
+                <div style={{ padding: '20px 0', textAlign: 'center', color: 'var(--semi-color-text-2)' }}>
+                  {uploadMutation.isPending ? (
+                    <Spin />
+                  ) : (
+                    <>
+                      <UploadCloud size={26} style={{ marginBottom: 6 }} />
+                      <div>点击或拖拽上传制品（安装包 / 热更包 / latest.yml / blockmap）</div>
+                    </>
+                  )}
+                </div>
+              </Upload>
+            </Card>
+          )}
+
+          <ConfigurableTable
+            bordered
+            columnSettingsKey="app-release-artifacts"
+            columns={columns}
+            dataSource={release?.artifacts ?? []}
+            loading={detailQuery.isFetching}
+            rowKey="id"
+            size="small"
+            pagination={false}
+            empty="暂无制品，上传安装包或添加外链后才能发布"
+            onRefresh={() => void detailQuery.refetch()}
+            refreshLoading={detailQuery.isFetching}
+          />
+        </>
+      )}
 
       {releaseId != null && (
         <ExternalArtifactModal

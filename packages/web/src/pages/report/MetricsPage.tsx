@@ -16,6 +16,7 @@ import {
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { ReportMetric, ReportMetricType } from '@zenith/shared/report';
 import ConfigurableTable from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import {
@@ -498,7 +499,7 @@ export default function MetricsPage() {
         ) : (
           <>
             {refsQuery.isError && <Banner type="danger" description="引用关系加载失败" />}
-            {refsQuery.isFetching && <Typography.Text>正在加载引用关系…</Typography.Text>}
+            {refsQuery.isFetching && !refsQuery.data && <PageLoading inline />}
             {refsQuery.data && (
               <Space vertical align="start">
                 <Typography.Title heading={6}>仪表盘（{refsQuery.data.dashboards.length}）</Typography.Title>

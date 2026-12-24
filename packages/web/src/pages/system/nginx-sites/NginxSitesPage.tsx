@@ -27,6 +27,7 @@ import { CreateButton } from '@/components/toolbar-controls';
 import { KeywordInput } from '@/components/search-filters';
 import { StatCard, StatGrid, StatGridSkeleton } from '@/components/charts/StatCard';
 import { EditFormModal } from '@/components/EditFormModal';
+import PageLoading from '@/components/PageLoading';
 
 const { Text } = Typography;
 
@@ -408,7 +409,7 @@ export default function NginxSitesPage() {
         footer={canManage && editorSite ? undefined : null}
         width={860}
       >
-        {detailQuery.isFetching && <Text type="secondary">配置加载中…</Text>}
+        {detailQuery.isFetching && <PageLoading inline />}
         {!detailQuery.isFetching && editorSite && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>

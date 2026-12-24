@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Descriptions, Empty, SideSheet, Spin, Tag, Typography } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import type { CronJobDetailStats, CronJobRunPoint } from '@zenith/shared/platform';
 import { CRON_RUN_TRIGGER_LABELS, cronSuccessRatePercent } from '@zenith/shared/platform';
 import dayjs from 'dayjs';
@@ -295,15 +296,21 @@ export function CronJobDetailDrawer({ jobId, jobName, days, visible, onClose, on
   return (
     <SideSheet title={`任务详情 — ${jobName}`} visible={visible} onCancel={onClose} width={960} closeOnEsc>
       {/* 切换到另一任务时用上一任务数据占位并盖遮罩；概览自动刷新联动的静默重取不盖 */}
-      <Spin spinning={query.isPlaceholderData || (query.isFetching && !detail)}>
-        {detail ? (
-          <DetailBody detail={detail} days={days} updatedAt={query.dataUpdatedAt} onViewLogs={onViewLogs} />
-        ) : (
-          <div className="cron-empty" style={{ height: 240 }}>
-            {query.isError ? <Empty description="加载失败" /> : null}
-          </div>
-        )}
-      </Spin>
+      {query.isPlaceholderData ? (
+        <Spin spinning>
+          {detail ? (
+            <DetailBody detail={detail} days={days} updatedAt={query.dataUpdatedAt} onViewLogs={onViewLogs} />
+          ) : null}
+        </Spin>
+      ) : query.isFetching && !detail ? (
+        <PageLoading inline />
+      ) : detail ? (
+        <DetailBody detail={detail} days={days} updatedAt={query.dataUpdatedAt} onViewLogs={onViewLogs} />
+      ) : (
+        <div className="cron-empty" style={{ height: 240 }}>
+          {query.isError ? <Empty description="加载失败" /> : null}
+        </div>
+      )}
     </SideSheet>
   );
 }

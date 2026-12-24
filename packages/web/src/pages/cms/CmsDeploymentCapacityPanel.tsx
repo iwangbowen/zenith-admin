@@ -1,7 +1,8 @@
 import { useListScope } from '@/lib/page-search';
 import { useCallback, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { Banner, Button, Form, Space, Spin, Tag, Typography } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
+import { Banner, Button, Form, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { useQueryClient } from '@tanstack/react-query';
 import type { BodyOf } from '@zenith/shared/core';
 import { formatBytes } from '@zenith/shared/core';
@@ -391,34 +392,33 @@ export default function CmsDeploymentCapacityPanel() {
           />
         }
       >
-        <Spin spinning={orphans.isFetching}>
-          {orphans.isError ? <Banner type="danger" description={orphans.error.message} /> : null}
-          {orphans.data ? (
-            <>
-              <Typography.Paragraph>
-                共发现 {orphans.data.total} 个未被部署回收覆盖的 schema，占用 {formatBytes(orphans.data.totalBytes)}
-                。本巡检为只读报告，不会自动删除。
-              </Typography.Paragraph>
-              <ConfigurableTable<CmsOrphanDeployment>
-                columns={[
-                  { title: 'schema', dataIndex: 'name', minWidth: 190 },
-                  {
-                    title: '类型',
-                    dataIndex: 'kind',
-                    width: 130,
-                    render: (value: CmsOrphanDeployment['kind']) => ORPHAN_KIND_LABELS[value],
-                  },
-                  { title: '站点', dataIndex: 'siteId', width: 90, render: (value: number | null) => value ?? '未知' },
-                  { title: '占用', dataIndex: 'bytes', width: 110, render: (value: number) => formatBytes(value) },
-                  { title: '原因', dataIndex: 'reason', width: 280, render: renderEllipsis },
-                ]}
-                dataSource={orphans.data.items}
-                rowKey="name"
-                pagination={{ pageSize: 10 }}
-              />
-            </>
-          ) : null}
-        </Spin>
+        {orphans.isFetching && !orphans.data && <PageLoading inline />}
+        {orphans.isError ? <Banner type="danger" description={orphans.error.message} /> : null}
+        {orphans.data ? (
+          <>
+            <Typography.Paragraph>
+              共发现 {orphans.data.total} 个未被部署回收覆盖的 schema，占用 {formatBytes(orphans.data.totalBytes)}
+              。本巡检为只读报告，不会自动删除。
+            </Typography.Paragraph>
+            <ConfigurableTable<CmsOrphanDeployment>
+              columns={[
+                { title: 'schema', dataIndex: 'name', minWidth: 190 },
+                {
+                  title: '类型',
+                  dataIndex: 'kind',
+                  width: 130,
+                  render: (value: CmsOrphanDeployment['kind']) => ORPHAN_KIND_LABELS[value],
+                },
+                { title: '站点', dataIndex: 'siteId', width: 90, render: (value: number | null) => value ?? '未知' },
+                { title: '占用', dataIndex: 'bytes', width: 110, render: (value: number) => formatBytes(value) },
+                { title: '原因', dataIndex: 'reason', width: 280, render: renderEllipsis },
+              ]}
+              dataSource={orphans.data.items}
+              rowKey="name"
+              pagination={{ pageSize: 10 }}
+            />
+          </>
+        ) : null}
       </AppModal>
       <AppModal
         title="预览历史部署存储回收"
@@ -436,43 +436,42 @@ export default function CmsDeploymentCapacityPanel() {
           />
         }
       >
-        <Spin spinning={preview.isFetching}>
-          {preview.isError ? <Banner type="danger" description={preview.error.message} /> : null}
-          {preview.data ? (
-            <>
-              <Typography.Paragraph>
-                本批可回收 {preview.data.candidates.length} 个部署（符合策略共 {preview.data.totalCandidates}{' '}
-                个），已知空间 {formatBytes(preview.data.bytes)}，{preview.data.protectedCount} 个部署受保护。
-              </Typography.Paragraph>
-              {preview.data.unmeasured ? (
-                <Banner
-                  type="info"
-                  closeIcon={null}
-                  description={`${preview.data.unmeasured} 个候选尚未测量，因此空间合计不完整。`}
-                />
-              ) : null}
-              <Typography.Paragraph type="tertiary">
-                回收后保留发布审计记录，该部署无法回滚。取消会停止剩余步骤，已完成的回收保留。
-              </Typography.Paragraph>
-              <ConfigurableTable<CmsDeploymentCapacityRow>
-                columns={[
-                  { title: '部署', dataIndex: 'id', width: 90 },
-                  { title: '发布单', dataIndex: 'releaseName', minWidth: 200 },
-                  { title: '创建时间', dataIndex: 'createdAt', width: 180 },
-                  {
-                    title: '存储状态',
-                    dataIndex: 'storageState',
-                    width: 100,
-                    render: (value: CmsDeploymentCapacityRow['storageState']) => CMS_DEPLOYMENT_STORAGE_LABELS[value],
-                  },
-                ]}
-                dataSource={preview.data.candidates}
-                rowKey="id"
-                pagination={{ pageSize: 10 }}
+        {preview.isFetching && !preview.data && <PageLoading inline />}
+        {preview.isError ? <Banner type="danger" description={preview.error.message} /> : null}
+        {preview.data ? (
+          <>
+            <Typography.Paragraph>
+              本批可回收 {preview.data.candidates.length} 个部署（符合策略共 {preview.data.totalCandidates}{' '}
+              个），已知空间 {formatBytes(preview.data.bytes)}，{preview.data.protectedCount} 个部署受保护。
+            </Typography.Paragraph>
+            {preview.data.unmeasured ? (
+              <Banner
+                type="info"
+                closeIcon={null}
+                description={`${preview.data.unmeasured} 个候选尚未测量，因此空间合计不完整。`}
               />
-            </>
-          ) : null}
-        </Spin>
+            ) : null}
+            <Typography.Paragraph type="tertiary">
+              回收后保留发布审计记录，该部署无法回滚。取消会停止剩余步骤，已完成的回收保留。
+            </Typography.Paragraph>
+            <ConfigurableTable<CmsDeploymentCapacityRow>
+              columns={[
+                { title: '部署', dataIndex: 'id', width: 90 },
+                { title: '发布单', dataIndex: 'releaseName', minWidth: 200 },
+                { title: '创建时间', dataIndex: 'createdAt', width: 180 },
+                {
+                  title: '存储状态',
+                  dataIndex: 'storageState',
+                  width: 100,
+                  render: (value: CmsDeploymentCapacityRow['storageState']) => CMS_DEPLOYMENT_STORAGE_LABELS[value],
+                },
+              ]}
+              dataSource={preview.data.candidates}
+              rowKey="id"
+              pagination={{ pageSize: 10 }}
+            />
+          </>
+        ) : null}
       </AppModal>
     </div>
   );

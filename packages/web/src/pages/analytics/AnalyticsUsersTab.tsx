@@ -1,8 +1,9 @@
 /** 用户分析：按操作量排名的用户列表，点击行打开行为时间线 */
 import { useMemo, useState } from 'react';
-import { Avatar, Empty, Select, SideSheet, Spin, Tag, Typography } from '@douyinfe/semi-ui';
+import { Avatar, Empty, Select, SideSheet, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import DateTimeText from '@/components/DateTimeText';
 import { dateTimeColumn, useServerTableSort } from '@/utils/table-columns';
 import { usePagination } from '@/hooks/usePagination';
@@ -124,49 +125,49 @@ export default function AnalyticsUsersTab() {
         width={560}
         onCancel={() => setTimelineSubject(null)}
       >
-        <Spin spinning={timelineLoading}>
-          {!timeline ? (
-            <Empty description="暂无时间线" />
-          ) : (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div>
-                <Typography.Title heading={5} style={{ margin: 0 }}>
-                  {nameOf(timeline)}
-                </Typography.Title>
-                <Typography.Text type="tertiary">
-                  共 {numberText(timeline.totalEvents)} 次行为 · <DateTimeText value={timeline.firstSeenAt} /> 至{' '}
-                  <DateTimeText value={timeline.lastSeenAt} />
+        {timelineLoading && !timeline ? (
+          <PageLoading inline />
+        ) : !timeline ? (
+          <Empty description="暂无时间线" />
+        ) : (
+          <div style={{ display: 'grid', gap: 14 }}>
+            <div>
+              <Typography.Title heading={5} style={{ margin: 0 }}>
+                {nameOf(timeline)}
+              </Typography.Title>
+              <Typography.Text type="tertiary">
+                共 {numberText(timeline.totalEvents)} 次行为 · <DateTimeText value={timeline.firstSeenAt} /> 至{' '}
+                <DateTimeText value={timeline.lastSeenAt} />
+              </Typography.Text>
+            </div>
+            {timeline.items.map((item) => (
+              <div
+                key={item.id}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '120px minmax(0, 1fr)',
+                  gap: 12,
+                  position: 'relative',
+                }}
+              >
+                <Typography.Text type="tertiary" size="small">
+                  <DateTimeText value={item.createdAt} />
                 </Typography.Text>
-              </div>
-              {timeline.items.map((item) => (
-                <div
-                  key={item.id}
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '120px minmax(0, 1fr)',
-                    gap: 12,
-                    position: 'relative',
-                  }}
-                >
-                  <Typography.Text type="tertiary" size="small">
-                    <DateTimeText value={item.createdAt} />
+                <div>
+                  <Tag color="blue">{item.eventType}</Tag>
+                  <Typography.Text strong style={{ marginLeft: 8 }}>
+                    {item.eventName || item.elementLabel || item.pageTitle || item.pagePath}
                   </Typography.Text>
                   <div>
-                    <Tag color="blue">{item.eventType}</Tag>
-                    <Typography.Text strong style={{ marginLeft: 8 }}>
-                      {item.eventName || item.elementLabel || item.pageTitle || item.pagePath}
+                    <Typography.Text type="tertiary" size="small">
+                      {item.componentArea || '页面'} · {item.pagePath} · {msToReadable(item.durationMs)}
                     </Typography.Text>
-                    <div>
-                      <Typography.Text type="tertiary" size="small">
-                        {item.componentArea || '页面'} · {item.pagePath} · {msToReadable(item.durationMs)}
-                      </Typography.Text>
-                    </div>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </Spin>
+              </div>
+            ))}
+          </div>
+        )}
       </SideSheet>
     </div>
   );

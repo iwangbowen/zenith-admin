@@ -7,13 +7,13 @@ import {
   Select,
   SideSheet,
   Space,
-  Spin,
   Tabs,
   TabPane,
   Tag,
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import { Download, Lock, LockOpen, MessageSquareShare, Scale, Star, StarOff } from 'lucide-react';
 import { formatBytes } from '@zenith/shared/core';
 import { DRIVE_NODE_TYPE_LABELS, DRIVE_ROLE_LABELS, type DriveNode, type DriveNodeDetail } from '@zenith/shared/drive';
@@ -233,140 +233,146 @@ export function DriveNodeDrawer({ nodeId, allowExternalShare, onClose, onDownloa
       className="drive-node-drawer"
       bodyStyle={{ padding: '0 16px 16px' }}
     >
-      <Spin spinning={query.isPending}>
-        {query.isError && nodeId !== null && (
-          <DriveAccessGate nodeId={nodeId} error={query.error} onRetry={() => void query.refetch()} />
-        )}
-        {node && (
-          <>
-            <div className="drive-drawer__actions">
-              <DriveSubscriptionButton nodeId={node.id} />
-              <Button
-                size="small"
-                icon={node.isStarred ? <StarOff size={14} /> : <Star size={14} />}
-                onClick={toggleStar}
-                loading={star.isPending || unstar.isPending}
-              >
-                {node.isStarred ? '取消收藏' : '收藏'}
-              </Button>
-              {node.type === 'file' &&
-                hasPermission('drive:node:download') &&
-                roleAtLeast(node.myRole, 'downloader') && (
-                  <Button size="small" icon={<Download size={14} />} onClick={() => onDownload(node)}>
-                    下载
-                  </Button>
-                )}
-              {node.type === 'file' &&
-                hasPermission('drive:node:edit') &&
-                roleAtLeast(node.myRole, 'editor') &&
-                !node.spaceArchived && (
-                  <Button
-                    size="small"
-                    icon={node.lockedBy ? <LockOpen size={14} /> : <Lock size={14} />}
-                    onClick={toggleLock}
-                    loading={lock.isPending || unlock.isPending}
-                  >
-                    {node.lockedBy ? '解除锁定' : '签出锁定'}
-                  </Button>
-                )}
-              <LegalHoldButton node={node} />
-              <SendToChatButton node={node} />
-              <DrivePresenceBadge nodeId={node.id} />
-            </div>
-            {(node.legalHold || node.spaceArchived) && (
-              <Space wrap style={{ marginBottom: 8 }}>
-                {node.legalHold && (
-                  <Tag color="red" size="small" prefixIcon={<Scale size={12} />}>
-                    法律保留中：不可删除 / 删版本 / 跨空间移动
-                  </Tag>
-                )}
-                {node.spaceArchived && (
-                  <Tag color="grey" size="small">
-                    所在空间已归档：只读
-                  </Tag>
-                )}
-              </Space>
-            )}
-            <Tabs
-              collapsible="auto"
-              activeKey={tab}
-              onChange={setTab}
-              type="line"
-              size="small"
-              lazyRender
-              keepDOM={false}
-            >
-              <TabPane tab="详情" itemKey="detail">
-                <Descriptions align="left" size="small" className="drive-drawer__desc">
-                  <Descriptions.Item itemKey="类型">
-                    {DRIVE_NODE_TYPE_LABELS[node.type]}
-                    {node.extension ? ` · ${node.extension.toUpperCase()}` : ''}
-                  </Descriptions.Item>
-                  <Descriptions.Item itemKey="位置">
-                    {[node.spaceName, ...node.breadcrumbs.map((b) => b.name)].join(' / ')}
-                  </Descriptions.Item>
-                  {node.type === 'file' && (
-                    <Descriptions.Item itemKey="大小">{formatBytes(node.size)}</Descriptions.Item>
+      {query.isPending ? (
+        <PageLoading inline />
+      ) : (
+        <>
+          {query.isError && nodeId !== null && (
+            <DriveAccessGate nodeId={nodeId} error={query.error} onRetry={() => void query.refetch()} />
+          )}
+          {node && (
+            <>
+              <div className="drive-drawer__actions">
+                <DriveSubscriptionButton nodeId={node.id} />
+                <Button
+                  size="small"
+                  icon={node.isStarred ? <StarOff size={14} /> : <Star size={14} />}
+                  onClick={toggleStar}
+                  loading={star.isPending || unstar.isPending}
+                >
+                  {node.isStarred ? '取消收藏' : '收藏'}
+                </Button>
+                {node.type === 'file' &&
+                  hasPermission('drive:node:download') &&
+                  roleAtLeast(node.myRole, 'downloader') && (
+                    <Button size="small" icon={<Download size={14} />} onClick={() => onDownload(node)}>
+                      下载
+                    </Button>
                   )}
-                  {node.type === 'folder' && <Descriptions.Item itemKey="子项">{node.childCount} 项</Descriptions.Item>}
-                  {node.type === 'file' && (
-                    <Descriptions.Item itemKey="版本">
-                      v{node.currentVersion}（共 {node.versionCount} 个）
-                    </Descriptions.Item>
+                {node.type === 'file' &&
+                  hasPermission('drive:node:edit') &&
+                  roleAtLeast(node.myRole, 'editor') &&
+                  !node.spaceArchived && (
+                    <Button
+                      size="small"
+                      icon={node.lockedBy ? <LockOpen size={14} /> : <Lock size={14} />}
+                      onClick={toggleLock}
+                      loading={lock.isPending || unlock.isPending}
+                    >
+                      {node.lockedBy ? '解除锁定' : '签出锁定'}
+                    </Button>
                   )}
-                  <Descriptions.Item itemKey="我的角色">
-                    {node.myRole ? DRIVE_ROLE_LABELS[node.myRole] : EMPTY_PLACEHOLDER}
-                  </Descriptions.Item>
-                  <Descriptions.Item itemKey="创建">
-                    {node.createdByName ?? EMPTY_PLACEHOLDER} · {node.createdAt}
-                  </Descriptions.Item>
-                  <Descriptions.Item itemKey="更新">
-                    {node.updatedByName ?? EMPTY_PLACEHOLDER} · {node.updatedAt}
-                  </Descriptions.Item>
-                  {node.lockedBy && (
-                    <Descriptions.Item itemKey="锁定">
-                      {node.lockedByName ?? EMPTY_PLACEHOLDER} 签出中，至 {node.lockExpiresAt ?? '手动解除'}
-                    </Descriptions.Item>
+                <LegalHoldButton node={node} />
+                <SendToChatButton node={node} />
+                <DrivePresenceBadge nodeId={node.id} />
+              </div>
+              {(node.legalHold || node.spaceArchived) && (
+                <Space wrap style={{ marginBottom: 8 }}>
+                  {node.legalHold && (
+                    <Tag color="red" size="small" prefixIcon={<Scale size={12} />}>
+                      法律保留中：不可删除 / 删版本 / 跨空间移动
+                    </Tag>
                   )}
-                  {node.contentHash && (
-                    <Descriptions.Item itemKey="SHA-256">
-                      <Typography.Text code copyable size="small">
-                        {node.contentHash.slice(0, 16)}…
-                      </Typography.Text>
-                    </Descriptions.Item>
+                  {node.spaceArchived && (
+                    <Tag color="grey" size="small">
+                      所在空间已归档：只读
+                    </Tag>
                   )}
-                  <Descriptions.Item itemKey="标签">
-                    <TagsEditor node={node} />
-                  </Descriptions.Item>
-                </Descriptions>
-              </TabPane>
-              <TabPane tab="权限" itemKey="permissions">
-                <DrivePermissionPanel node={node} />
-              </TabPane>
-              <TabPane tab="说明与属性" itemKey="profile">
-                <DriveProfilePanel node={node} />
-              </TabPane>
-              {node.type === 'file' && (
-                <TabPane tab="版本" itemKey="versions">
-                  <DriveVersionsPanel node={node} />
-                </TabPane>
+                </Space>
               )}
-              <TabPane tab="外链" itemKey="links">
-                <DriveShareLinksPanel node={node} allowExternalShare={allowExternalShare} />
-              </TabPane>
-              <TabPane tab="动态" itemKey="activities">
-                <DriveActivityPanel node={node} />
-              </TabPane>
-              <TabPane tab="关联信息" itemKey="relations">
-                <EntityContextView entityType="drive.file" entityKey={String(node.id)} />
-              </TabPane>
-              <TabPane tab="评论" itemKey="comments">
-                <DriveCommentsPanel node={node} />
-              </TabPane>
-            </Tabs>
-          </>
-        )}
-      </Spin>
+              <Tabs
+                collapsible="auto"
+                activeKey={tab}
+                onChange={setTab}
+                type="line"
+                size="small"
+                lazyRender
+                keepDOM={false}
+              >
+                <TabPane tab="详情" itemKey="detail">
+                  <Descriptions align="left" size="small" className="drive-drawer__desc">
+                    <Descriptions.Item itemKey="类型">
+                      {DRIVE_NODE_TYPE_LABELS[node.type]}
+                      {node.extension ? ` · ${node.extension.toUpperCase()}` : ''}
+                    </Descriptions.Item>
+                    <Descriptions.Item itemKey="位置">
+                      {[node.spaceName, ...node.breadcrumbs.map((b) => b.name)].join(' / ')}
+                    </Descriptions.Item>
+                    {node.type === 'file' && (
+                      <Descriptions.Item itemKey="大小">{formatBytes(node.size)}</Descriptions.Item>
+                    )}
+                    {node.type === 'folder' && (
+                      <Descriptions.Item itemKey="子项">{node.childCount} 项</Descriptions.Item>
+                    )}
+                    {node.type === 'file' && (
+                      <Descriptions.Item itemKey="版本">
+                        v{node.currentVersion}（共 {node.versionCount} 个）
+                      </Descriptions.Item>
+                    )}
+                    <Descriptions.Item itemKey="我的角色">
+                      {node.myRole ? DRIVE_ROLE_LABELS[node.myRole] : EMPTY_PLACEHOLDER}
+                    </Descriptions.Item>
+                    <Descriptions.Item itemKey="创建">
+                      {node.createdByName ?? EMPTY_PLACEHOLDER} · {node.createdAt}
+                    </Descriptions.Item>
+                    <Descriptions.Item itemKey="更新">
+                      {node.updatedByName ?? EMPTY_PLACEHOLDER} · {node.updatedAt}
+                    </Descriptions.Item>
+                    {node.lockedBy && (
+                      <Descriptions.Item itemKey="锁定">
+                        {node.lockedByName ?? EMPTY_PLACEHOLDER} 签出中，至 {node.lockExpiresAt ?? '手动解除'}
+                      </Descriptions.Item>
+                    )}
+                    {node.contentHash && (
+                      <Descriptions.Item itemKey="SHA-256">
+                        <Typography.Text code copyable size="small">
+                          {node.contentHash.slice(0, 16)}…
+                        </Typography.Text>
+                      </Descriptions.Item>
+                    )}
+                    <Descriptions.Item itemKey="标签">
+                      <TagsEditor node={node} />
+                    </Descriptions.Item>
+                  </Descriptions>
+                </TabPane>
+                <TabPane tab="权限" itemKey="permissions">
+                  <DrivePermissionPanel node={node} />
+                </TabPane>
+                <TabPane tab="说明与属性" itemKey="profile">
+                  <DriveProfilePanel node={node} />
+                </TabPane>
+                {node.type === 'file' && (
+                  <TabPane tab="版本" itemKey="versions">
+                    <DriveVersionsPanel node={node} />
+                  </TabPane>
+                )}
+                <TabPane tab="外链" itemKey="links">
+                  <DriveShareLinksPanel node={node} allowExternalShare={allowExternalShare} />
+                </TabPane>
+                <TabPane tab="动态" itemKey="activities">
+                  <DriveActivityPanel node={node} />
+                </TabPane>
+                <TabPane tab="关联信息" itemKey="relations">
+                  <EntityContextView entityType="drive.file" entityKey={String(node.id)} />
+                </TabPane>
+                <TabPane tab="评论" itemKey="comments">
+                  <DriveCommentsPanel node={node} />
+                </TabPane>
+              </Tabs>
+            </>
+          )}
+        </>
+      )}
     </SideSheet>
   );
 }

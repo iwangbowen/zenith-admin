@@ -3,7 +3,8 @@
  * 版本列表走后端分页（版本数随发布次数线性增长，不再全量拉取）。
  */
 import { useEffect, useState } from 'react';
-import { Modal, Tag, Toast, Button, Spin } from '@douyinfe/semi-ui';
+import { Modal, Tag, Toast, Button } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import { GitCompare, ArrowLeft } from 'lucide-react';
 import WorkflowSideSheet from '@/components/workflow/WorkflowSideSheet';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
@@ -126,8 +127,10 @@ export default function WorkflowVersionsSheet({
           </Button>
           <WorkflowVersionDiffView diff={diff} />
         </div>
+      ) : diffLoading ? (
+        <PageLoading inline />
       ) : (
-        <Spin spinning={diffLoading}>
+        <>
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
             <Button
               size="small"
@@ -157,7 +160,7 @@ export default function WorkflowVersionsSheet({
               },
             })}
           />
-        </Spin>
+        </>
       )}
     </WorkflowSideSheet>
   );

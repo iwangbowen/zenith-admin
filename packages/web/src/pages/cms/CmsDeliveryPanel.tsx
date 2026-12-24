@@ -1,6 +1,7 @@
 import { useListScope } from '@/lib/page-search';
 import { useRef, useState } from 'react';
 import { Banner, Button, Descriptions, Form, SideSheet, Space, Tag, Typography } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import type { BodyOf } from '@zenith/shared/core';
 import {
@@ -57,7 +58,7 @@ export function CmsDeliveryRunSheet({
       {detail.isError ? (
         <Banner type="danger" description={detail.error.message} />
       ) : !run ? (
-        <Typography.Text>正在加载交付记录…</Typography.Text>
+        <PageLoading inline />
       ) : (
         <>
           <Space wrap style={{ marginBottom: 12 }}>

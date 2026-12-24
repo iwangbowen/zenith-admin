@@ -3,9 +3,10 @@
  * 并支持按 eventId 回查「接收 → 入库 / 拒收」链路。
  */
 import { useState } from 'react';
-import { Button, Descriptions, Empty, Input, Spin, Switch, Tag, Typography } from '@douyinfe/semi-ui';
+import { Button, Descriptions, Empty, Input, Switch, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { SearchToolbar } from '@/components/SearchToolbar';
+import PageLoading from '@/components/PageLoading';
 import { FilterSelect, KeywordInput } from '@/components/search-filters';
 import { ResetButton, SearchButton } from '@/components/toolbar-controls';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
@@ -401,45 +402,45 @@ export default function AnalyticsIngestTab({ canReadDetail }: Readonly<{ canRead
         width={720}
         closeOnEsc
       >
-        <Spin spinning={lookup.isFetching}>
-          {lookupData ? (
-            <Descriptions
-              column={1}
-              data={[
-                { key: 'Event ID', value: lookupData.eventId },
-                {
-                  key: '接收结果',
-                  value:
-                    lookupData.status === 'accepted'
-                      ? '已入库'
-                      : lookupData.status === 'duplicate'
-                        ? '重复（已去重）'
-                        : '拒收',
-                },
-                { key: '原因', value: reasonLabel(lookupData.reason) },
-                { key: '事件名', value: lookupData.eventName ?? EMPTY_PLACEHOLDER },
-                { key: '应用', value: lookupData.appId },
-                {
-                  key: '环境',
-                  value:
-                    ANALYTICS_ENVIRONMENT_OPTIONS.find((item) => item.value === lookupData.environment)?.label ??
-                    lookupData.environment,
-                },
-                { key: '来源', value: ANALYTICS_EVENT_SOURCE_LABELS[lookupData.source] },
-                { key: '测试流量', value: lookupData.isTest ? '是' : '否' },
-                { key: '服务端接收', value: lookupData.receivedAt },
-                { key: '客户端时间', value: lookupData.clientTimestamp ?? EMPTY_PLACEHOLDER },
-                {
-                  key: '接收延迟',
-                  value: lookupData.latencyMs == null ? EMPTY_PLACEHOLDER : formatDurationMs(lookupData.latencyMs),
-                },
-                { key: '上报次数', value: String(lookupData.attempts) },
-              ]}
-            />
-          ) : lookup.isError ? (
-            <Empty description="未找到该 eventId 的采集记录" />
-          ) : null}
-        </Spin>
+        {lookup.isFetching && !lookupData ? (
+          <PageLoading inline />
+        ) : lookupData ? (
+          <Descriptions
+            column={1}
+            data={[
+              { key: 'Event ID', value: lookupData.eventId },
+              {
+                key: '接收结果',
+                value:
+                  lookupData.status === 'accepted'
+                    ? '已入库'
+                    : lookupData.status === 'duplicate'
+                      ? '重复（已去重）'
+                      : '拒收',
+              },
+              { key: '原因', value: reasonLabel(lookupData.reason) },
+              { key: '事件名', value: lookupData.eventName ?? EMPTY_PLACEHOLDER },
+              { key: '应用', value: lookupData.appId },
+              {
+                key: '环境',
+                value:
+                  ANALYTICS_ENVIRONMENT_OPTIONS.find((item) => item.value === lookupData.environment)?.label ??
+                  lookupData.environment,
+              },
+              { key: '来源', value: ANALYTICS_EVENT_SOURCE_LABELS[lookupData.source] },
+              { key: '测试流量', value: lookupData.isTest ? '是' : '否' },
+              { key: '服务端接收', value: lookupData.receivedAt },
+              { key: '客户端时间', value: lookupData.clientTimestamp ?? EMPTY_PLACEHOLDER },
+              {
+                key: '接收延迟',
+                value: lookupData.latencyMs == null ? EMPTY_PLACEHOLDER : formatDurationMs(lookupData.latencyMs),
+              },
+              { key: '上报次数', value: String(lookupData.attempts) },
+            ]}
+          />
+        ) : lookup.isError ? (
+          <Empty description="未找到该 eventId 的采集记录" />
+        ) : null}
       </AppModal>
     </div>
   );
