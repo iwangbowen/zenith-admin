@@ -4,11 +4,24 @@
 
 ## 默认连接
 
-Server 从 `packages/server/.env` 或进程环境读取 `DATABASE_URL`。下例与本地开发 Compose 一致。
+Server 从 `packages/server/.env` 或进程环境读取连接串，数据库角色职责分离：
+
+| 变量 | 角色 | 用途 |
+| --- | --- | --- |
+| `DATABASE_URL` | `zenith_app`（`NOSUPERUSER NOBYPASSRLS`，非表 owner） | 业务运行时连接；所有租户表 RLS 生效 |
+| `DATABASE_MIGRATION_URL` | `zenith_owner` | 仅 `db:migrate` / 启动迁移，执行 DDL、扩展、角色授权与策略 |
+| `DATABASE_ADMIN_URL` | `zenith_admin` | 数据库管理、备份等特权运维（可选，未配置回退 `DATABASE_URL`） |
+| `DATABASE_BOOTSTRAP_URL` | `postgres` / 管理员 | 一次性创建或更新角色（幂等，`db:bootstrap` 或迁移前自动执行） |
 
 ```ini
-DATABASE_URL=postgres://postgres:postgres@localhost:5432/zenith_admin
+DATABASE_URL=postgresql://zenith_app:zenith_app@localhost:5432/zenith_admin
+DATABASE_MIGRATION_URL=postgresql://zenith_owner:zenith_owner@localhost:5432/zenith_admin
+DATABASE_ADMIN_URL=postgresql://zenith_admin:zenith_admin@localhost:5432/zenith_admin
+# 本地开发首次建角色；生产由 DBA / 部署 bootstrap 注入强密码
+DATABASE_BOOTSTRAP_URL=postgresql://postgres:postgres@localhost:5432/zenith_admin
 ```
+
+角色密码缺省与角色名一致仅用于本地开发；生产通过 `ZENITH_OWNER_PASSWORD` / `ZENITH_APP_PASSWORD` / `ZENITH_ADMIN_PASSWORD` 注入强密码，不要把密码写入迁移文件。`zenith_readonly` 为 `NOLOGIN` 权限角色，供数据库管理台通过 `SET LOCAL ROLE` 切换。
 
 运行时连接池参数由 `config.database` 控制（`DATABASE_MAX_CONNECTIONS` 默认 20、`DATABASE_IDLE_TIMEOUT_SECONDS` 默认 20、
 `DATABASE_CONNECT_TIMEOUT_SECONDS` 默认 10），`db/index.ts` 经 `db/client.ts` 的 `createPgClient()` 创建单例连接池（会话时区固定 UTC，见「时间与时区」）。
@@ -52,9 +65,16 @@ pnpm run db:seed
 
 ### 迁移目录
 
-迁移文件按 `packages/server/drizzle/meta/_journal.json` 的顺序执行。空库依次应用结构基线、扩展和增量迁移，完成后运行 seed。
+迁移文件按 `packages/server/drizzle/meta/_journal.json` 的顺序执行。当前迁移链已重建为四个基准文件：
 
-`0001_extensions.sql` 收口维护 Drizzle schema 无法表达的手写 DDL：
+1. `0000_baseline.sql`：当前 Drizzle schema 全量结构（含 `pg_trgm`、分区父表与唯一索引外键顺序修正）
+2. `0001_security-bootstrap.sql`：`app_security` RLS 上下文函数、角色授权、`pgboss` / `mastra` 基础设施 schema、`zenith_readonly`
+3. `0002_integrity-triggers.sql`：条件扩展、初始子分区、缓存失效 NOTIFY、不可变历史与工作流生命周期触发器
+4. `0003_rls-policies.sql`：255 张带 `tenant_id` 的业务表启用并强制 RLS，逐表策略与分区子表策略
+
+不再保留历史迁移数据兼容；升级到该基准需要重建数据库后执行 `db:migrate` 与 `db:seed`。
+
+`0002_integrity-triggers.sql` 收口维护 Drizzle schema 无法表达的手写 DDL：
 
 - 条件启用 pgvector：`CREATE EXTENSION IF NOT EXISTS vector`（扩展可用才建，否则静默跳过；扩展创建与条件 DDL 均超出 Drizzle 表达范围）。它服务于 Mastra PgVector——知识库向量存放在 `mastra` schema（索引 `kb_{kbId}`），`ai_kb_chunks` 只存分块文本，业务表上没有任何 `vector` 列；无 pgvector 的部署除知识库向量化外照常工作。
 - `iot_telemetry` 的 RANGE 日分区初始子分区（见下文「分区表」）。
@@ -67,7 +87,7 @@ pnpm run db:seed
 - 只读执行角色 `zenith_readonly`（NOLOGIN，仅 SELECT），供用户手写 SQL 在事务内 `SET LOCAL ROLE` 切换；无 CREATEROLE 权限的部署跳过创建并告警，服务端降级为白名单 + READ ONLY，见[数据平台 · 安全边界](../ops/data-platform.md#安全边界)。
 - 条件启用 `pg_stat_statements`：扩展可用时创建数据库扩展；PostgreSQL 仍必须在启动配置中预加载 `pg_stat_statements`，否则 SQL 监控保留降级提示。
 
-三张分区父表直接在 `0000_baseline.sql` 中以 `PARTITION BY RANGE` 创建，列、外键与索引只在基线中定义一次。`0001_extensions.sql` 只预建初始子分区，不删除或重建父表；修改这些表后，按当前 schema 生成结构变更，并保留各自的分区键与 UTC 边界。
+三张分区父表直接在 `0000_baseline.sql` 中以 `PARTITION BY RANGE` 创建，列、外键与索引只在基线中定义一次。`0002_integrity-triggers.sql` 只预建初始子分区，不删除或重建父表；修改这些表后，按当前 schema 生成结构变更，并保留各自的分区键与 UTC 边界。`drive_activities` 的初始子分区与运行时新建分区都必须启用 RLS 并挂载与父表一致的 `tenant_isolation` 策略。
 
 `pg_trgm` 扩展在 `0000_baseline.sql` 顶部创建；trigram 索引（含 `async_tasks.payload/result` 的「表达式 + gin_trgm_ops」形态）已全部收进 schema DSL，由 `drizzle-kit generate` 随基线生成。
 
@@ -83,11 +103,11 @@ pnpm run db:seed
 
 ### 分区表：`iot_telemetry`
 
-`0000_baseline.sql` 直接把 IoT 遥测明细建为 PostgreSQL 原生 **RANGE 日分区表**，`0001_extensions.sql` 预建初始子分区（按 `reported_at`（timestamptz）的 UTC 日边界，分区命名 `iot_telemetry_pYYYYMMDD`）。约定如下：
+`0000_baseline.sql` 直接把 IoT 遥测明细建为 PostgreSQL 原生 **RANGE 日分区表**，`0002_integrity-triggers.sql` 预建初始子分区（按 `reported_at`（timestamptz）的 UTC 日边界，分区命名 `iot_telemetry_pYYYYMMDD`）。约定如下：
 
 - 分区边界一律写带 `+00` 的字面量（初始分区与 `iot-partitions.service.ts` 同口径）；`pg_get_expr(relpartbound)` 按会话时区渲染偏移，解析时按带偏移的时刻处理。
 
-- Drizzle schema 与快照仍描述列 / 索引 / 外键（父表定义自动继承到每个分区）；`PARTITION BY` 保留在 `0000_baseline.sql`，初始子分区保留在 `0001_extensions.sql`，重建基线时必须一并保留。
+- Drizzle schema 与快照仍描述列 / 索引 / 外键（父表定义自动继承到每个分区）；`PARTITION BY` 保留在 `0000_baseline.sql`，初始子分区保留在 `0002_integrity-triggers.sql`，重建基线时必须一并保留。
 - 表没有代理主键：明细只按 `(device_id, reported_at)` 范围读取，主键索引纯属写放大，且分区键必须进主键的限制让 `id` 失去意义。
 - 分区生命周期由 `services/iot/iot-partitions.service.ts` 负责：启动与每小时任务「IoT 遥测分区维护」滚动预建未来 7 天；写入命中「无分区」错误时按批次内日期补建后重试；保留策略 `iot_telemetry` 走 `custom` 模式，按分区上界整表 `DROP`（秒级、零膨胀），写入侧同时丢弃早于保留窗口的回填点。
 - `drizzle-kit generate` 不会感知子分区（它只对比 schema 与快照），因此新增 / 删除分区无需迁移；但**不要**在 schema 中给该表加回 `id` 或改分区键列，否则生成的 `ALTER` 会作用于分区父表并破坏分区布局。
@@ -96,7 +116,7 @@ pnpm run db:seed
 
 企业网盘的 `drive_activities` 与 `drive_share_access_logs` 同样使用原生 RANGE 分区，
 但按 `created_at`（timestamptz）的 **UTC 月边界**划分，保留 `id` 作为无主键的 identity 展示序号。
-分区父表、外键与索引直接在 `0000_baseline.sql` 创建，初始子分区在 `0001_extensions.sql`；生命周期由
+分区父表、外键与索引直接在 `0000_baseline.sql` 创建，初始子分区在 `0002_integrity-triggers.sql`；生命周期由
 `services/drive/drive-partitions.service.ts` 维护，保留策略只删除完整过期月份。
 模型与运行规则见[企业网盘](../drive/reference.md)。
 

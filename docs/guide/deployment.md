@@ -23,7 +23,11 @@ pnpm run secret:generate
 NODE_ENV=production
 ZENITH_ROLES=all
 PORT=3300
-DATABASE_URL=postgresql://zenith:<数据库口令>@db.example.com:5432/zenith_admin
+DATABASE_URL=postgresql://zenith_app:<zenith_app口令>@db.example.com:5432/zenith_admin
+DATABASE_MIGRATION_URL=postgresql://zenith_owner:<zenith_owner口令>@db.example.com:5432/zenith_admin
+DATABASE_ADMIN_URL=postgresql://zenith_admin:<zenith_admin口令>@db.example.com:5432/zenith_admin
+# 首次部署用超级用户创建角色（可执行完移除）；之后由 DBA 维护
+DATABASE_BOOTSTRAP_URL=postgresql://postgres:<postgres口令>@db.example.com:5432/zenith_admin
 REDIS_URL=redis://:<Redis口令>@redis.example.com:6379/0
 JWT_SECRET=<生成的 JWT_SECRET>
 FIELD_ENCRYPTION_KEY=<生成的 FIELD_ENCRYPTION_KEY>
@@ -37,6 +41,7 @@ VITE_DEPLOYMENT_ID=zenith-admin
 - `JWT_SECRET` 使用至少 32 字符的随机值。接受同一登录会话的 API 副本需要使用同一签名密钥。`FIELD_ENCRYPTION_KEY` 使用 64 位十六进制值，连接同一个数据库的进程共用它以读取入库密文。
 - `PUBLIC_BASE_URL` 用于短链、验真二维码等公开地址，`FRONTEND_BASE_URL` 用于邮件和通知里的前端页面链接。同源部署可设为同一个对外地址。
 - 数据库迁移需要 `pg_trgm`。涉及 SQL 监控时，在数据库启动配置中预加载 `pg_stat_statements`。业务时区由 `APP_TIME_ZONE` 配置，默认 `Asia/Shanghai`。
+- 数据库使用四个角色：`zenith_owner`（迁移 / DDL）、`zenith_app`（运行时，`NOBYPASSRLS`，受 RLS 约束）、`zenith_admin`（备份 / 数据库管理特权运维）、`zenith_readonly`（`NOLOGIN`，仅只读 SQL）。首次部署通过 `DATABASE_BOOTSTRAP_URL`（或 `pnpm run db:migrate` 自动调用 bootstrap、`pnpm run db:bootstrap`）创建角色；角色密码通过 `ZENITH_OWNER_PASSWORD` / `ZENITH_APP_PASSWORD` / `ZENITH_ADMIN_PASSWORD` 注入，不要复用示例默认值。
 - `REQUEST_BODY_LIMIT` 与反向代理的请求体限制须容纳一次上传分片和 multipart 开销。后端只采用来自 `TRUSTED_PROXY_CIDRS` 中代理的转发地址来识别客户端 IP。 [IP 访问控制](../backend/ip-access.md)
 - CMS 与会员前台共用 Origin 时，Server 的 `VITE_DEPLOYMENT_ID` 应与 Web 构建一致。 [子路径部署与存储隔离](./browser-storage-isolation.md)
 

@@ -57,7 +57,7 @@ Service、导出定义和后台任务应优先复用这些工具，避免手写 
 结果放进进程内副本（`lib/ttl-cache.ts`，60s TTL、关闭 stale-while-revalidate、单飞）供权限加载、`getMySettings`
 的模块门控与菜单 / 角色 / 用户校验共用；失效由 `tenants`（改绑套餐，按租户键）、`tenant_packages` /
 `tenant_package_features`（整段清空）表上的 `notify_cache_invalidate` 触发器经 `invalidation-bus` 广播到全部实例
-（`0001_extensions.sql`），TTL 只是 NOTIFY 不可用时的兜底。返回的集合在调用方之间共享，只读。
+（`0002_integrity-triggers.sql`），TTL 只是 NOTIFY 不可用时的兜底。返回的集合在调用方之间共享，只读。
 
 ## 用户席位与 License
 
@@ -69,10 +69,33 @@ Service、导出定义和后台任务应优先复用这些工具，避免手写 
 
 实际可用席位取上述限制中的最小有效值。
 
+## PostgreSQL RLS 强制隔离
+
+运行时连接角色 `zenith_app` 无 `SUPERUSER / BYPASSRLS` 且不是表 owner；应用层 `tenantScope` 过滤保留用于业务语义和索引友好，数据库 RLS 作为兜底。
+
+数据库会话级上下文由 `app_security` schema 读取：
+
+| 上下文 | 含义 |
+| --- | --- |
+| `app.tenant_scope = 'tenant'` + `app.tenant_id = <id>` | 普通租户请求 / 租户任务，只能访问 `tenant_id = id` 的行 |
+| `app.tenant_scope = 'tenantless'` | 无租户归属用户，只访问平台行（`tenant_id IS NULL`） |
+| `app.tenant_scope = 'platform'` | 平台超管全租户视角 |
+| `app.tenant_scope = 'system'` | 系统任务 / seed / 认证前置查询 / 跨租户扫描 |
+| 未设置 | fail-closed，租户表查不到行且写入被拒绝 |
+
+`db/scope.ts` 提供 `withDbScope()` / `withSystemDbScope()`；`db/scoped-client.ts` 为每次独立查询预留独占连接并设置会话 GUC，归还前清空；`db/index.ts` 的 `wrapExecutor` 在 Drizzle 事务的 `SET TRANSACTION` 之后注入事务级 `set_config(..., true)`。HTTP 请求自动从 Hono 上下文解析 `user` / `member` / `openPrincipal` / `iotDevice` 到对应 scope；SSR、任务中心、Outbox、调度器、后台采样和 seed 等无请求入口必须显式包 `withSystemDbScope` / `withDbScope`，否则抛 `MissingDbScopeError`。
+
+`0003_rls-policies.sql` 为所有带 `tenant_id` 的业务表启用 `ENABLE + FORCE ROW LEVEL SECURITY` 与 `tenant_isolation` 策略：
+
+- 严格独占表：`is_exempt() OR tenant_id = tenant_id() OR (is_tenantless() AND tenant_id IS NULL)`；
+- 平台默认值继承表（`system_settings`、`sms_*`、`workflow_forms`、`numbering_*`、`workflow_event_subscriptions`、`identity_permission_policies`、`payment_risk_rules`、`coupons`、`notification_event_overrides`）：读取额外允许 `tenant_id IS NULL`，写入仍限制在本租户；
+- 全局表（无 `tenant_id` 的 CMS 等）不启用 RLS；`drive_activities` 分区子表同步启用策略；`db-admin` / 备份 / SQL 监控走特权或只读角色。
+
 ## 开发要求
 
 1. 新增带租户归属的表时使用 `tenantId` 字段并引用 `tenants.id`。
-2. 列表、详情、更新、删除必须通过租户条件过滤。
+2. 列表、详情、更新、删除必须通过租户条件过滤，并同步在 `0003_rls-policies.sql` / 策略生成流程中登记 RLS 分类。
 3. 创建数据时使用 `getCreateTenantId()` 或 `currentCreateTenantId()`。
 4. 平台管理接口在契约操作上声明 `access: { platformOnly: true }`（仅多租户模式下限定用 `'multi-tenant'`），`defineContractRoute` 据此装配 `platformAdminOnly()`。
 5. 套餐控制菜单可见性时使用 feature key，不引入菜单 ID 白名单模型。
+6. 业务运行时不得使用 `DATABASE_URL` 连接超级用户 / 表 owner；新增后台入口必须显式进入租户或 system scope。
