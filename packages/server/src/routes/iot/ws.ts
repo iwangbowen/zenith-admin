@@ -27,6 +27,8 @@ import {
   iotOtaProgressSchema,
 } from '@zenith/shared/iot';
 import type { IotDeviceRow } from '../../db/schema';
+import { config } from '../../config';
+import { withDbScope, type DbScope } from '../../db/scope';
 
 import { registerDeviceConnection, removeDeviceConnection } from '../../services/iot/iot-gateway.service';
 import logger from '../../lib/logger';
@@ -116,6 +118,12 @@ async function handleDeviceFrame(device: IotDeviceRow, ws: WSContext, data: unkn
   }
 }
 
+function iotDeviceDbScope(device: IotDeviceRow): DbScope {
+  if (!config.multiTenantMode) return { mode: 'system', reason: 'single-tenant' };
+  if (device.tenantId != null) return { mode: 'tenant', tenantId: device.tenantId, reason: 'iot-device' };
+  return { mode: 'tenantless', reason: 'iot-device' };
+}
+
 export function createIotWsRoute(upgradeWebSocket: UpgradeWebSocket) {
   const wsApp = new Hono();
 
@@ -142,7 +150,7 @@ export function createIotWsRoute(upgradeWebSocket: UpgradeWebSocket) {
           const d = device;
           registerDeviceConnection(d.sn, ws);
           // 在线登记 + 上线补推 pending 指令（推完统一标 delivered）、未确认期望属性与待升级固件
-          void (async () => {
+          void withDbScope(iotDeviceDbScope(d), async () => {
             await touchDevice(d);
             const [pendings, desired, ota] = await Promise.all([
               getPendingCommandPayloads(d.id),
@@ -161,7 +169,7 @@ export function createIotWsRoute(upgradeWebSocket: UpgradeWebSocket) {
             if (ota) {
               ws.send(JSON.stringify({ type: IOT_WS_FRAME_TYPES.otaUpgrade, payload: ota }));
             }
-          })().catch((err) => {
+          }).catch((err) => {
             logger.warn(`[iot-ws] 上线处理失败 sn=${d.sn}: ${(err as Error).message}`);
           });
         },
@@ -179,7 +187,7 @@ export function createIotWsRoute(upgradeWebSocket: UpgradeWebSocket) {
           }
           backlog += 1;
           chain = chain
-            .then(() => handleDeviceFrame(d, ws, evt.data))
+            .then(() => withDbScope(iotDeviceDbScope(d), () => handleDeviceFrame(d, ws, evt.data)))
             .catch(() => {
               /* 忽略畸形帧与业务性拒绝 */
             })
@@ -190,7 +198,7 @@ export function createIotWsRoute(upgradeWebSocket: UpgradeWebSocket) {
         onClose(_evt, ws) {
           if (!device) return;
           removeDeviceConnection(device.sn, ws);
-          void markDeviceOffline(device.id);
+          void withDbScope(iotDeviceDbScope(device), () => markDeviceOffline(device.id));
         },
         onError() {
           // 连接级错误由 WS 适配器处理，onClose 兜底清理

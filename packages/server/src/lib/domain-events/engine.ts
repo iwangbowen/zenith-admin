@@ -44,6 +44,21 @@ function owned(delivery: ClaimedDelivery) {
   );
 }
 
+/** Switch the current transaction to the event's tenant scope before touching tenant rows. */
+async function applyEventTenantScope(tx: DbTransaction, tenantId: number | null | undefined) {
+  if (tenantId != null) {
+    await tx.execute(
+      sql`select set_config('app.tenant_scope', 'tenant', true), set_config('app.tenant_id', ${String(tenantId)}, true)`,
+    );
+    return;
+  }
+  await tx.execute(sql`select set_config('app.tenant_scope', 'system', true), set_config('app.tenant_id', '', true)`);
+}
+
+function eventTenantScopeKey(tenantId: number | null | undefined) {
+  return tenantId == null ? 'system' : `tenant:${tenantId}`;
+}
+
 function runHandler(tx: DbTransaction, { event, receipt }: ClaimedFact) {
   const consumer = getEventConsumer(receipt.consumerKey);
   const parentRef = `event:${event.eventId.replaceAll('-', '').slice(0, 25)}`;
@@ -194,20 +209,27 @@ async function settleWorkflowBatch(workflow: readonly ClaimedDelivery[]): Promis
         skipped = [...receiptById.values()];
         if (!facts.length) return;
         const confirmations: Confirmation[] = [];
-        const groups = new Map<string, ClaimedFact[]>();
+        const groups = new Map<string, { consumerKey: string; tenantId: number | null; facts: ClaimedFact[] }>();
         for (const fact of facts) {
-          const group = groups.get(fact.receipt.consumerKey) ?? [];
-          group.push(fact);
-          groups.set(fact.receipt.consumerKey, group);
+          const tenantId = fact.event.tenantId ?? null;
+          const groupKey = `${fact.receipt.consumerKey}\u0000${eventTenantScopeKey(tenantId)}`;
+          const existing = groups.get(groupKey) ?? { consumerKey: fact.receipt.consumerKey, tenantId, facts: [] };
+          existing.facts.push(fact);
+          groups.set(groupKey, existing);
         }
-        for (const [key, group] of groups) {
-          const handler = getEventConsumer(key).handleBatch;
-          if (handler && group.length > 1) {
-            const results = await runInEventConsumer(key, () => handler(tx, group));
-            if (results.length !== group.length) throw new Error('Consumer batch returned an invalid result count');
-            confirmations.push(...group.map((fact, index) => ({ ...fact.receipt, result: results[index] })));
+        for (const group of groups.values()) {
+          await applyEventTenantScope(tx, group.tenantId);
+          const handler = getEventConsumer(group.consumerKey).handleBatch;
+          if (handler && group.facts.length > 1) {
+            const results = await runInEventConsumer(group.consumerKey, () => handler(tx, group.facts));
+            if (results.length !== group.facts.length)
+              throw new Error('Consumer batch returned an invalid result count');
+            confirmations.push(
+              ...group.facts.map((fact, index) => ({ ...fact.receipt, result: results[index] })),
+            );
           } else {
-            for (const fact of group) confirmations.push({ ...fact.receipt, result: await runHandler(tx, fact) });
+            for (const fact of group.facts)
+              confirmations.push({ ...fact.receipt, result: await runHandler(tx, fact) });
           }
         }
         await confirmConsumerBatch(tx, confirmations);
@@ -308,6 +330,7 @@ export async function executeEventConsumer(delivery: ClaimedDelivery): Promise<v
       if (!current) return;
       const [event] = await tx.select().from(eventOutbox).where(eq(eventOutbox.id, current.eventId));
       if (!event) throw new PermanentEventError('Event fact is missing');
+      await applyEventTenantScope(tx, event.tenantId);
       const result = await runHandler(tx, { event, receipt: current });
       const status = result.outcome === 'skipped' ? 'skipped' : 'succeeded';
       const confirmed = await tx

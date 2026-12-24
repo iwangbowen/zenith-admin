@@ -10,6 +10,7 @@ import { authenticateAdminWs } from '../../lib/ws-auth';
 import { isTokenBlacklisted } from '../../lib/session-manager';
 import { isSuperAdmin, getUserPermissions } from '../../lib/permissions';
 import { getClientIp } from '../../lib/request-helpers';
+import { scopeFromUser, withDbScope } from '../../db/scope';
 import { listShells } from '../../services/ops/terminal-files.service';
 import {
   type TerminalProcess,
@@ -343,6 +344,7 @@ export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {
             ws.close(4001, 'Unauthorized');
             return;
           }
+          await withDbScope(scopeFromUser(payload), async () => {
 
           // 检查 token 黑名单
           if (payload.jti) {
@@ -623,34 +625,37 @@ export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {
               /* ignore */
             }
           }
+          });
         },
 
         async onMessage(evt, _ws) {
           // 只操作本连接持有的会话：未通过 onOpen 授权的连接在此直接返回
           const session = ownedSession.current;
-          if (!session) return;
-          if (!payload || !(await maintenanceRealtimeAllowed(payload))) {
-            _ws.close(1013, 'Maintenance');
-            return;
-          }
-          try {
-            const raw: unknown = typeof evt.data === 'string' ? JSON.parse(evt.data) : null;
-            if (!raw || typeof raw !== 'object') return;
-            const msg = raw as { type: string; data?: string; cols?: number; rows?: number };
-
-            if (msg.type === 'terminal:input' && typeof msg.data === 'string') {
-              session.process.write(msg.data);
-              touchActivity(session);
-            } else if (msg.type === 'terminal:resize' && msg.cols && msg.rows) {
-              session.process.resize(Math.max(1, msg.cols), Math.max(1, msg.rows));
-              setSize(session, Math.max(1, msg.cols), Math.max(1, msg.rows));
-            } else if (msg.type === 'terminal:close') {
-              // 客户端明确要求关闭：立即结束
-              endSession(session.sessionId, 'client_closed');
+          if (!session || !payload) return;
+          await withDbScope(scopeFromUser(payload), async () => {
+            if (!(await maintenanceRealtimeAllowed(payload))) {
+              _ws.close(1013, 'Maintenance');
+              return;
             }
-          } catch {
-            /* ignore malformed */
-          }
+            try {
+              const raw: unknown = typeof evt.data === 'string' ? JSON.parse(evt.data) : null;
+              if (!raw || typeof raw !== 'object') return;
+              const msg = raw as { type: string; data?: string; cols?: number; rows?: number };
+
+              if (msg.type === 'terminal:input' && typeof msg.data === 'string') {
+                session.process.write(msg.data);
+                touchActivity(session);
+              } else if (msg.type === 'terminal:resize' && msg.cols && msg.rows) {
+                session.process.resize(Math.max(1, msg.cols), Math.max(1, msg.rows));
+                setSize(session, Math.max(1, msg.cols), Math.max(1, msg.rows));
+              } else if (msg.type === 'terminal:close') {
+                // 客户端明确要求关闭：立即结束
+                endSession(session.sessionId, 'client_closed');
+              }
+            } catch {
+              /* ignore malformed */
+            }
+          });
         },
 
         onClose() {
@@ -658,7 +663,10 @@ export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {
           if (!session || !ownWs) return;
           // detachClient 内部比对当前连接：会话被本用户的新连接接管后，
           // 旧连接的关闭事件不得掐断存活会话。
-          detachClient(session, ownWs, PTY_IDLE_TIMEOUT_MS);
+          const wsConn = ownWs;
+          if (payload)
+            void withDbScope(scopeFromUser(payload), () => detachClient(session, wsConn, PTY_IDLE_TIMEOUT_MS));
+          else detachClient(session, wsConn, PTY_IDLE_TIMEOUT_MS);
         },
       };
     }),
@@ -698,6 +706,7 @@ export function createWsTerminalMonitorRoute(upgradeWebSocket: UpgradeWebSocket)
             ws.close(4001, 'Unauthorized');
             return;
           }
+          await withDbScope(scopeFromUser(payload), async () => {
           if (payload.jti) {
             try {
               if (await isTokenBlacklisted(payload.jti)) {
@@ -745,24 +754,28 @@ export function createWsTerminalMonitorRoute(upgradeWebSocket: UpgradeWebSocket)
           const buffer = attachObserver(watched, observer);
           ws.send(JSON.stringify({ type: 'monitor:attached', meta: toSessionMeta(watched), takeover: allowTakeover }));
           if (buffer) ws.send(JSON.stringify({ type: 'terminal:output', data: buffer }));
+          });
         },
 
         async onMessage(evt, _ws) {
           if (!payload || !allowTakeover || !monitored) return;
-          if (!(await maintenanceRealtimeAllowed(payload))) {
-            _ws.close(1013, 'Maintenance');
-            return;
-          }
-          try {
-            const raw: unknown = typeof evt.data === 'string' ? JSON.parse(evt.data) : null;
-            if (!raw || typeof raw !== 'object') return;
-            const msg = raw as { type: string; data?: string };
-            if (msg.type === 'terminal:input' && typeof msg.data === 'string') {
-              writeToSession(monitored, msg.data, payload.userId);
+          const watchedSession = monitored;
+          await withDbScope(scopeFromUser(payload), async () => {
+            if (!(await maintenanceRealtimeAllowed(payload))) {
+              _ws.close(1013, 'Maintenance');
+              return;
             }
-          } catch {
-            /* ignore malformed */
-          }
+            try {
+              const raw: unknown = typeof evt.data === 'string' ? JSON.parse(evt.data) : null;
+              if (!raw || typeof raw !== 'object') return;
+              const msg = raw as { type: string; data?: string };
+              if (msg.type === 'terminal:input' && typeof msg.data === 'string') {
+                writeToSession(watchedSession, msg.data, payload.userId);
+              }
+            } catch {
+              /* ignore malformed */
+            }
+          });
         },
 
         onClose() {

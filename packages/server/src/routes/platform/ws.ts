@@ -29,6 +29,7 @@ import { getCallConversation, joinRoom, leaveAllRooms, leaveRoom } from '../../l
 import { getConversationMemberIds } from '../../lib/chat-member-cache';
 import type { RtcPeerInfo } from '@zenith/shared/chat';
 import type { WsMessage } from '@zenith/shared/platform';
+import { scopeFromUser, withDbScope } from '../../db/scope';
 
 // ─── 入站帧 schema ────────────────────────────────────────────────────────────
 
@@ -297,6 +298,7 @@ export function createWsRoute(upgradeWebSocket: UpgradeWebSocket) {
         },
         async onMessage(evt, ws) {
           if (!identity) return;
+          await withDbScope(scopeFromUser(identity.payload), async () => {
           // 先解析小帧：__ack 走独立令牌桶，避免一页 200 个补投确认耗尽业务桶后把后续 hello / 心跳挤掉
           const smallFrame =
             typeof evt.data === 'string' && evt.data.length <= CONTROL_FRAME_MAX_BYTES ? parseFrame(evt.data) : null;
@@ -342,6 +344,7 @@ export function createWsRoute(upgradeWebSocket: UpgradeWebSocket) {
           } catch {
             /* 成员查询失败等：丢弃该帧 */
           }
+          });
         },
         onClose(evt, ws) {
           if (!identity) return;
