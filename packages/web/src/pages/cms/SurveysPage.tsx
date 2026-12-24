@@ -1,5 +1,5 @@
 import { useListScope } from '@/lib/page-search';
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Button, Modal, SideSheet, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -28,6 +28,7 @@ import {
   useBatchCmsInteractionStatus,
   useAllCmsSites,
   useCmsInteractionList,
+  useCmsInteractionDetail,
   useCmsInteractionOptions,
   useCmsInteractionResponseList,
   useCopyCmsInteraction,
@@ -44,6 +45,7 @@ import { ListSearchToolbar, listTableProps, useCrudOperationColumn } from '@/com
 import { compactParams } from '@/lib/query';
 
 import { useUrlTabState } from '@/hooks/useUrlTabState';
+import { useTabScopedSelection } from '@/hooks/useTabScopedSelection';
 interface ListSearch {
   keyword: string;
   kind?: CmsInteractionKind;
@@ -67,14 +69,20 @@ export default function SurveysPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['interactions', 'responses'] as const, 'interactions');
   const { hasPermission } = usePermission();
   const navigate = useNavigate();
-  const [siteId, setSiteId] = useListScope('siteId');
+  const [siteId, setSiteId] = useListScope('siteId', ['surveys', 'response']);
+  const [previousSiteId, setPreviousSiteId] = useState(siteId);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [resultsTarget, setResultsTarget] = useState<CmsInteraction | null>(null);
-  const [responseDetail, setResponseDetail] = useState<CmsInteractionResponse | null>(null);
+  const [resultsTarget, setResultsTarget] = useTabScopedSelection<CmsInteraction>(activeTab, 'interactions');
+  const [responseDetail, setResponseDetail] = useTabScopedSelection<CmsInteractionResponse>(activeTab, 'responses');
+  if (previousSiteId !== siteId) {
+    setPreviousSiteId(siteId);
+    setSelectedIds([]);
+    setResultsTarget(undefined);
+    setResponseDetail(undefined);
+  }
   const {
     page,
     pageSize,
-    setPage,
     buildPagination,
     bind,
     bindKeyword,
@@ -125,16 +133,35 @@ export default function SurveysPage() {
   const statusMutation = useSetCmsInteractionStatus();
   const batchMutation = useBatchCmsInteractionStatus();
   const interactionOptionsQuery = useCmsInteractionOptions(siteId);
+  const requestedInteractionId = responseSearch.submittedParams.interactionId;
+  const inOptions = interactionOptionsQuery.data?.list.some((item) => item.id === requestedInteractionId);
+  const interactionQuery = useCmsInteractionDetail(inOptions || !siteId ? undefined : requestedInteractionId);
+  const belongsToSite = siteId !== undefined && interactionQuery.data?.siteId === siteId;
+  const interactionId = inOptions || belongsToSite ? requestedInteractionId : undefined;
+  const invalidInteraction = requestedInteractionId !== undefined && interactionId === undefined;
+  const applyResponseSearch = responseSearch.applySearch;
+  useEffect(() => {
+    if (invalidInteraction && (interactionQuery.data || interactionQuery.isError)) {
+      applyResponseSearch({ ...responseSearch.submittedParams, interactionId: undefined });
+    }
+  }, [
+    applyResponseSearch,
+    interactionQuery.data,
+    interactionQuery.isError,
+    invalidInteraction,
+    responseSearch.submittedParams,
+  ]);
+
   const responseFilterQuery = useMemo(
     () => ({
       siteId: siteId ?? 0,
       ...compactParams({
-        interactionId: responseSearch.submittedParams.interactionId,
+        interactionId,
         kind: responseSearch.submittedParams.kind,
         ...formatDateTimeRangeForApi(responseSearch.submittedParams.timeRange),
       }),
     }),
-    [responseSearch.submittedParams, siteId],
+    [interactionId, responseSearch.submittedParams, siteId],
   );
   const responseQuery = useCmsInteractionResponseList(
     {
@@ -142,7 +169,7 @@ export default function SurveysPage() {
       pageSize: responseSearch.pageSize,
       ...responseFilterQuery,
     },
-    !!siteId,
+    !!siteId && !invalidInteraction,
   );
 
   const canManage = hasPermission('cms:interaction:manage');
@@ -299,15 +326,7 @@ export default function SurveysPage() {
 
   const interactionKeyword = (
     <>
-      <CmsSiteSelect
-        value={siteId}
-        onChange={(value) => {
-          setSiteId(value);
-          setPage(1);
-          responseSearch.handleReset();
-          setSelectedIds([]);
-        }}
-      />
+      <CmsSiteSelect value={siteId} onChange={setSiteId} />
       <KeywordInput placeholder="标题/标识" {...bindKeyword('keyword')} width={200} />
     </>
   );
@@ -362,17 +381,7 @@ export default function SurveysPage() {
         </TabPane>
         <TabPane tab="答卷明细" itemKey="responses">
           <ListSearchToolbar
-            keyword={
-              <CmsSiteSelect
-                value={siteId}
-                onChange={(value) => {
-                  setSiteId(value);
-                  setPage(1);
-                  responseSearch.handleReset();
-                  setSelectedIds([]);
-                }}
-              />
-            }
+            keyword={<CmsSiteSelect value={siteId} onChange={setSiteId} />}
             filters={
               <>
                 <FilterSelect<number>
@@ -417,8 +426,8 @@ export default function SurveysPage() {
           />
         </TabPane>
       </Tabs>
-      <InteractionResultsSheet interaction={resultsTarget} onClose={() => setResultsTarget(null)} />{' '}
-      <SideSheet title="答卷详情" visible={!!responseDetail} onCancel={() => setResponseDetail(null)} width={520}>
+      <InteractionResultsSheet interaction={resultsTarget ?? null} onClose={() => setResultsTarget(undefined)} />
+      <SideSheet title="答卷详情" visible={!!responseDetail} onCancel={() => setResponseDetail(undefined)} width={520}>
         {responseDetail ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             <dl style={{ display: 'grid', gridTemplateColumns: '80px 1fr', gap: 10, margin: 0 }}>
