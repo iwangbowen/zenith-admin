@@ -47,9 +47,9 @@ export default function MpMessagesPage() {
   const { accounts, currentId, setCurrentId, loading: accountsLoading } = useMpAccounts();
   // 选中会话以 ?account=&openid= 复合同步到 URL——openid 只在公众号内唯一，
   // 深链单带 openid 会落到 localStorage 恢复的其他账号而查无此会话；两参数原子写回
-  const [urlSelection, setUrlSelection] = useUrlSelectionParams(['account', 'openid']);
+  const [urlSelection, setUrlSelection] = useUrlSelectionParams(['account', 'openid'], { replaceOnNavigate: true });
   const urlAccountId = urlSelection.account !== null ? Number(urlSelection.account) : undefined;
-  const selectedOpenid = urlSelection.openid;
+  const selectedOpenid = urlAccountId === undefined || urlAccountId === currentId ? urlSelection.openid : null;
   const [reply, setReply] = useState('');
   const bodyRef = useRef<HTMLDivElement>(null);
   const [mediaModalVisible, setMediaModalVisible] = useState(false);
