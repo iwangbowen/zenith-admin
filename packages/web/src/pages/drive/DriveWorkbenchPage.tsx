@@ -24,7 +24,7 @@ import { DriveSpaceFormSheet } from './components/DriveSpaceFormSheet';
 import { DriveUploadQueue } from './components/DriveUploadQueue';
 import { DriveSearchView, DriveViews } from './components/DriveViews';
 import { useDriveUploader } from './hooks/useDriveUploader';
-import { nodeDownloadUrl, usagePercent } from './drive-utils';
+import { DRIVE_BROWSER_URL_KEY, nodeDownloadUrl, usagePercent } from './drive-utils';
 import './drive.css';
 
 const SPACE_ICONS: Record<DriveSpaceType, typeof HardDrive> = {
@@ -40,6 +40,7 @@ const VIEW_ICONS: Record<Exclude<DriveView, 'space'>, typeof Star> = {
   links: Link2,
 };
 const VIEW_ORDER: Array<Exclude<DriveView, 'space'>> = ['shared', 'starred', 'recent', 'links', 'recycle'];
+const DIRECTORY_PAGINATION = { fields: ['space', 'folder'], listKeys: [DRIVE_BROWSER_URL_KEY] } as const;
 
 function SpaceItem({
   space,
@@ -86,6 +87,7 @@ export default function DriveWorkbenchPage() {
   const { hasPermission } = usePermission();
   const [selection, setSelection] = useUrlSelectionParams(['view', 'space', 'folder', 'node', 'requests'], {
     replaceOnNavigate: true,
+    resetListPagesOnSelection: DIRECTORY_PAGINATION,
   });
   const parsedDetailId = Number(selection.node);
   const detailId = Number.isSafeInteger(parsedDetailId) && parsedDetailId > 0 ? parsedDetailId : null;

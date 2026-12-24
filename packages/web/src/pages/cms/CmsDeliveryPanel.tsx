@@ -1,4 +1,4 @@
-import { useListScope } from '@/lib/page-search';
+import { usePublishingSite } from './publishing-site';
 import { useRef, useState } from 'react';
 import { Banner, Button, Descriptions, Form, SideSheet, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
@@ -211,7 +211,7 @@ export function CmsReleaseDelivery({ siteId, releaseId }: Readonly<{ siteId: num
 export default function CmsDeliveryPanel() {
   const { hasPermission } = usePermission();
   const canManage = hasPermission('cms:publish:manage');
-  const [siteId, setSiteId] = useListScope('siteId'),
+  const [siteId, setSiteId] = usePublishingSite(),
     [detailId, setDetailId] = useState<number>(),
     [editing, setEditing] = useState<CmsDeliveryConfig>();
   const form = useRef<FormApi | null>(null);

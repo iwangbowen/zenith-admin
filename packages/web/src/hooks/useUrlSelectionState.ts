@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { searchParamsFromLocation } from '@/lib/router-core';
 import { usePageLocation } from '@/lib/page-route-context';
+import { clearListPages, useLocalListState } from '@/lib/list-page-state';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
 import { useReplaceRouterSearch } from '@/hooks/useReplaceRouterSearch';
 
@@ -48,13 +49,18 @@ function selectionEquals<K extends string>(a: UrlSelection<K>, b: UrlSelection<K
  */
 export function useUrlSelectionParams<K extends string>(
   paramNames: readonly K[],
-  options: { replaceOnNavigate?: boolean } = {},
+  options: {
+    replaceOnNavigate?: boolean;
+    resetListPagesOnSelection?: { fields: readonly K[]; listKeys: readonly string[] };
+  } = {},
 ): [UrlSelection<K>, Dispatch<SetStateAction<UrlSelection<K>>>] {
   // 文件 + 定位筛选等完整上下文：新深链省略的字段应清空，消费后无参数的 URL 则保持选中。
   const replaceOnNavigate = options.replaceOnNavigate ?? false;
   const { pathname, search: locationSearch } = usePageLocation();
   const searchParams = useMemo(() => searchParamsFromLocation(locationSearch), [locationSearch]);
   const replaceSearch = useReplaceRouterSearch();
+  const updateLocalList = useLocalListState()?.update;
+  const resetOnSelection = options.resetListPagesOnSelection;
   const prefs = useOptionalPreferences();
   const syncToUrl = prefs ? (prefs.preferences.syncPageStateToUrl ?? false) : true;
 
@@ -99,6 +105,12 @@ export function useUrlSelectionParams<K extends string>(
       }
     }
 
+    const resetListKeys =
+      !urlChanged && resetOnSelection?.fields.some((field) => selection[field] !== selectionRef.current[field])
+        ? resetOnSelection.listKeys
+        : undefined;
+    if (resetListKeys) updateLocalList?.((params) => clearListPages(params, resetListKeys));
+
     // 基于原生 Router 提供的最新 searchParams 只改自己的参数（Browser/Hash history 通用）。
     const updateSelection = (params: URLSearchParams) => {
       for (const name of names) {
@@ -106,7 +118,7 @@ export function useUrlSelectionParams<K extends string>(
         if (!syncToUrl || value === null || value === '') params.delete(name);
         else params.set(name, value);
       }
-      return params;
+      return resetListKeys && !updateLocalList ? clearListPages(params, resetListKeys) : params;
     };
     const nextParams = updateSelection(new URLSearchParams(searchParams));
     const nextSearch = nextParams.toString();
@@ -117,7 +129,17 @@ export function useUrlSelectionParams<K extends string>(
 
     if (!selectionEquals(selection, nextSelection, names)) setSelection(nextSelection);
     if (nextSearch !== search) replaceSearch(updateSelection, { pathname });
-  }, [pathname, search, searchParams, selection, replaceSearch, syncToUrl, replaceOnNavigate]);
+  }, [
+    pathname,
+    search,
+    searchParams,
+    selection,
+    replaceSearch,
+    syncToUrl,
+    replaceOnNavigate,
+    resetOnSelection,
+    updateLocalList,
+  ]);
 
   return [selection, setSelection];
 }

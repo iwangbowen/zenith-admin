@@ -13,6 +13,8 @@ import {
 } from '@zenith/shared/drive';
 import { urlOf } from '@/lib/contract-query';
 
+export const DRIVE_BROWSER_URL_KEY = 'driveBrowser';
+
 export const SHARE_STATE_COLORS: Record<DriveShareLinkState, 'green' | 'grey' | 'orange' | 'red'> = {
   active: 'green',
   expired: 'grey',

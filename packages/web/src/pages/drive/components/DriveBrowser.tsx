@@ -66,7 +66,7 @@ import OverflowTagList from '@/components/OverflowTagList';
 import { DriveFolderPicker, type FolderTarget } from './DriveFolderPicker';
 import { DriveNodeCard } from './DriveNodeCard';
 import type { UploaderTarget } from '../hooks/useDriveUploader';
-import { nodeDownloadUrl, nodeToManagedFile, roleAtLeast, usagePercent } from '../drive-utils';
+import { DRIVE_BROWSER_URL_KEY, nodeDownloadUrl, nodeToManagedFile, roleAtLeast, usagePercent } from '../drive-utils';
 import { collectDroppedDirectory, type DirectoryUploadFile } from '@/utils/directory-upload';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 
@@ -118,11 +118,10 @@ export function DriveBrowser({ spaceId, folderId, onNavigate, onOpenDetail, onUp
     handleReset,
     applySearch,
   } = useListSearch<SearchParams>({
-    urlKey: 'driveBrowser',
+    urlKey: DRIVE_BROWSER_URL_KEY,
     defaults: { keyword: '', tagId: undefined, sortBy: 'name', order: 'asc' },
     listKey,
     pageSize: 50,
-    resetKey: [spaceId, folderId],
   });
   const tags = useDriveTags(spaceId);
 

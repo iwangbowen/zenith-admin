@@ -1,4 +1,4 @@
-import { useListScope } from '@/lib/page-search';
+import { usePublishingSite } from './publishing-site';
 import { useCallback, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import PageLoading from '@/components/PageLoading';
@@ -51,7 +51,7 @@ export default function CmsDeploymentCapacityPanel() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
   const canManage = hasPermission('cms:publish:manage');
-  const [siteId, setSiteId] = useListScope('siteId');
+  const [siteId, setSiteId] = usePublishingSite();
   const [policyEditor, setPolicyEditor] = useState<CmsDeploymentRetentionPolicy | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [orphansOpen, setOrphansOpen] = useState(false);

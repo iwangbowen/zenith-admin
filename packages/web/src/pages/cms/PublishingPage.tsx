@@ -63,7 +63,7 @@ import { DateRangeFilter, FilterSelect, KeywordInput } from '@/components/search
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 
 import { useUrlTabState } from '@/hooks/useUrlTabState';
-import { useListScope } from '@/lib/page-search';
+import { usePublishingSite } from './publishing-site';
 import { parseListDeepLinkId, useListDeepLink } from '@/hooks/useListDeepLink';
 import { useTabScopedSelection } from '@/hooks/useTabScopedSelection';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
@@ -105,7 +105,7 @@ export default function PublishingPage() {
     ['releases', 'queue', 'history', 'artifacts', 'failed', 'capacity', 'delivery'] as const,
     'releases',
   );
-  const [releaseSiteId, setReleaseSiteId] = useListScope('siteId');
+  const [releaseSiteId, setReleaseSiteId] = usePublishingSite();
   const [releaseId, setReleaseId] = useTabScopedSelection<number>(activeTab, 'releases');
   useListDeepLink(
     ['release', 'site'],
