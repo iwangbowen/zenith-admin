@@ -322,7 +322,7 @@ export function NumberingRulesTab() {
     ],
   });
   const columns: ColumnProps<NumberingRule>[] = [
-    { title: '规则名称', dataIndex: 'name', width: 180, ...sortColumn('name'), render: renderEllipsis },
+    { title: '规则名称', dataIndex: 'name', minWidth: 180, ...sortColumn('name'), render: renderEllipsis },
     copyableNoColumn('规则编码', 'code', { width: 190 }),
     { title: '适用业务类型', dataIndex: 'scene', width: 140, render: (scene) => getNumberingScene(scene).label },
     { key: 'example', title: '编号示例', width: 240, render: (_, rule) => renderEllipsis(sample(rule)) },

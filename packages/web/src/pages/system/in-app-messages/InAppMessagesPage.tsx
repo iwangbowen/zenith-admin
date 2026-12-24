@@ -195,7 +195,7 @@ export default function InAppMessagesPage() {
   return (
     <div className="page-container">
       <ListSearchToolbar
-        keyword={<KeywordInput placeholder="标题/内容关键词" {...bindKeyword('keyword')} width={200} />}
+        keyword={<KeywordInput placeholder="标题关键词" {...bindKeyword('keyword')} width={200} />}
         filters={
           <>
             <FilterSelect placeholder="全部类型" items={TYPE_OPTIONS} {...bind('filterType')} />

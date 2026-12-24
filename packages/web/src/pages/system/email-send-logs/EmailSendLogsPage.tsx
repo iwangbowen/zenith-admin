@@ -104,7 +104,7 @@ export default function EmailSendLogsPage() {
   return (
     <div className="page-container">
       <ListSearchToolbar
-        keyword={<KeywordInput placeholder="主题/内容关键词" {...bindKeyword('keyword')} width={200} />}
+        keyword={<KeywordInput placeholder="主题关键词" {...bindKeyword('keyword')} width={200} />}
         filters={
           <>
             <KeywordInput placeholder="收件人邮箱" {...bindKeyword('toEmail')} width={200} />
