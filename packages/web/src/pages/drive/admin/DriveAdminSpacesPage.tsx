@@ -107,7 +107,10 @@ function DepartmentSpaceModal({ visible, onClose }: { readonly visible: boolean;
       title="为部门创建空间"
       width={520}
       closeOnEsc
-      onCancel={onClose}
+      onCancel={() => {
+        setValues({ defaultMemberRole: 'editor', quotaGb: null });
+        onClose();
+      }}
       okText="创建"
       okButtonProps={{ loading: create.isPending, disabled: !values.departmentId }}
       onOk={async () => {

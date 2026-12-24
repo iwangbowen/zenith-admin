@@ -653,7 +653,7 @@ export default function IotThingModelDrawer({ product, onClose }: Readonly<IotTh
       {modelQuery.isPending ? (
         <PageLoading inline />
       ) : (
-        <Tabs type="line" collapsible="auto">
+        <Tabs key={productId ?? 'none'} defaultActiveKey="properties" type="line" collapsible="auto">
           <TabPane tab={`属性（${model?.properties.length ?? 0}）`} itemKey="properties">
             {canEdit && (
               <div style={{ margin: '8px 0' }}>
@@ -873,7 +873,10 @@ export default function IotThingModelDrawer({ product, onClose }: Readonly<IotTh
       <AppModal
         title="导入 TSL（全量替换）"
         visible={importVisible}
-        onCancel={() => setImportVisible(false)}
+        onCancel={() => {
+          setImportVisible(false);
+          setImportText('');
+        }}
         onOk={handleImport}
         okButtonProps={{ loading: importMutation.isPending }}
         width={640}

@@ -132,7 +132,7 @@ export function DriveSpaceActivitiesModal({
   readonly space: DriveSpace | null;
   readonly onClose: () => void;
 }) {
-  const { page, pageSize, buildPagination } = usePagination(20);
+  const { page, pageSize, buildPagination } = usePagination({ pageSize: 20, resetKey: space?.id });
   const query = useDriveSpaceActivities(space?.id, { page, pageSize });
   return (
     <AppModal

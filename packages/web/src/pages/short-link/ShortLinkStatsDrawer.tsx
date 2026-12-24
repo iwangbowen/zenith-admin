@@ -29,7 +29,14 @@ interface ShortLinkStatsDrawerProps {
 export default function ShortLinkStatsDrawer({ link, onClose }: ShortLinkStatsDrawerProps) {
   const [days, setDays] = useState(30);
   const palette = useChartPalette();
-  const statsQuery = useShortLinkStats(link?.id ?? null, days);
+  const linkId = link?.id ?? null;
+  const [scopedLinkId, setScopedLinkId] = useState<number | null>(linkId);
+  if (scopedLinkId !== linkId) {
+    setScopedLinkId(linkId);
+    setDays(30);
+  }
+  const currentDays = scopedLinkId === linkId ? days : 30;
+  const statsQuery = useShortLinkStats(linkId, currentDays);
   const stats = statsQuery.data;
 
   const trendSpec = useMemo(
@@ -121,7 +128,12 @@ export default function ShortLinkStatsDrawer({ link, onClose }: ShortLinkStatsDr
           统计区遵循「无卡片」设计语言，Card 退化为细线起头的平铺面板 */}
       <div className="zx-flat-panels">
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
-          <RadioGroup type="button" buttonSize="small" value={days} onChange={(e) => setDays(e.target.value as number)}>
+          <RadioGroup
+            type="button"
+            buttonSize="small"
+            value={currentDays}
+            onChange={(e) => setDays(e.target.value as number)}
+          >
             <Radio value={7}>近 7 天</Radio>
             <Radio value={30}>近 30 天</Radio>
             <Radio value={90}>近 90 天</Radio>

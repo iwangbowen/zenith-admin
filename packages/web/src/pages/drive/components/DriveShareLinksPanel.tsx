@@ -119,7 +119,7 @@ function CollectSubmissionsModal({
   readonly link: DriveShareLink | null;
   readonly onClose: () => void;
 }) {
-  const { page, pageSize, buildPagination } = usePagination(10);
+  const { page, pageSize, buildPagination } = usePagination({ pageSize: 10, resetKey: link?.id });
   const query = useDriveCollectSubmissions(link?.id, { page, pageSize }, !!link);
   const columns: ColumnProps<DriveCollectSubmission>[] = [
     { title: '文件', dataIndex: 'fileName', ellipsis: { showTitle: false }, render: renderEllipsis },

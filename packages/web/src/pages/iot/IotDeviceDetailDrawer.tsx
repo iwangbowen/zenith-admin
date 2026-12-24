@@ -163,6 +163,7 @@ export default function IotDeviceDetailDrawer({
   const canCommand = hasPermission('iot:command:send');
 
   const deviceId = device?.id ?? null;
+  const [scopedDeviceId, setScopedDeviceId] = useState<number | null>(deviceId);
   const relationNavigation = useEntityRelationNavigationSession();
   const restoreRelations =
     deviceId !== null && sameEntity(relationNavigation?.restore?.ref, { type: 'iot.device', key: String(deviceId) });
@@ -403,7 +404,7 @@ export default function IotDeviceDetailDrawer({
     pageSize: commandPageSize,
     setPage: setCommandPage,
     buildPagination: buildCommandPagination,
-  } = usePagination(5);
+  } = usePagination({ pageSize: 5, resetKey: deviceId });
   const [serviceId, setServiceId] = useState<string | null>(null);
   const [commandFormApi, setCommandFormApi] = useState<FormApi | null>(null);
   const commandsQuery = useIotCommands(canCommand ? deviceId : null, { page: commandPage, pageSize: commandPageSize });
@@ -488,7 +489,7 @@ export default function IotDeviceDetailDrawer({
     pageSize: eventPageSize,
     setPage: setEventPage,
     buildPagination: buildEventPagination,
-  } = usePagination(10);
+  } = usePagination({ pageSize: 10, resetKey: deviceId });
   const [eventKind, setEventKind] = useState<string | undefined>();
   const [eventLevel, setEventLevel] = useState<string | undefined>();
   const eventsQuery = useIotDeviceEvents(deviceId, {
@@ -552,7 +553,7 @@ export default function IotDeviceDetailDrawer({
     pageSize: logPageSize,
     setPage: setLogPage,
     buildPagination: buildLogPagination,
-  } = usePagination(10);
+  } = usePagination({ pageSize: 10, resetKey: deviceId });
   const [logLevel, setLogLevel] = useState<string | undefined>();
   const logsQuery = useIotDeviceLogs(deviceId, {
     page: logPage,
@@ -612,6 +613,18 @@ export default function IotDeviceDetailDrawer({
 
   const maskedSecret = device ? `${device.secret.slice(0, 8)}••••${device.secret.slice(-4)}` : '';
   const pendingDesiredCount = Object.keys(shadow?.desired ?? {}).length;
+
+  // 设备切换时重置只属于上一台设备的弹窗与筛选（分页由 usePagination 的 resetKey 同渲染回第 1 页）
+  if (scopedDeviceId !== deviceId) {
+    setScopedDeviceId(deviceId);
+    setDesiredTarget(null);
+    setDays(1);
+    setMetricKey(null);
+    setServiceId(null);
+    setEventKind(undefined);
+    setEventLevel(undefined);
+    setLogLevel(undefined);
+  }
 
   return (
     <SideSheet

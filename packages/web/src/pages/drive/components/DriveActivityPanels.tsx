@@ -17,7 +17,11 @@ import UserSelect from '@/components/UserSelect';
 import { useEditDriveComment } from '@/hooks/queries/drive-collaboration';
 
 export function DriveActivityPanel({ node }: { readonly node: DriveNode }) {
-  const { page, pageSize, buildPagination } = usePagination({ pageSize: 20, urlKey: 'driveActivityPanels' });
+  const { page, pageSize, buildPagination } = usePagination({
+    pageSize: 20,
+    urlKey: 'driveActivityPanels',
+    resetKey: node.id,
+  });
   const query = useDriveNodeActivities(node.id, { page, pageSize });
   const list = query.data?.list ?? [];
   if (!query.isPending && list.length === 0) return <Empty description="暂无动态" />;

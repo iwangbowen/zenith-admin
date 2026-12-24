@@ -114,6 +114,12 @@ function MembersModal({ space, onClose }: { readonly space: DriveSpace | null; r
 function TransferModal({ space, onClose }: { readonly space: DriveSpace | null; readonly onClose: () => void }) {
   const transfer = useTransferDriveSpace();
   const [ownerId, setOwnerId] = useState<number | undefined>();
+  const spaceId = space?.id ?? null;
+  const [scopedSpaceId, setScopedSpaceId] = useState<number | null>(spaceId);
+  if (scopedSpaceId !== spaceId) {
+    setScopedSpaceId(spaceId);
+    setOwnerId(undefined);
+  }
   return (
     <AppModal
       visible={!!space}

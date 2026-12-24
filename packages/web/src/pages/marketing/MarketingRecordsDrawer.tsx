@@ -25,9 +25,14 @@ const GRANT_STATUS_COLORS = {
 } as const satisfies Record<MarketingParticipation['grantStatus'], string>;
 
 export default function MarketingRecordsDrawer({ campaign, onClose }: MarketingRecordsDrawerProps) {
-  const [wonOnly, setWonOnly] = useState(false);
-  const { page, pageSize, buildPagination, resetPage } = usePagination();
   const campaignId = campaign?.id ?? null;
+  const [wonOnly, setWonOnly] = useState(false);
+  const [scopedCampaignId, setScopedCampaignId] = useState<number | null>(campaignId);
+  const { page, pageSize, buildPagination, resetPage } = usePagination({ resetKey: campaignId });
+  if (scopedCampaignId !== campaignId) {
+    setScopedCampaignId(campaignId);
+    setWonOnly(false);
+  }
   const recordsQuery = useMarketingParticipations(campaignId, { page, pageSize, wonOnly: wonOnly || undefined });
   const retryReward = useRetryMarketingReward();
   const { hasPermission } = usePermission();

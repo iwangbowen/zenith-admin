@@ -189,7 +189,6 @@ export function DriveNodeDrawer({ nodeId, allowExternalShare, onClose, onDownloa
   const unstar = useUnstarDriveNode();
   const lock = useLockDriveNode();
   const unlock = useUnlockDriveNode();
-  const [tab, setTab] = useState('detail');
   const node = query.data;
 
   const toggleStar = () => {
@@ -291,9 +290,9 @@ export function DriveNodeDrawer({ nodeId, allowExternalShare, onClose, onDownloa
                 </Space>
               )}
               <Tabs
+                key={node.id}
+                defaultActiveKey="detail"
                 collapsible="auto"
-                activeKey={tab}
-                onChange={setTab}
                 type="line"
                 size="small"
                 lazyRender

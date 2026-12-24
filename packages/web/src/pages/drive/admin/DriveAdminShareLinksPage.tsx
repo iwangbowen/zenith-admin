@@ -55,7 +55,7 @@ const ACCESS_ACTION_LABELS: Record<string, string> = {
 };
 
 function AccessLogsModal({ link, onClose }: { readonly link: DriveShareLink | null; readonly onClose: () => void }) {
-  const { page, pageSize, buildPagination } = usePagination(20);
+  const { page, pageSize, buildPagination } = usePagination({ pageSize: 20, resetKey: link?.id });
   const query = useDriveShareAccessLogs(link?.id, { page, pageSize }, !!link);
   const columns: ColumnProps<{
     id: number;
