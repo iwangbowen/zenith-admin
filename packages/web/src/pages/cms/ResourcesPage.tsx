@@ -1,4 +1,4 @@
-import { useListScope } from '@/lib/page-search';
+import { customField, optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { useRef, useState, useEffect, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
@@ -79,7 +79,7 @@ import { formatDateTimeRangeForApi } from '@/utils/date';
 import { DateRangeFilter, FilterSelect, KeywordInput } from '@/components/search-filters';
 import { confirmDelete } from '@/utils/confirm';
 import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
-import { cmsResourceSortFields } from '@zenith/shared/cms';
+import { cmsResourceListQuery, cmsResourceSortFields } from '@zenith/shared/cms';
 import { canPreviewFile } from '@/utils/file-utils';
 import { abortSubmit } from '@/lib/abort-submit';
 import { formatBytes, mapTree } from '@zenith/shared/core';
@@ -375,10 +375,26 @@ const toPreviewFile = (r: CmsResource) => ({
   mimeType: r.mimeType,
 });
 
+const resourceScope = {
+  siteId: optionalNumberField({ integer: true, positive: true }),
+  'list.folderId': customField<number | undefined>({
+    parse: (raw) => {
+      if (!raw?.trim()) return undefined;
+      const result = cmsResourceListQuery.shape.folderId.safeParse(raw);
+      return result.success ? result.data : undefined;
+    },
+    serialize: (value) => (value === undefined ? null : String(value)),
+  }),
+};
+
+const resetResourcePage = { resetListPages: 'list' } as const;
+
 export default function ResourcesPage() {
   const { hasPermission } = usePermission();
-  const [siteId, setSiteId] = useListScope('siteId');
-  const [folderKey, setFolderKey] = useState('all');
+  const {
+    values: { siteId, 'list.folderId': requestedFolderId },
+    set: setScope,
+  } = usePageSearch(resourceScope);
   // 目录树受控展开态：defaultExpandAll 只在挂载生效，增删后 treeData 换引用会整体回缩；
   // 这里增删后保留仍存在的展开项，并展开新增目录的祖先链保证其可见
   const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
@@ -417,7 +433,20 @@ export default function ResourcesPage() {
   const replaceInputRef = useRef<HTMLInputElement>(null);
   const [replaceTarget, setReplaceTarget] = useState<CmsResource | null>(null);
 
-  const folderId = folderKey === 'all' ? undefined : Number(folderKey);
+  const foldersQuery = useCmsResourceFolders(siteId);
+  const selectedFolder = requestedFolderId ? findFolder(foldersQuery.data ?? [], requestedFolderId) : null;
+  const folderId = requestedFolderId === 0 || selectedFolder ? requestedFolderId : undefined;
+  const folderKey = folderId === undefined ? 'all' : String(folderId);
+  useEffect(() => {
+    if (!requestedFolderId || !foldersQuery.isSuccess || foldersQuery.isFetching || selectedFolder) return;
+    setScope(
+      (current) =>
+        current.siteId === siteId && current['list.folderId'] === requestedFolderId
+          ? { 'list.folderId': undefined }
+          : {},
+      { ...resetResourcePage, replace: true },
+    );
+  }, [foldersQuery.isSuccess, foldersQuery.isFetching, requestedFolderId, selectedFolder, setScope, siteId]);
   // 已提交筛选 → 契约查询参数：列表与导出共用同一份映射
   const filterQuery = useMemo(
     () => ({
@@ -437,11 +466,10 @@ export default function ResourcesPage() {
       ...filterQuery,
       ...sort,
     },
-    siteId !== undefined,
+    siteId !== undefined && (requestedFolderId === undefined || folderId === requestedFolderId),
   );
   // 点击预览列内容进入预览，与文件列表页同一套设施（图集 / 文件弹窗 / 兜底新窗口）
   const preview = useFilePreview(() => (listQuery.data?.list ?? []).map(toPreviewFile));
-  const foldersQuery = useCmsResourceFolders(siteId);
   useEffect(() => {
     const ids = new Set<string>(['all']);
     const parentOf = new Map<string, string>();
@@ -532,7 +560,6 @@ export default function ResourcesPage() {
   const canUpload = hasPermission('cms:resource:upload');
   const canUpdate = hasPermission('cms:resource:update');
   const canDelete = hasPermission('cms:resource:delete');
-  const selectedFolder = folderId && folderId > 0 ? findFolder(foldersQuery.data ?? [], folderId) : null;
 
   // 文件夹 id → 记录：行内更多菜单按 TreeNodeData.key 反查（参考栏目管理的 renderChannelLabel）
   const folderById = useMemo(() => {
@@ -560,7 +587,7 @@ export default function ResourcesPage() {
       run: () => deleteFolderMutation.mutateAsync({ params: { id: folder.id } }),
       successMessage: '文件夹已删除',
       onDeleted: () => {
-        if (String(folder.id) === folderKey) setFolderKey('all');
+        if (folder.id === folderId) setScope({ 'list.folderId': undefined }, resetResourcePage);
       },
     });
   }
@@ -617,9 +644,8 @@ export default function ResourcesPage() {
   }
 
   function handleSiteChange(next: number) {
-    setSiteId(next);
-    setFolderKey('all');
-    setPage(1);
+    if (next === siteId) return;
+    setScope({ siteId: next, 'list.folderId': undefined }, resetResourcePage);
     setSelectedIds([]);
   }
 
@@ -900,7 +926,7 @@ export default function ResourcesPage() {
                                   content: '仅空文件夹可删除。',
                                   run: () => deleteFolderMutation.mutateAsync({ params: { id: selectedFolder.id } }),
                                   successMessage: '文件夹已删除',
-                                  onDeleted: () => setFolderKey('all'),
+                                  onDeleted: () => setScope({ 'list.folderId': undefined }, resetResourcePage),
                                 });
                               }}
                             >
@@ -951,10 +977,10 @@ export default function ResourcesPage() {
                     if (key.startsWith('type:')) {
                       const type = enumValueOf(CMS_RESOURCE_TYPES, key.slice('type:'.length));
                       if (!type) return;
-                      setFolderKey('all');
+                      setScope({ 'list.folderId': undefined }, { replace: true });
                       applySearch({ ...submittedParams, type });
                     } else {
-                      setFolderKey(key);
+                      setScope({ 'list.folderId': key === 'all' ? undefined : Number(key) }, resetResourcePage);
                       if (submittedParams.type === undefined) {
                         setPage(1);
                         setSelectedIds([]);
