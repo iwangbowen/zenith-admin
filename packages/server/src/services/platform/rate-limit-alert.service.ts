@@ -5,7 +5,21 @@ import redis from '../../lib/redis';
 import { config } from '../../config';
 import logger from '../../lib/logger';
 import { notify } from '../messaging/notification-outbox.service';
+import { withSystemDbScope } from '../../db/scope';
+
 export async function maybeSendRateLimitSpikeAlert(input: {
+  ruleName: string;
+  threshold: number;
+  blockedCount: number;
+  hourKey: string;
+  userIds?: number[];
+  cooldownSeconds?: number;
+}): Promise<void> {
+  // 由限流统计定时器 / 任意租户请求上下文旁路触发，但告警本身是平台级写入。
+  return withSystemDbScope('rate-limit-alert', () => sendRateLimitSpikeAlert(input));
+}
+
+async function sendRateLimitSpikeAlert(input: {
   ruleName: string;
   threshold: number;
   blockedCount: number;

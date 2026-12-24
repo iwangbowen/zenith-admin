@@ -19,6 +19,7 @@ import { db } from '../../db';
 import { notificationOutbox, notificationOutboxSubjects } from '../../db/schema';
 import type { NotificationOutboxRow } from '../../db/schema';
 import type { DbExecutor, DbTransaction } from '../../db/types';
+import { withSystemDbScope } from '../../db/scope';
 import { mapWithConcurrency } from '../../lib/concurrency';
 import { currentCorrelationId, currentParentRef, runWithCorrelationId, runWithParentRef } from '../../lib/context';
 import { currentPersistedOtelContext, runWithPersistedOtelContext, withAsyncSpan } from '../../lib/telemetry-context';
@@ -260,7 +261,9 @@ export async function notify<K extends NotificationEventKey>(
 /** 触发一次异步派发，不等待结果。 */
 export function flushNotification(id: number): void {
   setImmediate(() => {
-    void processNotificationOutbox(id).catch((err) => {
+    // 派发阶段按 outbox 行自身 tenantId 投递，属于内部异步投递；
+    // 统一使用 system 作用域，避免继承触发请求的租户作用域导致基础数据 / 平台行被 RLS 拦截。
+    void withSystemDbScope('notification-outbox:flush', () => processNotificationOutbox(id)).catch((err) => {
       logger.error('[notification-outbox] 立即派发失败', { id, err });
     });
   });

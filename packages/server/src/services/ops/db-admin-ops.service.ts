@@ -101,16 +101,16 @@ async function assertNotCurrentBackend(pid: number): Promise<void> {
 export async function cancelBackend(pid: number): Promise<boolean> {
   if (!Number.isInteger(pid) || pid <= 0) throw new HTTPException(400, { message: '非法 pid' });
   await assertNotCurrentBackend(pid);
-  const rows = await db.execute(sql`SELECT pg_cancel_backend(${pid}) AS ok`);
-  return Boolean((rows as unknown as Array<{ ok: boolean }>)[0]?.ok);
+  const rows = (await adminPgClient.unsafe('SELECT pg_cancel_backend($1) AS ok', [pid])) as Array<{ ok: boolean }>;
+  return Boolean(rows[0]?.ok);
 }
 
 /** 强制终止连接（断开会话），返回是否成功 */
 export async function terminateBackend(pid: number): Promise<boolean> {
   if (!Number.isInteger(pid) || pid <= 0) throw new HTTPException(400, { message: '非法 pid' });
   await assertNotCurrentBackend(pid);
-  const rows = await db.execute(sql`SELECT pg_terminate_backend(${pid}) AS ok`);
-  return Boolean((rows as unknown as Array<{ ok: boolean }>)[0]?.ok);
+  const rows = (await adminPgClient.unsafe('SELECT pg_terminate_backend($1) AS ok', [pid])) as Array<{ ok: boolean }>;
+  return Boolean(rows[0]?.ok);
 }
 
 // ─── 2. 表维护 ───────────────────────────────────────────────────────────────────

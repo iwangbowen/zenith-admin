@@ -15,6 +15,8 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { config } from '../../config';
+import type { DbScope } from '../../db/scope';
+import { requireDbScope } from '../../db/scoped-client';
 import { APP_TIME_ZONE } from '../../lib/datetime';
 import { DB_READONLY_ROLE, isDbReadonlyRoleAvailable } from '../../lib/db-readonly-role';
 import { parseDatabaseUrl, pgClientEnv, pgConnectionArgs, type DbConnectionParams } from '../../lib/pg-client';
@@ -43,13 +45,17 @@ export function buildPsqlLaunch(
   mode: DbTerminalMode,
   binaryPath: string,
   params: DbConnectionParams,
-  options: { readonlyRole?: boolean } = {},
+  options: { readonlyRole?: boolean; scope?: DbScope } = {},
 ): PsqlLaunch {
   const env = pgClientEnv(params, 'zenith_db_terminal');
   // 面向人的终端：会话时区固定为业务时区，时间按 APP_TIME_ZONE 呈现
   const opts = [`-c TimeZone=${APP_TIME_ZONE}`];
   if (mode === 'ro') {
     opts.push('-c default_transaction_read_only=on');
+    if (options.scope) {
+      opts.push(`-c app.tenant_scope=${options.scope.mode}`);
+      if (options.scope.mode === 'tenant') opts.push(`-c app.tenant_id=${options.scope.tenantId}`);
+    }
     if (options.readonlyRole) opts.push(`-c role=${DB_READONLY_ROLE}`);
   }
   env.PGOPTIONS = opts.join(' ');
@@ -111,5 +117,6 @@ export async function resolveDbPsqlLaunch(mode: DbTerminalMode): Promise<PsqlLau
   }
   return buildPsqlLaunch(mode, psql.path, parseDatabaseUrl(config.adminDatabaseUrl ?? config.databaseUrl), {
     readonlyRole: mode === 'ro' && (await isDbReadonlyRoleAvailable()),
+    scope: requireDbScope('db-terminal'),
   });
 }

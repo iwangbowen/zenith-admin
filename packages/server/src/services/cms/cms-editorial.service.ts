@@ -14,6 +14,7 @@ import {
   type CmsBodyDocument,
 } from '@zenith/shared/cms';
 import { db, readSnapshot } from '../../db';
+import { withDbScope } from '../../db/scope';
 import { cmsContents, cmsContentWorkingCopies, cmsContentRevisions } from '../../db/schema';
 import {
   cmsEditorialNotes,
@@ -87,7 +88,12 @@ export async function listCmsEditorialNotes(id: number) {
   return mapNotes(rows, (await requireCmsWorkingCopy(db, id)).snapshot.bodyDocument);
 }
 
-export async function addCmsEditorialNote(id: number, input: BodyOf<typeof cmsEditorialContract.addNote>) {
+export function addCmsEditorialNote(id: number, input: BodyOf<typeof cmsEditorialContract.addNote>) {
+  // CMS 是平台级全局内容模块：批注通知固定写入平台通知行，需在 platform 作用域执行。
+  return withDbScope({ mode: 'platform', reason: 'cms-editorial-note' }, () => addCmsEditorialNoteInner(id, input));
+}
+
+async function addCmsEditorialNoteInner(id: number, input: BodyOf<typeof cmsEditorialContract.addNote>) {
   await requireCmsContentAccess(id);
   for (const userId of input.mentionedUserIds ?? [])
     await requireTenantUser(userId, '被提及用户不存在或已停用', { enabledOnly: true });
@@ -140,7 +146,17 @@ export async function resolveCmsEditorialNote(
   )[0];
 }
 
-export async function replyCmsEditorialNote(
+export function replyCmsEditorialNote(
+  id: number,
+  noteId: number,
+  input: BodyOf<typeof cmsEditorialContract.replyNote>,
+) {
+  return withDbScope({ mode: 'platform', reason: 'cms-editorial-reply' }, () =>
+    replyCmsEditorialNoteInner(id, noteId, input),
+  );
+}
+
+async function replyCmsEditorialNoteInner(
   id: number,
   noteId: number,
   input: BodyOf<typeof cmsEditorialContract.replyNote>,

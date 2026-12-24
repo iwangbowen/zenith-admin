@@ -16,6 +16,7 @@ import { sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { encodeDbAdminCsvCell } from '@zenith/shared/ops';
 import { adminPgClient, db } from '../../db';
+import { requireDbScope } from '../../db/scoped-client';
 import { applyReadonlyTransactionGuards } from '../../lib/db-readonly-role';
 import logger from '../../lib/logger';
 import { assertNoDangerousSqlFunctions } from '../../lib/report-sql-safety';
@@ -123,6 +124,7 @@ export async function executeReadonlyQuery(sqlText: string, options: QueryOption
 
   const { queryId, page, pageSize } = options;
   const wantPagination = page != null && pageSize != null && pageSize > 0 && isPaginatableSelect(trimmed);
+  const scope = requireDbScope('db-admin:console');
 
   const start = Date.now();
   let success = false;
@@ -141,7 +143,11 @@ export async function executeReadonlyQuery(sqlText: string, options: QueryOption
 
   try {
     result = await adminPgClient.begin(async (tx) => {
-      await applyReadonlyTransactionGuards((s) => tx.unsafe(s), { timeout: QUERY_TIMEOUT, idleTimeout: true });
+      await applyReadonlyTransactionGuards((s) => tx.unsafe(s), {
+        timeout: QUERY_TIMEOUT,
+        idleTimeout: true,
+        scope,
+      });
       // 记录当前事务连接的 backend pid，用于取消
       if (queryId) {
         const pidRows = await tx.unsafe('SELECT pg_backend_pid() AS pid');
@@ -200,8 +206,8 @@ export async function executeReadonlyQuery(sqlText: string, options: QueryOption
 export async function cancelQuery(queryId: string): Promise<boolean> {
   const pid = runningQueries.get(queryId);
   if (!pid) return false;
-  const rows = await db.execute(sql`SELECT pg_cancel_backend(${pid}) AS ok`);
-  return Boolean((rows as unknown as Array<{ ok: boolean }>)[0]?.ok);
+  const rows = (await adminPgClient.unsafe('SELECT pg_cancel_backend($1) AS ok', [pid])) as Array<{ ok: boolean }>;
+  return Boolean(rows[0]?.ok);
 }
 
 // ─── 5. EXPLAIN ────────────────────────────────────────────────────────────────
@@ -237,6 +243,7 @@ export async function exportQueryCsv(sqlText: string): Promise<ReadableStream<Ui
   const trimmed = sqlText.trim().replace(/;\s*$/, '');
   if (!trimmed) throw new HTTPException(400, { message: 'SQL 不能为空' });
   assertConsoleReadOnlySql(trimmed);
+  const scope = requireDbScope('db-admin:query-export');
 
   const encoder = new TextEncoder();
   const BATCH_SIZE = 1000;
@@ -250,7 +257,11 @@ export async function exportQueryCsv(sqlText: string): Promise<ReadableStream<Ui
       const numericTypes = new Map<string, 'numeric' | undefined>();
       try {
         await adminPgClient.begin(async (tx) => {
-          await applyReadonlyTransactionGuards((s) => tx.unsafe(s), { timeout: QUERY_TIMEOUT, idleTimeout: true });
+          await applyReadonlyTransactionGuards((s) => tx.unsafe(s), {
+            timeout: QUERY_TIMEOUT,
+            idleTimeout: true,
+            scope,
+          });
           const cursor = tx.unsafe(trimmed).parsers(consoleQueryParsers).cursor(BATCH_SIZE);
           for await (const rows of cursor) {
             if (!Array.isArray(rows) || rows.length === 0) continue;
@@ -289,6 +300,7 @@ export async function exportQueryJson(sqlText: string): Promise<ReadableStream<U
   const trimmed = sqlText.trim().replace(/;\s*$/, '');
   if (!trimmed) throw new HTTPException(400, { message: 'SQL 不能为空' });
   assertConsoleReadOnlySql(trimmed);
+  const scope = requireDbScope('db-admin:query-export');
 
   const encoder = new TextEncoder();
   const BATCH_SIZE = 1000;
@@ -300,7 +312,11 @@ export async function exportQueryJson(sqlText: string): Promise<ReadableStream<U
       try {
         controller.enqueue(encoder.encode('['));
         await adminPgClient.begin(async (tx) => {
-          await applyReadonlyTransactionGuards((s) => tx.unsafe(s), { timeout: QUERY_TIMEOUT, idleTimeout: true });
+          await applyReadonlyTransactionGuards((s) => tx.unsafe(s), {
+            timeout: QUERY_TIMEOUT,
+            idleTimeout: true,
+            scope,
+          });
           const cursor = tx.unsafe(trimmed).parsers(consoleQueryParsers).cursor(BATCH_SIZE);
           for await (const rows of cursor) {
             if (!Array.isArray(rows) || rows.length === 0) continue;
@@ -430,6 +446,7 @@ export async function exportTableSql(
   const colNames = structure.columns.map((c) => c.name);
   const colTypes = new Map(structure.columns.map((c) => [c.name, c.dataType]));
   const fullName = `${quoteIdent(schema)}.${quoteIdent(name)}`;
+  const scope = requireDbScope('db-admin:table-export');
   const encoder = new TextEncoder();
   const BATCH_SIZE = 500;
 
@@ -452,7 +469,7 @@ export async function exportTableSql(
           if (mode === 'full') emit('\n');
 
           await adminPgClient.begin(async (tx) => {
-            await applyReadonlyTransactionGuards((s) => tx.unsafe(s), { timeout: QUERY_TIMEOUT });
+            await applyReadonlyTransactionGuards((s) => tx.unsafe(s), { timeout: QUERY_TIMEOUT, scope });
             const cursor = tx.unsafe(`SELECT * FROM ${fullName}`).cursor(BATCH_SIZE);
             const colHeader = colNames.map(quoteIdent).join(', ');
 
@@ -481,5 +498,5 @@ export async function truncateTable(schema: string, name: string): Promise<void>
   assertIdent(schema, 'schema');
   assertIdent(name, 'table');
   assertWritableTableName(schema, name);
-  await db.execute(sql.raw(`TRUNCATE TABLE ${quoteIdent(schema)}.${quoteIdent(name)}`));
+  await adminPgClient.unsafe(`TRUNCATE TABLE ${quoteIdent(schema)}.${quoteIdent(name)}`);
 }

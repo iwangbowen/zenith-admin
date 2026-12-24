@@ -16,6 +16,7 @@ import type { TerminalEndReason, TerminalSessionKind, TerminalSessionState } fro
 import { terminalSessionContract } from '@zenith/shared/ops';
 import { config } from '../../config';
 import { db } from '../../db';
+import { withSystemDbScope } from '../../db/scope';
 import { terminalSessions } from '../../db/schema';
 import { currentUser } from '../../lib/context';
 import { formatDateTime } from '../../lib/datetime';
@@ -183,7 +184,9 @@ async function flushActivity(): Promise<void> {
 export function startTerminalSessionReaper(): void {
   if (flushTimer) return;
   flushTimer = setInterval(() => {
-    void flushActivity().catch((err: unknown) => logger.error('[terminal] activity flush failed', err));
+    void withSystemDbScope('terminal:activity-flush', () => flushActivity()).catch((err: unknown) =>
+      logger.error('[terminal] activity flush failed', err),
+    );
   }, ACTIVITY_FLUSH_INTERVAL_MS);
   flushTimer.unref();
 }

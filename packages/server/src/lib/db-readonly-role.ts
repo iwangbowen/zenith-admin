@@ -13,6 +13,7 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../db';
 import type { DbTransaction } from '../db/types';
+import type { DbScope } from '../db/scope';
 import { APP_TIME_ZONE_LITERAL } from './datetime-sql';
 import logger from './logger';
 
@@ -93,6 +94,12 @@ export interface ReadonlyTransactionGuardOptions {
   timeout: string | number;
   /** 是否同时设置 idle_in_transaction_session_timeout（游标分批导出时防止连接挂死） */
   idleTimeout?: boolean;
+  /**
+   * 显式写入事务级 RLS 作用域。
+   * app 连接 + Drizzle 事务会由 db/index.ts 自动注入；运维只读路径使用 adminPgClient 时
+   * 必须显式传入请求作用域，否则 SET ROLE zenith_readonly 后默认 fail-closed。
+   */
+  scope?: DbScope;
 }
 
 /** 面向人的 SQL：事务内把会话时区切到 APP_TIME_ZONE（SET LOCAL，事务结束自动还原） */
@@ -117,6 +124,16 @@ export async function applyReadonlyTransactionGuards(
   options: ReadonlyTransactionGuardOptions,
 ): Promise<void> {
   await applyAppTimeZoneSession(run);
+  if (options.scope) {
+    const tenantId = options.scope.mode === 'tenant' ? String(options.scope.tenantId) : '';
+    const mode = options.scope.mode;
+    if (!/^[a-z_]+$/.test(mode) || !/^\d*$/.test(tenantId)) {
+      throw new Error('Invalid database scope for readonly transaction');
+    }
+    await run(
+      `SELECT set_config('app.tenant_scope', '${mode}', true), set_config('app.tenant_id', '${tenantId}', true)`,
+    );
+  }
   await run('SET LOCAL TRANSACTION READ ONLY');
   const timeout = typeof options.timeout === 'number' ? `${options.timeout}ms` : options.timeout;
   await run(`SET LOCAL statement_timeout = '${timeout}'`);

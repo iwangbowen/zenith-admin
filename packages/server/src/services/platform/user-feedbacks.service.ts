@@ -1,6 +1,7 @@
 import { asc, desc, eq, inArray } from 'drizzle-orm';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { db } from '../../db';
+import { withSystemDbScope } from '../../db/scope';
 import { userFeedbacks } from '../../db/schema';
 import type { UserFeedbackRow } from '../../db/schema';
 import { userFeedbackContract, USER_FEEDBACK_STATUS_LABELS, userFeedbackSchema } from '@zenith/shared/platform';
@@ -124,11 +125,13 @@ export async function handleUserFeedback(id: number, data: HandleUserFeedbackDat
   if (handled && row.userId !== user.userId) {
     try {
       const remark = row.handleRemark ? `，处理备注：${row.handleRemark.slice(0, 100)}` : '。';
-      await notify('platform.feedback.handled', {
-        recipients: [{ type: 'user', id: row.userId }],
-        vars: { feedbackId: row.id, statusText: `已标记为「${USER_FEEDBACK_STATUS_LABELS[row.status]}」`, remark },
-        tenantId: null,
-      });
+      await withSystemDbScope('platform:feedback-notify', () =>
+        notify('platform.feedback.handled', {
+          recipients: [{ type: 'user', id: row.userId }],
+          vars: { feedbackId: row.id, statusText: `已标记为「${USER_FEEDBACK_STATUS_LABELS[row.status]}」`, remark },
+          tenantId: null,
+        }),
+      );
     } catch (err) {
       logger.warn('[feedback] 处理结果通知发送失败', { id, err });
     }

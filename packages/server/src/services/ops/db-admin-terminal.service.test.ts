@@ -44,6 +44,17 @@ describe('buildPsqlLaunch', () => {
     );
     expect(buildPsqlLaunch('rw', 'psql', params).env.PGOPTIONS).toBe(timeZoneOption);
     expect(buildPsqlLaunch('rw', 'psql', params, { readonlyRole: true }).env.PGOPTIONS).toBe(timeZoneOption);
+    expect(
+      buildPsqlLaunch('ro', 'psql', params, {
+        readonlyRole: true,
+        scope: { mode: 'tenant', tenantId: 7 },
+      }).env.PGOPTIONS,
+    ).toBe(
+      `${timeZoneOption} -c default_transaction_read_only=on -c app.tenant_scope=tenant -c app.tenant_id=7 -c role=zenith_readonly`,
+    );
+    expect(buildPsqlLaunch('rw', 'psql', params, { scope: { mode: 'tenant', tenantId: 7 } }).env.PGOPTIONS).toBe(
+      timeZoneOption,
+    );
   });
 
   it('标签区分只读与读写', () => {

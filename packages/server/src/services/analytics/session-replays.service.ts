@@ -13,6 +13,7 @@ import { requireRow } from '../../lib/db-assert';
 import { listRows } from '../../lib/list-query';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
+import { withDbScope } from '../../db/scope';
 import {
   replaySessions,
   replaySegments,
@@ -462,7 +463,11 @@ export function recordReplayAccess(
 ): void {
   const user = currentUserOrNull();
   if (!user) return;
-  void (async () => {
+  const scope =
+    replay.tenantId != null
+      ? ({ mode: 'tenant', tenantId: replay.tenantId, reason: 'replay-access-log' } as const)
+      : ({ mode: 'system', reason: 'replay-access-log-platform' } as const);
+  void withDbScope(scope, async () => {
     const cutoff = new Date(Date.now() - 10 * 60_000);
     const [recent] = await db
       .select({ id: replayAccessLogs.id })
@@ -485,7 +490,7 @@ export function recordReplayAccess(
       action: 'view',
       ip,
     });
-  })().catch(() => {
+  }).catch(() => {
     /* 审计留痕失败不影响查看 */
   });
 }

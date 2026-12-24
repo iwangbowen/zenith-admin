@@ -3,6 +3,7 @@ import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { CreateDeveloperOAuth2ClientInput, UpdateDeveloperOAuth2ClientInput } from '@zenith/shared/open-platform';
 import { db } from '../../db';
+import { withSystemDbScope } from '../../db/scope';
 import { oauth2Clients, roles, userRoles, users } from '../../db/schema';
 import { config } from '../../config';
 import { currentUser } from '../../lib/context';
@@ -122,12 +123,14 @@ export async function submitMyOAuth2ClientForReview(id: number) {
     .innerJoin(userRoles, eq(users.id, userRoles.userId))
     .innerJoin(roles, eq(userRoles.roleId, roles.id))
     .where(and(eq(roles.code, 'super_admin'), eq(roles.status, 'enabled'), isNull(users.tenantId)));
-  await notify('open-platform.app.review_requested', {
-    recipients: reviewers.map((reviewer) => ({ type: 'user', id: reviewer.userId })),
-    vars: { appName: updated.name },
-    tenantId: null,
-    link: '/system/oauth2-apps',
-  }).catch((err) => logger.error('[developer-apps] reviewer notification failed', { appId: id, err }));
+  await withSystemDbScope('open-platform:review-notify', () =>
+    notify('open-platform.app.review_requested', {
+      recipients: reviewers.map((reviewer) => ({ type: 'user', id: reviewer.userId })),
+      vars: { appName: updated.name },
+      tenantId: null,
+      link: '/system/oauth2-apps',
+    }),
+  ).catch((err) => logger.error('[developer-apps] reviewer notification failed', { appId: id, err }));
   return getOAuth2Client(id);
 }
 

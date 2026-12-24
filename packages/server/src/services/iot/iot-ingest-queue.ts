@@ -9,6 +9,7 @@
  * - 停机时 `drainIotDeviceWork()` 等待在途任务收敛，超时由调用方兜底
  */
 import logger from '../../lib/logger';
+import { resolveDbScope, withDbScope } from '../../db/scope';
 
 export const MAX_PENDING_PER_DEVICE = 200;
 
@@ -35,8 +36,12 @@ export function enqueueIotDeviceWork(deviceId: number, label: string, work: () =
   }
   chain.pending += 1;
   inFlight += 1;
+  // 派生任务在响应结束后继续执行，必须显式快照并恢复入队时的数据库作用域，
+  // 不能依赖异步资源继承；没有作用域时交由 withDbScope 之前的行为 fail-closed。
+  const scope = resolveDbScope();
+  const run = scope ? () => withDbScope(scope, () => work()) : () => work();
   const next = chain.tail
-    .then(() => work())
+    .then(run)
     .catch((err) => {
       logger.warn(`[iot-queue] ${label} 执行失败 deviceId=${deviceId}: ${(err as Error).message}`);
     })

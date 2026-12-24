@@ -7,6 +7,13 @@ export class MissingDbScopeError extends Error {
   }
 }
 
+/** 当前同步上下文必须能解析出数据库作用域，否则 fail-closed。 */
+export function requireDbScope(operation = 'query'): DbScope {
+  const scope = resolveDbScope();
+  if (!scope) throw new MissingDbScopeError(operation);
+  return scope;
+}
+
 type PendingStatement = Promise<unknown> & {
   values?: () => Promise<unknown>;
 };

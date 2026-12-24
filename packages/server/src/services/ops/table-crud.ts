@@ -23,6 +23,7 @@ import { pageOffset } from '../../lib/pagination';
 import { assertNoDangerousSqlFunctions } from '../../lib/report-sql-safety';
 import { decryptField, encryptField } from '../../lib/encryption';
 import { adminPgClient } from '../../db';
+import { requireDbScope } from '../../db/scoped-client';
 import { applyReadonlyTransactionGuards } from '../../lib/db-readonly-role';
 import { getTableRowMetadata, QUERY_TIMEOUT, type TableDataColumn } from './schema-browse';
 import { runReadOnly, serializeRow } from './history';
@@ -377,6 +378,7 @@ export async function streamTableBrowseCsv(
   const where = plan.where ? sql`WHERE ${plan.where}` : sql.empty();
   const projection = sql.join(tableDataProjection(plan.columns), sql`, `);
   const query = dialect.sqlToQuery(sql`SELECT ${projection} FROM ${plan.table} ${where} ${plan.order}`);
+  const scope = requireDbScope('db-admin:browse-export');
   const encoder = new TextEncoder();
   const stream = new TransformStream<Uint8Array>();
   const writer = stream.writable.getWriter();
@@ -385,6 +387,7 @@ export async function streamTableBrowseCsv(
       await applyReadonlyTransactionGuards((statement) => tx.unsafe(statement), {
         timeout: QUERY_TIMEOUT,
         idleTimeout: true,
+        scope,
       });
       await writer.write(encoder.encode('\uFEFF' + encodeDbAdminCsvHeader(plan.columns, mode) + '\n'));
       for await (const rows of tx.unsafe(query.sql, query.params as string[]).cursor(250)) {
@@ -412,10 +415,12 @@ export async function withTableBrowseSnapshot(
   const fields = sql.join(tableDataProjection(plan.columns), sql`, `);
   const countQuery = dialect.sqlToQuery(sql`SELECT count(*)::bigint AS total FROM ${plan.table} ${where}`);
   const rowsQuery = dialect.sqlToQuery(sql`SELECT ${fields} FROM ${plan.table} ${where} ${plan.order}`);
+  const scope = requireDbScope('db-admin:browse-export');
   await adminPgClient.begin('isolation level repeatable read read only', async (tx) => {
     await applyReadonlyTransactionGuards((statement) => tx.unsafe(statement), {
       timeout: QUERY_TIMEOUT,
       idleTimeout: true,
+      scope,
     });
     const [count] = await tx.unsafe(countQuery.sql, countQuery.params as string[]);
     const rows = async function* () {

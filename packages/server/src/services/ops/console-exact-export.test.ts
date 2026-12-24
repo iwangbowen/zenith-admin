@@ -92,6 +92,9 @@ vi.mock('../../lib/context', () => ({ currentUserId: () => 1 }));
 vi.mock('../../lib/logger', () => ({ default: { warn: vi.fn(), info: vi.fn(), debug: vi.fn(), error: vi.fn() } }));
 
 import { executeReadonlyQuery, exportQueryCsv, exportQueryJson } from './console';
+import { withSystemDbScope } from '../../db/scope';
+
+const scoped = <T>(fn: () => Promise<T>): Promise<T> => withSystemDbScope('test:console-export', fn);
 
 async function readStream(stream: ReadableStream<Uint8Array>): Promise<string> {
   const reader = stream.getReader();
@@ -137,7 +140,7 @@ describe('SQL 控制台精确值解码', () => {
   });
 
   it('查询结果保留 JSON / numeric / bigint / 微秒时间原始值，布尔仍为布尔', async () => {
-    const result = await executeReadonlyQuery('SELECT 1');
+    const result = await scoped(() => executeReadonlyQuery('SELECT 1'));
     expect(result.rows[0]).toEqual({
       doc: '{"id":9007199254740993,"nested":{"amount":1.2300}}',
       json_null: 'null',
@@ -160,14 +163,14 @@ describe('SQL 控制台精确值解码', () => {
 
   it('CSV 导出保留精确文本，JSON null 与 SQL NULL 可区分', async () => {
     h.state.batches[0]![0]!.amount = '-9007199254740993.123456';
-    const csv = await readStream(await exportQueryCsv('SELECT 1'));
+    const csv = await readStream(await scoped(() => exportQueryCsv('SELECT 1')));
     expect(csv).toContain('doc,json_null,sql_null,amount,big,created_at,flag');
     expect(csv).toContain('"{""id"":9007199254740993,""nested"":{""amount"":1.2300}}"');
     expect(csv).toContain(',null,,-9007199254740993.123456,9007199254740993,2026-01-02 03:04:05.123456+00,true');
   });
 
   it('JSON 导出对 JSON 列输出原始 token，对精确数字输出原始数字 token，文件仍是有效 JSON', async () => {
-    const text = await readStream(await exportQueryJson('SELECT 1'));
+    const text = await readStream(await scoped(() => exportQueryJson('SELECT 1')));
     expect(text).toContain('"doc":{"id":9007199254740993,"nested":{"amount":1.2300}}');
     expect(text).toContain('"json_null":null');
     expect(text).toContain('"sql_null":null');

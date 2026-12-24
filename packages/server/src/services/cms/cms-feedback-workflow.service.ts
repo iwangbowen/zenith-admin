@@ -4,6 +4,7 @@ import type * as z from 'zod';
 import { previewCmsFeedbackWorkflowSchema, submitCmsFeedbackWorkflowSchema } from '@zenith/shared/cms';
 import { WORKFLOW_ACTIVE_INSTANCE_STATUSES, type WorkflowInstance } from '@zenith/shared/workflow';
 import { db } from '../../db';
+import { withDbScope } from '../../db/scope';
 import type { DbTransaction } from '../../db/types';
 import { cmsFeedbackCases, workflowInstances, type CmsFeedbackCaseRow } from '../../db/schema';
 import { currentUser } from '../../lib/context';
@@ -29,7 +30,15 @@ const variables = (row: CmsFeedbackCaseRow, siteName: string) => ({
   feedbackVersion: row.workflowSubjectVersion,
   resolution: row.resolution,
 });
-export async function previewCmsFeedbackWorkflow(id: number, input: z.output<typeof previewCmsFeedbackWorkflowSchema>) {
+/**
+ * CMS 是平台级全局内容模块（无 tenant_id），其来信办理流程固定使用平台工作流定义与实例。
+ * 即使操作者令牌带有租户，也应在 platform 作用域下完成流程读写，避免被租户 RLS 误拦截。
+ */
+function withCmsWorkflowScope<T>(fn: () => Promise<T>): Promise<T> {
+  return withDbScope({ mode: 'platform', reason: 'cms-feedback-workflow' }, fn);
+}
+
+async function previewCmsFeedbackWorkflowInner(id: number, input: z.output<typeof previewCmsFeedbackWorkflowSchema>) {
   const row = await requireCmsFeedbackCase(db, id);
   await assertSiteAccess(row.siteId);
   if (!row.workflowDefinitionId) return { definition: null, nodes: [] };
@@ -41,7 +50,10 @@ export async function previewCmsFeedbackWorkflow(id: number, input: z.output<typ
     feedbackVersion: row.version + 1,
   });
 }
-export async function getCmsFeedbackWorkflowContext(id: number, instanceId?: number) {
+export function previewCmsFeedbackWorkflow(id: number, input: z.output<typeof previewCmsFeedbackWorkflowSchema>) {
+  return withCmsWorkflowScope(() => previewCmsFeedbackWorkflowInner(id, input));
+}
+async function getCmsFeedbackWorkflowContextInner(id: number, instanceId?: number) {
   const row = await requireCmsFeedbackCase(db, id);
   await assertSiteAccess(row.siteId);
   const current =
@@ -49,6 +61,9 @@ export async function getCmsFeedbackWorkflowContext(id: number, instanceId?: num
       ? (row.workflowInstanceId ?? 'latest')
       : null;
   return getBusinessWorkflowContext(CMS_FEEDBACK_BIZ_TYPE, String(id), current, instanceId);
+}
+export function getCmsFeedbackWorkflowContext(id: number, instanceId?: number) {
+  return withCmsWorkflowScope(() => getCmsFeedbackWorkflowContextInner(id, instanceId));
 }
 export async function applyFeedbackWorkflowResultWithin(
   tx: DbTransaction,
@@ -85,7 +100,7 @@ async function applyFeedbackWorkflowResult(
 ) {
   return db.transaction((tx) => applyFeedbackWorkflowResultWithin(tx, instance, status));
 }
-export async function submitCmsFeedbackWorkflow(id: number, input: z.output<typeof submitCmsFeedbackWorkflowSchema>) {
+async function submitCmsFeedbackWorkflowInner(id: number, input: z.output<typeof submitCmsFeedbackWorkflowSchema>) {
   const original = await requireCmsFeedbackCase(db, id);
   await assertSiteAccess(original.siteId);
   if (!original.workflowDefinitionId)
@@ -179,7 +194,10 @@ export async function submitCmsFeedbackWorkflow(id: number, input: z.output<type
   }
   return getCmsFeedbackDetail(id);
 }
-export async function reconcileCmsFeedbackWorkflow(id: number) {
+export function submitCmsFeedbackWorkflow(id: number, input: z.output<typeof submitCmsFeedbackWorkflowSchema>) {
+  return withCmsWorkflowScope(() => submitCmsFeedbackWorkflowInner(id, input));
+}
+async function reconcileCmsFeedbackWorkflowInner(id: number) {
   const row = await requireCmsFeedbackCase(db, id);
   if (!row.workflowInstanceId) return;
   const [instance] = await db
@@ -209,6 +227,9 @@ export async function reconcileCmsFeedbackWorkflow(id: number) {
       { ...instance, formData: instance.formData as Record<string, unknown> | null },
       instance.status,
     );
+}
+export function reconcileCmsFeedbackWorkflow(id: number) {
+  return withCmsWorkflowScope(() => reconcileCmsFeedbackWorkflowInner(id));
 }
 export function registerCmsFeedbackWorkflowSubscribers() {
   onWorkflowResult(CMS_FEEDBACK_BIZ_TYPE, {

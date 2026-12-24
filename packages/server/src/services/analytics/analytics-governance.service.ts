@@ -11,6 +11,7 @@
  */
 import { eq, sql } from 'drizzle-orm';
 import { db } from '../../db';
+import { withSystemDbScope } from '../../db/scope';
 import { analyticsEventMeta, analyticsEventOverrides, analyticsEventQualityDaily } from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
 import type {
@@ -77,7 +78,9 @@ async function loadGovernanceCache(): Promise<GovernanceCache> {
   if (cache && now - cache.fetchedAt < CACHE_TTL_MS) return cache;
   // 并发请求共享同一次加载，避免缓存过期瞬间的惊群查询
   if (!loadingPromise) {
-    loadingPromise = loadCacheUncached()
+    // 该缓存是进程级跨租户治理快照，必须在 system 作用域加载全部事件覆盖规则，
+    // 不能使用首个请求的租户作用域，否则会把单一租户的覆盖集缓存给所有租户。
+    loadingPromise = withSystemDbScope('analytics:governance-cache', () => loadCacheUncached())
       .then((loaded) => {
         cache = loaded;
         return loaded;
