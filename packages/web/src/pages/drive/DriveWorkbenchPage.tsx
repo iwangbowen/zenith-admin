@@ -84,7 +84,9 @@ function SpaceItem({
 
 export default function DriveWorkbenchPage() {
   const { hasPermission } = usePermission();
-  const [selection, setSelection] = useUrlSelectionParams(['view', 'space', 'folder', 'node', 'requests']);
+  const [selection, setSelection] = useUrlSelectionParams(['view', 'space', 'folder', 'node', 'requests'], {
+    replaceOnNavigate: true,
+  });
   const parsedDetailId = Number(selection.node);
   const detailId = Number.isSafeInteger(parsedDetailId) && parsedDetailId > 0 ? parsedDetailId : null;
   const setDetailId = useCallback(

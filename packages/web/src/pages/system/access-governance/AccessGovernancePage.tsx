@@ -56,7 +56,7 @@ import GovernanceWorkflowSheet from './GovernanceWorkflowSheet';
 import { useEditModal } from '@/hooks/useEditModal';
 import { useListPage } from '@/hooks/useListPage';
 import { usePermission } from '@/hooks/usePermission';
-import { useUrlTabState } from '@/hooks/useUrlTabState';
+import { useAccessGovernanceNavigation } from './useAccessGovernanceNavigation';
 import {
   useAccessGrantDetail,
   useAccessRequestDetail,
@@ -980,12 +980,15 @@ function GrantsTab() {
   );
 }
 
-function ReviewsTab() {
+function ReviewsTab({
+  campaignId,
+  onCampaignChange,
+}: Readonly<{ campaignId?: number; onCampaignChange: (id?: number) => void }>) {
   const [detail, setDetail] = useState<AccessReviewItem | null>(null);
   return (
     <>
-      <AccessReviews onDetail={setDetail} />
-      <ReviewDetailSheet record={detail} onClose={() => setDetail(null)} />
+      <AccessReviews campaignId={campaignId} onCampaignChange={onCampaignChange} onDetail={setDetail} />
+      <ReviewDetailSheet record={detail?.campaignId === campaignId ? detail : null} onClose={() => setDetail(null)} />
     </>
   );
 }
@@ -1189,10 +1192,11 @@ export default function AccessGovernancePage() {
   const canView = hasPermission('system:access-governance:view');
   const canReview = hasPermission('system:access-governance:review');
   const canPolicy = hasPermission('system:access-governance:policy');
-  const fallback = canView ? 'grants' : canReview ? 'reviews' : 'policies';
-  const [activeTab, setActiveTab] = useUrlTabState(['requests', 'grants', 'reviews', 'policies'] as const, fallback);
-  const allowed = activeTab === 'reviews' ? canReview : activeTab === 'policies' ? canPolicy : canView;
-  const visibleTab = allowed ? activeTab : fallback;
+  const { visibleTab, campaignId, changeTab, changeCampaign } = useAccessGovernanceNavigation(
+    canView,
+    canReview,
+    canPolicy,
+  );
   if (!canView && !canReview && !canPolicy)
     return (
       <Banner
@@ -1211,14 +1215,7 @@ export default function AccessGovernancePage() {
           管理授权台账、发放执行、权限复核和有效策略；申请与审批统一在流程中心办理。
         </Text>
       </div>
-      <Tabs
-        collapsible="auto"
-        activeKey={visibleTab}
-        onChange={(key) => setActiveTab(key as typeof activeTab)}
-        type="line"
-        lazyRender
-        keepDOM={false}
-      >
+      <Tabs collapsible="auto" activeKey={visibleTab} onChange={changeTab} type="line" lazyRender keepDOM={false}>
         <TabPane tab="授权台账" itemKey="grants" disabled={!canView}>
           {canView && <GrantsTab />}
         </TabPane>
@@ -1226,7 +1223,7 @@ export default function AccessGovernancePage() {
           {canView && <RequestsTab />}
         </TabPane>
         <TabPane tab="权限复核" itemKey="reviews" disabled={!canReview}>
-          {canReview && <ReviewsTab />}
+          {canReview && <ReviewsTab campaignId={campaignId} onCampaignChange={changeCampaign} />}
         </TabPane>
         <TabPane tab="策略配置" itemKey="policies" disabled={!canPolicy}>
           {canPolicy && <PoliciesTab />}

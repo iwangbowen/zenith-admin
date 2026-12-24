@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { optionalNumberField, optionalStringField, stringField, usePageSearch } from '@/lib/page-search';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
+import { useListDeepLink } from '@/hooks/useListDeepLink';
+import { useListUrl } from '@/hooks/useListUrl';
+import { encodeListFilters } from '@/lib/list-url-state';
 import { Button, Descriptions, Form, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -157,15 +160,10 @@ function renderAlertEventDetails(event?: MonitorAlertEvent) {
 export function AlertEventsPanel({
   ruleId,
   onClearRuleId,
-  initialFilters,
 }: Readonly<{
   ruleId?: number;
   /** 锁定规则可清除时提供：规则标签显示关闭按钮 */
   onClearRuleId?: () => void;
-  /** 挂载时的筛选初值（路由页透传 URL 参数） */
-  initialFilters?: Partial<
-    Pick<SearchParams, 'keyword' | 'level' | 'status' | 'notifyStatus' | 'handleStatus' | 'timeRange'>
-  >;
 }>) {
   const { hasPermission } = usePermission();
   const navigate = useNavigate();
@@ -179,15 +177,10 @@ export function AlertEventsPanel({
   );
   const [handleFormApi, setHandleFormApi] = useState<FormApi | null>(null);
 
-  // 调用方携带的筛选作为初始条件，保证跳转/打开时表单控件与列表结果一致
-  const searchDefaults: () => SearchParams = () => ({
-    ...defaultSearchParams,
-    ...initialFilters,
-  });
   const { sort, sortColumn, changeSort } = useServerTableSort(monitorAlertEventSortFields, { urlKey: 'list' });
   const { bind, bindKeyword, handleSearch, handleReset, resetPage, tableProps, filterQuery } = useListPage({
     urlKey: 'list',
-    defaults: searchDefaults,
+    defaults: defaultSearchParams,
     listKey: monitorAlertKeys.eventLists,
     onSearch: clearSelection,
     onReset: clearSelection,
@@ -469,33 +462,29 @@ export function AlertEventsPanel({
  */
 const alertEventsSearch = {
   ruleId: optionalNumberField({ integer: true, positive: true }),
-  startTime: optionalStringField(),
-  endTime: optionalStringField(),
-  keyword: stringField(''),
-  level: stringField(''),
-  status: stringField(''),
-  notifyStatus: stringField(''),
-  handleStatus: stringField(''),
 };
 
 export default function AlertEventsPage() {
-  // 从告警规则页「查看事件」或概览页统计卡跳转而来时按 URL 过滤
   const search = usePageSearch(alertEventsSearch);
-  const { ruleId, startTime: startTimeRaw, endTime: endTimeRaw, ...filters } = search.values;
-  const startTime = parseDateTimeParam(startTimeRaw);
-  const endTime = parseDateTimeParam(endTimeRaw);
+  const { ruleId } = search.values;
+  const list = useListUrl('list');
+  useListDeepLink(['keyword', 'level', 'status', 'notifyStatus', 'handleStatus', 'startTime', 'endTime'], (params) => {
+    const keyword = params.keyword?.trim() ?? '';
+    const level = enumValueOf(MONITOR_ALERT_LEVELS, params.level);
+    const status = enumValueOf(MONITOR_ALERT_EVENT_STATUSES, params.status);
+    const notifyStatus = enumValueOf(MONITOR_ALERT_NOTIFY_STATUSES, params.notifyStatus);
+    const handleStatus = enumValueOf(MONITOR_ALERT_HANDLE_STATUSES, params.handleStatus);
+    const start = parseDateTimeParam(params.startTime);
+    const end = parseDateTimeParam(params.endTime);
+    const timeRange: [Date, Date] | null = start && end && start <= end ? [start, end] : null;
+    if (!keyword && !level && !status && !notifyStatus && !handleStatus && !timeRange) return;
+    const filters = encodeListFilters(
+      { ...defaultSearchParams, keyword, level, status, notifyStatus, handleStatus, timeRange },
+      defaultSearchParams,
+    );
+    list.update({ filters, page: null }, true);
+  });
   return (
-    <AlertEventsPanel
-      ruleId={ruleId}
-      onClearRuleId={ruleId ? () => search.clear({ replace: true }) : undefined}
-      initialFilters={{
-        keyword: filters.keyword,
-        level: filters.level,
-        status: filters.status,
-        notifyStatus: filters.notifyStatus,
-        handleStatus: filters.handleStatus,
-        timeRange: startTime && endTime ? [startTime, endTime] : null,
-      }}
-    />
+    <AlertEventsPanel ruleId={ruleId} onClearRuleId={ruleId ? () => search.clear({ replace: true }) : undefined} />
   );
 }

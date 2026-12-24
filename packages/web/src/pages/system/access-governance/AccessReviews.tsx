@@ -1,5 +1,4 @@
 import PageLoading from '@/components/PageLoading';
-import { useState } from 'react';
 import { Banner, Button, Form, SideSheet, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { createLabelOptionsFromMap } from '@zenith/shared/core';
@@ -48,13 +47,16 @@ type DecisionValues = Omit<DecideAccessReviewItemInput, 'expiresAt' | 'dueAt'> &
   dueAt?: Date | string;
 };
 
-export default function AccessReviews({ onDetail }: Readonly<{ onDetail: (item: AccessReviewItem) => void }>) {
+export default function AccessReviews({
+  campaignId,
+  onCampaignChange,
+  onDetail,
+}: Readonly<{
+  campaignId?: number;
+  onCampaignChange: (id?: number) => void;
+  onDetail: (item: AccessReviewItem) => void;
+}>) {
   const { user } = useAuth();
-  const [campaignId, setCampaignId] = useState<number | null>(() => {
-    const raw = new URLSearchParams(globalThis.location.search).get('campaignId');
-    const parsed = Number(raw);
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
-  });
   const campaigns = useListPage({
     urlKey: 'accessReviewsCampaigns',
     op: accessGovernanceContract.reviewCampaignList,
@@ -65,9 +67,9 @@ export default function AccessReviews({ onDetail }: Readonly<{ onDetail: (item: 
     urlKey: 'accessReviewsItems',
     op: accessGovernanceContract.reviewItemList,
     useList: useAccessReviewItemList,
-    enabled: campaignId !== null,
+    enabled: campaignId !== undefined,
     resetKey: campaignId,
-    params: { campaignId: campaignId ?? undefined },
+    params: { campaignId },
     table: { rowKey: 'id', empty: '所选范围没有复核项' },
   });
   const create = useCreateAccessReviewCampaign();
@@ -85,8 +87,7 @@ export default function AccessReviews({ onDetail }: Readonly<{ onDetail: (item: 
       dueAt: formatDateTimeForApi(values.dueAt),
     }),
     onSaved: (campaign) => {
-      setCampaignId(campaign.id);
-      items.setPage(1);
+      onCampaignChange(campaign.id);
     },
     successMessage: () => '复核批次已创建，正在后台准备权限快照',
   });
@@ -153,10 +154,7 @@ export default function AccessReviews({ onDetail }: Readonly<{ onDetail: (item: 
         {
           key: 'items',
           label: '查看复核项',
-          onClick: () => {
-            setCampaignId(row.id);
-            items.setPage(1);
-          },
+          onClick: () => onCampaignChange(row.id),
         },
         {
           key: 'assign',
@@ -233,10 +231,10 @@ export default function AccessReviews({ onDetail }: Readonly<{ onDetail: (item: 
       <ConfigurableTable columns={singleLineColumns(campaignColumns)} {...campaigns.tableProps} />
       <SideSheet
         title={'复核批次 · ' + (batch?.name ?? '#' + campaignId)}
-        visible={campaignId !== null}
+        visible={campaignId !== undefined}
         width={1080}
         closeOnEsc
-        onCancel={() => setCampaignId(null)}
+        onCancel={() => onCampaignChange()}
       >
         {batch?.status === 'preparing' && (
           <Banner
