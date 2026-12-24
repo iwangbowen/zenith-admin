@@ -81,6 +81,7 @@ import { useListPage } from '@/hooks/useListPage';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { EditFormSheet } from '@/components/EditFormModal';
 import PageLoading from '@/components/PageLoading';
+import { DatasetLinkDetail } from './DatasetLinkDetail';
 
 const DatasetRefsModal = lazy(() =>
   import('./components/DatasetRefsModal').then(({ DatasetRefsModal }) => ({ default: DatasetRefsModal })),
@@ -1364,6 +1365,7 @@ export default function DatasetsPage() {
         </Tabs>
       </EditFormSheet>
 
+      <DatasetLinkDetail onEdit={hasPermission('report:dataset:update') ? openEdit : undefined} />
       {refsMounted && (
         <Suspense fallback={<PageLoading inline />}>
           <DatasetRefsModal dataset={refsTarget} onClose={() => setRefsTarget(null)} />

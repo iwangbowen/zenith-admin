@@ -80,6 +80,7 @@ import { abortSubmit } from '@/lib/abort-submit';
 import { JsonBlock } from '@/components/JsonBlock';
 
 import { useUrlTabState } from '@/hooks/useUrlTabState';
+import { useTabScopedSelection } from '@/hooks/useTabScopedSelection';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EditFormModal } from '@/components/EditFormModal';
 const resourceTypeOptions = REPORT_RESOURCE_TYPE_OPTIONS;
@@ -138,8 +139,8 @@ export default function AssetsPage() {
   const noticeSort = useServerTableSort(reportDeprecationSortFields, { urlKey: 'usage' });
   const usagePagination = usePagination({ urlKey: 'usage' });
   const [activeTab, setActiveTab] = useUrlTabState(['catalog', 'templates', 'usage'] as const, 'catalog');
-  const [usageTarget, setUsageTarget] = useState<ReportAssetCatalogItem | null>(null);
-  const [previewTemplate, setPreviewTemplate] = useState<ReportAssetTemplate | null>(null);
+  const [usageTarget, setUsageTarget] = useTabScopedSelection<ReportAssetCatalogItem>(activeTab, 'catalog');
+  const [previewTemplate, setPreviewTemplate] = useTabScopedSelection<ReportAssetTemplate>(activeTab, 'templates');
   const [usageDays, setUsageDays] = usePageSearchValue('usage.days', assetUsageDays, { resetListPages: 'usage' });
   const [noticeResourceType, setNoticeResourceType] = useState<ReportResourceType>('dashboard');
 
@@ -464,12 +465,7 @@ export default function AssetsPage() {
         collapsible="auto"
         type="line"
         activeKey={activeTab}
-        onChange={(key) => {
-          setActiveTab(key as typeof activeTab);
-          catalog.setPage(1);
-          templates.setPage(1);
-          usagePagination.setPage(1);
-        }}
+        onChange={(key) => setActiveTab(key as typeof activeTab)}
       >
         <TabPane tab="统一资产目录" itemKey="catalog">
           <ListSearchToolbar
@@ -614,7 +610,7 @@ export default function AssetsPage() {
         title={`使用影响：${usageTarget?.name ?? ''}`}
         visible={!!usageTarget}
         width={520}
-        onCancel={() => setUsageTarget(null)}
+        onCancel={() => setUsageTarget(undefined)}
       >
         {usageQuery.isError && <Banner type="danger" description="资产使用影响加载失败" />}
         {usageQuery.isFetching && <Typography.Text>正在分析使用影响…</Typography.Text>}
@@ -753,7 +749,7 @@ export default function AssetsPage() {
         title={`模板预览：${previewTemplate?.name ?? ''}`}
         visible={!!previewTemplate}
         width={640}
-        onCancel={() => setPreviewTemplate(null)}
+        onCancel={() => setPreviewTemplate(undefined)}
       >
         <Banner type="info" description="以下为模板安全预览，不会创建或修改任何资源。" />
         <JsonBlock value={previewTemplate ? previewTemplate.content : ''} style={{ marginTop: 12 }} maxHeight={480} />
