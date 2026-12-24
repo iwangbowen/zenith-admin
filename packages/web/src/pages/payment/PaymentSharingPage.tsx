@@ -1,8 +1,19 @@
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
-import { useEffect, useState } from 'react';
-import { optionalNumberField, optionalStringField, usePageSearch } from '@/lib/page-search';
+import { useState } from 'react';
 import { formatYuan } from '@/utils/payment';
-import { Button, Descriptions, Form, SideSheet, Spin, Tabs, TabPane, Tag, TextArea, Toast } from '@douyinfe/semi-ui';
+import {
+  Button,
+  Descriptions,
+  Empty,
+  Form,
+  SideSheet,
+  Spin,
+  Tabs,
+  TabPane,
+  Tag,
+  TextArea,
+  Toast,
+} from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Plus } from 'lucide-react';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -64,6 +75,8 @@ import { deleteAction, useStatusToggle, ListSearchToolbar } from '@/components/l
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 
 import { useUrlTabState } from '@/hooks/useUrlTabState';
+import { useTabScopedSelection } from '@/hooks/useTabScopedSelection';
+import { parseListDeepLinkId, useListDeepLink } from '@/hooks/useListDeepLink';
 import { useListPage } from '@/hooks/useListPage';
 import { EditFormModal } from '@/components/EditFormModal';
 const yuan = formatYuan;
@@ -98,19 +111,21 @@ interface DispatchFormValues {
   remark?: string;
 }
 
-const paymentSharingSearch = {
-  tab: optionalStringField(),
-  reversalId: optionalNumberField({ integer: true, positive: true }),
-  sharingOrderId: optionalNumberField({ integer: true, positive: true }),
-  receiverId: optionalNumberField({ integer: true, positive: true }),
-};
+const SHARING_LINK_TABS = [
+  ['reversalId', 'reversals'],
+  ['sharingOrderId', 'orders'],
+  ['receiverId', 'receivers'],
+] as const;
+
+function parseSharingLink(params: Record<string, string>) {
+  for (const [key, tab] of SHARING_LINK_TABS) {
+    const id = parseListDeepLinkId(params[key]);
+    if (id !== undefined) return { tab, id };
+  }
+  return undefined;
+}
 
 export default function PaymentSharingPage() {
-  const pageSearch = usePageSearch(paymentSharingSearch);
-  const linkedReversalId = pageSearch.values.reversalId;
-  const linkedOrderId = pageSearch.values.sharingOrderId;
-  const linkedReceiverId = pageSearch.values.receiverId;
-  const setPageSearch = pageSearch.set;
   const { options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
   const canManage = hasPermission('payment:sharing:manage');
@@ -158,71 +173,35 @@ export default function PaymentSharingPage() {
     table: { empty: '暂无冲正记录' },
   });
   const [reverseTarget, setReverseTarget] = useState<PaymentSharingOrder | null>(null);
-  const [orderDetailTarget, setOrderDetailTarget] = useState<PaymentSharingOrder | null>(null);
-  const [receiverDetailTarget, setReceiverDetailTarget] = useState<PaymentSharingReceiver | null>(null);
   const [reverseReason, setReverseReason] = useState('');
   const [reverseIdempotencyKey, setReverseIdempotencyKey] = useState('');
-  const [reversalDetailTarget, setReversalDetailTarget] = useState<PaymentSharingReversal | null>(null);
+  const [orderDetailId, setOrderDetailId] = useTabScopedSelection<number>(activeTab, 'orders');
+  const [receiverDetailId, setReceiverDetailId] = useTabScopedSelection<number>(activeTab, 'receivers');
+  const [reversalDetailId, setReversalDetailId] = useTabScopedSelection<number>(activeTab, 'reversals');
+  const orderDetailQuery = usePaymentSharingOrderDetail(orderDetailId);
+  const receiverDetailQuery = usePaymentSharingReceiverDetail(receiverDetailId);
+  const reversalDetailQuery = usePaymentSharingReversalDetail(reversalDetailId);
+  const orderDetailTarget = orderDetailQuery.data;
+  const receiverDetailTarget = receiverDetailQuery.data;
+  const reversalDetail =
+    reversalDetailQuery.data ?? reversalSearch.listQuery.data?.list.find((row) => row.id === reversalDetailId);
 
-  const reversalDetailQuery = usePaymentSharingReversalDetail(reversalDetailTarget?.id, !!reversalDetailTarget);
-  const linkedReversalQuery = usePaymentSharingReversalDetail(linkedReversalId, linkedReversalId !== undefined);
-  const linkedOrderQuery = usePaymentSharingOrderDetail(linkedOrderId, linkedOrderId !== undefined);
-  const linkedReceiverQuery = usePaymentSharingReceiverDetail(linkedReceiverId, linkedReceiverId !== undefined);
-  const reversalDetail = reversalDetailTarget ? (reversalDetailQuery.data ?? reversalDetailTarget) : null;
-
-  useEffect(() => {
-    if (!linkedOrderId) return;
-    if (linkedOrderQuery.isError) Toast.error('分账单不存在或无权查看');
-    else if (linkedOrderQuery.data) {
-      setActiveTab('orders');
-      setOrderDetailTarget(linkedOrderQuery.data);
-    } else return;
-    setPageSearch({ sharingOrderId: undefined }, { replace: true });
-  }, [linkedOrderId, linkedOrderQuery.data, linkedOrderQuery.isError, setActiveTab, setPageSearch]);
-
-  useEffect(() => {
-    if (!linkedReceiverId) return;
-    if (linkedReceiverQuery.isError) Toast.error('分账接收方不存在或无权查看');
-    else if (linkedReceiverQuery.data) {
-      setActiveTab('receivers');
-      setReceiverDetailTarget(linkedReceiverQuery.data);
-    } else return;
-    setPageSearch({ receiverId: undefined }, { replace: true });
-  }, [linkedReceiverId, linkedReceiverQuery.data, linkedReceiverQuery.isError, setActiveTab, setPageSearch]);
-
-  function closeOrderDetail() {
-    setOrderDetailTarget(null);
-    if (linkedOrderId === undefined) return;
-    setPageSearch({ sharingOrderId: undefined }, { replace: true });
-  }
-
-  function closeReceiverDetail() {
-    setReceiverDetailTarget(null);
-    if (linkedReceiverId === undefined) return;
-    setPageSearch({ receiverId: undefined }, { replace: true });
-  }
-
-  useEffect(() => {
-    if (!linkedReversalId) return;
-    if (linkedReversalQuery.isError) {
-      Toast.error('分账冲正不存在或无权查看');
-    } else if (linkedReversalQuery.data) {
-      setActiveTab('reversals');
-      setReversalDetailTarget(linkedReversalQuery.data);
-    } else return;
-    setPageSearch({ reversalId: undefined }, { replace: true });
-  }, [linkedReversalId, linkedReversalQuery.data, linkedReversalQuery.isError, setActiveTab, setPageSearch]);
-
-  function openReversalDetail(record: PaymentSharingReversal) {
-    setReversalDetailTarget(record);
-    setPageSearch({ reversalId: record.id, tab: 'reversals' }, { replace: true });
-  }
-
-  function closeReversalDetail() {
-    setReversalDetailTarget(null);
-    if (linkedReversalId === undefined) return;
-    setPageSearch({ reversalId: undefined }, { replace: true });
-  }
+  useListDeepLink(
+    SHARING_LINK_TABS.map(([key]) => key),
+    (params) => {
+      const target = parseSharingLink(params);
+      if (!target) return;
+      if (target.tab === 'reversals') setReversalDetailId(target.id);
+      else if (target.tab === 'orders') setOrderDetailId(target.id);
+      else setReceiverDetailId(target.id);
+    },
+    {
+      getNextParams: (params) => {
+        const target = parseSharingLink(params);
+        return target ? { tab: target.tab } : undefined;
+      },
+    },
+  );
   const saveReceiverMutation = useSavePaymentSharingReceiver();
   const toggleReceiverMutation = useSavePaymentSharingReceiver();
   const deleteReceiverMutation = useDeletePaymentSharingReceivers();
@@ -458,7 +437,7 @@ export default function PaymentSharingPage() {
       width: 120,
       desktopInlineKeys: ['detail'],
       actions: (record) => [
-        { key: 'detail', label: '详情', onClick: () => openReversalDetail(record) },
+        { key: 'detail', label: '详情', onClick: () => setReversalDetailId(record.id) },
         ...(canDispatch && (record.status === 'processing' || record.status === 'unknown')
           ? [
               {
@@ -598,11 +577,13 @@ export default function PaymentSharingPage() {
 
       <SideSheet
         title="分账接收方详情"
-        visible={!!receiverDetailTarget}
-        onCancel={closeReceiverDetail}
+        visible={receiverDetailId !== undefined}
+        onCancel={() => setReceiverDetailId(undefined)}
         width={680}
         closeOnEsc
       >
+        {receiverDetailQuery.isLoading && <Spin />}
+        {receiverDetailQuery.isError && <Empty description="分账接收方不存在或无权查看" />}
         {receiverDetailTarget && (
           <>
             <Descriptions
@@ -631,7 +612,15 @@ export default function PaymentSharingPage() {
         )}
       </SideSheet>
 
-      <SideSheet title="分账单详情" visible={!!orderDetailTarget} onCancel={closeOrderDetail} width={760} closeOnEsc>
+      <SideSheet
+        title="分账单详情"
+        visible={orderDetailId !== undefined}
+        onCancel={() => setOrderDetailId(undefined)}
+        width={760}
+        closeOnEsc
+      >
+        {orderDetailQuery.isLoading && <Spin />}
+        {orderDetailQuery.isError && <Empty description="分账单不存在或无权查看" />}
         {orderDetailTarget && (
           <>
             <Descriptions
@@ -685,11 +674,12 @@ export default function PaymentSharingPage() {
 
       <SideSheet
         title={reversalDetail ? `分账冲正 · ${reversalDetail.reversalNo}` : '分账冲正详情'}
-        visible={!!reversalDetailTarget}
-        onCancel={closeReversalDetail}
+        visible={reversalDetailId !== undefined}
+        onCancel={() => setReversalDetailId(undefined)}
         width={680}
         closeOnEsc
       >
+        {!reversalDetail && reversalDetailQuery.isError && <Empty description="分账冲正不存在或无权查看" />}
         <Spin spinning={reversalDetailQuery.isFetching}>
           {reversalDetail && (
             <Descriptions

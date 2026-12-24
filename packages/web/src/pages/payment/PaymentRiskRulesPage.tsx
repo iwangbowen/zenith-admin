@@ -1,8 +1,7 @@
 import type { CSSProperties } from 'react';
-import { useEffect, useState } from 'react';
-import { optionalNumberField, optionalStringField, usePageSearch } from '@/lib/page-search';
+import { useState } from 'react';
 import { formatYuan } from '@/utils/payment';
-import { Banner, Button, Form, Tabs, TabPane, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Empty, Form, Spin, Tabs, TabPane, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
@@ -67,7 +66,8 @@ import { deleteAction, useStatusToggle, ListSearchToolbar, listTableProps } from
 
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { useListPage } from '@/hooks/useListPage';
-import { useListDeepLink } from '@/hooks/useListDeepLink';
+import { parseListDeepLinkId, useListDeepLink } from '@/hooks/useListDeepLink';
+import { useTabScopedSelection } from '@/hooks/useTabScopedSelection';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { EditFormModal } from '@/components/EditFormModal';
@@ -108,22 +108,15 @@ interface RiskFormValues {
 
 type ReviewDecision = 'approve' | 'reject';
 
-const paymentRiskRulesSearch = {
-  tab: optionalStringField(),
-  hitId: optionalNumberField({ integer: true, positive: true }),
-  reviewId: optionalNumberField({ integer: true, positive: true }),
-};
-
 export default function PaymentRiskRulesPage() {
-  const pageSearch = usePageSearch(paymentRiskRulesSearch);
   const { items: statusItems, options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
   const canReview = hasPermission('payment:risk:review');
   const canReadRuleLists = hasPermission('rule:list:list');
   const [activeTab, setActiveTab] = useUrlTabState(['rules', 'hits', 'reviews'] as const, 'rules');
   const [reviewTarget, setReviewTarget] = useState<PaymentRiskReview | null>(null);
-  const [hitDetailId, setHitDetailId] = useState<number>();
-  const [reviewDetailId, setReviewDetailId] = useState<number>();
+  const [hitDetailId, setHitDetailId] = useTabScopedSelection<number>(activeTab, 'hits');
+  const [reviewDetailId, setReviewDetailId] = useTabScopedSelection<number>(activeTab, 'reviews');
   const [reviewDecision, setReviewDecision] = useState<ReviewDecision | null>(null);
   const [reviewRemark, setReviewRemark] = useState('');
 
@@ -190,57 +183,19 @@ export default function PaymentRiskRulesPage() {
 
   useListDeepLink(
     ['hitId', 'reviewId'],
-    (params) => {
-      const hitId =
-        params.hitId && /^[1-9]\d*$/.test(params.hitId) && Number.isSafeInteger(Number(params.hitId))
-          ? Number(params.hitId)
-          : undefined;
-      const reviewId =
-        params.reviewId && /^[1-9]\d*$/.test(params.reviewId) && Number.isSafeInteger(Number(params.reviewId))
-          ? Number(params.reviewId)
-          : undefined;
-      if (hitId !== undefined) {
-        setActiveTab('hits');
-        setHitDetailId(hitId);
-        setReviewDetailId(undefined);
-      } else if (reviewId !== undefined) {
-        setActiveTab('reviews');
-        setReviewDetailId(reviewId);
-        setHitDetailId(undefined);
-      }
+    ({ hitId, reviewId }) => {
+      const hit = parseListDeepLinkId(hitId);
+      const review = parseListDeepLinkId(reviewId);
+      if (hit !== undefined) setHitDetailId(hit);
+      else if (review !== undefined) setReviewDetailId(review);
     },
     {
-      getNextParams: (params) => {
-        const hitId = params.hitId && /^[1-9]\d*$/.test(params.hitId) && Number.isSafeInteger(Number(params.hitId));
-        const reviewId =
-          params.reviewId && /^[1-9]\d*$/.test(params.reviewId) && Number.isSafeInteger(Number(params.reviewId));
-        return hitId ? { tab: 'hits' } : reviewId ? { tab: 'reviews' } : undefined;
+      getNextParams: ({ hitId, reviewId }) => {
+        if (parseListDeepLinkId(hitId) !== undefined) return { tab: 'hits' };
+        return parseListDeepLinkId(reviewId) !== undefined ? { tab: 'reviews' } : undefined;
       },
     },
   );
-
-  useEffect(() => {
-    if (hitDetailId !== undefined && hitDetailQuery.isError) Toast.error('风控记录不存在或无权查看');
-    if (reviewDetailId !== undefined && reviewDetailQuery.isError) Toast.error('风控记录不存在或无权查看');
-  }, [hitDetailId, hitDetailQuery.isError, reviewDetailId, reviewDetailQuery.isError]);
-
-  function openRiskDetail(type: 'hit' | 'review', id: number) {
-    if (type === 'hit') {
-      setHitDetailId(id);
-      setReviewDetailId(undefined);
-      pageSearch.set({ tab: 'hits', hitId: id, reviewId: undefined }, { replace: true });
-    } else {
-      setReviewDetailId(id);
-      setHitDetailId(undefined);
-      pageSearch.set({ tab: 'reviews', reviewId: id, hitId: undefined }, { replace: true });
-    }
-  }
-
-  function closeRiskDetail(type: 'hit' | 'review') {
-    if (type === 'hit') setHitDetailId(undefined);
-    else setReviewDetailId(undefined);
-    pageSearch.set(type === 'hit' ? { hitId: undefined } : { reviewId: undefined }, { replace: true });
-  }
 
   const saveMutation = useSavePaymentRiskRule();
   const toggleMutation = useSavePaymentRiskRule();
@@ -435,7 +390,7 @@ export default function PaymentRiskRulesPage() {
       key: 'entityRelations',
       width: 120,
       render: (_: unknown, record) => (
-        <Button theme="borderless" size="small" onClick={() => openRiskDetail('hit', record.id)}>
+        <Button theme="borderless" size="small" onClick={() => setHitDetailId(record.id)}>
           详情
         </Button>
       ),
@@ -475,7 +430,7 @@ export default function PaymentRiskRulesPage() {
       key: 'entityRelations',
       width: 120,
       render: (_: unknown, record) => (
-        <Button theme="borderless" size="small" onClick={() => openRiskDetail('review', record.id)}>
+        <Button theme="borderless" size="small" onClick={() => setReviewDetailId(record.id)}>
           详情
         </Button>
       ),
@@ -591,11 +546,13 @@ export default function PaymentRiskRulesPage() {
       <AppModal
         title="风控命中详情"
         visible={hitDetailId !== undefined}
-        onCancel={() => closeRiskDetail('hit')}
+        onCancel={() => setHitDetailId(undefined)}
         width={720}
         footer={null}
         closeOnEsc
       >
+        {hitDetailQuery.isLoading && <Spin />}
+        {hitDetailQuery.isError && <Empty description="风控记录不存在或无权查看" />}
         {hitDetailQuery.data && (
           <>
             <Typography.Title heading={6}>{hitDetailQuery.data.ruleName}</Typography.Title>
@@ -610,11 +567,13 @@ export default function PaymentRiskRulesPage() {
       <AppModal
         title="风控审核详情"
         visible={reviewDetailId !== undefined}
-        onCancel={() => closeRiskDetail('review')}
+        onCancel={() => setReviewDetailId(undefined)}
         width={720}
         footer={null}
         closeOnEsc
       >
+        {reviewDetailQuery.isLoading && <Spin />}
+        {reviewDetailQuery.isError && <Empty description="风控记录不存在或无权查看" />}
         {reviewDetailQuery.data && (
           <>
             <Typography.Title heading={6}>{reviewDetailQuery.data.reviewNo}</Typography.Title>
