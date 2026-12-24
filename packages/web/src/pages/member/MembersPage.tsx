@@ -18,7 +18,7 @@ import { enumValueOf } from '@zenith/shared/core';
 import { usePermission } from '@/hooks/usePermission';
 import { useDictItems } from '@/hooks/useDictItems';
 import { useListSearch } from '@/hooks/useListSearch';
-import { useListDeepLink } from '@/hooks/useListDeepLink';
+import { parseListDeepLinkId, useListDeepLink } from '@/hooks/useListDeepLink';
 import { UserAvatar } from '@/components/UserAvatar';
 import ExportButton from '@/components/ExportButton';
 import ImportButton from '@/components/ImportButton';
@@ -73,6 +73,11 @@ interface SearchParams {
 }
 const defaultSearch: SearchParams = { keyword: '', status: undefined, levelId: undefined, tagId: undefined };
 
+function parseMemberId(value: string | undefined) {
+  const id = parseListDeepLinkId(value);
+  return id !== undefined && id <= 2_147_483_647 ? id : undefined;
+}
+
 export default function MembersPage() {
   const { hasPermission } = usePermission();
   const queryClient = useQueryClient();
@@ -92,23 +97,24 @@ export default function MembersPage() {
     applySearch,
   } = useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultSearch, listKey: memberAdminKeys.memberLists });
   // 等级列表"会员数"等入口的深链筛选（?levelId=，消费后即从 URL 移除）
-  useListDeepLink(['levelId', 'keyword', 'memberId', 'renewalId'], (p) => {
-    if (p.levelId !== undefined || p.keyword !== undefined)
-      applySearch({ ...defaultSearch, levelId: Number(p.levelId) || undefined, keyword: p.keyword ?? '' });
-    const renewalId = Number(p.renewalId);
-    if (
-      p.renewalId &&
-      /^[1-9]\d*$/.test(p.renewalId) &&
-      Number.isSafeInteger(renewalId) &&
-      renewalId <= 2_147_483_647
-    ) {
-      setDetailMemberId(null);
-      setRenewalId(renewalId);
+  useListDeepLink(['levelId', 'keyword', 'memberId', 'renewalId'], (params) => {
+    const levelId = parseMemberId(params.levelId);
+    const keyword = params.keyword?.trim();
+    if (levelId !== undefined || keyword) {
+      applySearch({
+        ...submittedParams,
+        levelId: levelId ?? submittedParams.levelId,
+        keyword: keyword ?? submittedParams.keyword,
+      });
     }
-    const memberId = Number(p.memberId);
-    if (p.memberId && /^[1-9]\d*$/.test(p.memberId) && Number.isSafeInteger(memberId) && memberId <= 2_147_483_647) {
+    const memberId = parseMemberId(params.memberId);
+    const renewalId = parseMemberId(params.renewalId);
+    if (memberId !== undefined) {
       setRenewalId(null);
       setDetailMemberId(memberId);
+    } else if (renewalId !== undefined) {
+      setDetailMemberId(null);
+      setRenewalId(renewalId);
     }
   });
   const [pwdVisible, setPwdVisible] = useState(false);

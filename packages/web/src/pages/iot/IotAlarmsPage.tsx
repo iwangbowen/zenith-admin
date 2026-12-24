@@ -36,6 +36,7 @@ import { useEditModal } from '@/hooks/useEditModal';
 import { usePermission } from '@/hooks/usePermission';
 import { useListSearch } from '@/hooks/useListSearch';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
+import { useTabScopedSelection } from '@/hooks/useTabScopedSelection';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { useDictItems } from '@/hooks/useDictItems';
 import { deleteAction, ListSearchToolbar, listTableProps } from '@/components/list-page';
@@ -850,7 +851,7 @@ const ALARM_TABS = ['records', 'rules', 'windows'] as const;
 
 export default function IotAlarmsPage() {
   const [activeTab, setActiveTab] = useUrlTabState(ALARM_TABS, 'records');
-  const [detailId, setDetailId] = useState<number>();
+  const [detailId, setDetailId] = useTabScopedSelection<number>(activeTab, 'records');
   useListDeepLink(
     ['alarmId'],
     ({ alarmId }) => {

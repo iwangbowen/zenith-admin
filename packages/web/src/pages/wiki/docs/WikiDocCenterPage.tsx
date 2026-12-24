@@ -1023,7 +1023,10 @@ export default function WikiDocCenterPage() {
         maxSize={420}
         style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}
         showDetail={showDetailOnNarrow}
-        onBack={() => setShowDetailOnNarrow(false)}
+        onBack={() => {
+          setSelectedDocId(undefined);
+          setShowDetailOnNarrow(false);
+        }}
         onResponsiveChange={setIsNarrowLayout}
         master={
           <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
