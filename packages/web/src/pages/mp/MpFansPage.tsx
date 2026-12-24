@@ -32,6 +32,8 @@ import { confirmDanger } from '@/utils/confirm';
 import { useEditModal } from '@/hooks/useEditModal';
 import { useListPage } from '@/hooks/useListPage';
 import { EditFormModal } from '@/components/EditFormModal';
+import { usePageLocation } from '@/lib/page-route-context';
+import { useReplaceRouterSearchBatch } from '@/hooks/useReplaceRouterSearch';
 
 const SEX_LABELS: Record<number, string> = { 0: '未知', 1: '男', 2: '女' };
 
@@ -47,12 +49,21 @@ export default function MpFansPage() {
     urlKey: 'list',
     extraQuery: sort,
     contract: mpFanContract,
-    resetKey: currentId,
     useList: useMpFanList,
     params: { accountId: currentId ?? 0 },
     enabled: !!currentId,
   });
   const { tableProps } = page;
+  const { pathname } = usePageLocation();
+  const replaceBatch = useReplaceRouterSearchBatch();
+  const changeAccount = (id: number | null) => {
+    if (id === currentId) return;
+    replaceBatch(pathname, () => {
+      setCurrentId(id);
+      if (page.submittedParams.tagId !== undefined) page.applySearch({ ...page.submittedParams, tagId: undefined });
+      else page.setDraftParams((draft) => ({ ...draft, tagId: undefined }));
+    });
+  };
 
   const syncFansMutation = useSyncMpFans();
   const syncBlacklistMutation = useSyncMpBlacklist();
@@ -244,7 +255,7 @@ export default function MpFansPage() {
           ),
         }}
         extraFilters={
-          <MpAccountSwitcher accounts={accounts} value={currentId} onChange={setCurrentId} loading={accountsLoading} />
+          <MpAccountSwitcher accounts={accounts} value={currentId} onChange={changeAccount} loading={accountsLoading} />
         }
         actions={syncActions}
         filterTitle="粉丝筛选"
