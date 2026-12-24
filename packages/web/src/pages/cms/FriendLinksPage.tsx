@@ -365,7 +365,7 @@ function FriendLinkGroupSheet({
   visible: boolean;
   onClose: () => void;
 }>) {
-  const { page, pageSize, buildPagination } = usePagination();
+  const { page, pageSize, buildPagination } = usePagination({ resetKey: siteId });
   const listQuery = useCmsFriendLinkGroupList({ page, pageSize, siteId: siteId ?? 0 }, visible && siteId !== undefined);
   const saveMutation = useSaveCmsFriendLinkGroup();
   const groupModal = useEditModal<CmsFriendLinkGroup, Partial<CmsFriendLinkGroup>, Record<string, unknown>>({

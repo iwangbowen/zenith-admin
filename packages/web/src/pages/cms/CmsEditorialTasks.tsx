@@ -235,7 +235,7 @@ export default function CmsEditorialTasks({
               ),
           },
           createOperationColumn<CmsEditorialTask>({
-            width: 145,
+            width: 180,
             desktopInlineKeys: ['review', 'edit'],
             actions: (row) =>
               hasPermission('cms:editorial-task:manage')

@@ -26,6 +26,14 @@ export default function CmsEditorialWorkspace({ siteId }: Readonly<{ siteId?: nu
   const [feedbackId, setFeedbackId] = React.useState<number>();
   const [tab, setTab] = useUrlTabState(['workspace', 'tasks'] as const, 'workspace', 'editorialTab');
   const [taskId, setTaskId] = React.useState<number>();
+  const [previousSiteId, setPreviousSiteId] = React.useState(siteId);
+  if (previousSiteId !== siteId) {
+    setPreviousSiteId(siteId);
+    if (previousSiteId !== undefined && siteId !== undefined) {
+      setFeedbackId(undefined);
+      setTaskId(undefined);
+    }
+  }
   const canUseWorkspace =
     hasPermission('cms:content:list') || hasPermission('cms:form:list') || hasPermission('cms:editorial-task:manage');
   const canManageTasks = hasPermission('cms:editorial-task:manage');

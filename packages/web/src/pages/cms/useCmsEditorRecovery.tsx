@@ -111,6 +111,7 @@ export function useCmsEditorRecovery({
 
   const confirmRef = useRef<() => Promise<boolean>>(async () => false);
   const confirmingRef = useRef(false);
+  const skipCleanupPersist = useRef(false);
   confirmRef.current = () =>
     new Promise<boolean>((resolve) => {
       if (confirmingRef.current) {
@@ -123,6 +124,7 @@ export function useCmsEditorRecovery({
       const leave = (discardDraft?: boolean) => {
         confirmingRef.current = false;
         if (discardDraft) discard();
+        else skipCleanupPersist.current = true;
         modal?.destroy();
         resolve(false);
       };
@@ -176,7 +178,9 @@ export function useCmsEditorRecovery({
     window.addEventListener('pagehide', pageHide);
     return () => {
       persistDebouncer.cancel();
-      persist();
+      // 确认离开时已把离开前的表单快照写入恢复副本；卸载阶段表单字段已注销，不能再把它覆盖成残缺值。
+      if (skipCleanupPersist.current) skipCleanupPersist.current = false;
+      else persist();
       window.removeEventListener('pagehide', pageHide);
     };
   }, [persist, persistDebouncer]);

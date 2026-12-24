@@ -36,6 +36,11 @@ type Values = Partial<CreateCmsCollectionInput> & { expectedVersion?: number };
 export default function CollectionsPage() {
   const [siteId, setSiteId] = useListScope('siteId');
   const [previewId, setPreviewId] = useState<number>();
+  const [previousSiteId, setPreviousSiteId] = useState(siteId);
+  if (previousSiteId !== siteId) {
+    setPreviousSiteId(siteId);
+    setPreviewId(undefined);
+  }
   const [editingModelId, setEditingModelId] = useState<number | null>();
   const models = useAllCmsModels(siteId);
   const tags = useAllCmsTags(siteId);
@@ -68,6 +73,13 @@ export default function CollectionsPage() {
       ...(!isEdit ? { siteId } : {}),
     }),
   });
+  // 切换站点或更换编辑对象时丢弃上一次表单里选的模型，避免过滤字段仍按旧模型渲染
+  const modalScope = `${modal.visible ? (modal.editing?.id ?? 'new') : 'closed'}:${siteId ?? ''}`;
+  const [previousModalScope, setPreviousModalScope] = useState(modalScope);
+  if (previousModalScope !== modalScope) {
+    setPreviousModalScope(modalScope);
+    setEditingModelId(undefined);
+  }
   const operationColumn = useCrudOperationColumn<CmsContentCollection>({
     permissions: { edit: 'cms:collection:manage', remove: 'cms:collection:manage' },
     edit: modal,

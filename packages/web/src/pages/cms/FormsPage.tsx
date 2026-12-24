@@ -42,7 +42,7 @@ const FIELD_TYPE_OPTIONS = CMS_FORM_FIELD_TYPES.map((t) => ({ value: t, label: C
 
 function SubmissionsSheet({ form, onClose }: Readonly<{ form: CmsForm | null; onClose: () => void }>) {
   const { hasPermission } = usePermission();
-  const { page, pageSize, buildPagination } = usePagination(10);
+  const { page, pageSize, buildPagination } = usePagination({ pageSize: 10, resetKey: form?.id });
   const listQuery = useCmsFormSubmissions(form?.id, page, pageSize);
   const deleteMutation = useDeleteCmsFormSubmissions();
 

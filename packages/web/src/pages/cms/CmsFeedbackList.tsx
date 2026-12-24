@@ -33,6 +33,12 @@ export default function CmsFeedbackList({
   onSelect,
 }: Readonly<{ siteId?: number; formId?: number; selectedId?: number; onSelect?: (id?: number) => void }>) {
   const [localId, setLocalId] = useState<number>();
+  const [previousScope, setPreviousScope] = useState(`${siteId ?? ''}:${formId ?? ''}`);
+  const scope = `${siteId ?? ''}:${formId ?? ''}`;
+  if (previousScope !== scope) {
+    setPreviousScope(scope);
+    setLocalId(undefined);
+  }
   const select = onSelect ?? setLocalId;
   const page = useListPage({
     urlKey: 'cmsFeedbackList',
@@ -63,7 +69,7 @@ export default function CmsFeedbackList({
           dateTimeColumn('截止时间', 'dueAt'),
           dateTimeColumn('收到时间', 'createdAt'),
           createOperationColumn<CmsFeedback>({
-            width: 90,
+            width: 120,
             desktopInlineKeys: ['handle'],
             actions: (row) => [{ key: 'handle', label: '查看办理', onClick: () => select(row.id) }],
           }),

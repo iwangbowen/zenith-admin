@@ -153,7 +153,8 @@ export default function WidgetEditPage() {
   useRouterLeaveGuard({
     pathname,
     shouldBlock: (current, next) => {
-      if (current.pathname !== next.pathname) return false;
+      if (current.pathname !== next.pathname)
+        return saveMutation.isPending || publishMutation.isPending || hasUnsavedChanges();
       const nextId = widgetEditSearch.id.parse(next.search.id ?? null);
       const nextSiteId = widgetEditSearch.siteId.parse(next.search.siteId ?? null);
       const targetChanged = nextId !== routeId || (nextId === undefined && nextSiteId !== routeSiteId);
@@ -165,9 +166,9 @@ export default function WidgetEditPage() {
         return true;
       }
       return !(await confirmDangerAsync({
-        title: '切换页面部件？',
-        content: '当前部件有未保存的更改，切换后这些更改会丢失。',
-        okText: '放弃更改并切换',
+        title: '离开页面部件编辑？',
+        content: '当前部件有未保存的更改，离开或切换后这些更改会丢失。',
+        okText: '放弃更改并离开',
         cancelText: '继续编辑',
       }));
     },

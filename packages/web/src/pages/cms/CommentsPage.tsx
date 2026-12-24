@@ -114,7 +114,8 @@ export default function CommentsPage() {
     },
     createOperationColumn<CmsComment>({
       // 待审核：通过 / 拒绝 / 删除；已拒绝：通过 / 删除；已通过：删除
-      width: activeTab === 'approved' ? 100 : activeTab === 'rejected' ? 150 : 210,
+      // 固定按三动作宽度，切换页签加载期间沿用旧数据也不会因列宽切换提示内容溢出
+      width: 210,
       desktopInlineKeys: ['approve', 'reject', 'delete'],
       actions: (record) => [
         ...(canAudit && record.status !== 'approved'
