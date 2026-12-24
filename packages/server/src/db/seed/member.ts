@@ -127,5 +127,8 @@ export async function seedMemberConfigs(ctx: SeedContext): Promise<void> {
       ),
     )
     .onConflictDoNothing();
+  await db.execute(
+    sql`SELECT setval('checkin_milestones_id_seq', GREATEST((SELECT MAX(id) FROM checkin_milestones), 1))`,
+  );
   logger.info('  ✔ Checkin milestones seeded (onConflictDoNothing)');
 }

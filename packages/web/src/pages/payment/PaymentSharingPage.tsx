@@ -592,7 +592,12 @@ export default function PaymentSharingPage() {
                       : `${(receiverDetailTarget.ratioBps / 100).toFixed(2)}%`,
                 },
                 { key: '自动分账', value: receiverDetailTarget.autoShare ? '自动' : '手动' },
-                { key: '状态', value: receiverDetailTarget.status },
+                {
+                  key: '状态',
+                  value:
+                    statusOptions.find((option) => option.value === receiverDetailTarget.status)?.label ??
+                    receiverDetailTarget.status,
+                },
                 { key: '备注', value: receiverDetailTarget.remark ?? EMPTY_PLACEHOLDER, span: 2 },
               ]}
             />

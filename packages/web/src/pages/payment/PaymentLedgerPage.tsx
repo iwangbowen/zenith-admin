@@ -448,6 +448,16 @@ export default function PaymentLedgerPage() {
     journalModal.openCreate();
   }
 
+  function clearJournalLineAccounts() {
+    const formApi = journalModal.formApi.current;
+    const lines = formApi?.getValue('lines') as JournalLineFormValues[] | undefined;
+    if (!formApi || !Array.isArray(lines)) return;
+    formApi.setValue(
+      'lines',
+      lines.map((line) => ({ ...line, accountId: undefined })),
+    );
+  }
+
   function openReverse(journal: PaymentJournal) {
     setReverseTarget(journal);
     setReverseReason('');
@@ -918,6 +928,10 @@ export default function PaymentLedgerPage() {
             style={{ width: '100%' }}
             optionList={appOptions}
             filter
+            onChange={() => {
+              journalModal.formApi.current?.setValue('channelConfigId', undefined);
+              clearJournalLineAccounts();
+            }}
             rules={[{ required: true, message: '请选择支付应用' }]}
           />
           <Form.Select
@@ -926,6 +940,7 @@ export default function PaymentLedgerPage() {
             style={{ width: '100%' }}
             optionList={merchantOptions}
             filter
+            onChange={clearJournalLineAccounts}
             rules={[{ required: true, message: '请选择商户配置' }]}
           />
           <Form.Select
@@ -933,6 +948,7 @@ export default function PaymentLedgerPage() {
             label="币种"
             style={{ width: '100%' }}
             optionList={CURRENCY_OPTIONS}
+            onChange={clearJournalLineAccounts}
             rules={[{ required: true, message: '请选择币种' }]}
           />
         </div>

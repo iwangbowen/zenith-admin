@@ -34,6 +34,7 @@ import { enumValueOf, USER_STATUSES } from '@zenith/shared/core';
 import {
   PAYMENT_CHANNEL_LABELS,
   PAYMENT_RISK_ACTIONS,
+  PAYMENT_RISK_ACTION_LABELS,
   PAYMENT_RISK_DIMENSION_LABELS,
   PAYMENT_RISK_HIT_QUERY_DIMENSIONS,
   PAYMENT_RISK_REVIEW_STATUS_LABELS,
@@ -558,7 +559,8 @@ export default function PaymentRiskRulesPage() {
           <>
             <Typography.Title heading={6}>{hitDetailQuery.data.ruleName}</Typography.Title>
             <Typography.Text>
-              动作：{hitDetailQuery.data.action} · 维度：{hitDetailQuery.data.dimension} · 业务：
+              动作：{PAYMENT_RISK_ACTION_LABELS[hitDetailQuery.data.action]} · 维度：
+              {PAYMENT_RISK_DIMENSION_LABELS[hitDetailQuery.data.dimension]} · 业务：
               {hitDetailQuery.data.bizType}:{hitDetailQuery.data.bizId}
             </Typography.Text>
             <EntityContextView entityType="payment.risk-hit" entityKey={String(hitDetailQuery.data.id)} />
@@ -579,7 +581,8 @@ export default function PaymentRiskRulesPage() {
           <>
             <Typography.Title heading={6}>{reviewDetailQuery.data.reviewNo}</Typography.Title>
             <Typography.Text>
-              订单：{reviewDetailQuery.data.orderNo} · 状态：{reviewDetailQuery.data.status} · 原因：
+              订单：{reviewDetailQuery.data.orderNo} · 状态：
+              {PAYMENT_RISK_REVIEW_STATUS_LABELS[reviewDetailQuery.data.status]} · 原因：
               {reviewDetailQuery.data.reason}
             </Typography.Text>
             <EntityContextView entityType="payment.risk-review" entityKey={String(reviewDetailQuery.data.id)} />
