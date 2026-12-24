@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   Button,
   Col,
@@ -45,6 +45,7 @@ import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { usePagination } from '@/hooks/usePagination';
 import { useListSearch } from '@/hooks/useListSearch';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
+import { useTabScopedSelection } from '@/hooks/useTabScopedSelection';
 import { usePinyinReady } from '@/hooks/usePinyinReady';
 import { textMatches } from '@/utils/pinyin';
 import { usePermission } from '@/hooks/usePermission';
@@ -193,17 +194,22 @@ export default function SystemSchedulerPage() {
     listKey: systemSchedulerKeys.runs,
     pageSize: 20,
   });
-  useListDeepLink(['keyword', 'status', 'taskName'], (params) => {
-    if (params.keyword) taskList.applySearch({ ...defaultTaskSearch, keyword: params.keyword });
-    if (params.status || params.taskName)
-      runSearch.applySearch({
-        ...defaultRunSearch,
-        status: enumValueOf(SYSTEM_SCHEDULER_RUN_STATUSES, params.status),
-        taskName: params.taskName,
-      });
-  });
+  useListDeepLink(
+    ['keyword', 'status', 'taskName'],
+    ({ keyword, status: rawStatus, taskName }) => {
+      const status = enumValueOf(SYSTEM_SCHEDULER_RUN_STATUSES, rawStatus);
+      if (keyword) taskList.applySearch({ ...defaultTaskSearch, keyword });
+      if (status || taskName) runSearch.applySearch({ ...defaultRunSearch, status, taskName });
+    },
+    {
+      getNextParams: ({ keyword, status, taskName }) => {
+        if (taskName || enumValueOf(SYSTEM_SCHEDULER_RUN_STATUSES, status)) return { tab: 'runs' };
+        return keyword ? { tab: 'tasks' } : undefined;
+      },
+    },
+  );
   const { page, pageSize, buildPagination, submittedParams: submittedRunSearch } = runSearch;
-  const [detailRun, setDetailRun] = useState<SystemSchedulerRun | null>(null);
+  const [detailRun, setDetailRun] = useTabScopedSelection<SystemSchedulerRun>(activeTab, 'runs');
   const {
     page: nodesPage,
     pageSize: nodesPageSize,
@@ -295,8 +301,8 @@ export default function SystemSchedulerPage() {
   const canAckAlert = hasPermission('system:scheduler:alert');
 
   useEffect(() => {
-    if (detailRun && detailQuery.data && detailRun !== detailQuery.data) setDetailRun(detailQuery.data);
-  }, [detailQuery.data, detailRun]);
+    if (detailQuery.data) setDetailRun((current) => (current?.id === detailQuery.data.id ? detailQuery.data : current));
+  }, [detailQuery.data, setDetailRun]);
 
   const moduleOptions = useMemo(() => {
     const modules = Array.from(new Set(tasks.map((item) => item.module))).sort((a, b) =>
@@ -359,7 +365,7 @@ export default function SystemSchedulerPage() {
       onOk: async () => {
         const data = await ackAlertMutation.mutateAsync({ params: { id: record.id }, body: { note: null } });
         Toast.success('告警已确认');
-        setDetailRun(data);
+        setDetailRun((current) => (current?.id === data.id ? data : current));
       },
     });
   };
@@ -372,7 +378,7 @@ export default function SystemSchedulerPage() {
       onOk: async () => {
         const data = await cleanupRunsMutation.mutateAsync({ query: { taskName: runFilterQuery.taskName, days } });
         Toast.success(data.message);
-        setDetailRun(null);
+        setDetailRun(undefined);
         runSearch.resetPage();
       },
     });
@@ -944,11 +950,11 @@ export default function SystemSchedulerPage() {
         title={detailRun ? `运行日志 #${detailRun.id}` : '运行日志详情'}
         width={700}
         style={{ top: 40 }}
-        onCancel={() => setDetailRun(null)}
+        onCancel={() => setDetailRun(undefined)}
         footer={
           detailRun?.alertMessage && !detailRun.alertAckAt ? (
             <ModalFooter
-              onCancel={() => setDetailRun(null)}
+              onCancel={() => setDetailRun(undefined)}
               onOk={() => handleAcknowledgeAlert()}
               cancelText="关闭"
               okText="确认告警"

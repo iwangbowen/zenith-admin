@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useListDeepLink } from '@/hooks/useListDeepLink';
+import { JOB_SEARCH_DEFAULTS, WORKFLOW_JOBS_URL_KEY } from './useWorkflowJobEntry';
 import {
   Button,
   Col,
@@ -104,12 +104,6 @@ const JOB_TYPE_META = Object.fromEntries(
 ) as Record<WorkflowJobType, { text: string; color: TagColor }>;
 const JOB_TYPES = [...WORKFLOW_JOB_TYPES];
 const JOB_TYPE_OPTIONS = WORKFLOW_JOB_TYPE_OPTIONS;
-
-interface JobSearchParams {
-  status: WorkflowJobStatus | undefined;
-  keyword: string;
-}
-const JOB_SEARCH_DEFAULTS: JobSearchParams = { status: undefined, keyword: '' };
 
 type ClusterDimension = WorkflowJobClusterDimension;
 interface ReplayFilterState {
@@ -282,7 +276,8 @@ interface JobTypePanelProps {
   onMutated: () => void;
   /** 运行状态栏「死信」下钻信号：值变化时打开失败聚类弹窗 */
   clustersSignal?: number;
-  initialStatus?: WorkflowJobStatus;
+  detailId?: number;
+  onDetailChange: (id?: number) => void;
 }
 
 function JobTypePanel({
@@ -291,21 +286,13 @@ function JobTypePanel({
   summaryLoading = false,
   onMutated,
   clustersSignal,
-  initialStatus,
+  detailId,
+  onDetailChange,
 }: JobTypePanelProps) {
   const { hasPermission } = usePermission();
   const canOperate = hasPermission('workflow:engine:operate');
 
-  const [detailId, setDetailId] = useState<number | undefined>();
-  const [detailVisible, setDetailVisible] = useState(false);
-  useListDeepLink(['jobId'], (params) => {
-    const id = Number(params.jobId);
-    if (id > 0) {
-      setDetailId(id);
-      setDetailVisible(true);
-    }
-  });
-  const detailQuery = useWorkflowJobDetail(detailId, detailVisible);
+  const detailQuery = useWorkflowJobDetail(detailId, detailId !== undefined);
   const detail = detailQuery.data ?? null;
   const detailLoading = detailQuery.isFetching;
   const [execView, setExecView] = useState<'timeline' | 'table'>('timeline');
@@ -332,18 +319,17 @@ function JobTypePanel({
     handleSearch,
     handleReset,
     applySearch,
-  } = useListSearch<JobSearchParams>({
-    urlKey: 'workflowJobs',
+  } = useListSearch({
+    urlKey: WORKFLOW_JOBS_URL_KEY,
     defaults: JOB_SEARCH_DEFAULTS,
     listKey: workflowMonitorKeys.jobLists,
     onSearch: clearSelection,
     onReset: clearSelection,
   });
-  useEffect(() => {
-    if (initialStatus !== undefined) applySearch({ ...JOB_SEARCH_DEFAULTS, status: initialStatus });
-  }, [initialStatus, applySearch]);
   // 已提交筛选 → 契约查询参数：只映射一次
-  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const, { urlKey: 'workflowJobs' });
+  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const, {
+    urlKey: WORKFLOW_JOBS_URL_KEY,
+  });
   const filterQuery = useFilterQuery({
     status: submittedParams.status,
     keyword: submittedParams.keyword.trim(),
@@ -493,10 +479,7 @@ function JobTypePanel({
     [batchRetryMutation, batchSkipMutation, clearSelection, selectedRowKeys, onMutated],
   );
 
-  const openDetail = useCallback((id: number) => {
-    setDetailVisible(true);
-    setDetailId(id);
-  }, []);
+  const openDetail = onDetailChange;
 
   const openChain = useCallback((correlationId: string) => {
     setChainVisible(true);
@@ -1042,11 +1025,12 @@ function JobTypePanel({
 
       <SideSheet
         title={detail ? `作业 #${detail.id} 详情` : '作业详情'}
-        visible={detailVisible}
-        onCancel={() => setDetailVisible(false)}
+        visible={detailId !== undefined}
+        onCancel={() => onDetailChange()}
         width="min(720px, 96vw)"
       >
         {detailLoading && <Empty description="加载中…" />}
+        {detailQuery.isError && <Empty description="作业不存在或无权查看" />}
         {!detailLoading && detail && (
           <Space vertical align="start" style={{ width: '100%' }} spacing={16}>
             <Descriptions
@@ -1578,7 +1562,10 @@ function RuntimeStatusBar({ onDeadClick }: Readonly<{ onDeadClick?: () => void }
   );
 }
 
-export default function WorkflowJobsView({ initialStatus }: Readonly<{ initialStatus?: WorkflowJobStatus }> = {}) {
+export default function WorkflowJobsView({
+  detailId,
+  onDetailChange,
+}: Readonly<{ detailId?: number; onDetailChange: (id?: number) => void }>) {
   const { hasPermission } = usePermission();
   const [activeType, setActiveType] = useState<WorkflowJobType | 'all'>('all');
   const [clustersSignal, setClustersSignal] = useState(0);
@@ -1594,7 +1581,15 @@ export default function WorkflowJobsView({ initialStatus }: Readonly<{ initialSt
       {hasPermission('workflow:engine:platform') && (
         <RuntimeStatusBar onDeadClick={() => setClustersSignal((s) => s + 1)} />
       )}
-      <Tabs type="line" collapsible="auto" activeKey={activeType} onChange={(k) => setActiveType(k as WorkflowJobType)}>
+      <Tabs
+        type="line"
+        collapsible="auto"
+        activeKey={activeType}
+        onChange={(key) => {
+          onDetailChange();
+          setActiveType(key as WorkflowJobType | 'all');
+        }}
+      >
         <TabPane itemKey="all" tab="全部类型">
           {activeType === 'all' && (
             <JobTypePanel
@@ -1615,7 +1610,8 @@ export default function WorkflowJobsView({ initialStatus }: Readonly<{ initialSt
               summaryLoading={summaryQuery.isLoading}
               onMutated={() => void summaryQuery.refetch()}
               clustersSignal={clustersSignal}
-              initialStatus={initialStatus}
+              detailId={detailId}
+              onDetailChange={onDetailChange}
             />
           )}
         </TabPane>
@@ -1661,7 +1657,8 @@ export default function WorkflowJobsView({ initialStatus }: Readonly<{ initialSt
                   summaryLoading={summaryQuery.isLoading}
                   onMutated={() => void summaryQuery.refetch()}
                   clustersSignal={clustersSignal}
-                  initialStatus={initialStatus}
+                  detailId={detailId}
+                  onDetailChange={onDetailChange}
                 />
               )}
             </TabPane>

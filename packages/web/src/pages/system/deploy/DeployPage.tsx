@@ -41,7 +41,7 @@ import { deleteAction, ListSearchToolbar } from '@/components/list-page';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import { EditFormSheet } from '@/components/EditFormModal';
 import { useEditModal } from '@/hooks/useEditModal';
-import { useListDeepLink } from '@/hooks/useListDeepLink';
+import { parseListDeepLinkId, useListDeepLink } from '@/hooks/useListDeepLink';
 import { useListPage } from '@/hooks/useListPage';
 import { usePermission } from '@/hooks/usePermission';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
@@ -61,7 +61,7 @@ import {
 } from '@/hooks/queries/deploy';
 import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
 import { enumValueOf, formatBytes } from '@zenith/shared/core';
-import { optionalStringField, usePageSearch } from '@/lib/page-search';
+import { useTabScopedSelection } from '@/hooks/useTabScopedSelection';
 import './DeployPage.css';
 
 const { Text } = Typography;
@@ -385,7 +385,8 @@ function RunDetail({ runId, onClose }: { runId: number | null; onClose: () => vo
       globalThis.removeEventListener('deploy:log', onRunUpdate);
     };
   }, [qc, runId]);
-  const run = useDeployRunDetail(runId ?? undefined, runId != null).data;
+  const detailQuery = useDeployRunDetail(runId ?? undefined, runId != null);
+  const run = detailQuery.data;
   const logs = useDeployRunLogs(runId ?? undefined, { afterSeq: 0, limit: 2000 }, runId != null).data ?? [];
   return (
     <SideSheet
@@ -397,7 +398,8 @@ function RunDetail({ runId, onClose }: { runId: number | null; onClose: () => vo
       width={880}
       closeOnEsc
     >
-      <Spin spinning={!run}>
+      <Spin spinning={runId != null && detailQuery.isPending}>
+        {detailQuery.isError && !run && <Typography.Text type="danger">部署记录不存在或无权查看</Typography.Text>}
         {run && (
           <>
             <Descriptions
@@ -452,21 +454,25 @@ function RunDetail({ runId, onClose }: { runId: number | null; onClose: () => vo
   );
 }
 
-function RunsTab({ onOpen }: { active: boolean; onOpen: (id: number) => void }) {
-  const page = useListPage({
+function useDeployRunsPage(active: boolean) {
+  return useListPage({
     urlKey: 'runs',
     contract: deployRunContract,
     useList: useDeployRunList,
+    enabled: active,
     table: { rowKey: 'id', empty: '暂无部署记录' },
   });
-  useListDeepLink(['run', 'release', 'status'], (picked) => {
-    if (picked.run) onOpen(Number(picked.run));
-    if (picked.release || picked.status)
-      page.applySearch({
-        releaseId: picked.release ? Number(picked.release) : undefined,
-        status: enumValueOf(DEPLOY_RUN_STATUSES, picked.status),
-      });
-  });
+}
+
+function readDeployEntry(picked: Record<string, string>) {
+  return {
+    runId: parseListDeepLinkId(picked.run),
+    releaseId: parseListDeepLinkId(picked.release),
+    status: enumValueOf(DEPLOY_RUN_STATUSES, picked.status),
+  };
+}
+
+function RunsTab({ page, onOpen }: { page: ReturnType<typeof useDeployRunsPage>; onOpen: (id: number) => void }) {
   const columns: ColumnProps<DeployRun>[] = [
     { title: '记录', dataIndex: 'id', width: 80 },
     { title: '应用', dataIndex: 'appName', minWidth: 150, render: renderEllipsis },
@@ -543,15 +549,24 @@ function ReleasesTab({ onRollback }: { active: boolean; onRollback: (r: DeployRe
   );
 }
 
-const deployPageSearch = {
-  status: optionalStringField(),
-};
-
 export default function DeployPage() {
-  const pageSearch = usePageSearch(deployPageSearch);
-  const defaultTab = enumValueOf(DEPLOY_RUN_STATUSES, pageSearch.values.status) ? 'records' : 'targets';
-  const [activeTab, setActiveTab] = useUrlTabState(['targets', 'records', 'releases'] as const, defaultTab);
-  const [runId, setRunId] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useUrlTabState(['targets', 'records', 'releases'] as const, 'targets');
+  const [runId, setRunId] = useTabScopedSelection<number>(activeTab, 'records');
+  const runsPage = useDeployRunsPage(activeTab === 'records');
+  useListDeepLink(
+    ['run', 'release', 'status'],
+    (picked) => {
+      const { runId, releaseId, status } = readDeployEntry(picked);
+      if (runId !== undefined) setRunId(runId);
+      if (releaseId || status) runsPage.applySearch({ releaseId, status });
+    },
+    {
+      getNextParams: (picked) => {
+        const { runId, releaseId, status } = readDeployEntry(picked);
+        return runId || releaseId || status ? { tab: 'records' } : undefined;
+      },
+    },
+  );
   const [target, setTarget] = useState<DeployTarget | null>(null);
   const [release, setRelease] = useState<AppRelease | null>(null);
   const create = useCreateDeployRun();
@@ -582,7 +597,7 @@ export default function DeployPage() {
           <TargetTab active={activeTab === 'targets'} onDeploy={setTarget} />
         </TabPane>
         <TabPane tab="部署记录" itemKey="records">
-          <RunsTab active={activeTab === 'records'} onOpen={setRunId} />
+          <RunsTab page={runsPage} onOpen={setRunId} />
         </TabPane>
         <TabPane tab="发布备份" itemKey="releases">
           <ReleasesTab active={activeTab === 'releases'} onRollback={handleRollback} />
@@ -596,7 +611,7 @@ export default function DeployPage() {
           setRelease(null);
         }}
       />
-      <RunDetail runId={runId} onClose={() => setRunId(null)} />
+      <RunDetail runId={runId ?? null} onClose={() => setRunId(undefined)} />
     </div>
   );
 }

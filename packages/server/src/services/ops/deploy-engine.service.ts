@@ -727,7 +727,7 @@ async function notifyFinished(rc: RunContext, status: DeployRunStatus, summary: 
       statusLabel: DEPLOY_RUN_STATUS_LABELS[status],
       summary,
     },
-    link: `/system/deploy?tab=runs&run=${rc.run.id}`,
+    link: `/system/deploy?tab=records&run=${rc.run.id}`,
     dedupeKey: `deploy-run-finished:${rc.run.id}`,
   }).catch((err) => logger.warn(`[deploy] run #${rc.run.id} 结束通知发送失败`, err));
 }

@@ -32,11 +32,9 @@ import dayjs from 'dayjs';
 import {
   WORKFLOW_INSTANCE_PRIORITIES,
   WORKFLOW_INSTANCE_STATUSES,
-  WORKFLOW_JOB_STATUSES,
   type WorkflowCategory,
   type WorkflowExecutionToken,
   type WorkflowInstanceListItem,
-  type WorkflowJobStatus,
   type WorkflowRuntimeOutboxEvent,
   type WorkflowTask,
   type WorkflowTriggerExecution,
@@ -57,7 +55,7 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { StatCard, StatGrid, StatGridSkeleton } from '@/components/charts/StatCard';
 import { useListSearch } from '@/hooks/useListSearch';
-import { useListDeepLink } from '@/hooks/useListDeepLink';
+import { useWorkflowJobEntry } from './useWorkflowJobEntry';
 import { usePermission } from '@/hooks/usePermission';
 import WorkflowInstanceDetailPanel from '@/components/workflow/WorkflowInstanceDetailPanel';
 import DiagnosticsJsonBlock from './DiagnosticsJsonBlock';
@@ -127,10 +125,7 @@ export default function WorkflowMonitorPage() {
     ['list', 'tasks', 'analytics', 'engine', 'jobs', 'compensations'] as const,
     'list',
   );
-  const [initialJobStatus, setInitialJobStatus] = useState<WorkflowJobStatus | undefined>();
-  useListDeepLink(['status'], (params) => {
-    if (activeTab === 'jobs') setInitialJobStatus(enumValueOf(WORKFLOW_JOB_STATUSES, params.status));
-  });
+  const { jobId, setJobId } = useWorkflowJobEntry(activeTab);
   const queryClient = useQueryClient();
   interface SearchParams {
     keyword: string;
@@ -1151,7 +1146,7 @@ export default function WorkflowMonitorPage() {
           <TabPane tab="作业账本" itemKey="jobs">
             {activeTab === 'jobs' && (
               <Suspense fallback={tabFallback}>
-                <WorkflowJobsView initialStatus={initialJobStatus} />
+                <WorkflowJobsView detailId={jobId} onDetailChange={setJobId} />
               </Suspense>
             )}
           </TabPane>
