@@ -121,6 +121,7 @@ export default function AnalyticsFunnelTab() {
   };
 
   const loadReport = (report: AnalyticsSavedReport) => {
+    analyzeMutation.reset();
     const config = report.config as {
       days?: number;
       siteId?: number;

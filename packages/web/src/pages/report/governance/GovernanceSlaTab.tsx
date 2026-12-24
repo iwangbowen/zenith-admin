@@ -47,16 +47,30 @@ function formatSlaValue(value: number): string {
 
 export default function GovernanceSlaTab() {
   const { hasPermission } = usePermission();
-  const { page, pageSize, setPage, buildPagination } = usePagination({ urlKey: 'governanceSla' });
   const [datasetId, setDatasetId] = useState<number | undefined>();
   const [type, setType] = useState<ReportSlaType | undefined>();
   const [violationStatus, setViolationStatus] = useState<ReportSlaViolationStatus | undefined>();
+  const {
+    page: rulesPage,
+    pageSize: rulesPageSize,
+    buildPagination: buildRulesPagination,
+  } = usePagination({ urlKey: 'governanceSla', resetKey: [datasetId, type] });
+  const {
+    page: violationsPage,
+    pageSize: violationsPageSize,
+    buildPagination: buildViolationsPagination,
+  } = usePagination({ urlKey: 'governanceSlaViolations', resetKey: [datasetId, violationStatus] });
 
   const datasetsQuery = useEnabledReportDatasets(undefined, hasPermission('report:dataset:list'));
   const datasetOptions = (datasetsQuery.data ?? []).map((item) => ({ value: item.id, label: item.name }));
   const datasetNameMap = new Map(datasetOptions.map((item) => [item.value, item.label]));
-  const rulesQuery = useReportSlaRuleList({ page, pageSize, datasetId, type });
-  const violationsQuery = useReportSlaViolationList({ page, pageSize, datasetId, status: violationStatus });
+  const rulesQuery = useReportSlaRuleList({ page: rulesPage, pageSize: rulesPageSize, datasetId, type });
+  const violationsQuery = useReportSlaViolationList({
+    page: violationsPage,
+    pageSize: violationsPageSize,
+    datasetId,
+    status: violationStatus,
+  });
   const saveMutation = useSaveReportSlaRule();
   const deleteMutation = useDeleteReportSlaRule();
   const evaluateMutation = useEvaluateReportSlaRule();
@@ -225,7 +239,6 @@ export default function GovernanceSlaTab() {
           items={datasetOptions}
           value={datasetId}
           onChange={(v) => {
-            setPage(1);
             setDatasetId(v as number | undefined);
           }}
           width={180}
@@ -236,7 +249,6 @@ export default function GovernanceSlaTab() {
           items={slaTypeOptions}
           value={type}
           onChange={(v) => {
-            setPage(1);
             setType(v as ReportSlaType | undefined);
           }}
           width={160}
@@ -248,7 +260,10 @@ export default function GovernanceSlaTab() {
       {rulesQuery.isError && <Banner type="danger" description="SLA 规则加载失败" />}
       <ConfigurableTable
         columns={ruleColumns}
-        {...listTableProps(rulesQuery, { pagination: buildPagination, empty: <Empty title="暂无 SLA 规则" /> })}
+        {...listTableProps(rulesQuery, {
+          pagination: buildRulesPagination,
+          empty: <Empty title="暂无 SLA 规则" />,
+        })}
       />
       <Typography.Title heading={5} style={{ marginTop: 20 }}>
         SLA 违规
@@ -265,7 +280,10 @@ export default function GovernanceSlaTab() {
       {violationsQuery.isError && <Banner type="danger" description="SLA 违规加载失败" />}
       <ConfigurableTable
         columns={violationColumns}
-        {...listTableProps(violationsQuery, { pagination: buildPagination, empty: <Empty title="暂无 SLA 违规" /> })}
+        {...listTableProps(violationsQuery, {
+          pagination: buildViolationsPagination,
+          empty: <Empty title="暂无 SLA 违规" />,
+        })}
       />
 
       <EditFormModal

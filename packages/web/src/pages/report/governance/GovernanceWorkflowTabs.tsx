@@ -231,7 +231,10 @@ export function GovernanceApprovalTab() {
               style={{ width: '100%' }}
               optionList={REPORT_RESOURCE_TYPE_OPTIONS}
               rules={[{ required: true }]}
-              onChange={(v) => setFormResourceType(v as ReportResourceType)}
+              onChange={(v) => {
+                setFormResourceType(v as ReportResourceType);
+                approvalModal.formApi.current?.setValue('resourceId', undefined);
+              }}
             />
           </Col>
           <Col xs={24} md={12}>
@@ -435,7 +438,10 @@ export function GovernanceTransferTab() {
               style={{ width: '100%' }}
               optionList={REPORT_RESOURCE_TYPE_OPTIONS}
               rules={[{ required: true }]}
-              onChange={(v) => setFormResourceType(v as ReportResourceType)}
+              onChange={(v) => {
+                setFormResourceType(v as ReportResourceType);
+                transferModal.formApi.current?.setValue('resourceId', undefined);
+              }}
             />
           </Col>
           <Col xs={24} md={12}>

@@ -98,8 +98,8 @@ export function useRunReportDqRule() {
   });
 }
 
-export function useReportDqRunList(params: ReportDqRunListParams) {
-  return useApiQuery(reportDqContract.runs, { query: params }, { placeholderData: keepPreviousData });
+export function useReportDqRunList(params: ReportDqRunListParams, enabled = true) {
+  return useApiQuery(reportDqContract.runs, { query: params }, { placeholderData: keepPreviousData, enabled });
 }
 
 export function useReportDqScoreHistory(

@@ -1,5 +1,5 @@
 import { PasswordInput } from '@/components/PasswordInput';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Input, Select, Switch, Toast, Space, Typography, Empty, Tag, List } from '@douyinfe/semi-ui';
 import { Copy, Plus, Trash2, RotateCcw } from 'lucide-react';
 import dayjs from 'dayjs';
@@ -44,6 +44,23 @@ export function ShareModal({
   const createMutation = useCreateReportDashboardShare();
   const updateMutation = useUpdateReportDashboardShare();
   const deleteMutation = useDeleteReportDashboardShare();
+
+  useEffect(() => {
+    setPassword('');
+    setExpireDays(30);
+    setMaxAccessCount('');
+    setAllowedIps('');
+    setAllowedCidrs('');
+  }, [dashboardId]);
+  useEffect(() => {
+    if (!visible) {
+      setPassword('');
+      setExpireDays(30);
+      setMaxAccessCount('');
+      setAllowedIps('');
+      setAllowedCidrs('');
+    }
+  }, [visible]);
 
   async function create() {
     if (!dashboardId) return;
@@ -227,6 +244,12 @@ export function VersionModal({
   const saveMutation = useSaveReportDashboardVersion();
   const restoreMutation = useRestoreReportDashboardVersion();
   const [pendingVersionId, setPendingVersionId] = useState<number | null>(null);
+  useEffect(() => {
+    setPendingVersionId(null);
+  }, [dashboardId]);
+  useEffect(() => {
+    if (!visible) setPendingVersionId(null);
+  }, [visible]);
   const diffQuery = useReportDashboardVersionDiff(
     dashboardId ?? undefined,
     0,

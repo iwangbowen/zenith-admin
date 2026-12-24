@@ -219,7 +219,7 @@ export default function ChatBiPage() {
   });
   const datasourceQuery = useEnabledReportDatasources(undefined, createModal.visible && contextType === 'datasource');
   const datasetQuery = useEnabledReportDatasets(undefined, createModal.visible && contextType === 'dataset');
-  const dashboardLookupQuery = useReportDashboardLookup({ status: 'enabled', limit: 100 }, Boolean(saveTarget));
+  const dashboardLookupQuery = useReportDashboardLookup({ status: 'enabled', limit: 50 }, Boolean(saveTarget));
   const dashboardDetailQuery = useReportDashboardDetail(
     targetDashboardId,
     Boolean(saveTarget && targetDashboardId),
@@ -236,6 +236,19 @@ export default function ChatBiPage() {
   const selectSession = (session: ReportChatbiSession) => {
     setActiveSessionId(session.id);
     setAskError(null);
+    setFailedQuestion('');
+    setQuestion('');
+    setLastSaved(null);
+  };
+  const openCreate = () => {
+    setContextType('dataset');
+    createModal.openCreate();
+  };
+  const resetSelectedSession = () => {
+    setActiveSessionId(undefined);
+    setAskError(null);
+    setFailedQuestion('');
+    setQuestion('');
     setLastSaved(null);
   };
 
@@ -319,7 +332,7 @@ export default function ChatBiPage() {
               theme="borderless"
               size="small"
               icon={<Plus size={15} />}
-              onClick={createModal.openCreate}
+              onClick={openCreate}
               aria-label="新建会话"
             />
           ) : undefined
@@ -413,6 +426,7 @@ export default function ChatBiPage() {
           value={status}
           onChange={(event) => {
             setStatus(event.target.value as 'active' | 'archived');
+            resetSelectedSession();
           }}
         >
           <Radio value="active">进行中</Radio>
@@ -609,7 +623,10 @@ export default function ChatBiPage() {
           <RadioGroup
             type="button"
             value={contextType}
-            onChange={(event) => setContextType(event.target.value as typeof contextType)}
+            onChange={(event) => {
+              setContextType(event.target.value as typeof contextType);
+              createModal.formApi.current?.setValue('contextId', undefined);
+            }}
           >
             <Radio value="dataset">治理数据集</Radio>
             <Radio value="datasource">数据源</Radio>

@@ -253,7 +253,7 @@ export default function QualityPage() {
     ...runFilterQuery,
     ...runSort,
   });
-  const historyQuery = useReportDqRunList({ page: 1, pageSize: 30, ruleId: historyRule?.id });
+  const historyQuery = useReportDqRunList({ page: 1, pageSize: 30, ruleId: historyRule?.id }, !!historyRule);
   const anomaliesQuery = useReportDqAnomalyList({
     page: anomalyPagination.page,
     pageSize: anomalyPagination.pageSize,

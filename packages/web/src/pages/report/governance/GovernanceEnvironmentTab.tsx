@@ -306,7 +306,10 @@ export default function GovernanceEnvironmentTab() {
               style={{ width: '100%' }}
               optionList={REPORT_RESOURCE_TYPE_OPTIONS}
               rules={[{ required: true }]}
-              onChange={(v) => setPromotionType(v as ReportResourceType)}
+              onChange={(v) => {
+                setPromotionType(v as ReportResourceType);
+                promotionModal.formApi.current?.setValue('resourceId', undefined);
+              }}
             />
           </Col>
           <Col xs={24} md={12}>

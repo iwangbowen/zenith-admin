@@ -21,8 +21,14 @@ function quoteValue(raw: string): string {
   return `'${raw.replace(/'/g, "''")}'`;
 }
 
+/** 未显式指定别名时由字段引用推导；字段可带表别名点号，需转成合法列别名 */
+function defaultMetricAlias(m: ReportVisualMetric): string {
+  const field = (m.field ?? '').trim().replace(/[^a-zA-Z0-9_]/g, '_');
+  return `${field}_${m.aggregate}`;
+}
+
 function metricExpr(m: ReportVisualMetric): string {
-  const alias = (m.alias?.trim() || `${m.field}_${m.aggregate}`).trim();
+  const alias = visualMetricAlias(m);
   if (!IDENT_RE.test(alias)) throw new Error(`非法别名：${alias}`);
   const inner = m.aggregate === 'count' && !m.field ? 'count(*)' : `${m.aggregate}(${quoteFieldRef(m.field)})`;
   return `${inner} AS "${alias}"`;
@@ -30,7 +36,7 @@ function metricExpr(m: ReportVisualMetric): string {
 
 /** 指标的输出列名（供排序引用） */
 export function visualMetricAlias(m: ReportVisualMetric): string {
-  return (m.alias?.trim() || `${m.field}_${m.aggregate}`).trim();
+  return (m.alias?.trim() || defaultMetricAlias(m)).trim();
 }
 
 function filterExpr(f: ReportVisualFilter): string {
