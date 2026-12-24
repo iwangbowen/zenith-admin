@@ -83,7 +83,7 @@ vi.mock('../../db', () => ({
     execute: vi.fn(),
     insert: vi.fn(() => ({ values: vi.fn(async () => undefined) })),
   },
-  pgClient: {
+  adminPgClient: {
     begin: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn(h.tx)),
   },
 }));

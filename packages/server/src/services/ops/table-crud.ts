@@ -22,7 +22,7 @@ import { HTTPException } from 'hono/http-exception';
 import { pageOffset } from '../../lib/pagination';
 import { assertNoDangerousSqlFunctions } from '../../lib/report-sql-safety';
 import { decryptField, encryptField } from '../../lib/encryption';
-import { pgClient } from '../../db';
+import { adminPgClient } from '../../db';
 import { applyReadonlyTransactionGuards } from '../../lib/db-readonly-role';
 import { getTableRowMetadata, QUERY_TIMEOUT, type TableDataColumn } from './schema-browse';
 import { runReadOnly, serializeRow } from './history';
@@ -380,7 +380,7 @@ export async function streamTableBrowseCsv(
   const encoder = new TextEncoder();
   const stream = new TransformStream<Uint8Array>();
   const writer = stream.writable.getWriter();
-  void pgClient
+  void adminPgClient
     .begin(async (tx) => {
       await applyReadonlyTransactionGuards((statement) => tx.unsafe(statement), {
         timeout: QUERY_TIMEOUT,
@@ -412,7 +412,7 @@ export async function withTableBrowseSnapshot(
   const fields = sql.join(tableDataProjection(plan.columns), sql`, `);
   const countQuery = dialect.sqlToQuery(sql`SELECT count(*)::bigint AS total FROM ${plan.table} ${where}`);
   const rowsQuery = dialect.sqlToQuery(sql`SELECT ${fields} FROM ${plan.table} ${where} ${plan.order}`);
-  await pgClient.begin('isolation level repeatable read read only', async (tx) => {
+  await adminPgClient.begin('isolation level repeatable read read only', async (tx) => {
     await applyReadonlyTransactionGuards((statement) => tx.unsafe(statement), {
       timeout: QUERY_TIMEOUT,
       idleTimeout: true,

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { execute, unsafe } = vi.hoisted(() => ({ execute: vi.fn(), unsafe: vi.fn() }));
 
-vi.mock('../../db', () => ({ db: { execute }, pgClient: { unsafe } }));
+vi.mock('../../db', () => ({ db: { execute }, adminPgClient: { unsafe } }));
 vi.mock('../../lib/logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() } }));
 
 import { getIndexHealth, indexShape, refreshMatview, runTableMaintenance } from './db-admin-ops.service';

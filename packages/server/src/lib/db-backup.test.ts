@@ -13,7 +13,10 @@ const mocks = vi.hoisted(() => ({
   warn: vi.fn(),
   error: vi.fn(),
 }));
-vi.mock('../db', () => ({ db: { update: mocks.update, select: mocks.select, insert: mocks.insert } }));
+vi.mock('../db', () => ({
+  db: { update: mocks.update, select: mocks.select, insert: mocks.insert },
+  adminPgClient: { unsafe: vi.fn() },
+}));
 vi.mock('node:fs', () => ({ promises: { mkdir: mocks.mkdir, stat: mocks.stat, readFile: mocks.readFile } }));
 vi.mock('./file-storage', () => ({
   uploadFileByConfig: mocks.upload,

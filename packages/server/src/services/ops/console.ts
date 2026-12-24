@@ -15,7 +15,7 @@
 import { sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { encodeDbAdminCsvCell } from '@zenith/shared/ops';
-import { db, pgClient } from '../../db';
+import { adminPgClient, db } from '../../db';
 import { applyReadonlyTransactionGuards } from '../../lib/db-readonly-role';
 import logger from '../../lib/logger';
 import { assertNoDangerousSqlFunctions } from '../../lib/report-sql-safety';
@@ -140,7 +140,7 @@ export async function executeReadonlyQuery(sqlText: string, options: QueryOption
   };
 
   try {
-    result = await pgClient.begin(async (tx) => {
+    result = await adminPgClient.begin(async (tx) => {
       await applyReadonlyTransactionGuards((s) => tx.unsafe(s), { timeout: QUERY_TIMEOUT, idleTimeout: true });
       // 记录当前事务连接的 backend pid，用于取消
       if (queryId) {
@@ -249,7 +249,7 @@ export async function exportQueryCsv(sqlText: string): Promise<ReadableStream<Ui
       let headerKeys: string[] = [];
       const numericTypes = new Map<string, 'numeric' | undefined>();
       try {
-        await pgClient.begin(async (tx) => {
+        await adminPgClient.begin(async (tx) => {
           await applyReadonlyTransactionGuards((s) => tx.unsafe(s), { timeout: QUERY_TIMEOUT, idleTimeout: true });
           const cursor = tx.unsafe(trimmed).parsers(consoleQueryParsers).cursor(BATCH_SIZE);
           for await (const rows of cursor) {
@@ -299,7 +299,7 @@ export async function exportQueryJson(sqlText: string): Promise<ReadableStream<U
       let serializeRowJson: ((row: Record<string, unknown>) => string) | null = null;
       try {
         controller.enqueue(encoder.encode('['));
-        await pgClient.begin(async (tx) => {
+        await adminPgClient.begin(async (tx) => {
           await applyReadonlyTransactionGuards((s) => tx.unsafe(s), { timeout: QUERY_TIMEOUT, idleTimeout: true });
           const cursor = tx.unsafe(trimmed).parsers(consoleQueryParsers).cursor(BATCH_SIZE);
           for await (const rows of cursor) {
@@ -451,7 +451,7 @@ export async function exportTableSql(
         if (mode === 'data' || mode === 'full') {
           if (mode === 'full') emit('\n');
 
-          await pgClient.begin(async (tx) => {
+          await adminPgClient.begin(async (tx) => {
             await applyReadonlyTransactionGuards((s) => tx.unsafe(s), { timeout: QUERY_TIMEOUT });
             const cursor = tx.unsafe(`SELECT * FROM ${fullName}`).cursor(BATCH_SIZE);
             const colHeader = colNames.map(quoteIdent).join(', ');

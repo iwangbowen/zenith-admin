@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../db', () => ({ db: {}, pgClient: {} }));
+vi.mock('../../db', () => ({ db: {}, adminPgClient: {} }));
 vi.mock('../../lib/context', () => ({ currentUserId: vi.fn(() => 1) }));
 vi.mock('../../lib/db-readonly-role', () => ({ applyReadonlyTransactionGuards: vi.fn() }));
 

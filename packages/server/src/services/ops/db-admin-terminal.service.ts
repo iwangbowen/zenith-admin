@@ -92,7 +92,7 @@ export async function getDbTerminalAvailability(): Promise<DbTerminalAvailabilit
     };
   }
   try {
-    parseDatabaseUrl(config.databaseUrl);
+    parseDatabaseUrl(config.adminDatabaseUrl ?? config.databaseUrl);
   } catch (err) {
     return {
       available: false,
@@ -109,7 +109,7 @@ export async function resolveDbPsqlLaunch(mode: DbTerminalMode): Promise<PsqlLau
   if (!psql) {
     throw new Error('服务端未安装 psql 客户端，无法打开数据库终端（可设置 PSQL_PATH 指定路径）');
   }
-  return buildPsqlLaunch(mode, psql.path, parseDatabaseUrl(config.databaseUrl), {
+  return buildPsqlLaunch(mode, psql.path, parseDatabaseUrl(config.adminDatabaseUrl ?? config.databaseUrl), {
     readonlyRole: mode === 'ro' && (await isDbReadonlyRoleAvailable()),
   });
 }

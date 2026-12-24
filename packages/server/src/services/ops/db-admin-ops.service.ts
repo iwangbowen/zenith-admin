@@ -12,7 +12,7 @@ import { getTableConfig, PgTable } from 'drizzle-orm/pg-core';
 import { is } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { isDbAdminProtectedSchema } from '@zenith/shared/ops';
-import { db, pgClient } from '../../db';
+import { adminPgClient, db } from '../../db';
 import { dbColumnName } from '../../db/types';
 import * as schema from '../../db/schema';
 import { formatNullableDateTime } from '../../lib/datetime';
@@ -183,7 +183,7 @@ export async function runTableMaintenance(schemaName: string, name: string, acti
     reindex: `REINDEX TABLE ${full}`,
   }[action];
   try {
-    await pgClient.unsafe(stmt);
+    await adminPgClient.unsafe(stmt);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     throw new HTTPException(400, { message: `操作失败：${msg}` });
@@ -203,7 +203,7 @@ export async function refreshMatview(schemaName: string, name: string): Promise<
     throw new HTTPException(400, { message: '目标不是物化视图' });
   }
   try {
-    await pgClient.unsafe(`REFRESH MATERIALIZED VIEW ${quoteIdent(schemaName)}.${quoteIdent(name)}`);
+    await adminPgClient.unsafe(`REFRESH MATERIALIZED VIEW ${quoteIdent(schemaName)}.${quoteIdent(name)}`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     throw new HTTPException(400, { message: `刷新失败：${msg}` });

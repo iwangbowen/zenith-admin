@@ -41,6 +41,14 @@ const rawPgClient = instrumentPostgresClient(
   config.log.sql ? undefined : runWithTransactionDriver,
 );
 
+const adminBaseClient = createPgClient(config.adminDatabaseUrl ?? config.databaseUrl, {
+  max: 2,
+  idle_timeout: config.database.idleTimeoutSeconds,
+  connect_timeout: config.database.connectTimeoutSeconds,
+  connection: { application_name: `zenith-${dbRole}-admin-${process.pid}` },
+  ssl: config.database.ssl,
+});
+
 const rawDb = drizzle(drizzleClient, {
   schema,
   casing: 'snake_case',
@@ -179,6 +187,12 @@ export function readSnapshot<T>(fn: (tx: DbTransaction) => Promise<T>): Promise<
 /** 底层 postgres-js 客户端。仅供需要原生能力（如 cursor 流式读取）的场景使用。 */
 export const pgClient = rawPgClient;
 
+/**
+ * 数据库管理 / 备份 / 运维特权连接（DATABASE_ADMIN_URL，缺省回退 DATABASE_URL）。
+ * 不走 RLS 作用域包装：仅平台运维权限路径使用（pg_dump、VACUUM、REINDEX、DB 控制台）。
+ */
+export const adminPgClient = instrumentPostgresClient(adminBaseClient);
+
 export async function closeDb(): Promise<void> {
-  await baseClient.end({ timeout: 5 });
+  await Promise.allSettled([baseClient.end({ timeout: 5 }), adminBaseClient.end({ timeout: 5 })]);
 }

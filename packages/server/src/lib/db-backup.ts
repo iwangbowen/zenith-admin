@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { and, eq } from 'drizzle-orm';
-import { db } from '../db';
+import { adminPgClient, db } from '../db';
 import { dbBackups, managedFiles, fileStorageConfigs } from '../db/schema';
 import { config } from '../config';
 import { uploadFileByConfig, extractBucketName, resolveObjectAcl } from './file-storage';
@@ -125,7 +125,10 @@ export async function createPgDumpBackup(backupId: number): Promise<void> {
     const filePath = path.join(BACKUP_DIR, filename);
 
     // 不经 shell：按 pg_dump 退出码判定成败，凭据经环境变量注入，gzip 由 Node 完成
-    const launch = buildPgDumpLaunch(config.pgDumpPath ?? 'pg_dump', parseDatabaseUrl(config.databaseUrl));
+    const launch = buildPgDumpLaunch(
+      config.pgDumpPath ?? 'pg_dump',
+      parseDatabaseUrl(config.adminDatabaseUrl ?? config.databaseUrl),
+    );
     await runPgDumpToGzip(launch, filePath);
     return { filename, filePath, mimeType: 'application/gzip' };
   });
@@ -137,20 +140,20 @@ export async function createDrizzleExportBackup(backupId: number, tables?: strin
     const filename = `drizzle-export-${timestamp}.json`;
     const filePath = path.join(BACKUP_DIR, filename);
 
-    const { sql } = await import('drizzle-orm');
     const tableList = tables ? tables.split(',').map((t) => t.trim()) : null;
 
-    const allTables = await db.execute(
-      sql`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`,
-    );
+    const allTables = (await adminPgClient.unsafe(
+      `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`,
+    )) as Array<{ table_name: string }>;
 
     const exportData: Record<string, unknown[]> = {};
-    for (const row of allTables as unknown as Array<{ table_name: string }>) {
+    for (const row of allTables) {
       const tableName = row.table_name;
       if (tableList && !tableList.includes(tableName)) continue;
       if (tableName === 'drizzle_migrations' || tableName === '__drizzle_migrations') continue;
-      const data = await db.execute(sql.raw(`SELECT * FROM "${tableName}"`));
-      exportData[tableName] = [...data] as unknown[];
+      if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(tableName)) continue;
+      const data = await adminPgClient.unsafe(`SELECT * FROM "${tableName}"`);
+      exportData[tableName] = [...(data as Array<Record<string, unknown>>)];
     }
 
     const content = JSON.stringify(exportData, null, 2);
