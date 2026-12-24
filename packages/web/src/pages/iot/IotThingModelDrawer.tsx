@@ -1,4 +1,3 @@
-import { JsonEditor } from '@/components/JsonEditor';
 import { useState } from 'react';
 import {
   ArrayField,
@@ -58,6 +57,7 @@ import {
 } from '@/hooks/queries/iot-products';
 import { IOT_EVENT_LEVEL_COLORS } from './iot-tag-colors';
 import { EditFormModal } from '@/components/EditFormModal';
+import IotTslImportModal from './IotTslImportModal';
 
 /** 属性表单值：枚举取值以「每行 值=显示名」文本编辑，提交前由 beforeSave 解析；记录里的 null 归一为空串 */
 interface PropertyFormValues extends Partial<Omit<CreateIotPropertyInput, 'enumOptions'>> {
@@ -869,27 +869,17 @@ export default function IotThingModelDrawer({ product, onClose }: Readonly<IotTh
         <Form.Input field="description" label="描述" placeholder="选填" />
       </EditFormModal>
 
-      {/* TSL 导入弹窗 */}
-      <AppModal
-        title="导入 TSL（全量替换）"
+      <IotTslImportModal
         visible={importVisible}
+        value={importText}
+        loading={importMutation.isPending}
+        onChange={setImportText}
         onCancel={() => {
           setImportVisible(false);
           setImportText('');
         }}
         onOk={handleImport}
-        okButtonProps={{ loading: importMutation.isPending }}
-        width={640}
-        closeOnEsc
-      >
-        <Banner
-          type="warning"
-          closeIcon={null}
-          style={{ marginBottom: 12 }}
-          description="导入将全量替换当前产品的属性、服务与事件定义，请先导出备份。"
-        />
-        <JsonEditor value={importText} onChange={setImportText} height={280} aria-label="物模型 TSL JSON" />
-      </AppModal>
+      />
     </SideSheet>
   );
 }

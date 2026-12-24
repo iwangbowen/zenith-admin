@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { sameEntity, useEntityRelationNavigationSession } from '@/lib/entity-relation-navigation';
-import { useQueryClient } from '@tanstack/react-query';
 import {
   Banner,
   Button,
@@ -53,16 +52,12 @@ import type {
   IotDevice,
   IotDeviceEvent,
   IotDeviceLog,
-  IotDeviceShadow,
   IotMetricValue,
   IotParamDef,
   IotProductProperty,
   IotProductService,
 } from '@zenith/shared/iot';
 import {
-  iotDeviceEventKeys,
-  iotShadowKeys,
-  iotTelemetryKeys,
   useClearIotDesired,
   useIotCommands,
   useIotDeviceEvents,
@@ -75,8 +70,9 @@ import {
   useSetIotDesired,
 } from '@/hooks/queries/iot-devices';
 import { useIotThingModel } from '@/hooks/queries/iot-products';
-import { useWebSocket, useWsConnected } from '@/hooks/useWebSocket';
+import { useWsConnected } from '@/hooks/useWebSocket';
 import IotTopologyView from './IotTopologyView';
+import { useIotDeviceLiveUpdates } from './useIotDeviceLiveUpdates';
 import { FilterSelect } from '@/components/search-filters';
 import PageLoading from '@/components/PageLoading';
 
@@ -171,27 +167,8 @@ export default function IotDeviceDetailDrawer({
   const model = modelQuery.data;
   const shadowQuery = useIotDeviceShadow(deviceId);
   const shadow = shadowQuery.data;
-  const qc = useQueryClient();
   const wsConnected = useWsConnected();
-
-  // 实时通道：遥测/影子帧直接合并进缓存（免轮询），事件帧精确失效事件列表
-  useWebSocket((msg) => {
-    if (!deviceId) return;
-    if (msg.type === 'iot:shadow' && msg.payload.deviceId === deviceId) {
-      const { reported, desired, desiredVersion } = msg.payload;
-      qc.setQueryData<IotDeviceShadow>(iotShadowKeys.of(deviceId), (prev) =>
-        prev ? { ...prev, reported, desired, desiredVersion } : prev,
-      );
-    } else if (msg.type === 'iot:telemetry' && msg.payload.deviceId === deviceId) {
-      const { metrics, reportedAt } = msg.payload;
-      qc.setQueryData<IotDeviceShadow>(iotShadowKeys.of(deviceId), (prev) =>
-        prev ? { ...prev, reported: { ...prev.reported, ...metrics }, reportedAt, online: true } : prev,
-      );
-      void qc.invalidateQueries({ queryKey: iotTelemetryKeys.all });
-    } else if (msg.type === 'iot:device-event' && msg.payload.deviceId === deviceId) {
-      void qc.invalidateQueries({ queryKey: iotDeviceEventKeys.all });
-    }
-  });
+  useIotDeviceLiveUpdates(deviceId);
 
   // ─── 属性影子 ────────────────────────────────────────────────────────────────
   const [desiredTarget, setDesiredTarget] = useState<IotProductProperty | null>(null);

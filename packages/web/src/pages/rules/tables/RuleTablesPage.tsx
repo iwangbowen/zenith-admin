@@ -1,5 +1,5 @@
 import { decisionTableSortFields } from '@zenith/shared/rules';
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo } from 'react';
 import { confirmAndDelete, ListSearchToolbar } from '@/components/list-page';
 import {
   Button,
@@ -29,7 +29,6 @@ import {
   type RuleTestCase,
   type RuleUsageItem,
   type RuleDecisionTableSettings,
-  type RuleShadowRunResult,
   type RuleSimulateResult,
   decisionTableContract,
 } from '@zenith/shared/rules';
@@ -79,7 +78,6 @@ import {
   useSaveRuleDecisionTable,
   useCreateRuleTestCase,
   useUpdateRuleTestCase,
-  useShadowRunRuleTable,
   useSimulateRuleTable,
   useSubmitRuleTableReview,
   useTestRuleDecisionTable,
@@ -103,6 +101,7 @@ import {
   type DecisionTableFormValues,
 } from './rule-table-io';
 import { DictValueSelect } from './DictValueSelect';
+import { useRuleShadowComparison } from './useRuleShadowComparison';
 
 const { Text } = Typography;
 
@@ -134,8 +133,7 @@ export default function RuleTablesPage() {
   const [diffTarget, setDiffTarget] = useState<number>(0);
   const [statsRow, setStatsRow] = useState<RuleDecisionTable | null>(null);
   const [statsDays, setStatsDays] = useState(30);
-  const [shadowRow, setShadowRow] = useState<RuleDecisionTable | null>(null);
-  const [shadowResult, setShadowResult] = useState<RuleShadowRunResult | null>(null);
+  const { shadowRow, shadowResult, shadowMutation, closeShadow, runShadow } = useRuleShadowComparison();
   const [caseRow, setCaseRow] = useState<RuleDecisionTable | null>(null);
   const [editingCase, setEditingCase] = useState<RuleTestCase | null>(null);
   const [caseForm, setCaseForm] = useState<{
@@ -174,7 +172,6 @@ export default function RuleTablesPage() {
   const runTestMutation = useTestRuleDecisionTable();
   const runSingleCaseMutation = useTestRuleDecisionTable();
   const saveCurrentTestAsCaseMutation = useCreateRuleTestCase();
-  const shadowMutation = useShadowRunRuleTable();
   const submitReviewMutation = useSubmitRuleTableReview();
   const reviewMutation = useReviewRuleTable();
   const grayMutation = useGrayActionRuleTable();
@@ -528,19 +525,6 @@ export default function RuleTablesPage() {
     });
   };
 
-  const shadowRequestRef = useRef(0);
-  const closeShadow = () => {
-    shadowRequestRef.current += 1;
-    setShadowRow(null);
-  };
-  const runShadow = async (r: RuleDecisionTable) => {
-    const requestId = ++shadowRequestRef.current;
-    setShadowRow(r);
-    setShadowResult(null);
-    const res = await shadowMutation.mutateAsync({ params: { id: r.id }, body: { limit: 100 } });
-    // 关闭抽屉或切到另一张表后，忽略之前请求迟到的结果，避免串表展示
-    if (res && requestId === shadowRequestRef.current) setShadowResult(res);
-  };
   const renderUsageList = (usages: RuleUsageItem[]) => (
     <div style={{ display: 'grid', gap: 4, marginTop: 8 }}>
       {usages.map((u, i) => (
