@@ -612,7 +612,7 @@ function OpenGrantsTab() {
   const canEdit = hasPermission('drive:admin:open-grant:edit');
   const spaceOptions = useSpaceOptions();
   const appsQuery = useOpenAppOptions();
-  const [spaceId, setSpaceId] = useListScope('spaceId');
+  const [spaceId, setSpaceId] = useListScope('spaceId', []);
   const query = useDriveOpenAppGrants({ spaceId });
   const create = useCreateDriveOpenAppGrant();
   const remove = useRemoveDriveOpenAppGrant();
