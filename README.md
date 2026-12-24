@@ -5,9 +5,9 @@
 [![Release](https://github.com/iwangbowen/zenith-admin/actions/workflows/release.yml/badge.svg)](https://github.com/iwangbowen/zenith-admin/actions/workflows/release.yml)
 [![License](https://img.shields.io/github/license/iwangbowen/zenith-admin)](./LICENSE)
 
-基于 **Hono v4 + React 19 + Semi Design v2 + Drizzle ORM** 的全栈后台管理系统。涵盖认证授权（OAuth / 企业 SSO）、组织架构（含通讯录同步）、权限控制、运行时设置、通知中心（事件驱动多渠道触达）、会话中心（IM / 音视频通话）、日志审计、告警中心、在线会话、定时任务、文件存储、企业网盘、缓存管理、低代码工作流、规则引擎、智能助手（Mastra 驱动的 AI 对话 / 智能体 / RAG 知识库）、全局搜索、数据分析、报表中心（BI）、支付中心（含对账）、会员体系（含 C 端门户）、公众号管理、增长运营（短链 / 营销）、开放平台、CMS 内容管理、知识中心（Wiki）、物联网（IoT）、服务器运维（Web 终端 / SSH / Docker）等完整业务场景，并内置可选的 **多租户（Multi-Tenant）** 与 **License 授权** 支持。
+基于 **Hono v5 + React 19 + Semi Design v2 + Drizzle ORM** 的全栈后台管理系统。涵盖认证授权（OAuth / 企业 SSO）、组织架构（含通讯录同步）、权限控制、运行时设置、通知中心（事件驱动多渠道触达）、会话中心（IM / 音视频通话）、日志审计、告警中心、在线会话、定时任务、文件存储、企业网盘、缓存管理、低代码工作流、规则引擎、智能助手（Mastra 驱动的 AI 对话 / 智能体 / RAG 知识库）、全局搜索、数据分析、报表中心（BI）、支付中心（含对账）、会员体系（含 C 端门户）、公众号管理、增长运营（短链 / 营销）、开放平台、CMS 内容管理、知识中心（Wiki）、物联网（IoT）、服务器运维（Web 终端 / SSH / Docker）等完整业务场景，并内置可选的 **多租户（Multi-Tenant）** 与 **License 授权** 支持。
 
-项目采用 **pnpm monorepo** 结构：后端使用 Hono + PostgreSQL 提供 RESTful API，前端使用 React 19 + Vite + Semi Design v2 构建界面，`shared` 包统一维护前后端共享类型、常量与 Zod 校验 schema。
+项目采用 **pnpm monorepo** 结构：后端使用 Hono v5 + PostgreSQL 提供 API、CMS SSR 与异步任务运行时，前端使用 React 19 + Vite 8 + Semi Design v2 + TanStack Router 构建管理后台、会员门户与移动审批入口；`shared` 包统一维护前后端契约、共享类型、常量与 Zod 校验 schema，`analytics-sdk` 承接浏览器行为采集，`electron` 封装桌面端构建产物。
 
 ---
 
@@ -112,14 +112,14 @@
 
 | 层级 | 技术 |
 | ---- | ---- |
-| 后端框架 | [Hono](https://hono.dev/) v4 + Node.js |
+| 后端框架 | [Hono](https://hono.dev/) v5 + Node.js |
 | 前端框架 | [React](https://react.dev/) 19 + [Vite](https://vitejs.dev/) 8 |
 | UI 组件库 | [Semi Design](https://semi.design/) v2 |
 | 图标体系 | [lucide-react](https://lucide.dev/) |
 | 数据库 ORM | [Drizzle ORM](https://orm.drizzle.team/) + PostgreSQL |
 | 会话 / 缓存 | [Redis](https://redis.io/)（ioredis） |
 | 任务调度 | [pg-boss](https://github.com/timgit/pg-boss)（PostgreSQL 任务队列）；后端按 `ZENITH_ROLES` 拆为 api（接入）/ worker（执行）两种进程角色，可独立扩缩 |
-| 前端路由 | [React Router](https://reactrouter.com/) v7 |
+| 前端路由 | [TanStack Router](https://tanstack.com/router) v1 |
 | 参数验证 | [Zod](https://zod.dev/)（前后端共享） |
 | 认证方案 | JWT（Access + Refresh Token 自动续期）+ OAuth2 + 企业 SSO（OIDC / SAML / LDAP / AD） |
 | AI 框架 | [Mastra](https://mastra.ai/)（模型目录 / Memory / RAG / 评测 / Studio） |
@@ -175,7 +175,7 @@
 
 ### 告警中心
 
-- **告警中心**：六类 33 项指标，超阈触发、自动恢复、静默期；邮件 / Webhook / 站内信触达；事件认领闭环与态势看板
+- **告警中心**：六类 37 项指标，超阈触发、自动恢复、静默期；邮件 / Webhook / 站内信触达；事件认领闭环与态势看板
 
 ### 服务器运维（DevOps）
 
@@ -196,7 +196,7 @@
 
 ### 智能助手（AI · Mastra 驱动）
 
-- **模型与对话**：Mastra 模型目录（约 170+ 家）与私有网关、降级链；多会话流式对话、思维链、图片与语音消息、竞技场、分支对比、公开分享
+- **模型与对话**：Mastra 模型目录（178+ 家服务商）与私有网关、降级链；多会话流式对话、思维链、图片与语音消息、竞技场、分支对比、公开分享
 - **知识与治理**：Memory 记忆画像、RAG 知识库；智能体与 HTTP 工具；异步评测（5 种打分器）、调用链审计、Studio 独立调试；提示词模板、用量统计与反馈闭环
 
 ### 数据分析
@@ -245,7 +245,7 @@
 
 ### 全局搜索
 
-- **全局搜索**：顶栏 `Ctrl+K` 直达菜单与 18 类业务数据（用户、会员、订单、流程、文件、设备告警、内容文档、日志任务等），按权限过滤、点击直达深链；历史与保存条件可分享
+- **全局搜索**：顶栏 `Ctrl+K` 直达菜单与 19 类业务数据（用户、会员、订单、流程、文件、设备告警、内容文档、日志任务等），按权限过滤、点击直达深链；历史与保存条件可分享
 
 ### 个人中心
 
@@ -253,7 +253,7 @@
 
 ### 界面与个性化
 
-- **界面与个性化**：亮 / 暗主题、35 色 + 自定义、灰色 / 色弱模式、水印；两级偏好（时钟、定时深色、音效、动画、遮罩关闭、屏幕锁）可导出；多标签、菜单收藏、最近访问、菜单搜索；接入页面的 Tab / 选中项同步 URL；PWA
+- **界面与个性化**：亮 / 暗主题、15 种主题色 + 自定义、灰色 / 色弱模式、水印；两级偏好（时钟、定时深色、音效、动画、遮罩关闭、屏幕锁等）可导出；多标签、菜单收藏、最近访问、菜单搜索；工作页签与选中项支持 URL 同步，列表状态同步到地址栏可选开启；可选 PWA
 
 ### 多租户（可选）
 
@@ -263,7 +263,7 @@
 
 ### License 授权（可选）
 
-- **功能目录**：14 个可授权功能域统一定义，核心能力永不锁定
+- **功能目录**：16 个可授权功能域统一定义，核心能力永不锁定
 - **离线签名 License**：Ed25519 离线验签、粘贴激活、宽限期、到期巡检与审计，附签发 CLI
 - **运行模式与席位**：`off` / `warn` / `required` 三级模式（登录与管理面永不拦截）；部署级 + 租户级双层席位配额
 
@@ -292,7 +292,7 @@ Zenith Admin 专为 AI 辅助开发场景设计，让 GitHub Copilot、Claude、
 
 ## 快速开始
 
-**前置条件**：Node.js 26.x、pnpm 12.30.1、PostgreSQL、Redis
+**前置条件**：Node.js 26.15.1+（<27）、pnpm 12.30.1、PostgreSQL、Redis
 
 ### 1. 安装依赖
 
@@ -313,7 +313,7 @@ REDIS_URL=redis://127.0.0.1:6379
 
 `JWT_SECRET` / `FIELD_ENCRYPTION_KEY` 本地开发（`pnpm run dev`）可以省略，会自动使用内置开发密钥；生产环境必填且无默认值，用 `pnpm run secret:generate` 生成。
 
-前端默认请求 `http://localhost:3300`，如需修改，在 `packages/web/` 下创建 `.env` 并设置 `VITE_API_BASE_URL`。
+开发环境由 Vite 将 `/api` 代理到 `http://localhost:3300`，可在 `packages/web/.env.development.local` 中通过 `VITE_API_PROXY_TARGET` 修改后端地址；跨域或独立部署时，在 `packages/web/` 下创建 `.env` 并配置 `VITE_API_BASE_URL` 与 `VITE_WS_BASE_URL`。
 
 ### 3. 初始化数据库
 
@@ -327,6 +327,7 @@ pnpm run db:seed      # 填充初始数据（创建默认 admin 账号）
 ```bash
 pnpm run dev            # 同时启动前端 + 后端（推荐）
 
+pnpm run dev:split      # 拆分 api / worker 进程启动后端
 pnpm run dev:server     # 仅启动后端
 pnpm run dev:web        # 仅启动前端
 ```
@@ -336,10 +337,10 @@ pnpm run dev:web        # 仅启动前端
 ### 5. 生产构建
 
 ```bash
-pnpm run build          # 顺序构建：shared → server → web
+pnpm run build          # 顺序构建：shared → analytics-sdk → server → web
 ```
 
-构建产物：后端 `packages/server/dist/`，前端 `packages/web/dist/`。
+构建产物：`packages/analytics-sdk/dist/`、后端 `packages/server/dist/`、前端 `packages/web/dist/`。
 
 > 完整部署说明（进程角色、Docker Compose、Nginx 反代等）参见文档站：[部署说明](https://iwangbowen.github.io/zenith-admin/guide/deployment) 与 [Docker 部署](https://iwangbowen.github.io/zenith-admin/guide/docker)。
 
