@@ -329,6 +329,8 @@ export default function AiProviderFormModal(props: AiProviderFormModalProps) {
       const apiKey = values.apiKey ?? '';
       if (editTarget?.id && (!apiKey || apiKey.includes('...') || apiKey === SECRET_PLACEHOLDER)) {
         body.id = editTarget.id;
+      } else if (!apiKey || apiKey.includes('...') || apiKey === SECRET_PLACEHOLDER) {
+        if (isUser && existingUserConfig?.id) body.userConfigId = existingUserConfig.id;
       } else if (apiKey) {
         body.apiKey = apiKey;
       }
@@ -368,6 +370,8 @@ export default function AiProviderFormModal(props: AiProviderFormModalProps) {
       const apiKey = values.apiKey ?? '';
       if (id && (!apiKey || apiKey.includes('...') || apiKey === SECRET_PLACEHOLDER)) {
         body.id = id;
+      } else if (!apiKey || apiKey.includes('...') || apiKey === SECRET_PLACEHOLDER) {
+        if (isUser && existingUserConfig?.id) body.userConfigId = existingUserConfig.id;
       } else if (apiKey) {
         body.apiKey = apiKey;
       }

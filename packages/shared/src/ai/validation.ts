@@ -92,6 +92,7 @@ export type UpdateAiProviderConfigInput = z.infer<typeof updateAiProviderConfigS
 export const testAiConnectionSchema = z.object({
   /** 已有配置的 id；提供时若 apiKey 为空则从 DB 取真实密钥 */
   id: z.number().int().positive().optional(),
+  userConfigId: z.number().int().positive().optional(),
   providerId: aiProviderIdSchema,
   baseUrl: httpUrl('请输入有效的 http(s) URL').max(500).nullable().optional(),
   apiKey: z.string().max(1000).optional(),
@@ -103,6 +104,7 @@ export type TestAiConnectionInput = z.infer<typeof testAiConnectionSchema>;
 export const fetchAiModelsSchema = z.object({
   /** 已有配置的 id；提供时若 apiKey 为空则从 DB 取真实密钥 */
   id: z.number().int().positive().optional(),
+  userConfigId: z.number().int().positive().optional(),
   providerId: aiProviderIdSchema,
   baseUrl: httpUrl('请输入有效的 http(s) URL').max(500).nullable().optional(),
   apiKey: z.string().max(1000).optional(),

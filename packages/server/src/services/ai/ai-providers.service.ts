@@ -2,7 +2,7 @@ import { eq, desc, and } from 'drizzle-orm';
 import { requireRow } from '../../lib/db-assert';
 import { clearDefaultFlag } from '../../lib/default-flag';
 import { db } from '../../db';
-import { aiProviderConfigs } from '../../db/schema';
+import { aiProviderConfigs, userAiConfigs } from '../../db/schema';
 import { currentUser } from '../../lib/context';
 import { formatTimestamps } from '../../lib/datetime';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
@@ -273,15 +273,29 @@ export async function getRawDefaultProviderConfig() {
 }
 
 /** 解析测试/拉模型入参中的 apiKey（脱敏值回落到 DB 真实密钥） */
-async function resolveInputApiKey(apiKey: string | undefined, id: number | undefined): Promise<string> {
+async function resolveInputApiKey(
+  apiKey: string | undefined,
+  id: number | undefined,
+  userConfigId?: number,
+): Promise<string> {
   let key = apiKey ?? '';
-  if ((!key || key.includes('...') || key === SECRET_PLACEHOLDER) && id) {
-    const [row] = await db
-      .select({ apiKey: aiProviderConfigs.apiKey })
-      .from(aiProviderConfigs)
-      .where(eq(aiProviderConfigs.id, id));
-    requireRow(row, 'AI 服务商配置不存在');
-    key = unsealApiKey(row.apiKey);
+  if ((!key || key.includes('...') || key === SECRET_PLACEHOLDER) && (id || userConfigId)) {
+    if (id) {
+      const [row] = await db
+        .select({ apiKey: aiProviderConfigs.apiKey })
+        .from(aiProviderConfigs)
+        .where(eq(aiProviderConfigs.id, id));
+      requireRow(row, 'AI 服务商配置不存在');
+      key = unsealApiKey(row.apiKey);
+    } else {
+      const user = currentUser();
+      const [row] = await db
+        .select({ apiKey: userAiConfigs.apiKey })
+        .from(userAiConfigs)
+        .where(and(eq(userAiConfigs.id, userConfigId!), eq(userAiConfigs.userId, user.userId)));
+      requireRow(row, '我的 AI 配置不存在');
+      key = unsealApiKey(row.apiKey);
+    }
   }
   if (!key) throw new HTTPException(400, { message: 'API Key 不能为空' });
   return key;
@@ -291,7 +305,7 @@ async function resolveInputApiKey(apiKey: string | undefined, id: number | undef
 export async function testAiProviderConnection(
   input: TestAiConnectionInput,
 ): Promise<{ success: boolean; message: string }> {
-  const apiKey = await resolveInputApiKey(input.apiKey, input.id);
+  const apiKey = await resolveInputApiKey(input.apiKey, input.id, input.userConfigId);
   if (input.providerId === AI_CUSTOM_PROVIDER_ID && !input.baseUrl) {
     throw new HTTPException(400, { message: '自定义服务商必须填写 API 地址' });
   }
@@ -331,7 +345,7 @@ export async function fetchProviderModels(input: FetchAiModelsInput): Promise<st
     return [...provider.models].sort((a, b) => a.localeCompare(b));
   }
 
-  const apiKey = await resolveInputApiKey(input.apiKey, input.id);
+  const apiKey = await resolveInputApiKey(input.apiKey, input.id, input.userConfigId);
   const base = input.baseUrl.replace(/\/$/, '');
   const res = await httpRequest(`${base}/models`, {
     method: 'GET',
