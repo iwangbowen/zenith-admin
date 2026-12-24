@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
-import { optionalNumberField, usePageSearch } from '@/lib/page-search';
+import { useMemo, useState } from 'react';
 import { Input, Select, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { WorkflowInstance } from '@zenith/shared/workflow';
@@ -11,6 +10,7 @@ import WorkflowInstanceDetailSheet from '@/components/workflow/WorkflowInstanceD
 import { workflowCcMineSortFields } from '@zenith/shared/workflow';
 import { dateTimeColumn, useServerTableSort } from '../../../utils/table-columns';
 import { useListSearch } from '@/hooks/useListSearch';
+import { parseListDeepLinkId, useListDeepLink } from '@/hooks/useListDeepLink';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { KeywordInput } from '@/components/search-filters';
 import {
@@ -32,10 +32,6 @@ import { useFilterQuery } from '@/hooks/useFilterQuery';
 interface SearchParams {
   keyword: string;
 }
-
-const ccToMeSearch = {
-  instanceId: optionalNumberField({ integer: true, positive: true }),
-};
 
 export default function CcToMePage() {
   const {
@@ -77,16 +73,12 @@ export default function CcToMePage() {
   };
 
   // 通知深链：/workflow/cc?instanceId= 自动弹出抄送详情（消费后清掉参数）
-  const pageSearch = usePageSearch(ccToMeSearch);
-  useEffect(() => {
-    const instanceId = pageSearch.values.instanceId;
-    if (instanceId) {
-      setSelectedId(instanceId);
-      setDetailVisible(true);
-      pageSearch.clear({ replace: true });
-    }
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, []);
+  useListDeepLink(['instanceId'], ({ instanceId }) => {
+    const id = parseListDeepLinkId(instanceId);
+    if (id === undefined) return;
+    setSelectedId(id);
+    setDetailVisible(true);
+  });
 
   const openForward = (record: WorkflowInstance) => {
     setForwardTarget(record);

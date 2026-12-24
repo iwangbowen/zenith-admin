@@ -1,5 +1,5 @@
 import PageLoading from '@/components/PageLoading';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Button,
   Empty,
@@ -17,7 +17,7 @@ import {
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ExternalLink, Megaphone, Plus, Undo2 } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
-import { optionalEnumField, optionalNumberField, usePageSearch } from '@/lib/page-search';
+import { customField, usePageSearchValue } from '@/lib/page-search';
 import { toHistoryState } from '@/lib/router-core';
 import {
   WORKFLOW_INSTANCE_PRIORITIES,
@@ -63,23 +63,23 @@ import { confirmDanger } from '@/utils/confirm';
 import { workflowInstanceStatusColumn } from '@/components/workflow/WorkflowInstanceListColumns';
 import { FilterSelect, KeywordInput } from '@/components/search-filters';
 import { useListPage } from '@/hooks/useListPage';
+import { parseListDeepLinkId, useListDeepLink } from '@/hooks/useListDeepLink';
 import { pendingUrgeTargets } from './pending-urge-targets';
 
 function InstanceDetailDrawer({
-  instanceId,
-  visible,
+  instanceId: viewId,
   onClose,
+  onOpenInstance,
   onResubmitted,
 }: Readonly<{
-  instanceId: number | null;
-  visible: boolean;
+  instanceId: number | undefined;
   onClose: () => void;
+  onOpenInstance: (id: number) => void;
   /** 已驳回/已撤回实例在详情内重新提交后回调（父级打开草稿编辑） */
   onResubmitted?: (draft: WorkflowInstance) => void;
 }>) {
-  const [viewId, setViewId] = useState<number | null>(instanceId);
   const navigate = useNavigate();
-  const detailQuery = useWorkflowInstanceWithDefinition(viewId, visible);
+  const detailQuery = useWorkflowInstanceWithDefinition(viewId);
   const data = detailQuery.data?.instance ?? null;
   const definition = detailQuery.data?.definition ?? null;
   const loading = detailQuery.isFetching;
@@ -88,10 +88,6 @@ function InstanceDetailDrawer({
   const urgeMutation = useUrgeWorkflowInstance();
   const addCcMutation = useAddWorkflowCc();
   const resubmitMutation = useResubmitWorkflowInstance();
-
-  useEffect(() => {
-    if (visible) setViewId(instanceId);
-  }, [visible, instanceId]);
 
   const handleResubmitFromDetail = async () => {
     if (!viewId) return;
@@ -161,10 +157,9 @@ function InstanceDetailDrawer({
       theme="borderless"
       size="small"
       icon={<ExternalLink size={13} />}
-      onClick={() => {
-        onClose();
-        void navigate({ href: `/workflow/instance/${viewId}`, state: toHistoryState({ tabTitle: data.title }) });
-      }}
+      onClick={() =>
+        void navigate({ href: `/workflow/instance/${data.id}`, state: toHistoryState({ tabTitle: data.title }) })
+      }
     >
       在新页签打开
     </Button>
@@ -173,7 +168,7 @@ function InstanceDetailDrawer({
   return (
     <SideSheet
       title="申请详情"
-      visible={visible}
+      visible={viewId !== undefined}
       onCancel={onClose}
       width={1080}
       bodyStyle={{ padding: 0, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
@@ -217,7 +212,7 @@ function InstanceDetailDrawer({
             instance={data}
             definition={definition}
             loading={loading}
-            onOpenInstance={(id) => setViewId(id)}
+            onOpenInstance={onOpenInstance}
             extraActions={openInTabAction}
           />
         )}
@@ -272,15 +267,14 @@ function InstanceDetailDrawer({
   );
 }
 
-const myApplicationsSearch = {
-  instanceId: optionalNumberField({ integer: true, positive: true }),
-  status: optionalEnumField(WORKFLOW_INSTANCE_STATUSES),
-};
+const instanceIdField = customField<number | undefined>({
+  parse: (raw) => parseListDeepLinkId(raw ?? undefined),
+  serialize: (id) => (id === undefined ? null : String(id)),
+});
 
 export default function MyApplicationsPage() {
   const launchFormRef = useRef<WorkflowLaunchFormHandle>(null);
-  const [detailVisible, setDetailVisible] = useState(false);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = usePageSearchValue('instanceId', instanceIdField, { replace: true });
   const [applyVisible, setApplyVisible] = useState(false);
   const [selectedDef, setSelectedDef] = useState<WorkflowDefinition | null>(null);
   const [applyCategoryId, setApplyCategoryId] = useState<number | null>(null);
@@ -332,21 +326,10 @@ export default function MyApplicationsPage() {
     return res.data ?? definitions;
   };
 
-  const openDetail = (id: number) => {
-    setSelectedId(id);
-    setDetailVisible(true);
-  };
-
-  // 深链：/workflow/applications?instanceId= 自动弹出实例详情；?status= 带筛选进入（发起工作台概览卡片）——消费后清掉参数
-  const pageSearch = usePageSearch(myApplicationsSearch);
-  useEffect(() => {
-    const instanceId = pageSearch.values.instanceId;
-    const status = pageSearch.values.status;
-    if (instanceId) openDetail(instanceId);
+  useListDeepLink(['status'], ({ status: value }) => {
+    const status = enumValueOf(WORKFLOW_INSTANCE_STATUSES, value);
     if (status) applySearch({ ...submittedParams, status });
-    if (instanceId || status) pageSearch.clear({ replace: true });
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, []);
+  });
 
   const closeApply = () => {
     setApplyVisible(false);
@@ -680,7 +663,7 @@ export default function MyApplicationsPage() {
           key: 'detail',
           label: '详情',
           hidden: record.status === 'draft',
-          onClick: () => openDetail(record.id),
+          onClick: () => setSelectedId(record.id),
         },
         {
           // 发起人最常用催办：审批中的行与详情、撤回一起内联，不再埋进「更多」
@@ -849,8 +832,8 @@ export default function MyApplicationsPage() {
       {/* 申请详情 */}
       <InstanceDetailDrawer
         instanceId={selectedId}
-        visible={detailVisible}
-        onClose={() => setDetailVisible(false)}
+        onClose={() => setSelectedId(undefined)}
+        onOpenInstance={setSelectedId}
         onResubmitted={(draft) => {
           void openEditDraft(draft);
         }}

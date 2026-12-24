@@ -1,5 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { booleanField, optionalNumberField, usePageSearch } from '@/lib/page-search';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AppModal } from '@/components/AppModal';
 import { Button, Select, SideSheet, Spin, Tag, TextArea, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
@@ -18,6 +17,7 @@ import WorkflowApprovalDetailSheet from '@/components/workflow/WorkflowApprovalD
 import { WorkflowMySignGroupsModal } from '@/components/workflow/WorkflowMySignGroupsModal';
 import SavedViewsBar from '@/components/workflow/SavedViewsBar';
 import { useListSearch } from '@/hooks/useListSearch';
+import { parseListDeepLinkId, useListDeepLink } from '@/hooks/useListDeepLink';
 import { useQuickPhrases } from '@/hooks/useQuickPhrases';
 import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis, useServerTableSort } from '../../../utils/table-columns';
 import { workflowPendingMineSortFields } from '@zenith/shared/workflow';
@@ -55,12 +55,6 @@ const SignatureField = lazy(() => import('@/components/signature/SignatureField'
 /** 发起协办弹窗状态（打开时一次性初始化，关闭即整体丢弃） */
 type ConsultState = { taskId: number; userIds: number[]; question: string } | null;
 
-const pendingApprovalsSearch = {
-  instanceId: optionalNumberField({ integer: true, positive: true }),
-  taskId: optionalNumberField({ integer: true, positive: true }),
-  consults: booleanField(false),
-};
-
 export default function PendingApprovalsPage() {
   const queryClient = useQueryClient();
   const { sort, sortColumn, changeSort } = useServerTableSort(workflowPendingMineSortFields, { urlKey: 'list' });
@@ -83,14 +77,12 @@ export default function PendingApprovalsPage() {
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [mySignGroupsVisible, setMySignGroupsVisible] = useState(false);
   // 深链：/workflow/pending?instanceId=&taskId= 自动弹出对应审批详情；?consults=1 打开「我的协办」抽屉（发起工作台概览卡片）——消费后清掉参数
-  const pageSearch = usePageSearch(pendingApprovalsSearch);
-  useEffect(() => {
-    const { instanceId, taskId, consults: openConsults } = pageSearch.values;
-    if (instanceId && taskId) setSheet({ instanceId, taskId, action: null });
-    if (openConsults) setMyConsultsVisible(true);
-    if ((instanceId && taskId) || openConsults) pageSearch.clear({ replace: true });
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, []);
+  useListDeepLink(['instanceId', 'taskId', 'consults'], (params) => {
+    const instanceId = parseListDeepLinkId(params.instanceId);
+    const taskId = parseListDeepLinkId(params.taskId);
+    if (instanceId !== undefined && taskId !== undefined) setSheet({ instanceId, taskId, action: null });
+    if (params.consults === '1' || params.consults === 'true') setMyConsultsVisible(true);
+  });
   const { renderPhraseBar, phraseManageModal } = useQuickPhrases();
   const {
     selectedRowKeys,
