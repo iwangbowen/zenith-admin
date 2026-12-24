@@ -4,7 +4,7 @@ import logger from './logger';
 /**
  * 跨实例缓存失效总线：PostgreSQL LISTEN/NOTIFY，单频道 `cache_invalidate`。
  *
- * 数据库侧由触发器在事务**提交后**投递 `{ topic, key }`（topic = 表名，见 drizzle/0001_extensions.sql 的
+ * 数据库侧由触发器在事务**提交后**投递 `{ topic, key }`（topic = 表名，见 drizzle/0002_integrity-triggers.sql 的
  * `notify_cache_invalidate()`），任何写路径——业务代码、seed、迁移脚本、手工 SQL——都会被覆盖，
  * 不依赖调用方记得手动失效。进程内缓存通过 `onInvalidate(topic, handler)` 订阅。
  *

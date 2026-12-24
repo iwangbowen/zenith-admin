@@ -32,7 +32,7 @@ export const processRoleEnum = pgEnum('process_role', PROCESS_ROLES);
 /**
  * 运行时设置头：一行 = 一个模块在一个作用域的当前版本指针。
  * 正文唯一来源是 systemSettingsRevisions，缺失字段继承上级。
- * 读写一律经 `lib/settings`，禁止业务代码直查本表；写入触发 `cache_invalidate` 通知（触发器见 0001_extensions.sql）。
+ * 读写一律经 `lib/settings`，禁止业务代码直查本表；写入触发 `cache_invalidate` 通知（触发器见 0002_integrity-triggers.sql）。
  */
 export const systemSettings = pgTable(
   'system_settings',

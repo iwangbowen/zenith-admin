@@ -420,7 +420,7 @@
 - **数据库连接**：连接主库只用 `db/client.ts` 的 `createPgClient()`（会话时区固定 UTC），**禁止**直接 `postgres(url)`
   （`db/pg-client-usage.test.ts` 守卫）；执行用户手写 SQL 走 `applyReadonlyTransactionGuards()`，数据库管理的数据读写走
   `withAppTimeZoneSession()`（会话切到 `APP_TIME_ZONE`）
-- **跨实例缓存失效**：新增 `onInvalidate(topic)` 订阅时，必须在 `drizzle/0001_extensions.sql` 给该表挂 `notify_cache_invalidate` 触发器
+- **跨实例缓存失效**：新增 `onInvalidate(topic)` 订阅时，必须在 `drizzle/0002_integrity-triggers.sql` 给该表挂 `notify_cache_invalidate` 触发器
   （`lib/invalidation-triggers.test.ts` 守卫）
 - **范围端点查询参数必须校验格式**：契约查询参数标准 `startTime` / `endTime` 用 `...dateRangeQuery('说明')`，
   其它键名用 `dateRangeBound('说明', 'start' | 'end')`（均来自 `@zenith/shared/core`），

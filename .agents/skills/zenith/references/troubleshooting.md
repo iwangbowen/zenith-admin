@@ -25,7 +25,7 @@
 
 ### 多实例下改了用户 / 租户 / 设置，其它实例迟迟不生效
 
-`onInvalidate(topic)` 订阅的表缺少 `notify_cache_invalidate` 触发器，只剩 TTL 兜底。在 `drizzle/0001_extensions.sql` 补触发器；
+`onInvalidate(topic)` 订阅的表缺少 `notify_cache_invalidate` 触发器，只剩 TTL 兜底。在 `drizzle/0002_integrity-triggers.sql` 补触发器；
 `lib/invalidation-triggers.test.ts` 会列出缺失的表。重建迁移基线时按 `docs/backend/database.md`「重建基线」做结构比对。
 
 ### pgEnum 添加新值失败
