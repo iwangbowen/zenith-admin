@@ -1,5 +1,5 @@
-import { jsonField, optionalNumberField, stringField, useListScope, usePageSearch } from '@/lib/page-search';
-import { useState } from 'react';
+import { jsonField, optionalNumberField, stringField, usePageSearch } from '@/lib/page-search';
+import { useEffect, useState } from 'react';
 import { compactParams } from '@/lib/query';
 import { Button, Form, Input, Tag, Toast, Typography, Tabs, TabPane, Modal, Select } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -436,6 +436,10 @@ const hotKeywordSearch = {
         value.every((part) => typeof part === 'string' && Number.isFinite(Date.parse(part)))),
   ),
 };
+const searchSiteScope = {
+  siteId: optionalNumberField({ integer: true, positive: true }),
+  'hot.groupId': hotKeywordSearch['hot.groupId'],
+};
 
 function HotKeywordsTab({
   siteId,
@@ -443,13 +447,21 @@ function HotKeywordsTab({
 }: Readonly<{ siteId: number | undefined; onSiteChange: (v: number) => void }>) {
   const { hasPermission } = usePermission();
   const { values, set: setHotSearch } = usePageSearch(hotKeywordSearch);
-  const { 'hot.groupId': groupId, 'hot.keyword': keyword, 'hot.timeRange': storedRange } = values;
+  const { 'hot.groupId': requestedGroupId, 'hot.keyword': keyword, 'hot.timeRange': storedRange } = values;
   const timeRange: [Date, Date] | null = storedRange ? [new Date(storedRange[0]), new Date(storedRange[1])] : null;
   const setGroupId = (id: number | undefined) => setHotSearch({ 'hot.groupId': id });
   const groupsQuery = useCmsHotwordGroups(siteId);
+  const groupId = groupsQuery.data?.some((group) => group.id === requestedGroupId) ? requestedGroupId : undefined;
+  useEffect(() => {
+    if (requestedGroupId === undefined || !groupsQuery.isSuccess || groupsQuery.isFetching || groupId !== undefined)
+      return;
+    setHotSearch((current) => (current['hot.groupId'] === requestedGroupId ? { 'hot.groupId': undefined } : {}), {
+      replace: true,
+    });
+  }, [requestedGroupId, groupsQuery.isSuccess, groupsQuery.isFetching, groupId, setHotSearch]);
   // 选中即查询（无查询按钮语义），筛选值直接进查询参数
   const hotQuery = useCmsHotKeywords({
-    siteId,
+    siteId: requestedGroupId === undefined || groupId !== undefined || groupsQuery.isError ? siteId : undefined,
     ...compactParams({ groupId, keyword, ...formatDateTimeRangeForApi(timeRange) }),
   });
   const clearMutation = useClearCmsHotKeywords();
@@ -665,7 +677,13 @@ function HotKeywordsTab({
 
 // ════════════════════════════════════════════════════════════════════════════
 export default function SearchAdminPage() {
-  const [siteId, setSiteId] = useListScope('siteId');
+  const {
+    values: { siteId },
+    set,
+  } = usePageSearch(searchSiteScope);
+  const setSiteId = (next: number) => {
+    if (next !== siteId) set({ siteId: next, 'hot.groupId': undefined }, { resetListPages: ['searchTest', 'dict'] });
+  };
   const [activeTab, setActiveTab] = useUrlTabState(['test', 'dict', 'hot'] as const, 'test');
 
   return (

@@ -50,7 +50,7 @@ const defaultSearchParams: SearchParams = { keyword: '' };
 export default function CollectPage() {
   const { hasPermission } = usePermission();
   const [siteId, setSiteId] = useListScope('siteId');
-  const { resetPage, bindKeyword, handleSearch, handleReset, tableProps } = useListPage({
+  const { bindKeyword, handleSearch, handleReset, tableProps } = useListPage({
     urlKey: 'collect',
     defaults: defaultSearchParams,
     listKey: cmsCollectKeys.lists,
@@ -59,6 +59,7 @@ export default function CollectPage() {
     params: { siteId },
   });
   const [itemsRule, setItemsRule] = useState<CmsCollectRule | null>(null);
+  if (itemsRule && itemsRule.siteId !== siteId) setItemsRule(null);
   const itemsPagination = usePagination({ pageSize: 10, urlKey: 'items' });
 
   const treeQuery = useCmsChannelTree(siteId);
@@ -203,13 +204,7 @@ export default function CollectPage() {
       <ListSearchToolbar
         keyword={
           <>
-            <CmsSiteSelect
-              value={siteId}
-              onChange={(v) => {
-                setSiteId(v);
-                resetPage();
-              }}
-            />
+            <CmsSiteSelect value={siteId} onChange={setSiteId} />
             <KeywordInput placeholder="规则名称" {...bindKeyword('keyword')} width={200} />
           </>
         }
