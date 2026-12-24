@@ -142,6 +142,8 @@ export default function MetricsPage() {
       successMessage: ({ isEdit }) => (isEdit ? '指标已更新' : '指标已创建'),
     },
   );
+  // 409 后加载最新版本时强制重挂载表单，确保 Semi Form 重新读取服务端最新值
+  const [conflictReloadVersion, setConflictReloadVersion] = useState(0);
   const detailQuery = useReportMetricDetail(metricModal.editing?.id, metricModal.visible && metricModal.isEdit);
   const openCreate = () => {
     setConflict('');
@@ -326,7 +328,11 @@ export default function MetricsPage() {
                 size="small"
                 onClick={async () => {
                   const result = await detailQuery.refetch();
-                  if (result.data) metricModal.openEdit(result.data);
+                  if (result.data) {
+                    setFormDatasetId(result.data.datasetId ?? undefined);
+                    setConflictReloadVersion((version) => version + 1);
+                    metricModal.openEdit(result.data);
+                  }
                   setConflict('');
                 }}
               >
@@ -336,7 +342,7 @@ export default function MetricsPage() {
           )}
           {detailQuery.isError && <Banner type="danger" description="指标详情加载失败，请关闭后重试" />}
           <Form
-            key={metricModal.formKey}
+            key={`${metricModal.formKey}:${conflictReloadVersion}`}
             {...metricModal.formProps}
             onValueChange={(_values, changedValues) => {
               const changed = (changedValues ?? {}) as Record<string, unknown>;
