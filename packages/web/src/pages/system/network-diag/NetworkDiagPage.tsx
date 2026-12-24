@@ -297,6 +297,18 @@ export default function NetworkDiagPage() {
 
   const selectedTool = TOOL_OPTIONS.find((t) => t.value === tool)!;
 
+  const handleToolChange = useCallback(
+    (next: ToolType) => {
+      if (next === tool) return;
+      abortRef.current?.abort();
+      abortRef.current = null;
+      setRunning(false);
+      setOutput('');
+      setTool(next);
+    },
+    [tool],
+  );
+
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', padding: '12px 16px', gap: 12 }}>
       {/* 标题 */}
@@ -315,7 +327,7 @@ export default function NetworkDiagPage() {
           </Typography.Text>
           <Select
             value={tool}
-            onChange={(v) => setTool(v as ToolType)}
+            onChange={(v) => handleToolChange(v as ToolType)}
             style={{ width: 140 }}
             optionList={TOOL_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
           />

@@ -15,6 +15,7 @@ import ExportButton from '@/components/ExportButton';
 import { ListSearchToolbar } from '@/components/list-page';
 import { FilterSelect, KeywordInput, NumberFilter } from '@/components/search-filters';
 import { useListPage } from '@/hooks/useListPage';
+import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { useApiAccessLogList, useCleanApiAccessLogs } from '@/hooks/queries/api-access-logs';
 import { usePermission } from '@/hooks/usePermission';
 import { ClearLogsButtons } from '@/components/logs/ClearLogsControl';
@@ -45,6 +46,9 @@ export default function ApiAccessLogsPage() {
     extraQuery: sort,
     pageSize: 20,
     table: { empty: '暂无 API 访问记录' },
+  });
+  useListDeepLink(['correlationId'], ({ correlationId }) => {
+    page.applySearch({ correlationId });
   });
   const handleClearLogs = (days: number) => {
     confirmDanger({

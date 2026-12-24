@@ -144,6 +144,12 @@ export default function CronJobsPage() {
   } = usePagination({ pageSize: 20, urlKey: 'allLogs' });
   const [allLogsJobFilter, setAllLogsJobFilter] = useState<number | null>(null);
   const data = listQuery.data?.list ?? [];
+  // 全部执行日志的任务过滤需要完整任务列表（主列表仅当前页）
+  const allLogsJobListQuery = useCronJobList({ page: 1, pageSize: 100 }, allLogsDrawerVisible);
+  const allLogsJobOptions = (allLogsJobListQuery.data?.list ?? data).map((job) => ({
+    value: job.id,
+    label: job.name,
+  }));
   const handlersQuery = useCronJobHandlers();
   const handlers = handlersQuery.data ?? [];
   const jobLogsQuery = useCronJobLogs(
@@ -555,7 +561,7 @@ export default function CronJobsPage() {
         <div style={{ marginBottom: 12, display: 'flex', gap: 8, alignItems: 'center' }}>
           <FilterSelect
             placeholder="全部过滤任务"
-            items={data.map((job) => ({ value: job.id, label: job.name }))}
+            items={allLogsJobOptions}
             value={allLogsJobFilter ?? undefined}
             onChange={(v) => {
               const jobId = v ?? null;

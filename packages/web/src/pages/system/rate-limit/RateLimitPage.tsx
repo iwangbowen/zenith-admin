@@ -197,6 +197,7 @@ export default function RateLimitPage() {
     setBanName(name);
     setBanKey(key);
     setBanReason('');
+    setDuration(3600);
     setBanTarget({ name, key });
   };
   const resetStats = (name: string) =>

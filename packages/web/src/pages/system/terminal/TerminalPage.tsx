@@ -234,14 +234,6 @@ export default function TerminalPage() {
     [shells, defaultShellId],
   );
 
-  // shell 就绪后自动创建首个终端；关闭到空时也自动补一个
-  useEffect(() => {
-    if (!IS_DEMO && shells.length > 0 && sessions.length === 0) {
-      addTerminal();
-    }
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, [shells.length, sessions.length]);
-
   // 深链:其他运维页跳转打开指定终端。
   // ?open=docker-exec:<id>:sh / ssh:<profileId> 立即打开;
   // 普通 shell 或仅 ?cwd= 需等 shells 白名单就绪。消费后清空参数避免刷新重复开。
@@ -251,6 +243,14 @@ export default function TerminalPage() {
   const titleParam = pageSearch.values.title;
   const clearSearch = pageSearch.clear;
   const deepLinkDoneRef = useRef(false);
+
+  // shell 就绪后自动创建首个终端；关闭到空时也自动补一个。
+  // 深链待消费时先不补默认终端，否则一次进入会同时打开默认标签和目标标签。
+  useEffect(() => {
+    if (IS_DEMO || shells.length === 0 || sessions.length > 0) return;
+    if (!deepLinkDoneRef.current && (openParam || cwdParam)) return;
+    addTerminal();
+  }, [shells.length, sessions.length, openParam, cwdParam, addTerminal]);
   useEffect(() => {
     if (IS_DEMO || deepLinkDoneRef.current) return;
     if (!openParam && !cwdParam) return;

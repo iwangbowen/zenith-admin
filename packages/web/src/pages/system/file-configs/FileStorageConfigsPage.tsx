@@ -1349,7 +1349,11 @@ export default function FileStorageConfigsPage() {
         />
       )}
 
-      <StorageFileBrowser config={browsingConfig} onClose={() => setBrowsingConfig(null)} />
+      <StorageFileBrowser
+        key={browsingConfig?.id ?? 'closed'}
+        config={browsingConfig}
+        onClose={() => setBrowsingConfig(null)}
+      />
     </div>
   );
 }

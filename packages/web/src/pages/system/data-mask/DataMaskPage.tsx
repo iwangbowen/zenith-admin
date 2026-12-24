@@ -114,14 +114,17 @@ export default function DataMaskPage() {
   });
 
   const listQuery = useDataMaskFields(filterQuery);
+  // 实体筛选选项必须来自全量字段：筛选后的列表只含当前实体，不能反推下拉选项
+  const allFieldsQuery = useDataMaskFields();
   const rows = useMemo<DataMaskFieldRow[]>(
     () => (listQuery.data ?? []).map((item, index) => ({ ...item, id: index + 1 })),
     [listQuery.data],
   );
   const entityOptions = useMemo(() => {
-    const entities = Array.from(new Set((listQuery.data ?? []).map((item) => item.entity))).sort();
+    const fields = allFieldsQuery.data ?? listQuery.data ?? [];
+    const entities = Array.from(new Set(fields.map((item) => item.entity))).sort();
     return entities.map((value) => ({ value, label: value }));
-  }, [listQuery.data]);
+  }, [allFieldsQuery.data, listQuery.data]);
   const permissionCatalogQuery = usePermissionCatalog();
   const permissionOptions = useMemo(
     () =>
