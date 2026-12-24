@@ -268,11 +268,13 @@ export function MemberDetailDrawer({ memberId, onClose }: Readonly<Props>) {
                   {
                     key: '邀请人',
                     value: overview.inviter ? (
-                      <AdminNavLink
-                        to={entityDetailRoute({ type: 'member.member', key: String(overview.inviter.id) }) ?? '.'}
-                      >
-                        {overview.inviter.nickname} #{overview.inviter.id}
-                      </AdminNavLink>
+                      <Text link>
+                        <AdminNavLink
+                          to={entityDetailRoute({ type: 'member.member', key: String(overview.inviter.id) }) ?? '.'}
+                        >
+                          {overview.inviter.nickname} #{overview.inviter.id}
+                        </AdminNavLink>
+                      </Text>
                     ) : (
                       '—'
                     ),
@@ -310,12 +312,20 @@ export function MemberDetailDrawer({ memberId, onClose }: Readonly<Props>) {
               />
             </StatGrid>
             <Space wrap style={{ marginBottom: 20 }}>
-              {hasPermission('member:level:list') && <AdminNavLink to="/member/levels">等级规则</AdminNavLink>}
+              {hasPermission('member:level:list') && (
+                <Text link>
+                  <AdminNavLink to="/member/levels">等级规则</AdminNavLink>
+                </Text>
+              )}
               {hasPermission('analytics:data:view') && (
-                <AdminNavLink to="/analytics/data?tab=segments">分群与触达</AdminNavLink>
+                <Text link>
+                  <AdminNavLink to="/analytics/data?tab=segments">分群与触达</AdminNavLink>
+                </Text>
               )}
               {hasPermission('marketing:campaign:list') && (
-                <AdminNavLink to="/growth/marketing-campaigns">营销活动</AdminNavLink>
+                <Text link>
+                  <AdminNavLink to="/growth/marketing-campaigns">营销活动</AdminNavLink>
+                </Text>
               )}
             </Space>
 
