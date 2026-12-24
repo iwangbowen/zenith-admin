@@ -319,7 +319,7 @@ function AdsTab({
               value={siteId}
               onChange={(v) => {
                 setSiteId(v);
-                setPage(1);
+                handleReset();
               }}
               width={180}
             />
@@ -667,7 +667,15 @@ function StatsTab({
   return (
     <>
       <ListSearchToolbar
-        keyword={<CmsSiteSelect value={siteId} onChange={setSiteId} />}
+        keyword={
+          <CmsSiteSelect
+            value={siteId}
+            onChange={(value) => {
+              setSiteId(value);
+              handleReset();
+            }}
+          />
+        }
         filters={
           <>
             <FilterSelect

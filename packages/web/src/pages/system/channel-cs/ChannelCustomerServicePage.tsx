@@ -140,6 +140,7 @@ export default function ChannelCustomerServicePage() {
   useEffect(() => {
     if (channelId == null) return;
     setActiveUserId(null);
+    setReply('');
     lastCountRef.current = 0;
   }, [channelId]);
 
@@ -349,7 +350,10 @@ export default function ChannelCustomerServicePage() {
                 conversations.map((c) => (
                   <div
                     key={c.userId}
-                    onClick={() => setActiveUserId(c.userId)}
+                    onClick={() => {
+                      setActiveUserId(c.userId);
+                      setReply('');
+                    }}
                     style={{
                       display: 'flex',
                       alignItems: 'flex-start',
