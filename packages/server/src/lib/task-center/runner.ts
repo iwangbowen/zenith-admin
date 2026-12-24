@@ -6,7 +6,7 @@ import {
   ASYNC_TASK_TERMINAL_STATUSES as TERMINAL_STATUSES,
 } from '@zenith/shared/tasks';
 import { requireRow } from '../db-assert';
-import { db, withoutDbExecutor } from '../../db';
+import { db } from '../../db';
 import { withDbScope, withSystemDbScope } from '../../db/scope';
 import { asyncTaskItems, asyncTaskSubjects, asyncTasks, asyncTaskTypeConfigs, users } from '../../db/schema';
 import type { AsyncTaskRow } from '../../db/schema';
@@ -65,45 +65,7 @@ import { taskTransaction, runWithTaskExecution, TaskExecutionLostError } from '.
 import { cleanupTaskState, resetTaskState, settleTaskState, transitionAsyncTasks } from './settlement';
 import { rememberTransactionEffect } from '../transaction-effects';
 import { currentPersistedOtelContext, runWithPersistedOtelContext, withAsyncSpan } from '../telemetry-context';
-
-const TASK_HEARTBEAT_INTERVAL_MS = Math.floor(HEARTBEAT_STALE_MS / 3);
-
-/** Keep a running lease alive while async handler work is in flight, even between progress reports. */
-function startAsyncTaskHeartbeat(taskId: number, dispatchToken: string, deadline: Date): () => void {
-  let inFlight = false;
-  const timer = setInterval(() => {
-    if (inFlight) return;
-    inFlight = true;
-    const heartbeat = withoutDbExecutor(() =>
-      db
-        .update(asyncTasks)
-        .set({ heartbeatAt: new Date() })
-        .where(
-          and(
-            eq(asyncTasks.id, taskId),
-            eq(asyncTasks.status, 'running'),
-            eq(asyncTasks.dispatchToken, dispatchToken),
-            eq(asyncTasks.cancelRequested, false),
-            gt(asyncTasks.heartbeatAt, sql`clock_timestamp() - ${HEARTBEAT_STALE_MS} * interval '1 millisecond'`),
-            sql`clock_timestamp() < ${deadline.toISOString()}::timestamptz`,
-          ),
-        )
-        .returning({ id: asyncTasks.id }),
-    );
-    void heartbeat
-      .then(([row]) => {
-        if (!row) clearInterval(timer);
-      })
-      .catch((err) => {
-        logger.warn('[task-center] 任务执行心跳更新失败', { taskId, err });
-      })
-      .finally(() => {
-        inFlight = false;
-      });
-  }, TASK_HEARTBEAT_INTERVAL_MS);
-  timer.unref?.();
-  return () => clearInterval(timer);
-}
+import { startAsyncTaskHeartbeat } from './heartbeat';
 
 /** 完整提交：业务记录提交后才投递，投递失败由 pending 扫描补投。 */
 export async function submitAsyncTask(input: SubmitAsyncTaskInput): Promise<AsyncTaskRow> {

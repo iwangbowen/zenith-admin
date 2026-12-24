@@ -11,15 +11,13 @@ import {
   workflowInstances,
   workflowTasks,
   type WorkflowJobRow,
-  type NewWorkflowJob,
 } from '../../db/schema';
 import type { DbExecutor, DbTransaction } from '../../db/types';
-import { currentCorrelationId, currentParentRef, runWithCorrelationId, runWithParentRef } from '../context';
+import { runWithCorrelationId, runWithParentRef } from '../context';
 import { formatDateTime } from '../datetime';
 import {
   WORKFLOW_JOB_LEASE_MS,
   WORKFLOW_JOB_HEARTBEAT_MS,
-  WORKFLOW_JOB_EXECUTION_TIMEOUT_MS,
   type WorkflowJobContext,
   type WorkflowJobResult,
 } from './types';
@@ -36,7 +34,8 @@ import { isIndeterminateExternalStatus } from './external-effects';
 import { currentWorkflowJobContext, ownedJobCondition, runWithWorkflowJobContext } from './lease';
 import { flushWorkflowJobEffects } from './execution-context';
 import { publishWorkflowJobPickup, rememberWorkflowJobPickup, scheduleJobPickup } from './publication';
-import { currentPersistedOtelContext, runWithPersistedOtelContext, withAsyncSpan } from '../telemetry-context';
+import { runWithPersistedOtelContext, withAsyncSpan } from '../telemetry-context';
+import { jobValues } from './job-values';
 export { scheduleJobPickup, flushWorkflowJobPickups } from './publication';
 export { WORKFLOW_ADVANCING_JOB_TYPES } from '@zenith/shared/workflow';
 
@@ -57,26 +56,6 @@ export interface EnqueueJobInput {
   executionTimeoutMs?: number;
   runAt?: Date;
   tenantId?: number | null;
-}
-
-function jobValues(input: EnqueueJobInput): NewWorkflowJob {
-  return {
-    jobType: input.jobType,
-    status: 'pending',
-    payload: input.payload ?? {},
-    instanceId: input.instanceId ?? null,
-    taskId: input.taskId ?? null,
-    nodeKey: input.nodeKey ?? null,
-    idempotencyKey: input.idempotencyKey ?? null,
-    correlationId: input.correlationId ?? currentCorrelationId() ?? null,
-    parentRef: currentParentRef() ?? null,
-    ...currentPersistedOtelContext(),
-    priority: input.priority ?? 100,
-    maxAttempts: input.maxAttempts ?? 1,
-    runAt: input.runAt ?? new Date(),
-    tenantId: input.tenantId ?? null,
-    executionTimeoutMs: Math.max(1, Math.min(input.executionTimeoutMs ?? WORKFLOW_JOB_EXECUTION_TIMEOUT_MS, 3_600_000)),
-  };
 }
 
 export async function enqueueWorkflowJobsInTx(executor: DbExecutor, input: readonly EnqueueJobInput[]): Promise<void> {
