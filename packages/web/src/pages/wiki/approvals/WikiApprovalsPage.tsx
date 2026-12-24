@@ -14,6 +14,7 @@ import { usePermission } from '@/hooks/usePermission';
 import { useAuth } from '@/hooks/useAuth';
 import { useListSearch } from '@/hooks/useListSearch';
 import { usePagination } from '@/hooks/usePagination';
+import { useTabScopedSelection } from '@/hooks/useTabScopedSelection';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import {
   useMyProcessedReviews,
@@ -46,8 +47,10 @@ const ACTION_TAG_COLOR: Record<WikiReviewRecord['action'], 'blue' | 'green' | 'r
   withdraw: 'grey',
 };
 
+type WikiApprovalTab = 'pending' | 'mine' | 'processed';
+
 /** 待审核 Tab */
-function PendingPane() {
+function PendingPane({ activeTab }: { activeTab: WikiApprovalTab }) {
   const { hasPermission } = usePermission();
   const { user } = useAuth();
   const canReview = hasPermission('wiki:approval:review');
@@ -64,9 +67,10 @@ function PendingPane() {
   const listQuery = useWikiDocList({ page, pageSize, status: 'pending', ...filterQuery });
 
   const reviewMutation = useReviewWikiDoc();
-  const [previewId, setPreviewId] = useState<number>();
+  // 预览 / 驳回弹窗归属于「待审核」页签，切走页签后不保留上一层弹窗
+  const [previewId, setPreviewId] = useTabScopedSelection<number>(activeTab, 'pending');
   const previewQuery = useWikiDocDetail(previewId);
-  const [rejectTarget, setRejectTarget] = useState<WikiDoc | null>(null);
+  const [rejectTarget, setRejectTarget] = useTabScopedSelection<WikiDoc>(activeTab, 'pending');
   const [rejectReason, setRejectReason] = useState('');
 
   function handleApprove(record: WikiDoc) {
@@ -94,7 +98,7 @@ function PendingPane() {
       {
         onSuccess: () => {
           Toast.success('已驳回');
-          setRejectTarget(null);
+          setRejectTarget(undefined);
           setRejectReason('');
           setPreviewId(undefined);
         },
@@ -219,7 +223,7 @@ function PendingPane() {
         visible={!!rejectTarget}
         closeOnEsc
         width={480}
-        onCancel={() => setRejectTarget(null)}
+        onCancel={() => setRejectTarget(undefined)}
         onOk={handleReject}
         okText="确认驳回"
         okButtonProps={{ type: 'danger', loading: reviewMutation.isPending }}
@@ -239,13 +243,13 @@ function PendingPane() {
 }
 
 /** 我提交的 Tab：完整提交历史，支持撤回待审文档与查看时间线 */
-function MySubmissionsPane() {
+function MySubmissionsPane({ activeTab }: { activeTab: WikiApprovalTab }) {
   const { hasPermission } = usePermission();
   const { page, pageSize, buildPagination } = usePagination({ urlKey: 'mySubmissionsPane' });
   const listQuery = useWikiDocList({ page, pageSize, submitted: true });
 
   const withdrawMutation = useWithdrawWikiDoc();
-  const [timelineDocId, setTimelineDocId] = useState<number>();
+  const [timelineDocId, setTimelineDocId] = useTabScopedSelection<number>(activeTab, 'mine');
   const timelineQuery = useWikiDocReviewRecords(timelineDocId, timelineDocId !== undefined);
 
   const columns: ColumnProps<WikiDoc>[] = [
@@ -384,10 +388,10 @@ export default function WikiApprovalsPage() {
       ) : null}
       <Tabs type="line" collapsible="auto" activeKey={activeTab} onChange={(k) => setActiveTab(k as typeof activeTab)}>
         <Tabs.TabPane tab="待审核" itemKey="pending">
-          <PendingPane />
+          <PendingPane activeTab={activeTab} />
         </Tabs.TabPane>
         <Tabs.TabPane tab="我提交的" itemKey="mine">
-          <MySubmissionsPane />
+          <MySubmissionsPane activeTab={activeTab} />
         </Tabs.TabPane>
         <Tabs.TabPane tab="已处理" itemKey="processed">
           <ProcessedPane />

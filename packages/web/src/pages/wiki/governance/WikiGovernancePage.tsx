@@ -41,7 +41,7 @@ const { Text } = Typography;
 /** 单个治理清单面板：表格 + 批量操作 */
 function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
   const { hasPermission } = usePermission();
-  const { page, pageSize, buildPagination } = usePagination({ urlKey: 'list' });
+  const { page, pageSize, buildPagination } = usePagination({ urlKey: `governance-${kind}` });
   const listQuery = useWikiGovernanceDocs(kind, { page, pageSize });
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
@@ -160,7 +160,21 @@ function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
         columns={columns}
         empty={kind === 'all' ? '当前没有可治理的文档' : '该清单没有需要处理的文档'}
         {...listTableProps(listQuery, {
-          pagination: buildPagination,
+          // 翻页 / 改每页条数后清空选中，避免批量操作作用到已不可见的上一页行
+          pagination: (total) => {
+            const pagination = buildPagination(total);
+            return {
+              ...pagination,
+              onPageChange: (next) => {
+                clearSelection();
+                pagination.onPageChange(next);
+              },
+              onPageSizeChange: (size) => {
+                clearSelection();
+                pagination.onPageSizeChange(size);
+              },
+            };
+          },
           rowSelection,
         })}
       />
@@ -318,11 +332,12 @@ export default function WikiGovernancePage() {
       <Tabs type="line" collapsible="auto" activeKey={activeTab} onChange={(k) => setActiveTab(k as typeof activeTab)}>
         {WIKI_GOVERNANCE_KINDS.map((kind) => (
           <Tabs.TabPane tab={WIKI_GOVERNANCE_KIND_LABELS[kind]} itemKey={kind} key={kind}>
-            <GovernancePane kind={kind} />
+            {/* 只挂载当前页签：切走时卸载，选中行、弹窗与分页互不串扰，也不会一次性请求所有清单 */}
+            {activeTab === kind ? <GovernancePane kind={kind} /> : null}
           </Tabs.TabPane>
         ))}
         <Tabs.TabPane tab="无结果搜索词" itemKey="no-result">
-          <NoResultPane />
+          {activeTab === 'no-result' ? <NoResultPane /> : null}
         </Tabs.TabPane>
       </Tabs>
     </div>

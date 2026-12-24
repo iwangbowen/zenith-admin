@@ -1,5 +1,5 @@
 import { decisionTableSortFields } from '@zenith/shared/rules';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { confirmAndDelete, ListSearchToolbar } from '@/components/list-page';
 import {
   Button,
@@ -160,7 +160,8 @@ export default function RuleTablesPage() {
   const casesQuery = useRuleTestCases(caseRow?.id, !!caseRow);
   const cases = casesQuery.data ?? [];
   const execsQuery = useRuleExecutions({ refKind: 'table', refId: execRow?.id, page: 1, pageSize: 50 }, !!execRow);
-  const execs = execsQuery.data?.list ?? [];
+  // 切表时查询会暂时保留上一张表的占位数据，不能把它显示在新表的审计抽屉里
+  const execs = execsQuery.isPlaceholderData ? [] : (execsQuery.data?.list ?? []);
   const saveMutation = useSaveRuleDecisionTable();
   const publishMutation = usePublishRuleDecisionTable();
   const deleteMutation = useDeleteRuleDecisionTable();
@@ -527,11 +528,18 @@ export default function RuleTablesPage() {
     });
   };
 
+  const shadowRequestRef = useRef(0);
+  const closeShadow = () => {
+    shadowRequestRef.current += 1;
+    setShadowRow(null);
+  };
   const runShadow = async (r: RuleDecisionTable) => {
+    const requestId = ++shadowRequestRef.current;
     setShadowRow(r);
     setShadowResult(null);
     const res = await shadowMutation.mutateAsync({ params: { id: r.id }, body: { limit: 100 } });
-    if (res) setShadowResult(res);
+    // 关闭抽屉或切到另一张表后，忽略之前请求迟到的结果，避免串表展示
+    if (res && requestId === shadowRequestRef.current) setShadowResult(res);
   };
   const renderUsageList = (usages: RuleUsageItem[]) => (
     <div style={{ display: 'grid', gap: 4, marginTop: 8 }}>
@@ -626,6 +634,8 @@ export default function RuleTablesPage() {
     setCaseRow(r);
     setRunRes(null);
     setEditingCase(null);
+    // 每次打开按空白表单开始，避免沿用上一张表/上一次关闭前残留的输入与期望值
+    setCaseForm({ name: '', inputValues: {}, expectedValues: {} });
   };
   const resetCaseEditor = (row = caseRow) => {
     if (!row) return;
@@ -1669,6 +1679,7 @@ export default function RuleTablesPage() {
         width={560}
       >
         <List
+          loading={execsQuery.isFetching}
           dataSource={execs}
           emptyContent={<Text type="tertiary">暂无执行记录</Text>}
           renderItem={(e) => (
@@ -1836,12 +1847,7 @@ export default function RuleTablesPage() {
         )}
       </SideSheet>
 
-      <SideSheet
-        title={`影子对比 · ${shadowRow?.name ?? ''}`}
-        visible={!!shadowRow}
-        onCancel={() => setShadowRow(null)}
-        width={640}
-      >
+      <SideSheet title={`影子对比 · ${shadowRow?.name ?? ''}`} visible={!!shadowRow} onCancel={closeShadow} width={640}>
         <Text type="tertiary" size="small">
           以最近执行记录的输入重放当前编辑态，评估「若现在发布」的行为差异（不影响线上）。
         </Text>

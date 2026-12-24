@@ -102,6 +102,12 @@ export default function WikiSpacesPage() {
     setMemberDraft(membersQuery.data.map((m) => ({ userId: m.userId, role: m.role })));
   }, [memberSpace, membersQuery.data]);
 
+  function openMembers(record: WikiSpace) {
+    // 打开新空间时先清空上一空间的草稿，等新成员名单到达后再播种
+    setMemberDraft([]);
+    setMemberSpace(record);
+  }
+
   function handleMemberIdsChange(ids: number[]) {
     setMemberDraft((prev) => {
       const prevMap = new Map(prev.map((m) => [m.userId, m.role]));
@@ -169,7 +175,7 @@ export default function WikiSpacesPage() {
               {
                 key: 'members',
                 label: '成员',
-                onClick: () => setMemberSpace(record),
+                onClick: () => openMembers(record),
               },
             ]
           : []),

@@ -46,6 +46,8 @@ const { Text } = Typography;
 let sid = 0;
 const newStepId = () => `s${Date.now()}_${sid++}`;
 
+const DEFAULT_TEST_INPUT = '{\n  "form": {}\n}';
+
 /** 规则中心 · 决策流：多决策表顺序编排（前序输出并入 scope 供后续步骤引用） */
 export default function RuleFlowsPage() {
   const { hasPermission } = usePermission();
@@ -64,7 +66,7 @@ export default function RuleFlowsPage() {
 
   const [steps, setSteps] = useState<RuleFlowStep[]>([]);
   const [testRow, setTestRow] = useState<RuleDecisionFlow | null>(null);
-  const [testInput, setTestInput] = useState('{\n  "form": {}\n}');
+  const [testInput, setTestInput] = useState(DEFAULT_TEST_INPUT);
   const [testResult, setTestResult] = useState<RuleFlowEvaluateResult | null>(null);
   const [versionsRow, setVersionsRow] = useState<RuleDecisionFlow | null>(null);
 
@@ -165,6 +167,7 @@ export default function RuleFlowsPage() {
         label: '测试',
         onClick: () => {
           setTestRow(r);
+          setTestInput(DEFAULT_TEST_INPUT);
           setTestResult(null);
         },
       },
