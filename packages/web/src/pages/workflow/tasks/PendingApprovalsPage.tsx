@@ -59,6 +59,18 @@ export default function PendingApprovalsPage() {
   const queryClient = useQueryClient();
   const { sort, sortColumn, changeSort } = useServerTableSort(workflowPendingMineSortFields, { urlKey: 'list' });
   const {
+    selectedRowKeys,
+    setSelectedRowKeys,
+    clear: clearSelection,
+    rowSelection,
+  } = useRowSelection<number, PendingItem>({
+    extra: {
+      getCheckboxProps: (record: PendingItem) => ({
+        disabled: !!record.requiresIndividual || record.pendingSignaturePolicy === 'handwritten',
+      }),
+    },
+  });
+  const {
     page,
     pageSize,
     setPage,
@@ -73,6 +85,8 @@ export default function PendingApprovalsPage() {
     urlKey: 'list',
     defaults: defaultSearchParams,
     listKey: workflowTaskKeys.pendingLists,
+    onSearch: clearSelection,
+    onReset: clearSelection,
   });
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [mySignGroupsVisible, setMySignGroupsVisible] = useState(false);
@@ -84,18 +98,6 @@ export default function PendingApprovalsPage() {
     if (params.consults === '1' || params.consults === 'true') setMyConsultsVisible(true);
   });
   const { renderPhraseBar, phraseManageModal } = useQuickPhrases();
-  const {
-    selectedRowKeys,
-    setSelectedRowKeys,
-    clear: clearSelection,
-    rowSelection,
-  } = useRowSelection<number, PendingItem>({
-    extra: {
-      getCheckboxProps: (record: PendingItem) => ({
-        disabled: !!record.requiresIndividual || record.pendingSignaturePolicy === 'handwritten',
-      }),
-    },
-  });
   const [batch, setBatch] = useState<BatchState>(null);
   const [batchSignature, setBatchSignature] = useState<SignatureInput | null>(null);
   const [batchResult, setBatchResult] = useState<{
@@ -409,9 +411,27 @@ export default function PendingApprovalsPage() {
       />
       <ConfigurableTable<PendingItem>
         columns={columns}
-        onChange={(change) => changeSort(change, () => setPage(1))}
+        onChange={(change) =>
+          changeSort(change, () => {
+            clearSelection();
+            setPage(1);
+          })
+        }
         {...listTableProps(listQuery, {
-          pagination: buildPagination,
+          pagination: (total, _onFetch, settled) => {
+            const p = buildPagination(total, undefined, settled);
+            return {
+              ...p,
+              onPageChange: (next) => {
+                clearSelection();
+                p.onPageChange(next);
+              },
+              onPageSizeChange: (size) => {
+                clearSelection();
+                p.onPageSizeChange(size);
+              },
+            };
+          },
           rowKey: 'pendingTaskId',
           rowSelection,
         })}

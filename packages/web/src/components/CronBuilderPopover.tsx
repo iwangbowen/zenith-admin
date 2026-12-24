@@ -396,8 +396,8 @@ export function CronBuilderPopover({ value, onApply }: CronBuilderPopoverProps) 
         content={content}
         position="bottomRight"
       >
-        <Tooltip content="可视化配置">
-          <div style={{ display: 'inline-flex' }}>
+        <div style={{ display: 'inline-flex' }}>
+          <Tooltip content="可视化配置">
             <Button
               icon={<Settings size={14} />}
               size="small"
@@ -408,8 +408,8 @@ export function CronBuilderPopover({ value, onApply }: CronBuilderPopoverProps) 
                 setVisible((v) => !v);
               }}
             />
-          </div>
-        </Tooltip>
+          </Tooltip>
+        </div>
       </Popover>
       {modalVisible && (
         <Suspense fallback={null}>

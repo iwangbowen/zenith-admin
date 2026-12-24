@@ -71,7 +71,7 @@ export function useFormDraftAutosave({ formId, name, fields, settings, revision,
         /* 配额满等场景静默失败 */
       }
     },
-    { wait: AUTOSAVE_DEBOUNCE_MS },
+    { wait: AUTOSAVE_DEBOUNCE_MS, onUnmount: (debouncer) => debouncer.flush() },
   );
 
   useEffect(() => {
