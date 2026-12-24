@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => {
     },
     navigate: vi.fn(async (_options: unknown) => undefined),
     subscribe: vi.fn(() => () => {}),
+    history: { createHref: (href: string) => href },
   };
   return { router, params: {} as Record<string, string | undefined> };
 });
@@ -38,6 +39,14 @@ import {
   toHistoryState,
 } from './router-core';
 import { PageRouteProvider, usePageLocation, usePageParams } from './page-route-context';
+import { ListPageStateProvider, useListShareHref } from './list-page-state';
+import {
+  beginEntityRelationNavigation,
+  clearEntityRelationNavigation,
+  popEntityRelationNavigation,
+  registerRelationLocalListSearch,
+} from './entity-relation-navigation';
+import { useListUrl } from '@/hooks/useListUrl';
 import {
   booleanField,
   enumField,
@@ -245,5 +254,46 @@ describe('usePageSearch', () => {
 describe('RouterDevtoolsHost', () => {
   it('renders nothing when the devtools query parameter is absent', () => {
     expect(renderToString(<RouterDevtoolsHost />)).toBe('');
+  });
+});
+
+describe('local list navigation', () => {
+  it('restores submitted list state after an entity relation return and includes it in explicit shares', () => {
+    const search = new URLSearchParams({
+      'list.filters': JSON.stringify({ keyword: 'member' }),
+      'list.page': '2',
+      'list.pageSize': '20',
+      'list.sortBy': 'createdAt',
+    });
+    const unregister = registerRelationLocalListSearch('/demo', () => search.toString());
+    try {
+      beginEntityRelationNavigation(
+        { url: '/demo?siteId=2#items', locationKey: 'from', kind: 'detail', pageScrollTop: 0 },
+        '/detail/1',
+        'account',
+        '/demo',
+      );
+      unregister();
+      popEntityRelationNavigation();
+      setLocation({ searchStr: '?siteId=2', hash: 'items' });
+      let list: ReturnType<typeof useListUrl> | undefined;
+      let shareHref = '';
+      function Probe() {
+        list = useListUrl('list');
+        shareHref = useListShareHref();
+        return null;
+      }
+      renderToString(
+        <ListPageStateProvider>
+          <Probe />
+        </ListPageStateProvider>,
+      );
+      expect(list).toMatchObject({ filters: '{"keyword":"member"}', page: 2, pageSize: 20, sortBy: 'createdAt' });
+      expect(shareHref).toBe(`/demo?siteId=2&${search}#items`);
+      expect(mocks.router.navigate).not.toHaveBeenCalled();
+    } finally {
+      unregister();
+      clearEntityRelationNavigation();
+    }
   });
 });

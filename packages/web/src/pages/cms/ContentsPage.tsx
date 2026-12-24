@@ -80,6 +80,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useAllUsers } from '@/hooks/queries/users';
 import { formatDateTimeRangeForApi } from '@/utils/date';
 import { copyTextWithToast } from '@/utils/clipboard';
+import { useListShareHref } from '@/lib/list-page-state';
 import { CMS_EDITORIAL_STATUS_LABELS, CMS_EDITORIAL_STATUS_COLORS } from './cms-content-view-state';
 import CmsContentCalendar from './CmsContentCalendar';
 import { cmsFieldDisplayText } from './cms-field-display';
@@ -111,6 +112,7 @@ const resetContentsPage = { resetListPages: 'list' } as const;
 export default function ContentsPage() {
   const { hasPermission } = usePermission();
   const navigate = useNavigate();
+  const shareHref = useListShareHref();
   const {
     values: { siteId, channelId, contentType, tab },
     set: setContentsSearch,
@@ -1136,7 +1138,7 @@ export default function ContentsPage() {
             移除视图
           </Button>
         ) : null}
-        <Button onClick={() => void copyTextWithToast(window.location.href)}>分享视图</Button>
+        <Button onClick={() => void copyTextWithToast(new URL(shareHref, window.location.href).href)}>分享视图</Button>
       </Space>
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="搜索标题/作者..." {...bindKeyword('keyword')} />}

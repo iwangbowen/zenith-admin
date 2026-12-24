@@ -25,9 +25,28 @@ export type EntityRelationNavigationFrame = Readonly<{
   sheetHistory?: readonly CanonicalEntityRef[];
   pageScrollTop: number;
   lists?: Readonly<Record<string, RelationListSnapshot<unknown>>>;
+  localListSearch?: string;
 }>;
 
 export type RelationListSnapshot<T> = Readonly<{ draft: T; submitted: T; page: number; pageSize: number }>;
+const localListSearchReaders = new Map<string, () => string | undefined>();
+
+export function registerRelationLocalListSearch(path: string, read: () => string | undefined) {
+  localListSearchReaders.set(path, read);
+  return () => {
+    if (localListSearchReaders.get(path) === read) localListSearchReaders.delete(path);
+  };
+}
+
+function relationRestoreFrame(path: string | undefined) {
+  const frame = session?.restore;
+  return path && frame && new URL(frame.url, 'https://zenith.invalid').pathname === path ? frame : undefined;
+}
+
+export function readRelationLocalListSearch(path: string) {
+  return relationRestoreFrame(path)?.localListSearch;
+}
+
 const listReaders = new Map<string, Map<string, () => RelationListSnapshot<unknown>>>();
 export function registerRelationList(path: string, key: string, read: () => RelationListSnapshot<unknown>) {
   const readers = listReaders.get(path) ?? new Map<string, () => RelationListSnapshot<unknown>>();
@@ -42,9 +61,7 @@ export function readRelationListSnapshot<T>(
   path: string | undefined,
   key: string,
 ): RelationListSnapshot<T> | undefined {
-  const frame = session?.restore;
-  if (!path || !frame || new URL(frame.url, 'https://zenith.invalid').pathname !== path) return undefined;
-  return frame.lists?.[key] as RelationListSnapshot<T> | undefined;
+  return relationRestoreFrame(path)?.lists?.[key] as RelationListSnapshot<T> | undefined;
 }
 
 export type EntityRelationNavigationSession = Readonly<{
@@ -111,9 +128,10 @@ export function beginEntityRelationNavigation(
   const lists = Object.fromEntries(
     [...(listReaders.get(currentPathname) ?? [])].map(([key, read]) => [key, structuredClone(read())]),
   );
+  const localListSearch = localListSearchReaders.get(currentPathname)?.();
   updateSession({
     accessKey,
-    stack: [...previous, { ...source, lists }].slice(-MAX_DEPTH),
+    stack: [...previous, { ...source, lists, localListSearch }].slice(-MAX_DEPTH),
     destinationPath: new URL(destinationRoute, 'https://zenith.invalid').pathname,
     departingPath: currentPathname,
     arrived: false,

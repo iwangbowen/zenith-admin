@@ -1,8 +1,20 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { useRouter } from '@tanstack/react-router';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
 import { useReplaceRouterSearch } from '@/hooks/useReplaceRouterSearch';
 import { usePageLocation } from './page-route-context';
-import { searchParamsFromLocation } from './router-core';
+import { buildLocationHref, searchParamsFromLocation } from './router-core';
+import { readRelationLocalListSearch, registerRelationLocalListSearch } from './entity-relation-navigation';
 
 /** Typed list fields share the namespace used by filters, pagination and sorting. */
 export function isListStateField(key: string) {
@@ -32,7 +44,12 @@ export function ListPageStateProvider({ children }: Readonly<{ children: ReactNo
   const ready = preferences?.ready ?? true;
   const replaceSearch = useReplaceRouterSearch();
   const incoming = useMemo(() => readListFields(searchParamsFromLocation(search)).toString(), [search]);
-  const [state, setState] = useState({ incoming, sync, search: incoming, publish: false });
+  const [state, setState] = useState(() => ({
+    incoming,
+    sync,
+    search: incoming || (!sync ? readRelationLocalListSearch(pathname) : undefined) || '',
+    publish: false,
+  }));
 
   if (state.incoming !== incoming || state.sync !== sync) {
     const publish = sync && !incoming && !state.sync && state.search !== '';
@@ -68,11 +85,25 @@ export function ListPageStateProvider({ children }: Readonly<{ children: ReactNo
     () => (sync && !state.publish ? null : { search: state.search, update }),
     [state.publish, state.search, sync, update],
   );
+  const relationListSearch = useRef(local?.search);
+  relationListSearch.current = local?.search;
+  useLayoutEffect(() => registerRelationLocalListSearch(pathname, () => relationListSearch.current), [pathname]);
+
   return <LocalListStateContext.Provider value={local}>{children}</LocalListStateContext.Provider>;
 }
 
 export function useLocalListState() {
   return useContext(LocalListStateContext);
+}
+
+/** Explicit sharing includes the current list state independently of address-bar synchronization. */
+export function useListShareHref() {
+  const router = useRouter();
+  const location = usePageLocation();
+  const local = useLocalListState();
+  const address = searchParamsFromLocation(location.search);
+  const search = local ? mergeLocalListFields(address, local.search) : address;
+  return router.history.createHref(buildLocationHref(location, search.toString()));
 }
 
 export function clearListPages(params: URLSearchParams, scope: true | string | readonly string[]) {
