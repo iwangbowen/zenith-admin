@@ -77,7 +77,7 @@ function ChartCard({ title, children }: Readonly<{ title: string; children: Reac
 
 export default function WorkflowAnalyticsView({ definitions }: Readonly<{ definitions: WorkflowDefinitionOption[] }>) {
   const palette = useChartPalette();
-  const [definitionId, setDefinitionId] = useListScope('definitionId');
+  const [definitionId, setDefinitionId] = useListScope('definitionId', 'overdue');
   const [days, setDays] = useState(14);
   const [timeAxis, setTimeAxis] = useState<'created' | 'submitted' | 'completed'>('created');
   const { page: overduePage, setPage: setOverduePage } = usePagination({ urlKey: 'overdue' });

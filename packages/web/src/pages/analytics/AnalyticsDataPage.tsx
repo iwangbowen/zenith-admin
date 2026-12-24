@@ -1,6 +1,5 @@
 import { FormJsonEditor } from '@/components/JsonEditor';
 import PageLoading from '@/components/PageLoading';
-import { useState } from 'react';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -63,6 +62,7 @@ import {
 import { enumValueOf } from '@zenith/shared/core';
 import { usePermission } from '@/hooks/usePermission';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
+import { useTabScopedSelection } from '@/hooks/useTabScopedSelection';
 import AnalyticsQualityTab from './AnalyticsQualityTab';
 import AnalyticsDebugTab from './AnalyticsDebugTab';
 import AnalyticsIngestTab from './AnalyticsIngestTab';
@@ -117,8 +117,7 @@ export default function AnalyticsDataPage() {
 
   const { eventList, metaList, rollupDays, setRollupDays } = useAnalyticsDataSearch();
   const { submittedParams: submittedEventSearch } = eventList;
-  const [detailVisible, setDetailVisible] = useState(false);
-  const [detailEventId, setDetailEventId] = useState<number | undefined>(undefined);
+  const [detailEventId, setDetailEventId] = useTabScopedSelection<number>(activeTab, 'events');
 
   const { submittedParams: submittedMetaSearch } = metaList;
 
@@ -144,7 +143,7 @@ export default function AnalyticsDataPage() {
     ...eventFilterQuery,
     ...sort,
   });
-  const detailQuery = useAnalyticsEventDetail(detailEventId, detailVisible && canReadDetail);
+  const detailQuery = useAnalyticsEventDetail(detailEventId, detailEventId !== undefined && canReadDetail);
   const eventDetail = detailQuery.data ?? null;
   const detailLoading = detailQuery.isFetching;
 
@@ -236,7 +235,6 @@ export default function AnalyticsDataPage() {
   };
 
   const openEventDetail = (record: EventListItem) => {
-    setDetailVisible(true);
     setDetailEventId(record.id);
   };
 
@@ -972,8 +970,8 @@ export default function AnalyticsDataPage() {
 
           <SideSheet
             title={`事件详情${eventDetail ? ` #${eventDetail.id}` : ''}`}
-            visible={detailVisible}
-            onCancel={() => setDetailVisible(false)}
+            visible={detailEventId !== undefined}
+            onCancel={() => setDetailEventId(undefined)}
             width={760}
           >
             {renderEventDetail()}
