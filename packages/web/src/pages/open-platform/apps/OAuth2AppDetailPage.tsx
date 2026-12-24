@@ -167,7 +167,16 @@ function GrantsTab({ appId }: Readonly<{ appId: number }>) {
     dateTimeColumn('首次授权', 'createdAt'),
     dateTimeColumn('最近更新', 'updatedAt'),
   ];
-  return <OpenPlatformPaginatedTab useList={useList} columns={columns} rowKey="id" empty="暂无用户授权记录" />;
+  return (
+    <OpenPlatformPaginatedTab
+      urlKey="oauth2AppGrants"
+      resetKey={appId}
+      useList={useList}
+      columns={columns}
+      rowKey="id"
+      empty="暂无用户授权记录"
+    />
+  );
 }
 
 function TokensTab({ clientId, canManage }: Readonly<{ clientId: string; canManage: boolean }>) {
@@ -221,7 +230,16 @@ function TokensTab({ clientId, canManage }: Readonly<{ clientId: string; canMana
       ],
     }),
   ];
-  return <OpenPlatformPaginatedTab useList={useList} columns={columns} rowKey="id" empty="暂无已颁发令牌" />;
+  return (
+    <OpenPlatformPaginatedTab
+      urlKey="oauth2AppTokens"
+      resetKey={clientId}
+      useList={useList}
+      columns={columns}
+      rowKey="id"
+      empty="暂无已颁发令牌"
+    />
+  );
 }
 
 function WebhooksTab({ clientId }: Readonly<{ clientId: string }>) {
@@ -249,7 +267,16 @@ function WebhooksTab({ clientId }: Readonly<{ clientId: string }>) {
       ),
     },
   ];
-  return <OpenPlatformPaginatedTab useList={useList} columns={columns} rowKey="id" empty="该应用暂无 Webhook 订阅" />;
+  return (
+    <OpenPlatformPaginatedTab
+      urlKey="oauth2AppWebhooks"
+      resetKey={clientId}
+      useList={useList}
+      columns={columns}
+      rowKey="id"
+      empty="该应用暂无 Webhook 订阅"
+    />
+  );
 }
 
 const oauth2AppDetailRoute = getRouteApi('/protected/admin-shell/system/oauth2-apps/$id');

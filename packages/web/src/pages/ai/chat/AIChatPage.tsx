@@ -159,6 +159,12 @@ export default function AIChatPage() {
 
   const { speakingMsgId, handleToggleSpeak, recording, sttDraft, setSttDraft, handleToggleRecording } = useSpeech();
 
+  // 会话切换时清空仅属于上一会话的未发送附件 / 语音草稿；草稿文本由 ChatComposer 重置
+  useEffect(() => {
+    setPendingImages([]);
+    setSttDraft('');
+  }, [activeConvId, setPendingImages, setSttDraft]);
+
   /** 自定义内容项：知识库引用列表 */
   // 共享内容项渲染器（与审计/反馈回放一致）；记忆更新卡片可直达设置的「AI 记忆」Tab
   const renderDialogueContentItem = useMemo(
@@ -398,6 +404,7 @@ export default function AIChatPage() {
                   </div>
 
                   <ChatComposer
+                    activeConversationId={activeConvId}
                     generating={generating}
                     modelOptions={modelOptions}
                     visionEnabled={!!selectedCapabilities?.vision}

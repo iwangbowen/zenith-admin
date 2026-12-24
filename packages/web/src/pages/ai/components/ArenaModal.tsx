@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, MarkdownRender, Select, Space, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import { Send, Square, Trophy } from 'lucide-react';
 import AppModal from '@/components/AppModal';
@@ -20,7 +20,7 @@ interface ArenaModalProps {
 
 interface PanelState {
   content: string;
-  status: 'idle' | 'running' | 'done' | 'error';
+  status: 'idle' | 'running' | 'done' | 'error' | 'stopped';
   error?: string;
 }
 
@@ -37,6 +37,23 @@ export default function ArenaModal({ visible, onClose, models }: ArenaModalProps
   const [voted, setVoted] = useState(false);
   const [lastQuestion, setLastQuestion] = useState('');
   const abortRef = useRef<AbortController | null>(null);
+  /** 每次发起 / 停止 / 关闭都会递增，旧请求的流式回调不得再改写当前面板 */
+  const runSeqRef = useRef(0);
+
+  useEffect(() => {
+    if (visible) return;
+    runSeqRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setQuestion('');
+    setModelA('');
+    setModelB('');
+    setPanelA(EMPTY_PANEL);
+    setPanelB(EMPTY_PANEL);
+    setRunning(false);
+    setVoted(false);
+    setLastQuestion('');
+  }, [visible]);
 
   const options = models.map((m) => ({ value: `${m.id}:${m.model}`, label: `${m.name} (${m.model})` }));
 
@@ -44,8 +61,11 @@ export default function ArenaModal({ visible, onClose, models }: ArenaModalProps
     selection: string,
     setPanel: (updater: (prev: PanelState) => PanelState) => void,
     signal: AbortSignal,
+    runSeq: number,
   ) => {
     const [configIdStr, ...modelParts] = selection.split(':');
+    const isCurrent = () => runSeqRef.current === runSeq && !signal.aborted;
+    if (!isCurrent()) return;
     setPanel(() => ({ content: '', status: 'running' }));
     try {
       const body = {
@@ -67,13 +87,16 @@ export default function ArenaModal({ visible, onClose, models }: ArenaModalProps
       if (!response.body) throw new Error('No response body');
       await readSseStream(response, (events) => {
         for (const { event, data } of events) {
+          if (!isCurrent()) return;
           if (!data) continue;
           try {
             const parsed = JSON.parse(data) as { content?: string; message?: string };
             if (event === 'delta' && parsed.content) {
-              setPanel((prev) => ({ ...prev, content: prev.content + parsed.content }));
+              const delta = parsed.content;
+              setPanel((prev) => ({ ...prev, content: prev.content + delta }));
             } else if (event === 'error') {
-              setPanel((prev) => ({ ...prev, status: 'error', error: parsed.message }));
+              const message = parsed.message;
+              setPanel((prev) => ({ ...prev, status: 'error', error: message }));
             } else if (event === 'done') {
               setPanel((prev) => ({ ...prev, status: 'done' }));
             }
@@ -82,11 +105,11 @@ export default function ArenaModal({ visible, onClose, models }: ArenaModalProps
           }
         }
       });
-      setPanel((prev) => (prev.status === 'running' ? { ...prev, status: 'done' } : prev));
+      if (isCurrent()) setPanel((prev) => (prev.status === 'running' ? { ...prev, status: 'done' } : prev));
     } catch (err) {
-      if ((err as Error)?.name !== 'AbortError') {
-        setPanel((prev) => ({ ...prev, status: 'error', error: (err as Error)?.message || '请求失败' }));
-      }
+      if ((err as Error)?.name === 'AbortError' || !isCurrent()) return;
+      const message = (err as Error)?.message || '请求失败';
+      setPanel((prev) => ({ ...prev, status: 'error', error: message }));
     }
   };
 
@@ -99,18 +122,29 @@ export default function ArenaModal({ visible, onClose, models }: ArenaModalProps
       Toast.warning('请选择两个不同的模型');
       return;
     }
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
+    const runSeq = ++runSeqRef.current;
     setRunning(true);
     setVoted(false);
     setLastQuestion(question);
-    const ac = new AbortController();
-    abortRef.current = ac;
-    await Promise.all([runOne(modelA, setPanelA, ac.signal), runOne(modelB, setPanelB, ac.signal)]);
-    setRunning(false);
+    await Promise.all([runOne(modelA, setPanelA, ac.signal, runSeq), runOne(modelB, setPanelB, ac.signal, runSeq)]);
+    if (runSeqRef.current === runSeq) {
+      setRunning(false);
+      if (abortRef.current === ac) abortRef.current = null;
+    }
   };
 
   const handleStop = () => {
+    runSeqRef.current += 1;
     abortRef.current?.abort();
+    abortRef.current = null;
     setRunning(false);
+    const markStopped = (prev: PanelState): PanelState =>
+      prev.status === 'running' ? { ...prev, status: 'stopped' } : prev;
+    setPanelA(markStopped);
+    setPanelB(markStopped);
   };
 
   const handleVote = async (winner: 'a' | 'b' | 'tie') => {

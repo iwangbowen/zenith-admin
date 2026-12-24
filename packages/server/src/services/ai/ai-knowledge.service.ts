@@ -71,8 +71,9 @@ export async function listKnowledgeBases() {
   const rows = await db
     .select({
       kb: aiKnowledgeBases,
-      documentCount: sql<number>`(select count(*) from ai_kb_documents d where d.kb_id = ${aiKnowledgeBases.id})::int`,
-      chunkCount: sql<number>`(select count(*) from ai_kb_chunks c where c.kb_id = ${aiKnowledgeBases.id})::int`,
+      // 外层表在子查询中必须带表名限定，否则裸 "id" 会解析为子查询表自身的 id，统计结果恒为 0/1
+      documentCount: sql<number>`(select count(*) from ai_kb_documents d where d.kb_id = "ai_knowledge_bases"."id")::int`,
+      chunkCount: sql<number>`(select count(*) from ai_kb_chunks c where c.kb_id = "ai_knowledge_bases"."id")::int`,
     })
     .from(aiKnowledgeBases)
     .where(eq(aiKnowledgeBases.userId, user.userId))

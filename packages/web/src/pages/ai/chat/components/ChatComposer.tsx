@@ -1,4 +1,4 @@
-import React, { memo, useRef } from 'react';
+import React, { memo, useEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { AIChatInput, Button, Input, Tag, Tooltip } from '@douyinfe/semi-ui';
 import { ImagePlus, Mic, MicOff, X } from 'lucide-react';
@@ -7,6 +7,8 @@ import { REASONING_OPTIONS, type ModelOption } from '../chat-utils';
 const { Configure } = AIChatInput;
 
 interface ChatComposerProps {
+  /** 当前会话 id：切换会话时清空输入框草稿，避免把上个会话的未发送内容带到新会话 */
+  activeConversationId: number | null;
   generating: boolean;
   modelOptions: ModelOption[];
   /** 当前模型支持图片理解时开放选图 / 粘贴截图 */
@@ -27,6 +29,7 @@ interface ChatComposerProps {
 
 /** 输入区：语音识别草稿条、vision 待发图片条、麦克风 / 选图按钮与带模型配置区的 AIChatInput */
 export const ChatComposer = memo(function ChatComposer({
+  activeConversationId,
   generating,
   modelOptions,
   visionEnabled,
@@ -42,6 +45,11 @@ export const ChatComposer = memo(function ChatComposer({
   onConfigureChange,
 }: Readonly<ChatComposerProps>) {
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const chatInputRef = useRef<AIChatInput | null>(null);
+
+  useEffect(() => {
+    chatInputRef.current?.setContent('');
+  }, [activeConversationId]);
 
   /** 选择 vision 图片（转 data URL，数量与大小不限） */
   const handlePickImages = (files: FileList | File[] | null) => {
@@ -207,6 +215,7 @@ export const ChatComposer = memo(function ChatComposer({
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
           <AIChatInput
+            ref={chatInputRef}
             placeholder="向 AI 提问，Enter 发送..."
             generating={generating}
             showUploadButton={false}

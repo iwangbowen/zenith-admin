@@ -1,10 +1,11 @@
 import PageLoading from '@/components/PageLoading';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Button, Form, Typography, Banner, Tag, Card, Space } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { RefreshCw, KeyRound } from 'lucide-react';
 import { usePermission } from '@/hooks/usePermission';
-import { openGatewayContract } from '@zenith/shared/open-platform';
+import { openGatewayContract, openSignatureContract } from '@zenith/shared/open-platform';
+import type { OutputOf } from '@zenith/shared/core';
 import { urlOf } from '@/lib/contract-query';
 import { useSignatureAlgorithm, useVerifySignature, type SignatureVerifyValues } from '@/hooks/queries/open-platform';
 
@@ -40,14 +41,20 @@ export default function SignatureToolPage() {
   const docQuery = useSignatureAlgorithm(canUse);
   const verifyMutation = useVerifySignature();
   const doc = docQuery.data ?? null;
-  const result = verifyMutation.data ?? null;
+  const [result, setResult] = useState<OutputOf<typeof openSignatureContract.verify> | null>(null);
+  const verifySeqRef = useRef(0);
+
+  const clearResult = () => {
+    verifySeqRef.current += 1;
+    setResult(null);
+  };
 
   function fillTimestamp() {
-    verifyMutation.reset();
+    clearResult();
     formApi.current?.setValue('timestamp', String(Math.floor(Date.now() / 1000)));
   }
   function fillNonce() {
-    verifyMutation.reset();
+    clearResult();
     formApi.current?.setValue('nonce', randomNonce());
   }
 
@@ -58,12 +65,14 @@ export default function SignatureToolPage() {
     } catch {
       return;
     }
+    const seq = ++verifySeqRef.current;
+    setResult(null);
     try {
-      verifyMutation.reset();
-      await verifyMutation.mutateAsync({ body: values });
+      const verified = await verifyMutation.mutateAsync({ body: values });
+      if (verifySeqRef.current === seq) setResult(verified);
     } catch {
-      // 失败已由请求层 Toast 呈现；清掉上次结果，避免旧签名/旧匹配结论与当前参数并列误导
-      verifyMutation.reset();
+      // 失败已由请求层 Toast 呈现；仅当前请求清掉上次结果，避免旧请求覆盖新参数
+      if (verifySeqRef.current === seq) setResult(null);
     }
   }
 
@@ -151,7 +160,7 @@ export default function SignatureToolPage() {
             formApi.current = api;
           }}
           onChange={() => {
-            if (verifyMutation.isSuccess) verifyMutation.reset();
+            clearResult();
           }}
           labelPosition="left"
           labelWidth={110}

@@ -49,6 +49,7 @@ function CodeBlock({ code }: { code: string }) {
 export default function SdkExamplesPage() {
   const [appKey, setAppKey] = useState('YOUR_APP_KEY');
   const [secret, setSecret] = useState('YOUR_APP_SECRET');
+  const [selectedApp, setSelectedApp] = useState<string | undefined>(undefined);
   const appOptionsQuery = useOpenAppOptions();
   const appOptions = appOptionsQuery.data ?? [];
 
@@ -79,7 +80,12 @@ export default function SdkExamplesPage() {
               style={{ width: 240 }}
               filter
               optionList={appOptions.map((a) => ({ value: a.clientId, label: a.name }))}
-              onChange={(v) => setAppKey((v as string) || 'YOUR_APP_KEY')}
+              onChange={(v) => {
+                const next = (v as string) || undefined;
+                if (selectedApp !== undefined && next !== selectedApp) setSecret('YOUR_APP_SECRET');
+                setSelectedApp(next);
+                setAppKey(next || 'YOUR_APP_KEY');
+              }}
             />
           </div>
           <div>

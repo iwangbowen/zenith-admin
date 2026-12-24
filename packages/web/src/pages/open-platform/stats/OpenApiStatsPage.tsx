@@ -61,6 +61,12 @@ export default function OpenApiStatsPage() {
     range: [dayjs().subtract(6, 'day').toDate(), new Date()],
     granularity: 'day',
     keyword: '',
+    // 映射模式按 defaults 的键集合恢复筛选草稿，可选筛选必须显式声明为空，否则查询提交后被丢弃
+    clientId: undefined,
+    method: undefined,
+    success: undefined,
+    statusCode: undefined,
+    environment: undefined,
   });
   const {
     bind,

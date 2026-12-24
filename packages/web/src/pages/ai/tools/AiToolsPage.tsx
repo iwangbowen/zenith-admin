@@ -207,7 +207,7 @@ export default function AiToolsPage() {
         </Row>
         <Form.Slot label={{ text: '参数定义' }}>
           <ArrayField field="params">
-            {({ add, arrayFields }) => (
+            {({ addWithInitValue, arrayFields }) => (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {arrayFields.map(({ field, key, remove }) => (
                   <Space key={key} align="start">
@@ -221,7 +221,6 @@ export default function AiToolsPage() {
                     <Form.Select
                       noLabel
                       field={`${field}[type]`}
-                      initValue="string"
                       style={{ width: 92 }}
                       optionList={[
                         { value: 'string', label: 'string' },
@@ -232,7 +231,6 @@ export default function AiToolsPage() {
                     <Form.Select
                       noLabel
                       field={`${field}[location]`}
-                      initValue="query"
                       style={{ width: 92 }}
                       optionList={[
                         { value: 'query', label: 'query' },
@@ -247,7 +245,7 @@ export default function AiToolsPage() {
                       style={{ width: 220 }}
                       rules={[{ required: true, message: '必填' }]}
                     />
-                    <Form.Checkbox noLabel field={`${field}[required]`} initValue={false}>
+                    <Form.Checkbox noLabel field={`${field}[required]`}>
                       必填
                     </Form.Checkbox>
                     <Button
@@ -263,7 +261,7 @@ export default function AiToolsPage() {
                   theme="light"
                   size="small"
                   icon={<Plus size={13} />}
-                  onClick={() => add()}
+                  onClick={() => addWithInitValue({ type: 'string', location: 'query', required: false })}
                   style={{ alignSelf: 'flex-start' }}
                 >
                   添加参数

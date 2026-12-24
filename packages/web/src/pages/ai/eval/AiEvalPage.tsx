@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import {
   ArrayField,
   Button,
@@ -92,50 +93,72 @@ function renderScores(scores: Record<string, number> | null, reasons?: Record<st
   );
 }
 
+interface EvalItemsFieldRenderProps {
+  field: string;
+  key: string;
+  remove: () => void;
+}
+
+function EvalItemsFieldBody({
+  add,
+  addWithInitValue,
+  arrayFields,
+}: {
+  add: (index?: number) => void;
+  addWithInitValue: (lineObject: Record<string, unknown>, index?: number) => void;
+  arrayFields: EvalItemsFieldRenderProps[];
+}) {
+  const initializedRef = useRef(false);
+  // ArrayField 首挂时可能读不到 Form initValues（Semi 在弹窗内首挂的已知时序），显式补一条默认行
+  useEffect(() => {
+    if (initializedRef.current || arrayFields.length > 0) return;
+    initializedRef.current = true;
+    addWithInitValue({ input: '' });
+  }, [addWithInitValue, arrayFields.length]);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {arrayFields.map(({ field, key, remove }, idx) => (
+        <div key={key} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+          <Text type="tertiary" style={{ width: 24, lineHeight: '32px' }}>
+            {idx + 1}.
+          </Text>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <Form.TextArea
+              noLabel
+              field={`${field}[input]`}
+              rows={2}
+              placeholder="评测问题"
+              rules={[{ required: true, message: '必填' }]}
+            />
+            <Form.Input
+              noLabel
+              field={`${field}[groundTruth]`}
+              placeholder="期望要点（可选，ground-truth 打分对照用）"
+            />
+          </div>
+          <Button theme="borderless" type="danger" size="small" icon={<Trash2 size={13} />} onClick={() => remove()} />
+        </div>
+      ))}
+      <Button
+        theme="light"
+        size="small"
+        icon={<Plus size={13} />}
+        onClick={() => add()}
+        style={{ alignSelf: 'flex-start' }}
+      >
+        添加一条（最多 100 条）
+      </Button>
+    </div>
+  );
+}
+
 /** 条目 ArrayField(创建数据集 / 批量添加共用) */
 function EvalItemsArrayField() {
   return (
     <ArrayField field="items">
-      {({ add, arrayFields }) => (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {arrayFields.map(({ field, key, remove }, idx) => (
-            <div key={key} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-              <Text type="tertiary" style={{ width: 24, lineHeight: '32px' }}>
-                {idx + 1}.
-              </Text>
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <Form.TextArea
-                  noLabel
-                  field={`${field}[input]`}
-                  rows={2}
-                  placeholder="评测问题"
-                  rules={[{ required: true, message: '必填' }]}
-                />
-                <Form.Input
-                  noLabel
-                  field={`${field}[groundTruth]`}
-                  placeholder="期望要点（可选，ground-truth 打分对照用）"
-                />
-              </div>
-              <Button
-                theme="borderless"
-                type="danger"
-                size="small"
-                icon={<Trash2 size={13} />}
-                onClick={() => remove()}
-              />
-            </div>
-          ))}
-          <Button
-            theme="light"
-            size="small"
-            icon={<Plus size={13} />}
-            onClick={() => add()}
-            style={{ alignSelf: 'flex-start' }}
-          >
-            添加一条（最多 100 条）
-          </Button>
-        </div>
+      {({ add, addWithInitValue, arrayFields }) => (
+        <EvalItemsFieldBody add={add} addWithInitValue={addWithInitValue} arrayFields={arrayFields} />
       )}
     </ArrayField>
   );
@@ -170,6 +193,8 @@ function DatasetDetail({ dataset, canManage }: { dataset: AiEvalDataset; canMana
   const [addVisible, setAddVisible] = useState(false);
   const [runVisible, setRunVisible] = useState(false);
   const [detailExperimentId, setDetailExperimentId] = useState<string | null>(null);
+  const addFormApi = useRef<FormApi | null>(null);
+  const runFormApi = useRef<FormApi | null>(null);
   const detailQuery = useAiEvalExperimentDetail(dataset.id, detailExperimentId);
 
   /** 评测目标 = 注册进 Mastra 的 agent:系统对话 + 内置编程式 + 我的智能体(agent-{id}) */
@@ -412,6 +437,9 @@ function DatasetDetail({ dataset, canManage }: { dataset: AiEvalDataset; canMana
       >
         <Form<{ items: ItemDraft[] }>
           initValues={{ items: [{ input: '' }] }}
+          getFormApi={(api) => {
+            addFormApi.current = api;
+          }}
           onSubmit={async (values) => {
             const items = normalizeItems(values.items);
             if (items.length === 0) {
@@ -427,19 +455,15 @@ function DatasetDetail({ dataset, canManage }: { dataset: AiEvalDataset; canMana
             }
           }}
         >
-          {({ formApi }) => (
-            <>
-              <EvalItemsArrayField />
-              <div style={{ marginTop: 16 }}>
-                <ModalFooter
-                  onCancel={() => setAddVisible(false)}
-                  onOk={() => formApi.submitForm()}
-                  okText="添加"
-                  loading={addItemsMutation.isPending}
-                />
-              </div>
-            </>
-          )}
+          <EvalItemsArrayField />
+          <div style={{ marginTop: 16 }}>
+            <ModalFooter
+              onCancel={() => setAddVisible(false)}
+              onOk={() => addFormApi.current?.submitForm()}
+              okText="添加"
+              loading={addItemsMutation.isPending}
+            />
+          </div>
         </Form>
       </AppModal>
 
@@ -453,6 +477,9 @@ function DatasetDetail({ dataset, canManage }: { dataset: AiEvalDataset; canMana
       >
         <Form<{ name?: string; targetId: string; scorers: AiEvalScorerId[] }>
           initValues={{ targetId: 'zenith-chat', scorers: ['ground-truth'] }}
+          getFormApi={(api) => {
+            runFormApi.current = api;
+          }}
           labelPosition="left"
           labelWidth={80}
           onSubmit={async (values) => {
@@ -473,41 +500,37 @@ function DatasetDetail({ dataset, canManage }: { dataset: AiEvalDataset; canMana
             }
           }}
         >
-          {({ formApi }) => (
-            <>
-              <Text type="tertiary" style={{ fontSize: 13, display: 'block', marginBottom: 12 }}>
-                对全部条目执行所选智能体并按所选打分器打分；LLM 评审类打分器以系统默认服务商为评审模型， 每条消耗 token
-                并产出评审理由。对同一数据集用不同目标分别实验，即可横向对比效果。
-              </Text>
-              <Form.Input field="name" label="实验名" placeholder="留空自动生成" maxLength={100} />
-              <Form.Select
-                field="targetId"
-                label="评测目标"
-                style={{ width: '100%' }}
-                optionList={targetOptions}
-                rules={[{ required: true, message: '请选择评测目标' }]}
-              />
-              <Form.Select
-                field="scorers"
-                label="打分器"
-                multiple
-                maxTagCount={3}
-                showRestTagsPopover
-                style={{ width: '100%' }}
-                optionList={SCORER_OPTIONS}
-                rules={[{ required: true, type: 'array', min: 1, message: '至少选择一个打分器' }]}
-                extraText="「语义一致性」「期望答案重合度」需要条目已填期望要点"
-              />
-              <div style={{ marginTop: 16 }}>
-                <ModalFooter
-                  onCancel={() => setRunVisible(false)}
-                  onOk={() => formApi.submitForm()}
-                  okText="开始实验"
-                  loading={runMutation.isPending}
-                />
-              </div>
-            </>
-          )}
+          <Text type="tertiary" style={{ fontSize: 13, display: 'block', marginBottom: 12 }}>
+            对全部条目执行所选智能体并按所选打分器打分；LLM 评审类打分器以系统默认服务商为评审模型， 每条消耗 token
+            并产出评审理由。对同一数据集用不同目标分别实验，即可横向对比效果。
+          </Text>
+          <Form.Input field="name" label="实验名" placeholder="留空自动生成" maxLength={100} />
+          <Form.Select
+            field="targetId"
+            label="评测目标"
+            style={{ width: '100%' }}
+            optionList={targetOptions}
+            rules={[{ required: true, message: '请选择评测目标' }]}
+          />
+          <Form.Select
+            field="scorers"
+            label="打分器"
+            multiple
+            maxTagCount={3}
+            showRestTagsPopover
+            style={{ width: '100%' }}
+            optionList={SCORER_OPTIONS}
+            rules={[{ required: true, type: 'array', min: 1, message: '至少选择一个打分器' }]}
+            extraText="「语义一致性」「期望答案重合度」需要条目已填期望要点"
+          />
+          <div style={{ marginTop: 16 }}>
+            <ModalFooter
+              onCancel={() => setRunVisible(false)}
+              onOk={() => runFormApi.current?.submitForm()}
+              okText="开始实验"
+              loading={runMutation.isPending}
+            />
+          </div>
         </Form>
       </AppModal>
 
@@ -560,6 +583,7 @@ export default function AiEvalPage() {
   /** 数据集编辑弹窗(id 为字符串,不走 useEditModal) */
   const [editorVisible, setEditorVisible] = useState(false);
   const [editingDataset, setEditingDataset] = useState<AiEvalDataset | null>(null);
+  const editorFormApi = useRef<FormApi | null>(null);
   const isEdit = editingDataset !== null;
 
   const openCreate = () => {
@@ -673,34 +697,28 @@ export default function AiEvalPage() {
               ? { name: editingDataset.name, description: editingDataset.description ?? '' }
               : { name: '', description: '', items: [{ input: '' }] }
           }
+          getFormApi={(api) => {
+            editorFormApi.current = api;
+          }}
           labelPosition="left"
           labelWidth={80}
           onSubmit={(values) => void handleEditorSubmit(values)}
         >
-          {({ formApi }) => (
-            <>
-              <Form.Input
-                field="name"
-                label="名称"
-                rules={[{ required: true, message: '请输入名称' }]}
-                maxLength={100}
-              />
-              <Form.Input field="description" label="描述" maxLength={300} />
-              {!isEdit && (
-                <Form.Slot label={{ text: '评测条目' }}>
-                  <EvalItemsArrayField />
-                </Form.Slot>
-              )}
-              <div style={{ marginTop: 16 }}>
-                <ModalFooter
-                  onCancel={closeEditor}
-                  onOk={() => formApi.submitForm()}
-                  okText={isEdit ? '保存' : '创建'}
-                  loading={saveMutation.isPending}
-                />
-              </div>
-            </>
+          <Form.Input field="name" label="名称" rules={[{ required: true, message: '请输入名称' }]} maxLength={100} />
+          <Form.Input field="description" label="描述" maxLength={300} />
+          {!isEdit && (
+            <Form.Slot label={{ text: '评测条目' }}>
+              <EvalItemsArrayField />
+            </Form.Slot>
           )}
+          <div style={{ marginTop: 16 }}>
+            <ModalFooter
+              onCancel={closeEditor}
+              onOk={() => editorFormApi.current?.submitForm()}
+              okText={isEdit ? '保存' : '创建'}
+              loading={saveMutation.isPending}
+            />
+          </div>
         </Form>
       </AppModal>
 

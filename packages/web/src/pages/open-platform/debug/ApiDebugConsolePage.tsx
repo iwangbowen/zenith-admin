@@ -1,6 +1,6 @@
 import { JsonEditor } from '@/components/JsonEditor';
 import { JsonBlock } from '@/components/JsonBlock';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import {
   Banner,
@@ -55,8 +55,24 @@ export default function ApiDebugConsolePage() {
   const [pathParams, setPathParams] = useState('');
   const [queryText, setQueryText] = useState('{\n  "message": "hello"\n}');
   const [bodyText, setBodyText] = useState('{\n  "message": "hello from debug console"\n}');
-  const [debugResult, setResult] = useState<{ appId: number; response: OpenApiDebugResult } | null>(null);
-  const result = debugResult && debugResult.appId === appId ? debugResult.response : null;
+  const [debugResult, setResult] = useState<{
+    appId: number;
+    endpointKey: string;
+    response: OpenApiDebugResult;
+  } | null>(null);
+  const requestSeqRef = useRef(0);
+  const invalidateResult = () => {
+    requestSeqRef.current += 1;
+    setResult(null);
+  };
+  const result =
+    debugResult && debugResult.appId === appId && debugResult.endpointKey === endpointKey ? debugResult.response : null;
+
+  // 地址栏 appId 被外部导航（前进 / 后退 / 深链）改变时，也要清掉旧响应与进行中的请求结果
+  useEffect(() => {
+    requestSeqRef.current += 1;
+    setResult(null);
+  }, [appId]);
 
   const endpoint = useMemo(
     () => endpoints.find((item) => `${item.method} ${item.path}` === endpointKey) ?? endpoints[0],
@@ -67,11 +83,11 @@ export default function ApiDebugConsolePage() {
   const supportsBody = method === 'POST' || method === 'PUT';
 
   const reset = () => {
+    invalidateResult();
     setEndpointKey(DEFAULT_ENDPOINT_KEY);
     setPathParams('');
     setQueryText('{\n  "message": "hello"\n}');
     setBodyText('{\n  "message": "hello from debug console"\n}');
-    setResult(null);
   };
 
   const execute = async () => {
@@ -127,16 +143,21 @@ export default function ApiDebugConsolePage() {
       }
       query = Object.fromEntries(entries.map(([key, value]) => [key, String(value)]));
     }
+    const requestSeq = ++requestSeqRef.current;
+    const requestAppId = appId;
+    const requestEndpointKey = endpointKey;
     setResult(null);
     try {
       const response = await debugMutation.mutateAsync({
         params: { id: appId },
         body: { method: debugMethod, path: resolvedPath, query, body },
       });
-      setResult({ appId, response });
+      if (requestSeqRef.current === requestSeq) {
+        setResult({ appId: requestAppId, endpointKey: requestEndpointKey, response });
+      }
     } catch {
-      // 请求层已 Toast 报错；结果区同步清空，避免旧响应与当前参数并列误导
-      setResult(null);
+      // 请求层已 Toast 报错；仅当前请求失败时清空结果，避免旧请求清掉新响应
+      if (requestSeqRef.current === requestSeq) setResult(null);
     }
   };
 
@@ -162,7 +183,7 @@ export default function ApiDebugConsolePage() {
                 placeholder="选择应用"
                 value={appId}
                 onChange={(value) => {
-                  setResult(null);
+                  invalidateResult();
                   pageSearch.set({ appId: Number(value) }, { replace: true });
                 }}
                 optionList={apps.map((app) => ({
@@ -175,7 +196,11 @@ export default function ApiDebugConsolePage() {
               <Select
                 prefix="端点"
                 value={endpointKey}
-                onChange={(value) => setEndpointKey(value as string)}
+                onChange={(value) => {
+                  invalidateResult();
+                  setEndpointKey(value as string);
+                  setPathParams('');
+                }}
                 optionList={endpoints.map((item) => ({
                   value: `${item.method} ${item.path}`,
                   label: `${item.method} ${item.path}${item.summary ? ` · ${item.summary}` : ''}`,
