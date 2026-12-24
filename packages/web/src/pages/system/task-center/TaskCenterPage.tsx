@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Button,
@@ -53,7 +52,7 @@ import { useIsPlatformAdmin } from '@/hooks/useIsPlatformAdmin';
 import { config as appConfig } from '@/config';
 import { useTaskProgressEvents } from '@/hooks/useAsyncTasks';
 import { useListSearch } from '@/hooks/useListSearch';
-import { useListDeepLink } from '@/hooks/useListDeepLink';
+import { useTaskCenterEntry } from './useTaskCenterEntry';
 import { ASYNC_TASK_STATUS_TAG_MAP as statusTagMap, asyncTaskRateColor as rateColor } from '@/utils/async-task';
 import { formatDurationMs as formatDuration } from '@/utils/format';
 import { formatDateTime } from '@/utils/date';
@@ -68,7 +67,6 @@ import {
   asyncTaskKeys,
   useAsyncTaskAction,
   useAsyncTaskItems,
-  useAsyncTaskDetail,
   useAsyncTaskList,
   useAsyncTaskStats,
   useAsyncTaskTypes,
@@ -118,16 +116,12 @@ function renderJson(value: Record<string, unknown> | null) {
   return <JsonBlock value={value} />;
 }
 
-const taskCenterSearch = { taskId: optionalNumberField({ integer: true, positive: true }) };
-
 export default function TaskCenterPage() {
   const queryClient = useQueryClient();
   const { hasPermission } = usePermission();
   const { user } = useAuth();
   const isPlatformAdmin = useIsPlatformAdmin();
   const navigate = useNavigate();
-  const pageSearch = usePageSearch(taskCenterSearch);
-  const setPageSearch = pageSearch.set;
   const canManage = hasPermission('system:async-task:manage');
   const platformGlobal = !appConfig.multiTenantMode || (isPlatformAdmin && user?.viewingTenantId == null);
   const canCleanup = platformGlobal && hasPermission('system:async-task:cleanup');
@@ -152,17 +146,9 @@ export default function TaskCenterPage() {
     defaults: defaultSearchParams,
     listKey: asyncTaskKeys.lists,
   });
-  useListDeepLink(['keyword', 'status', 'taskType'], (params) =>
-    applySearch({
-      ...defaultSearchParams,
-      keyword: params.keyword ?? '',
-      status: enumValueOf(ASYNC_TASK_STATUSES, params.status),
-      taskType: params.taskType || undefined,
-    }),
+  const { detailId, detailTask, detailError, openTask, closeTask } = useTaskCenterEntry(activeTab, (filters) =>
+    applySearch({ ...defaultSearchParams, ...filters }),
   );
-  const [selectedTask, setDetailTask] = useState<AsyncTask | null>(null);
-  const selectedTaskQuery = useAsyncTaskDetail(selectedTask?.id, selectedTask !== null);
-  const detailTask = selectedTask && !selectedTaskQuery.isError ? (selectedTaskQuery.data ?? selectedTask) : null;
   const { selectedRowKeys, setSelectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
 
   // 详情抽屉：任务项明细
@@ -207,16 +193,6 @@ export default function TaskCenterPage() {
     detailTask != null,
   );
   const data = listQuery.data?.list ?? EMPTY_TASKS;
-  const deepLinkedTaskId = pageSearch.values.taskId;
-  const deepLinkedTaskQuery = useAsyncTaskDetail(deepLinkedTaskId, deepLinkedTaskId !== undefined);
-  useEffect(() => {
-    const taskId = deepLinkedTaskId;
-    if (!taskId) return;
-    const target = data.find((task) => task.id === taskId) ?? deepLinkedTaskQuery.data;
-    if (!target) return;
-    setDetailTask(target);
-    setPageSearch({ taskId: undefined }, { replace: true });
-  }, [data, deepLinkedTaskId, deepLinkedTaskQuery.data, setPageSearch]);
   const total = listQuery.data?.total ?? 0;
   const stats = statsQuery.data ?? null;
   const types = typesQuery.data ?? EMPTY_TYPES;
@@ -345,7 +321,7 @@ export default function TaskCenterPage() {
   };
 
   const openDetail = (record: AsyncTask) => {
-    setDetailTask(record);
+    openTask(record);
     setItemStatusFilter(undefined);
     setItemsPage(1);
   };
@@ -755,11 +731,14 @@ export default function TaskCenterPage() {
       </Tabs>
 
       <SideSheet
-        title={detailTask ? `任务详情 #${detailTask.id}` : '任务详情'}
-        visible={!!detailTask}
-        onCancel={() => setDetailTask(null)}
+        title={`任务详情 #${detailId ?? ''}`}
+        visible={detailId !== undefined}
+        onCancel={closeTask}
         width={720}
       >
+        {detailId !== undefined &&
+          !detailTask &&
+          (detailError ? <Empty description="任务不存在或无权查看" /> : <PageLoading inline />)}
         {detailTask && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <ResponsiveTableActions

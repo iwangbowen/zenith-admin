@@ -3,6 +3,12 @@ import { searchParamsFromLocation } from '@/lib/router-core';
 import { usePageLocation } from '@/lib/page-route-context';
 import { useReplaceRouterSearch, useReplaceRouterSearchBatch } from '@/hooks/useReplaceRouterSearch';
 
+export function parseListDeepLinkId(value: string | undefined): number | undefined {
+  if (!value || !/^[1-9]\d*$/.test(value)) return undefined;
+  const id = Number(value);
+  return Number.isSafeInteger(id) ? id : undefined;
+}
+
 export function collectDeepLinkParams(params: URLSearchParams, keys: readonly string[]): Record<string, string> {
   const picked: Record<string, string> = {};
   for (const key of keys) {

@@ -53,8 +53,9 @@ import { BatchDeleteButton } from '@/components/toolbar-controls';
 import { FilterSelect, StatusSelect } from '@/components/search-filters';
 import { copyTextWithToast } from '@/utils/clipboard';
 import { useListPage } from '@/hooks/useListPage';
-import { useListDeepLink } from '@/hooks/useListDeepLink';
+import { parseListDeepLinkId, useListDeepLink } from '@/hooks/useListDeepLink';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
+import { useTabScopedSelection } from '@/hooks/useTabScopedSelection';
 import ExportJobStatsTab from './ExportJobStatsTab';
 
 type TabKey = 'list' | 'stats';
@@ -118,10 +119,9 @@ function renderProgress(record: ExportJob) {
 export default function ExportJobsPage() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useUrlTabState(['list', 'stats'] as const, 'list');
-  const [detailId, setDetailId] = useState<number | undefined>();
+  const [detailId, setDetailId] = useTabScopedSelection<number>(activeTab, 'list');
   const queryClient = useQueryClient();
-  const [logsVisible, setLogsVisible] = useState(false);
-  const [currentJob, setCurrentJob] = useState<ExportJob | null>(null);
+  const [currentJob, setCurrentJob] = useTabScopedSelection<ExportJob>(activeTab, 'list');
   const [downloadLoadingId, setDownloadLoadingId] = useState<number | null>(null);
   const { selectedRowKeys, setSelectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
   const { sort, sortColumn, changeSort } = useServerTableSort(exportJobSortFields, {
@@ -136,16 +136,24 @@ export default function ExportJobsPage() {
     table: { rowSelection, empty: '暂无导出任务', loadingMode: 'initial' },
   });
   const { tableProps, listQuery } = page;
-  useListDeepLink(['status', 'jobId'], (params) => {
-    if (params.status) page.applySearch({ status: enumValueOf(EXPORT_JOB_STATUSES, params.status) });
-    const id = Number(params.jobId);
-    if (Number.isSafeInteger(id) && id > 0) setDetailId(id);
-  });
+  useListDeepLink(
+    ['status', 'jobId'],
+    (params) => {
+      const status = enumValueOf(EXPORT_JOB_STATUSES, params.status);
+      if (status) page.applySearch({ status });
+      const id = parseListDeepLinkId(params.jobId);
+      if (id !== undefined) setDetailId(id);
+    },
+    {
+      getNextParams: ({ status, jobId }) =>
+        enumValueOf(EXPORT_JOB_STATUSES, status) || parseListDeepLinkId(jobId) ? { tab: 'list' } : undefined,
+    },
+  );
   const entitiesQuery = useExportEntities();
   const entities = entitiesQuery.data ?? EMPTY_ENTITIES;
 
   const data = listQuery.data?.list ?? EMPTY_EXPORT_JOBS;
-  const downloadsQuery = useExportJobDownloads(currentJob?.id, logsVisible && currentJob != null);
+  const downloadsQuery = useExportJobDownloads(currentJob?.id, currentJob !== undefined);
   const cancelMutation = useCancelExportJob();
   const retryMutation = useRetryExportJob();
   const rerunMutation = useRerunExportJob();
@@ -233,7 +241,6 @@ export default function ExportJobsPage() {
 
   const openDownloadLogs = (record: ExportJob) => {
     setCurrentJob(record);
-    setLogsVisible(true);
   };
 
   const columns: ColumnProps<ExportJob>[] = [
@@ -429,7 +436,12 @@ export default function ExportJobsPage() {
       </Tabs>
 
       {detailId !== undefined && <ExportJobDetails id={detailId} onClose={() => setDetailId(undefined)} />}
-      <SideSheet title="下载日志" visible={logsVisible} onCancel={() => setLogsVisible(false)} width={720}>
+      <SideSheet
+        title="下载日志"
+        visible={currentJob !== undefined}
+        onCancel={() => setCurrentJob(undefined)}
+        width={720}
+      >
         {currentJob && (
           <Descriptions
             data={[

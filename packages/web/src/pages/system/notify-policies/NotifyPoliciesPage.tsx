@@ -8,7 +8,6 @@ import { entityRelationColumn } from '@/components/entity-relations/entity-relat
  * Tab 2 投递日志：每次派发的「收件人 × 渠道」决策与归因，回答「为什么他没收到」。
  */
 import { useEffect, useMemo, useState } from 'react';
-import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import {
   Button,
   Descriptions,
@@ -47,7 +46,8 @@ import { formatDateTimeRangeForApi } from '@/utils/date';
 import { useListSearch } from '@/hooks/useListSearch';
 import { usePermission } from '@/hooks/usePermission';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
-import { useListDeepLink } from '@/hooks/useListDeepLink';
+import { parseListDeepLinkId, useListDeepLink } from '@/hooks/useListDeepLink';
+import { useTabScopedSelection } from '@/hooks/useTabScopedSelection';
 import {
   notificationPolicyKeys,
   useNotificationDispatchContent,
@@ -462,44 +462,21 @@ function DispatchContent({ dispatch }: { dispatch: NotificationDispatch }) {
   );
 }
 
-const notifyPoliciesSearch = {
-  outboxId: optionalNumberField({ integer: true, positive: true }),
-};
-
 export default function NotifyPoliciesPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['events', 'dispatches'] as const, 'events');
-  const pageSearch = usePageSearch(notifyPoliciesSearch);
-  const outboxIdParam = pageSearch.values.outboxId;
-  const [detailId, setDetailId] = useState<number>();
-  const detailQuery = useNotificationOutboxDetail(detailId, detailId !== undefined);
+  const [detailId, setDetailId] = useTabScopedSelection<number>(activeTab, 'dispatches');
+  const detailQuery = useNotificationOutboxDetail(detailId);
   useListDeepLink(
     ['outboxId'],
-    (params) => {
-      const id =
-        params.outboxId && /^[1-9]\d*$/.test(params.outboxId) && Number.isSafeInteger(Number(params.outboxId))
-          ? Number(params.outboxId)
-          : undefined;
-      if (id !== undefined) {
-        setActiveTab('dispatches');
-        setDetailId(id);
-      }
+    ({ outboxId }) => {
+      const id = parseListDeepLinkId(outboxId);
+      if (id !== undefined) setDetailId(id);
     },
-    {
-      getNextParams: (params) => {
-        const id =
-          params.outboxId && /^[1-9]\d*$/.test(params.outboxId) && Number.isSafeInteger(Number(params.outboxId));
-        return id ? { tab: 'dispatches' } : undefined;
-      },
-    },
+    { getNextParams: ({ outboxId }) => (parseListDeepLinkId(outboxId) ? { tab: 'dispatches' } : undefined) },
   );
   useEffect(() => {
     if (detailId !== undefined && detailQuery.isError) Toast.error('通知事件不存在或无权查看');
   }, [detailId, detailQuery.isError]);
-  function closeDetail() {
-    setDetailId(undefined);
-    if (outboxIdParam === undefined) return;
-    pageSearch.set({ outboxId: undefined }, { replace: true });
-  }
 
   return (
     <div className="page-container page-tabs-page">
@@ -511,7 +488,14 @@ export default function NotifyPoliciesPage() {
           <DispatchLogTab />
         </Tabs.TabPane>
       </Tabs>
-      <SideSheet title="通知事件详情" visible={detailId !== undefined} onCancel={closeDetail} width={720} closeOnEsc>
+      <SideSheet
+        title="通知事件详情"
+        visible={detailId !== undefined}
+        onCancel={() => setDetailId(undefined)}
+        width={720}
+        closeOnEsc
+      >
+        {detailId !== undefined && detailQuery.isPending && <PageLoading inline />}
         {detailQuery.data && (
           <>
             <Descriptions

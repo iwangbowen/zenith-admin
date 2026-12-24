@@ -29,7 +29,7 @@ import { resolveRouterSearchUpdate } from '@/lib/router-core';
 import { useReplaceRouterSearch } from './useReplaceRouterSearch';
 import { useUrlTabState } from './useUrlTabState';
 import { useUrlSelectionParams, useUrlSelectionState } from './useUrlSelectionState';
-import { buildDeepLinkNextSearch, collectDeepLinkParams } from './useListDeepLink';
+import { buildDeepLinkNextSearch, collectDeepLinkParams, parseListDeepLinkId } from './useListDeepLink';
 
 function setLocation(overrides: Partial<{ pathname: string; searchStr: string; hash: string; state: unknown }> = {}) {
   mocks.router.state.location = {
@@ -156,6 +156,13 @@ describe('useUrlSelectionState', () => {
 });
 
 describe('useListDeepLink helpers', () => {
+  it('accepts only positive safe decimal identifiers for detail links', () => {
+    expect(parseListDeepLinkId('123')).toBe(123);
+    for (const value of [undefined, '', '0', '-1', '01', '1e2', '1.2', '9007199254740992']) {
+      expect(parseListDeepLinkId(value)).toBeUndefined();
+    }
+  });
+
   it('collects declared keys and builds the next search while preserving unrelated params', () => {
     const params = new URLSearchParams('memberKeyword=alice&tag=vip&empty=');
     expect(collectDeepLinkParams(params, ['memberKeyword', 'tag', 'empty'])).toEqual({

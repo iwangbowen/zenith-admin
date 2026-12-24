@@ -78,7 +78,7 @@ import {
 } from '@/hooks/queries/payment-orders';
 import { usePaymentStats } from '@/hooks/queries/payment-stats';
 import { useListSearch } from '@/hooks/useListSearch';
-import { useListDeepLink } from '@/hooks/useListDeepLink';
+import { usePaymentOrderEntry } from './usePaymentOrderEntry';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { DateRangeFilter, FilterSelect, KeywordInput, NumberFilter, StatusSelect } from '@/components/search-filters';
 import { useEditModal } from '@/hooks/useEditModal';
@@ -176,12 +176,9 @@ export default function PaymentOrdersPage() {
     handleReset,
     applySearch,
   } = useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultSearch, listKey: paymentOrderKeys.lists });
-  useListDeepLink(['keyword', 'orderId'], (params) => {
-    if (params.keyword !== undefined) applySearch({ ...defaultSearch, keyword: params.keyword });
-    if (params.orderId && /^[1-9]\d*$/.test(params.orderId)) setDetailId(Number(params.orderId));
-  });
-
-  const [detailId, setDetailId] = useState<number | undefined>();
+  const [detailId, setDetailId] = usePaymentOrderEntry(activeTab, (keyword) =>
+    applySearch({ ...defaultSearch, keyword }),
+  );
   const attemptQuery = usePaymentOrderAttempts(detailId);
   const deliveries = usePaymentOrderWebhookDeliveries(detailId, hasPermission('payment:webhook:list'));
   const [refundCheckTarget, setRefundCheckTarget] = useState<PaymentOrder | null>(null);

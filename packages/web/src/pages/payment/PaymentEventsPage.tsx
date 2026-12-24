@@ -142,8 +142,16 @@ export default function PaymentEventsPage() {
       type: s.type,
     }),
   });
-  useListDeepLink(['status'], (picked) =>
-    applySearch({ ...defaultSearch, status: enumValueOf(PAYMENT_OUTBOX_EVENT_STATUSES, picked.status) }),
+  useListDeepLink(
+    ['status'],
+    (picked) => {
+      const status = enumValueOf(PAYMENT_OUTBOX_EVENT_STATUSES, picked.status);
+      if (status) applySearch({ ...defaultSearch, status });
+    },
+    {
+      getNextParams: ({ status }) =>
+        enumValueOf(PAYMENT_OUTBOX_EVENT_STATUSES, status) ? { tab: 'events' } : undefined,
+    },
   );
   const healthQuery = usePaymentOpsHealth();
   const health = healthQuery.data ?? null;
