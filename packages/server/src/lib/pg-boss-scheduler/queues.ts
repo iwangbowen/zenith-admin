@@ -7,6 +7,7 @@ import { CRON_HEALTH_RULES } from '@zenith/shared/platform';
 import { db } from '../../db';
 import { systemSchedulerNodes } from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
+import { withSystemDbScope } from '../../db/scope';
 import logger from '../logger';
 import { PROCESS_ID } from '../process-identity';
 import {
@@ -75,7 +76,7 @@ export async function ensureScheduledWorker<T extends object>(
     name,
     { includeMetadata: true, localConcurrency: SCHEDULED_WORKER_LOCAL_CONCURRENCY },
     // batchSize 为 1，每次回调只有一条作业
-    async (jobs) => handler(jobs[0]),
+    async (jobs) => withSystemDbScope(`scheduled-worker:${name}`, () => handler(jobs[0])),
   );
   scheduledQueueWorkerIds.set(name, workerId);
   return workerId;
@@ -302,7 +303,7 @@ export async function registerLocalNodeQueueWorker<T extends object>(
   if (localNodeQueues.has(name)) return name;
   await b.createQueue(name, queueOptions);
   await b.work<T>(name, async (jobs) => {
-    for (const job of jobs) await handler(job.data);
+    for (const job of jobs) await withSystemDbScope(`local-node-queue:${name}`, () => handler(job.data));
   });
   localNodeQueues.add(name);
   localNodeQueueOptions.set(name, queueOptions);

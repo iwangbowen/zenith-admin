@@ -9,6 +9,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import type { RuleExecution, RuleExecutionSource, RuleHitPolicy, RuleRefKind } from '@zenith/shared/rules';
 import { ruleExecutionContract, RULE_CALLER_LABELS } from '@zenith/shared/rules';
 import { db } from '../../db';
+import { withSystemDbScope } from '../../db/scope';
 import { ruleExecutions, oauth2Clients } from '../../db/schema';
 import { currentUser } from '../../lib/context';
 import { tenantCondition } from '../../lib/tenant';
@@ -32,7 +33,7 @@ export async function flushRuleExecutionQueue(): Promise<void> {
   if (execWriteQueue.length === 0) return;
   const batch = execWriteQueue.splice(0, execWriteQueue.length);
   try {
-    await db.insert(ruleExecutions).values(batch);
+    await withSystemDbScope('rules:execution-flush', () => db.insert(ruleExecutions).values(batch));
   } catch {
     /* 执行流水尽力而为，不阻断业务 */
   }

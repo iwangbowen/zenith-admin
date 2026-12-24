@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { createPgClient } from '../../db/client';
 import { db } from '../../db';
+import { withSystemDbScope } from '../../db/scope';
 import type { DbTransaction } from '../../db/types';
 import { jobSourceCountsSchema, jobStuckItemSchema } from '@zenith/shared/platform';
 import {
@@ -15,7 +16,15 @@ import {
 
 afterEach(() => vi.restoreAllMocks());
 it('reports all pipeline subtypes in breakdown without duplicate executor volume', async () => {
-  const snapshot = vi.spyOn(db, 'transaction').mockImplementation(async (work) => work(db as unknown as DbTransaction));
+  const fakeExecutor = new Proxy(db, {
+    get(target, prop, receiver) {
+      if (prop === 'execute') return async () => [];
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+  const snapshot = vi
+    .spyOn(db, 'transaction')
+    .mockImplementation(async (work) => work(fakeExecutor as unknown as DbTransaction));
   const original = db.select.bind(db) as typeof db.select;
   const aggregates = [
     { stuck: 1, failed24h: 2, failed1h: 1 },
@@ -29,7 +38,7 @@ it('reports all pipeline subtypes in breakdown without duplicate executor volume
     // oxlint-disable-next-line typescript/no-explicit-any
     return builder as any;
   });
-  const health = await getCmsPipelineHealth();
+  const health = await withSystemDbScope('test:cms-pipeline-health', () => getCmsPipelineHealth());
   expect(health.counts).toEqual({ pending: 0, running: 0, stuck: 6, dead: null, failed24h: 9, succeeded24h: 9 });
   expect(health.failed1h).toBe(4);
   expect(snapshot).toHaveBeenCalledWith(expect.any(Function), {

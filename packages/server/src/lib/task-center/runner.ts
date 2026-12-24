@@ -7,6 +7,7 @@ import {
 } from '@zenith/shared/tasks';
 import { requireRow } from '../db-assert';
 import { db, withoutDbExecutor } from '../../db';
+import { withDbScope, withSystemDbScope } from '../../db/scope';
 import { asyncTaskItems, asyncTaskSubjects, asyncTasks, asyncTaskTypeConfigs, users } from '../../db/schema';
 import type { AsyncTaskRow } from '../../db/schema';
 import type { DbTransaction } from '../../db/types';
@@ -453,6 +454,10 @@ function retryDelayFor(attempts: number, baseMs: number): number {
 
 /** 执行一个任务（由队列 Worker 调用）；返回写入调度中心运行日志的消息 */
 export async function runAsyncTask(taskId: number, dispatchToken?: string): Promise<string> {
+  return withSystemDbScope(`async-task:${taskId}`, () => runAsyncTaskWithScope(taskId, dispatchToken));
+}
+
+async function runAsyncTaskWithScope(taskId: number, dispatchToken?: string): Promise<string> {
   // 原子领取：仅 pending 且到达 nextRunAt（重试退避）可被领取，重复投递/并发消费天然无害
   const now = new Date();
   const [claimed] = await withAsyncSpan(
@@ -542,20 +547,27 @@ export async function runAsyncTask(taskId: number, dispatchToken?: string): Prom
   try {
     creator = await getCreatorPayload(claimed);
     // 恢复提交时的链路作用域并登记因果父节点：handler 内的日志/作业/事件/通知继续同链且挂到本任务下
-    const runHandler = () =>
-      runWithTaskExecution(execution, () =>
-        runWithParentRef(`task:${claimed.id}`, () =>
-          withAsyncSpan(
-            'zenith.async_task.run',
-            () => (creator ? runWithCurrentUser(creator, () => handler.run(ctx)) : handler.run(ctx)),
-            {
-              'zenith.async.kind': 'async_task',
-              'zenith.async.task_type': claimed.taskType,
-              'zenith.async.attempt': claimed.attempts,
-            },
+    const runHandler = () => {
+      const taskScope =
+        claimed.tenantId != null
+          ? ({ mode: 'tenant', tenantId: claimed.tenantId, reason: 'async-task' } as const)
+          : ({ mode: 'system', reason: 'async-task-platform' } as const);
+      return withDbScope(taskScope, () =>
+        runWithTaskExecution(execution, () =>
+          runWithParentRef(`task:${claimed.id}`, () =>
+            withAsyncSpan(
+              'zenith.async_task.run',
+              () => (creator ? runWithCurrentUser(creator, () => handler.run(ctx)) : handler.run(ctx)),
+              {
+                'zenith.async.kind': 'async_task',
+                'zenith.async.task_type': claimed.taskType,
+                'zenith.async.attempt': claimed.attempts,
+              },
+            ),
           ),
         ),
       );
+    };
     const handlerPromise = runWithPersistedOtelContext(claimed, () =>
       claimed.correlationId ? runWithCorrelationId(claimed.correlationId, runHandler) : runHandler(),
     );

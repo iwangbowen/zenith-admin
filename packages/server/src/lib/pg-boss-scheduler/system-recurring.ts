@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { JobWithMetadata, Queue, SendOptions } from 'pg-boss';
 import { toMinuteCron } from '@zenith/shared/platform';
 import { db } from '../../db';
+import { withSystemDbScope } from '../../db/scope';
 import { systemSchedulerRuns, systemSchedulerTaskConfigs } from '../../db/schema';
 import { formatDateTime } from '../datetime';
 import { createLedgerWorker, type LedgerWorkerRegistration } from '../ledger-worker';
@@ -358,8 +359,11 @@ export function registerSystemQueueWorker<T extends object>(registration: System
       registration.localConcurrency ? { localConcurrency: registration.localConcurrency } : {},
       async (jobs) => {
         for (const job of jobs) {
-          if (registration.lightweight) await registration.handler(job.data);
-          else await executeSystemTask(info, 'queue', () => registration.handler(job.data), { jobId: job.id });
+          if (registration.lightweight) {
+            await withSystemDbScope(`system-queue:${info.name}`, () => registration.handler(job.data));
+          } else {
+            await executeSystemTask(info, 'queue', () => registration.handler(job.data), { jobId: job.id });
+          }
         }
       },
     );

@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import type { Logger } from 'drizzle-orm/logger';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -8,6 +9,8 @@ import type { DbTransaction } from './types';
 import * as schema from './schema';
 import { instrumentPostgresClient } from './query-metrics';
 import { createPgClient } from './client';
+import { resolveDbScope } from './scope';
+import { createScopedPgClient, MissingDbScopeError } from './scoped-client';
 import { bindTransactionDriver, runWithTransactionDriver } from './transaction-statement';
 
 /**
@@ -21,18 +24,24 @@ class DrizzleLogger implements Logger {
 }
 
 const dbRole = config.roles?.worker ? (config.roles.api ? 'all' : 'worker') : 'api';
-const client = instrumentPostgresClient(
-  createPgClient(config.databaseUrl, {
-    max: config.database.maxConnections,
-    idle_timeout: config.database.idleTimeoutSeconds,
-    connect_timeout: config.database.connectTimeoutSeconds,
-    connection: { application_name: `zenith-${dbRole}-${process.pid}` },
-    ssl: config.database.ssl,
-  }),
+const baseClient = createPgClient(config.databaseUrl, {
+  max: config.database.maxConnections,
+  idle_timeout: config.database.idleTimeoutSeconds,
+  connect_timeout: config.database.connectTimeoutSeconds,
+  connection: { application_name: `zenith-${dbRole}-${process.pid}` },
+  ssl: config.database.ssl,
+});
+
+// Drizzle 依赖 client.begin() 开启事务，事务上下文由 wrapExecutor 在 Drizzle 的
+// SET TRANSACTION 之后注入；原始 pgClient（控制台 / db-admin / LISTEN）使用
+// scopeBegin=true 在 BEGIN 后立即注入 SET LOCAL 上下文。
+const drizzleClient = instrumentPostgresClient(createScopedPgClient(baseClient), config.log.sql ? undefined : runWithTransactionDriver);
+const rawPgClient = instrumentPostgresClient(
+  createScopedPgClient(baseClient, { scopeBegin: true }),
   config.log.sql ? undefined : runWithTransactionDriver,
 );
 
-const rawDb = drizzle(client, {
+const rawDb = drizzle(drizzleClient, {
   schema,
   casing: 'snake_case',
   // 只认 LOG_SQL：关闭时连日志器都不构造，查询路径零额外开销
@@ -113,7 +122,14 @@ function wrapExecutor<T extends object>(executor: T): T {
         return (cb: (tx: object) => unknown, ...rest: unknown[]) =>
           value.call(
             target,
-            (tx: object) => {
+            async (tx: object) => {
+              const scope = resolveDbScope();
+              if (!scope) throw new MissingDbScopeError('transaction');
+              const tenantId = scope.mode === 'tenant' ? String(scope.tenantId) : '';
+              const executor = tx as { execute: (query: unknown) => Promise<unknown> };
+              await executor.execute(
+                sql`select set_config('app.tenant_scope', ${scope.mode}, true), set_config('app.tenant_id', ${tenantId}, true)`,
+              );
               const wrapped = wrapExecutor(tx);
               bindTransactionDriver(wrapped);
               return cb(wrapped);
@@ -161,8 +177,8 @@ export function readSnapshot<T>(fn: (tx: DbTransaction) => Promise<T>): Promise<
 }
 
 /** 底层 postgres-js 客户端。仅供需要原生能力（如 cursor 流式读取）的场景使用。 */
-export const pgClient = client;
+export const pgClient = rawPgClient;
 
 export async function closeDb(): Promise<void> {
-  await client.end({ timeout: 5 });
+  await baseClient.end({ timeout: 5 });
 }

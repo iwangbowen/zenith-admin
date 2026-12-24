@@ -14,6 +14,7 @@ import type { Context } from 'hono';
 import type { AnalyticsEnvironment, ErrorLevel, ServerErrorType } from '@zenith/shared/analytics';
 import { resolveSettings, type ErrorTrackingSettings } from '@zenith/shared/settings';
 import { config } from '../../config';
+import { withSystemDbScope } from '../../db/scope';
 import { currentUserOrNull } from '../context';
 import { isFatalShutdownInProgress } from '../fatal-handlers';
 import logger, { setLoggedErrorSink } from '../logger';
@@ -367,7 +368,7 @@ function captureMarked(cause: unknown, ctx: CaptureContext): void {
 function refreshSettings(): void {
   if (state.settingsRefreshing) return;
   state.settingsRefreshing = true;
-  getSettings('errorTracking')
+  withSystemDbScope('error-reporter:settings', () => getSettings('errorTracking'))
     .then((settings) => {
       state.settings = settings;
     })
@@ -433,8 +434,10 @@ async function flushOnce(): Promise<void> {
 /** 立即执行一次 flush（并发调用合并为同一次） */
 export function flushErrorReporter(): Promise<void> {
   if (state.flushing) return state.flushing;
-  refreshSettings();
-  state.flushing = flushOnce().finally(() => {
+  state.flushing = withSystemDbScope('error-reporter', async () => {
+    refreshSettings();
+    await flushOnce();
+  }).finally(() => {
     state.flushing = null;
   });
   return state.flushing;

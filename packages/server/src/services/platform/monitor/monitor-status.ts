@@ -3,6 +3,7 @@ import os from 'node:os';
 import { sql, inArray } from 'drizzle-orm';
 import { isWsConnectionActive } from '@zenith/shared/platform';
 import { db } from '../../../db';
+import { withSystemDbScope } from '../../../db/scope';
 import { tenants, users } from '../../../db/schema';
 import { currentUser } from '../../../lib/context';
 import { metricsSampler } from '../../../lib/metrics-sampler';
@@ -291,7 +292,8 @@ export function registerMonitorExtCollector(): void {
   let lastCpu = 0;
   let lastCpuAt = 0;
   let primed = false;
-  metricsSampler.registerExtCollector(async () => {
+  metricsSampler.registerExtCollector(() =>
+    withSystemDbScope('monitor:ext-collector', async () => {
     const [connRows, redisInfoRaw] = await Promise.all([
       db
         .execute(sql`SELECT count(*)::int AS c FROM pg_stat_activity WHERE datname = current_database()`)
@@ -342,5 +344,6 @@ export function registerMonitorExtCollector(): void {
       redisNetRxBps,
       redisNetTxBps,
     };
-  });
+    }),
+  );
 }

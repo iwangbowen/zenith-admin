@@ -1,3 +1,5 @@
+import { withSystemDbScope } from '../db/scope';
+
 /** Scheduler-owned execution pool for a durable database ledger. Notifications are hints;
  * polling and completion refill always consult the ledger, including old IDs and future jobs. */
 export interface LedgerWorkerRegistration<T> {
@@ -40,15 +42,18 @@ export function createLedgerWorker<T>(registration: LedgerWorkerRegistration<T>)
       do {
         notified = false;
         while (!stopped && inFlight.size < concurrency) {
-          const items = await registration.claim(concurrency - inFlight.size);
+          const items = await withSystemDbScope('ledger-worker:claim', () =>
+            registration.claim(concurrency - inFlight.size),
+          );
           if (!items.length) {
-            if (registration.nextDueDelayMs) armPoll(await registration.nextDueDelayMs());
+            if (registration.nextDueDelayMs)
+              armPoll(await withSystemDbScope('ledger-worker:next-due', () => registration.nextDueDelayMs!()));
             break;
           }
           // Claim only free slots: leases must never sit in an in-memory waiting queue.
           for (const item of items) {
             const execution = Promise.resolve()
-              .then(() => registration.execute(item))
+              .then(() => withSystemDbScope('ledger-worker:execute', () => registration.execute(item)))
               .catch(registration.onError)
               .finally(() => {
                 inFlight.delete(execution);
@@ -91,7 +96,8 @@ export function createLedgerWorker<T>(registration: LedgerWorkerRegistration<T>)
       timer = null;
       await pumping;
       await Promise.allSettled([...inFlight]);
-      await registration.afterDrain?.();
+      if (registration.afterDrain)
+        await withSystemDbScope('ledger-worker:after-drain', () => registration.afterDrain!());
     },
   };
 }

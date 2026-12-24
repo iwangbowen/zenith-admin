@@ -7,6 +7,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { withSystemDbScope } from './scope';
 
 vi.mock('../config', () => ({
   config: {
@@ -90,7 +91,10 @@ describe('audit inject proxy', () => {
 
   it('wraps nested transaction executors so injection survives inside tx', async () => {
     const valuesSpy = vi.fn().mockReturnValue({});
-    const fakeTx = { insert: vi.fn().mockReturnValue({ values: valuesSpy }) };
+    const fakeTx = {
+      insert: vi.fn().mockReturnValue({ values: valuesSpy }),
+      execute: vi.fn().mockResolvedValue([]),
+    };
     const fakeDb = {
       transaction: vi.fn(async (cb: (tx: object) => unknown) => cb(fakeTx)),
     };
@@ -99,10 +103,12 @@ describe('audit inject proxy', () => {
         cb: (tx: { insert: (t: unknown) => { values: (v: unknown) => unknown } }) => unknown,
       ) => Promise<unknown>;
     };
-    await runAsUser(42, () =>
-      wrapped.transaction(async (tx) => {
-        tx.insert(tenants).values({ name: 'T', code: 't' });
-      }),
+    await withSystemDbScope('test:audit-inject', () =>
+      runAsUser(42, () =>
+        wrapped.transaction(async (tx) => {
+          tx.insert(tenants).values({ name: 'T', code: 't' });
+        }),
+      ),
     );
     expect(valuesSpy).toHaveBeenCalledWith(
       expect.objectContaining({ createdBy: 42, updatedBy: 42, name: 'T', code: 't' }),

@@ -16,6 +16,7 @@
  */
 import type { IotMetricValue } from '@zenith/shared/iot';
 import { db } from '../../db';
+import { withSystemDbScope } from '../../db/scope';
 import { iotTelemetry, type IotDeviceRow } from '../../db/schema';
 import logger from '../../lib/logger';
 import { ensureIotTelemetryPartitionsFor, isMissingIotTelemetryPartitionError } from './iot-partitions.service';
@@ -87,7 +88,7 @@ async function flushBatch(frames: PendingFrame[]): Promise<void> {
   const rows: IotTelemetryRow[] = [];
   for (const frame of frames) rows.push(...frame.rows);
   try {
-    await insertIotTelemetryRows(rows);
+    await withSystemDbScope('iot:ingest-buffer', () => insertIotTelemetryRows(rows));
   } catch (err) {
     logger.error(`[iot-buffer] 遥测批量落库失败（${frames.length} 帧 / ${rows.length} 行）: ${(err as Error).message}`);
     for (const frame of frames) frame.reject(err);
@@ -97,7 +98,7 @@ async function flushBatch(frames: PendingFrame[]): Promise<void> {
 
   let results = new Map<number, IotReportedMergeResult>();
   try {
-    results = await mergeIotReportedBatch(coalescePatches(frames));
+    results = await withSystemDbScope('iot:ingest-buffer', () => mergeIotReportedBatch(coalescePatches(frames)));
   } catch (err) {
     logger.warn(`[iot-buffer] 影子批量合并失败（${frames.length} 帧）: ${(err as Error).message}`);
   }

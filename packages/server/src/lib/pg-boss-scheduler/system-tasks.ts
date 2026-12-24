@@ -11,6 +11,7 @@ import type {
 } from '@zenith/shared/platform';
 import { config } from '../../config';
 import { db } from '../../db';
+import { withSystemDbScope } from '../../db/scope';
 import { systemSchedulerNodes, systemSchedulerRuns, systemSchedulerTaskConfigs, users } from '../../db/schema';
 import { dispatchAlertChannels } from '../alert-dispatch';
 import { formatDateTime } from '../datetime';
@@ -360,6 +361,32 @@ export interface ExecuteSystemTaskOptions {
 }
 
 export async function executeSystemTask(
+  task: Pick<
+    SystemSchedulerTaskInfo,
+    | 'name'
+    | 'title'
+    | 'taskType'
+    | 'module'
+    | 'enabled'
+    | 'logRetentionDays'
+    | 'logRetentionRuns'
+    | 'timeoutMs'
+    | 'failureAlertThreshold'
+    | 'alertEnabled'
+    | 'alertChannels'
+    | 'alertUserIds'
+    | 'alertEmails'
+    | 'alertWebhookUrl'
+    | 'manualSingleton'
+  >,
+  triggerType: SystemSchedulerTriggerType,
+  fn: () => Promise<unknown>,
+  options: ExecuteSystemTaskOptions = {},
+): Promise<string> {
+  return withSystemDbScope(`system-task:${task.name}`, () => executeSystemTaskWithScope(task, triggerType, fn, options));
+}
+
+async function executeSystemTaskWithScope(
   task: Pick<
     SystemSchedulerTaskInfo,
     | 'name'

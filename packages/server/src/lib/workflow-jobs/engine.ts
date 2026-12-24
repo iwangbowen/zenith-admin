@@ -4,6 +4,7 @@ import { hostname } from 'node:os';
 import { and, asc, eq, gt, inArray, isNull, lte, ne, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import type { WorkflowJobType } from '@zenith/shared/workflow';
 import { db } from '../../db';
+import { withDbScope } from '../../db/scope';
 import {
   workflowJobs,
   workflowJobExecutions,
@@ -575,7 +576,15 @@ async function finishJob(context: WorkflowJobContext, error: unknown, result: Wo
   if (row?.status === 'pending') scheduleJobPickup(row.id, row.runAt);
 }
 
-export async function executeClaimedJob({ job, executionId }: ClaimedJob): Promise<void> {
+export async function executeClaimedJob(claimed: ClaimedJob): Promise<void> {
+  const scope =
+    claimed.job.tenantId != null
+      ? ({ mode: 'tenant', tenantId: claimed.job.tenantId, reason: 'workflow-job' } as const)
+      : ({ mode: 'system', reason: 'workflow-job-platform' } as const);
+  return withDbScope(scope, () => executeClaimedJobWithScope(claimed));
+}
+
+async function executeClaimedJobWithScope({ job, executionId }: ClaimedJob): Promise<void> {
   const controller = new AbortController();
   const context: WorkflowJobContext = {
     job,

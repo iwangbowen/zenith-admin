@@ -30,6 +30,7 @@ import { computeRegistryDigest, setRegistryDigest } from './lib/registry-digest'
 import { assertRuntimeLogOptions, assertRuntimeRoles, assertRuntimeSecrets, config } from './config';
 import { assertDbConnectionBudget } from './lib/db-budget';
 import { closeDb } from './db';
+import { withSystemDbScope } from './db/scope';
 import { startErrorReporter, stopErrorReporter } from './lib/error-tracking/reporter';
 import { startInvalidationBus } from './lib/invalidation-bus';
 import { metricsSampler } from './lib/metrics-sampler';
@@ -157,51 +158,59 @@ const [
 ]);
 
 // A publisher materializes immutable consumer receipts in the source transaction.
-declareApplicationCatalogs();
-registerEventSubscribers();
-sealEventConsumerRegistry();
-if (workerRuntime) workerRole = await workerRuntime.startWorkerRole();
+await withSystemDbScope('startup:subscribers', async () => {
+  declareApplicationCatalogs();
+  registerEventSubscribers();
+  sealEventConsumerRegistry();
+  if (workerRuntime) workerRole = await workerRuntime.startWorkerRole();
+});
 
-declareSchedulerQueues();
-declareSystemTasks();
-await Promise.all([declareTaskHandlers(), scheduler.connectScheduler()]);
-sealTaskHandlerRegistry();
-await scheduler.prepareSchedulerCatalog();
+await withSystemDbScope('startup', async () => {
+  declareSchedulerQueues();
+  declareSystemTasks();
+  await Promise.all([declareTaskHandlers(), scheduler.connectScheduler()]);
+  sealTaskHandlerRegistry();
+  await scheduler.prepareSchedulerCatalog();
 
-const digestModules = getBackgroundModuleHealth();
-setRegistryDigest(
-  computeRegistryDigest({
-    version: config.otel.serviceVersion,
-    modules: digestModules,
-    taskTypes: listTaskHandlers().map((handler) => handler.taskType),
-  }),
-  digestModules.map((module) => module.name),
-);
+  const digestModules = getBackgroundModuleHealth();
+  setRegistryDigest(
+    computeRegistryDigest({
+      version: config.otel.serviceVersion,
+      modules: digestModules,
+      taskTypes: listTaskHandlers().map((handler) => handler.taskType),
+    }),
+    digestModules.map((module) => module.name),
+  );
 
-const { startNodeTaskWorker } = await import('./lib/task-center/runner');
-await startNodeTaskWorker();
-if (workerRuntime) await workerRuntime.prepareWorkflowJobHandlers();
-await scheduler.bindSchedulerWorkers();
+  const { startNodeTaskWorker } = await import('./lib/task-center/runner');
+  await startNodeTaskWorker();
+  if (workerRuntime) await workerRuntime.prepareWorkflowJobHandlers();
+  await scheduler.bindSchedulerWorkers();
 
-const { heartbeatSystemSchedulerNode, startSchedulerHeartbeat } = await import('./lib/pg-boss-scheduler/system-tasks');
-await heartbeatSystemSchedulerNode();
-startSchedulerHeartbeat();
-if (apiRuntime) apiRole = await apiRuntime.startApiRole();
+  const { heartbeatSystemSchedulerNode, startSchedulerHeartbeat } = await import(
+    './lib/pg-boss-scheduler/system-tasks'
+  );
+  await heartbeatSystemSchedulerNode();
+  startSchedulerHeartbeat();
+  if (apiRuntime) apiRole = await apiRuntime.startApiRole();
+});
 markApplicationStartupReady();
 logger.info('Application startup complete', {
   roles: config.roles.list,
   durationMs: Math.round(performance.now() - startupStarted),
 });
 
-if (!shuttingDown) apiRole?.warmupOpenApiDoc();
+if (!shuttingDown) void withSystemDbScope('startup:warmup-openapi', () => Promise.resolve(apiRole?.warmupOpenApiDoc()));
 if (workerRuntime)
-  void workerRuntime.activateWorkerJobs().catch((err) => logger.error('Worker maintenance failed', err));
+  void withSystemDbScope('startup:worker-activate', () => workerRuntime.activateWorkerJobs()).catch((err) =>
+    logger.error('Worker maintenance failed', err),
+  );
 void import('./services/cms/cms-search.service')
-  .then((module) => module.reloadCmsSearchDict())
+  .then((module) => withSystemDbScope('startup:cms-search-dict', () => module.reloadCmsSearchDict()))
   .catch((err) => logger.warn('Failed to load CMS search dictionary', err));
 
 // 崩溃哨兵补投：上一次进程异常退出（uncaughtException / unhandledRejection）的告警
 // 由本次健康进程读取哨兵后经通知中心补发；失败保留哨兵下次重试，绝不阻断启动
 void import('./services/platform/crash-report.service')
-  .then((m) => m.replayCrashSentinelsOnStartup())
+  .then((m) => withSystemDbScope('startup:crash-sentinels', () => m.replayCrashSentinelsOnStartup()))
   .catch((err) => logger.error('[crash-report] 崩溃哨兵补投模块加载失败', err));

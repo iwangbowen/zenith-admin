@@ -1,4 +1,5 @@
 import { db } from './index';
+import { withSystemDbScope } from './scope';
 import logger from '../lib/logger';
 import { runAsUser } from '../lib/audit-context';
 import { seedNumbering } from './seed-numbering';
@@ -35,16 +36,18 @@ import { seedIot } from './seed/iot';
  * 实现按编号分节拆分于 db/seed/ 同目录子文件，本文件仅负责编排（执行顺序与原单文件一致）。
  */
 async function seed() {
-  logger.info('🌱 Seeding database...');
+  await withSystemDbScope('seed', async () => {
+    logger.info('🌱 Seeding database...');
 
-  const adminId = await seedAdminUsers(db);
-  const ctx: SeedContext = { db, adminId, adminUser: undefined, cmsEditorId: undefined };
+    const adminId = await seedAdminUsers(db);
+    const ctx: SeedContext = { db, adminId, adminUser: undefined, cmsEditorId: undefined };
 
-  // 后续所有 seed 写入均以管理员身份执行，由 db Proxy 自动注入
-  // created_by / updated_by = adminId
-  await runAsUser(adminId, () => seedRest(ctx));
+    // 后续所有 seed 写入均以管理员身份执行，由 db Proxy 自动注入
+    // created_by / updated_by = adminId
+    await runAsUser(adminId, () => seedRest(ctx));
 
-  logger.info('🎉 Seed complete.');
+    logger.info('🎉 Seed complete.');
+  });
   process.exit(0);
 }
 
