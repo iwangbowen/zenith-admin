@@ -2,15 +2,17 @@
  * 会话回放中心：回放列表（详情侧栏：播放器/触发器/关联错误/旅程拼接/导出）
  * 与页面点击热力两个 Tab。支持 ?replay={id} 深链直达。
  */
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
+import PageLoading from '@/components/PageLoading';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { useNavigate } from '@tanstack/react-router';
-import { optionalStringField, usePageSearch } from '@/lib/page-search';
+import { optionalEnumField, optionalStringField, usePageSearch } from '@/lib/page-search';
 import {
   Banner,
   Button,
   Checkbox,
   Descriptions,
+  Empty,
   SideSheet,
   Space,
   TabPane,
@@ -103,8 +105,10 @@ const sourceOptions = [
   { value: 'web_member', label: '会员前台' },
 ];
 
+const REPLAY_TABS = ['list', 'heatmap', 'audit'] as const;
 const sessionReplaysSearch = {
   replay: optionalStringField(),
+  tab: optionalEnumField(REPLAY_TABS),
 };
 
 export default function SessionReplaysPage() {
@@ -125,9 +129,13 @@ export default function SessionReplaysPage() {
   } = useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultSearchParams, listKey: replayKeys.lists });
 
   const canManage = hasPermission('monitor:replay:manage');
-  const [activeTab, setActiveTab] = useUrlTabState(['list', 'heatmap', 'audit'] as const, 'list');
-  const detailId = pageSearch.values.replay ?? null;
+  const [activeTab] = useUrlTabState(REPLAY_TABS, 'list');
+  const requestedReplay = pageSearch.values.replay;
+  const detailId = activeTab === 'heatmap' ? null : (requestedReplay ?? null);
   const setReplaySearch = pageSearch.set;
+  useEffect(() => {
+    if (activeTab === 'heatmap' && requestedReplay) setReplaySearch({ replay: undefined }, { replace: true });
+  }, [activeTab, requestedReplay, setReplaySearch]);
   const setDetailId = useCallback(
     (id: string | null) => {
       setReplaySearch({ replay: id ?? undefined }, { replace: true });
@@ -309,7 +317,12 @@ export default function SessionReplaysPage() {
         collapsible="auto"
         lazyRender
         activeKey={activeTab === 'audit' && !canManage ? 'list' : activeTab}
-        onChange={(key) => setActiveTab(key as typeof activeTab)}
+        onChange={(key) =>
+          setReplaySearch(
+            { tab: key === 'list' ? undefined : (key as typeof activeTab), replay: undefined },
+            { replace: true },
+          )
+        }
       >
         <TabPane tab="回放列表" itemKey="list">
           <ListSearchToolbar
@@ -376,6 +389,8 @@ export default function SessionReplaysPage() {
         onCancel={() => setDetailId(null)}
         width={Math.min(960, globalThis.innerWidth - 80)}
       >
+        {detailQuery.isError && <Empty description="回放不存在或无权查看" />}
+        {detailQuery.isLoading && <PageLoading inline />}
         {detail && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 24 }}>
             <Descriptions

@@ -1,8 +1,9 @@
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
-import { useEffect, useState } from 'react';
-import { optionalNumberField, usePageSearch } from '@/lib/page-search';
+import { useState } from 'react';
+import PageLoading from '@/components/PageLoading';
+import { parseListDeepLinkId, useListDeepLink } from '@/hooks/useListDeepLink';
 import { PAYMENT_CHANNEL_TAG_COLOR } from '@/utils/payment';
-import { Descriptions, Tag, Toast } from '@douyinfe/semi-ui';
+import { Descriptions, Empty, Tag } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { formatDateTime, formatDateTimeRangeForApi } from '@/utils/date';
@@ -50,30 +51,11 @@ function formatRaw(raw: string | null | undefined): string {
   }
 }
 
-const paymentLogsSearch = {
-  notifyLogId: optionalNumberField({ integer: true, positive: true }),
-};
-
 export default function PaymentLogsPage() {
-  const pageSearch = usePageSearch(paymentLogsSearch);
-  const linkedLogId = pageSearch.values.notifyLogId;
-  const setPageSearch = pageSearch.set;
   const [detailLogId, setDetailLogId] = useState<number>();
-  const linkedLogQuery = usePaymentLogDetail(linkedLogId, linkedLogId !== undefined);
-  const detailLogQuery = usePaymentLogDetail(detailLogId, detailLogId !== undefined);
-  const detailLog = detailLogQuery.data ?? (detailLogId === linkedLogId ? linkedLogQuery.data : undefined);
-  useEffect(() => {
-    if (!linkedLogId) return;
-    if (linkedLogQuery.isError) Toast.error('回调日志不存在或无权查看');
-    else if (linkedLogQuery.data) setDetailLogId(linkedLogId);
-    else return;
-    setPageSearch({ notifyLogId: undefined }, { replace: true });
-  }, [linkedLogId, linkedLogQuery.data, linkedLogQuery.isError, setPageSearch]);
-  function closeDetail() {
-    setDetailLogId(undefined);
-    if (linkedLogId === undefined) return;
-    setPageSearch({ notifyLogId: undefined }, { replace: true });
-  }
+  const detailLogQuery = usePaymentLogDetail(detailLogId);
+  const detailLog = detailLogQuery.data;
+  useListDeepLink(['notifyLogId'], ({ notifyLogId }) => setDetailLogId(parseListDeepLinkId(notifyLogId)));
   const { sort, sortColumn, changeSort } = useServerTableSort(paymentNotifyLogSortFields, { urlKey: 'list' });
   const { bind, bindKeyword, handleSearch, handleReset, setPage, tableProps } = useListPage({
     urlKey: 'list',
@@ -174,12 +156,16 @@ export default function PaymentLogsPage() {
       <AppModal
         title={detailLog ? `渠道回调 #${detailLog.id}` : '渠道回调详情'}
         visible={detailLogId !== undefined}
-        onCancel={closeDetail}
+        onCancel={() => setDetailLogId(undefined)}
         width={760}
         footer={null}
         closeOnEsc
       >
-        {detailLog && (
+        {detailLogQuery.isError ? (
+          <Empty description="回调日志不存在或无权查看" />
+        ) : detailLogQuery.isLoading ? (
+          <PageLoading inline />
+        ) : detailLog ? (
           <>
             <Descriptions
               align="plain"
@@ -216,7 +202,7 @@ export default function PaymentLogsPage() {
               ]}
             />
           </>
-        )}
+        ) : null}
       </AppModal>
     </div>
   );
