@@ -250,12 +250,14 @@ async function launchBrowser() {
   throw lastError;
 }
 
-async function attachApiMocks(page) {
+async function attachApiMocks(page, overrides = {}) {
   await page.route('**/api/**', (route) => {
+    const url = route.request().url();
+    const data = new URL(url).pathname === '/api/auth/preferences' ? { overrides } : apiData(url);
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ code: 0, message: 'success', data: apiData(route.request().url()) }),
+      body: JSON.stringify({ code: 0, message: 'success', data }),
     });
   });
 }
@@ -309,7 +311,7 @@ async function main() {
     const adminPage = await adminContext.newPage();
     const adminPageErrors = [];
     adminPage.on('pageerror', (error) => adminPageErrors.push(error.message));
-    await attachApiMocks(adminPage);
+    await attachApiMocks(adminPage, { syncListStateToUrl: true });
     await seedAdminToken(adminPage, `${base}/login`);
 
     await check('admin(bundle): 受保护路由加载后台壳层', async () => {
@@ -401,6 +403,43 @@ async function main() {
     });
 
     await adminContext.close();
+
+    await check('admin(bundle): 默认只应用列表链接参数并清理地址栏', async () => {
+      const context = await browser.newContext();
+      try {
+        const page = await context.newPage();
+        await attachApiMocks(page);
+        await seedAdminToken(page, `${base}/login`);
+        const search = new URLSearchParams({
+          'list.filters': JSON.stringify({ keyword: 'shared' }),
+          'list.page': '3',
+          'list.pageSize': '20',
+          'filter.page': 'other',
+          source: 'smoke',
+        });
+        const usersRequest = (keyword, pageNumber) =>
+          page.waitForRequest((req) => {
+            const { pathname, searchParams } = new URL(req.url());
+            return (
+              pathname === '/api/users' &&
+              searchParams.get('keyword') === keyword &&
+              searchParams.get('page') === pageNumber &&
+              searchParams.get('pageSize') === '20'
+            );
+          });
+        await Promise.all([usersRequest('shared', '3'), page.goto(`${base}/system/users?${search}#results`)]);
+        const clean = `${base}/system/users?filter.page=other&source=smoke#results`;
+        await page.waitForURL(clean);
+        await page.locator('input[placeholder="搜索用户名/昵称"]:visible').fill('local');
+        await Promise.all([
+          usersRequest('local', '1'),
+          page.getByRole('button', { name: '查询', exact: true }).filter({ visible: true }).click(),
+        ]);
+        if (page.url() !== clean) throw new Error('关闭同步时，列表操作改变了地址栏');
+      } finally {
+        await context.close();
+      }
+    });
 
     // 会员前台：无 token
     const memberContext = await browser.newContext();

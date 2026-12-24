@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, type Dispatch, type SetStateAction } from 'react';
-import { useReplaceRouterSearch } from '@/hooks/useReplaceRouterSearch';
+import { useReplaceRouterSearch, type ReplaceRouterSearchOptions } from '@/hooks/useReplaceRouterSearch';
+import { useListUrl } from '@/hooks/useListUrl';
+import { clearListPages, isListStateField, mergeLocalListFields, useLocalListState } from './list-page-state';
 import { usePageLocation } from './page-route-context';
 import { searchParamsFromLocation } from './router-core';
 
@@ -13,7 +15,7 @@ export type PageSearchValues<S extends PageSearchSchema> = {
   [K in keyof S]: ReturnType<S[K]['parse']>;
 };
 
-interface PageSearchUpdateOptions {
+export interface PageSearchUpdateOptions {
   replace?: boolean;
   resetListPages?: true | string | readonly string[];
 }
@@ -147,6 +149,47 @@ export function normalizePageSearch<S extends PageSearchSchema>(schema: S, param
   return next;
 }
 
+function copySearchFields(target: URLSearchParams, source: URLSearchParams, keys: readonly string[]) {
+  for (const key of keys) {
+    const value = source.get(key);
+    if (value === null) target.delete(key);
+    else target.set(key, value);
+  }
+  return target;
+}
+
+/** Namespaced filters follow the list preference, including updates that also change a route field. */
+function useReplacePageSearch() {
+  const replaceSearch = useReplaceRouterSearch();
+  const local = useLocalListState();
+  const localSearch = local?.search;
+  const updateLocal = local?.update;
+  const replace = useCallback(
+    (apply: (params: URLSearchParams) => URLSearchParams, options: ReplaceRouterSearchOptions) => {
+      if (!updateLocal || localSearch === undefined) {
+        replaceSearch(apply, options);
+        return;
+      }
+      replaceSearch((address) => {
+        const before = mergeLocalListFields(address, localSearch);
+        const next = apply(new URLSearchParams(before));
+        const changed = [...new Set([...before.keys(), ...next.keys()])].filter(
+          (key) => before.get(key) !== next.get(key),
+        );
+        const listKeys = changed.filter(isListStateField);
+        if (listKeys.length) updateLocal((params) => copySearchFields(params, next, listKeys));
+        return copySearchFields(
+          address,
+          next,
+          changed.filter((key) => !isListStateField(key)),
+        );
+      }, options);
+    },
+    [localSearch, replaceSearch, updateLocal],
+  );
+  return { localSearch, replace };
+}
+
 /**
  * 动态菜单页面级 typed search：保留扁平 URL query 协议，字段通过 schema 做解析/序列化，
  * 更新时只修改 patch 中声明的字段，其余查询参数原样保留。
@@ -155,10 +198,13 @@ export function usePageSearch<const S extends PageSearchSchema>(schema: S, optio
   const schemaRef = useRef(schema);
   schemaRef.current = schema;
   const { pathname, search } = usePageLocation();
-  const searchParams = useMemo(() => searchParamsFromLocation(search), [search]);
+  const { localSearch, replace: replaceSearch } = useReplacePageSearch();
+  const searchParams = useMemo(() => {
+    const address = searchParamsFromLocation(search);
+    return localSearch === undefined ? address : mergeLocalListFields(address, localSearch);
+  }, [localSearch, search]);
   const values = useMemo(() => parseFields(schema, searchParams), [schema, searchParams]);
   const canonicalize = options.canonicalize ?? true;
-  const replaceSearch = useReplaceRouterSearch();
 
   useEffect(() => {
     if (!canonicalize) return;
@@ -188,16 +234,8 @@ export function usePageSearch<const S extends PageSearchSchema>(schema: S, optio
             if (serialized === null || serialized === undefined) next.delete(key);
             else next.set(key, serialized);
           }
-          if (setOptions?.resetListPages && next.toString() !== prev.toString()) {
-            const scope = setOptions.resetListPages;
-            if (scope === true) {
-              for (const key of [...next.keys()]) if (key.endsWith('.page')) next.delete(key);
-            } else if (typeof scope === 'string') {
-              next.delete(`${scope}.page`);
-            } else {
-              for (const key of scope) next.delete(`${key}.page`);
-            }
-          }
+          const resetScope = setOptions?.resetListPages;
+          if (resetScope && next.toString() !== prev.toString()) clearListPages(next, resetScope);
           return next;
         },
         { pathname, replace: setOptions?.replace ?? false },
@@ -242,12 +280,18 @@ export function usePageSearchValue<T>(key: string, field: PageSearchField<T>, op
 }
 
 const positiveId = optionalNumberField({ integer: true, positive: true });
-const listKeyword = stringField();
 
 export function useListScope(key: string) {
   return usePageSearchValue(key, positiveId, { resetListPages: true });
 }
 
 export function useListKeyword(scope: string) {
-  return usePageSearchValue(`${scope}.keyword`, listKeyword, { replace: true, resetListPages: scope });
+  const { keyword, update } = useListUrl(scope);
+  const setKeyword = useCallback(
+    (value: string) => {
+      if (value !== (keyword ?? '')) update({ keyword: value || null, page: null }, true);
+    },
+    [keyword, update],
+  );
+  return [keyword ?? '', setKeyword] as const;
 }

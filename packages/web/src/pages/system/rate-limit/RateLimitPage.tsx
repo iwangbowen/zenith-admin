@@ -38,7 +38,6 @@ import {
 import { usePermission } from '@/hooks/usePermission';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { usePagination } from '@/hooks/usePagination';
-import { usePageSearch } from '@/lib/page-search';
 import { useEditModal } from '@/hooks/useEditModal';
 import {
   useBanRateLimitKey,
@@ -68,7 +67,7 @@ import { confirmDanger } from '@/utils/confirm';
 import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { formatDateTime } from '@/utils/date';
 import { useNavigate } from '@tanstack/react-router';
-import { type RuleValues, rateLimitSearch, modeOptions } from './rate-limit-search';
+import { type RuleValues, useRateLimitSearch, modeOptions } from './rate-limit-search';
 const { Text, Title } = Typography;
 export default function RateLimitPage() {
   const { hasPermission } = usePermission();
@@ -89,10 +88,7 @@ export default function RateLimitPage() {
   const ban = useBanRateLimitKey();
   const unban = useUnbanRateLimitKey();
   const diagnose = useDiagnoseRateLimit();
-  const {
-    values: { keyword, mode, enabled, eventRule, eventDecision, eventKeyword },
-    set: setSearch,
-  } = usePageSearch(rateLimitSearch);
+  const { keyword, mode, enabled, eventRule, eventDecision, eventKeyword, setSearch } = useRateLimitSearch();
   const [detail, setDetail] = useState<RateLimitRule | null>(null);
   const { page, pageSize, setPage } = usePagination({ pageSize: 20, urlKey: 'events' });
   const events = useRateLimitEvents(
@@ -310,7 +306,7 @@ export default function RateLimitPage() {
             primary={
               <KeywordInput
                 value={keyword}
-                onChange={(value) => setSearch({ keyword: value }, { replace: true })}
+                onChange={(value) => setSearch({ 'rules.keyword': value }, { replace: true })}
                 placeholder="搜索规则、说明或路径"
               />
             }
@@ -319,7 +315,7 @@ export default function RateLimitPage() {
                 <FilterSelect
                   items={modeOptions}
                   value={mode}
-                  onChange={(value) => setSearch({ mode: value })}
+                  onChange={(value) => setSearch({ 'rules.mode': value })}
                   placeholder="全部模式"
                 />
                 <FilterSelect
@@ -328,7 +324,7 @@ export default function RateLimitPage() {
                     { value: 'disabled', label: '停用' },
                   ]}
                   value={enabled}
-                  onChange={(value) => setSearch({ enabled: value })}
+                  onChange={(value) => setSearch({ 'rules.enabled': value })}
                   placeholder="全部状态"
                 />
               </>
@@ -388,7 +384,9 @@ export default function RateLimitPage() {
             primary={
               <KeywordInput
                 value={eventKeyword}
-                onChange={(value) => setSearch({ eventKeyword: value }, { replace: true, resetListPages: 'events' })}
+                onChange={(value) =>
+                  setSearch({ 'events.keyword': value }, { replace: true, resetListPages: 'events' })
+                }
                 placeholder="搜索身份或安全路由"
               />
             }
@@ -397,7 +395,7 @@ export default function RateLimitPage() {
                 <FilterSelect
                   items={rules.map((r) => ({ value: r.name, label: r.name }))}
                   value={eventRule}
-                  onChange={(value) => setSearch({ eventRule: value }, { resetListPages: 'events' })}
+                  onChange={(value) => setSearch({ 'events.rule': value }, { resetListPages: 'events' })}
                   placeholder="全部规则"
                 />
                 <FilterSelect
@@ -407,7 +405,7 @@ export default function RateLimitPage() {
                   }))}
                   value={eventDecision}
                   onChange={(value) =>
-                    setSearch({ eventDecision: value as typeof eventDecision }, { resetListPages: 'events' })
+                    setSearch({ 'events.decision': value as typeof eventDecision }, { resetListPages: 'events' })
                   }
                   placeholder="全部决策"
                 />

@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { Activity } from 'react';
 import { PageRouteProvider, usePageLocation, type Location, type PageRouteSnapshot } from '@/lib/page-route-context';
+import { ListPageStateProvider } from '@/lib/list-page-state';
 import { createRouteIndex } from '@/lib/route-index';
 import type { Menu } from '@zenith/shared/identity';
 import type { RouteAnimation } from '@/hooks/usePreferences';
@@ -211,7 +212,9 @@ export default function AdminPageHost({
     };
     return (
       <PageRouteProvider snapshot={snapshot}>
-        <RouteSuspense>{page.render()}</RouteSuspense>
+        <ListPageStateProvider>
+          <RouteSuspense>{page.render()}</RouteSuspense>
+        </ListPageStateProvider>
       </PageRouteProvider>
     );
   }, []);

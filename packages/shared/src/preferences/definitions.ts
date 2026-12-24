@@ -203,6 +203,11 @@ const metadata: Record<PreferencePath, Entry> = {
     description:
       '关闭后，字母、数字、标点和空格的快捷键暂停（含 Shift 组合）。方向键、功能键及 Ctrl / Alt / ⌘ 组合键仍可用。',
   },
+  syncListStateToUrl: {
+    label: '列表状态同步到地址栏',
+    group: 'general',
+    description: '在地址栏保留已提交的筛选、分页和排序，方便分享当前列表。关闭时仍可打开带查询条件的链接。',
+  },
   syncPageStateToUrl: { label: '分栏选中项同步到地址栏', group: 'general' },
   confirmLogout: { label: '退出登录前确认', group: 'general' },
   modalClickMaskToClose: { label: '点击遮罩关闭弹窗', group: 'general' },

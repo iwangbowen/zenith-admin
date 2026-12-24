@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Outlet } from '@tanstack/react-router';
+import { ListPageStateProvider } from '@/lib/list-page-state';
 import { usePageLocation } from '@/lib/page-route-context';
 import { useAdminNavigate } from './admin/navigation';
 import RouteSuspense from './RouteSuspense';
@@ -888,9 +889,11 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
           {isShellFixedRoute && (
             <RouteViewTransition key={fixedOutletKey} animation={routeAnimation}>
               <div style={{ height: '100%' }}>
-                <RouteSuspense fallback={<PageLoading inline />}>
-                  <Outlet />
-                </RouteSuspense>
+                <ListPageStateProvider>
+                  <RouteSuspense fallback={<PageLoading inline />}>
+                    <Outlet />
+                  </RouteSuspense>
+                </ListPageStateProvider>
               </div>
             </RouteViewTransition>
           )}

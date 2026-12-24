@@ -116,6 +116,7 @@ export const preferenceValuesSchema = z.strictObject({
   loadingStyle: z.enum(C.LOADING_STYLES).default('grid'),
   enableShortcuts: z.boolean().default(true),
   enableCharacterShortcuts: z.boolean().default(true),
+  syncListStateToUrl: z.boolean().default(false),
   syncPageStateToUrl: z.boolean().default(false),
   homePath: z
     .string()

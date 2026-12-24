@@ -3,10 +3,12 @@ import { useRouter } from '@tanstack/react-router';
 import { usePageRouteSnapshot } from '@/lib/page-route-context';
 import { readRouterHistoryKey, searchParamsFromLocation } from '@/lib/router-core';
 import { listUrlPage, listUrlPageSize, parseListUrlValue } from '@/lib/list-url-state';
+import { clearListPages, useLocalListState } from '@/lib/list-page-state';
 import { useReplaceRouterSearch } from './useReplaceRouterSearch';
 
 interface ListUrlValues {
   filters?: string | null;
+  keyword?: string | null;
   page?: number | null;
   pageSize?: number | null;
   sortBy?: string | null;
@@ -17,6 +19,8 @@ interface ListUrlValues {
 export function useListUrl(key?: string) {
   const router = useRouter({ warn: false });
   const snapshot = usePageRouteSnapshot();
+  const local = useLocalListState();
+  const updateLocal = local?.update;
   const replaceSearch = useReplaceRouterSearch();
   const subscribe = useCallback(
     (listener: () => void) => {
@@ -39,9 +43,11 @@ export function useListUrl(key?: string) {
       : readRouterHistoryKey(location?.state);
   const searchString =
     snapshot && snapshot.pathname !== location?.pathname ? snapshot.location.search : (location?.searchStr ?? '');
-  const search = useMemo(() => searchParamsFromLocation(key ? searchString : ''), [key, searchString]);
+  const listSearch = key ? (local?.search ?? searchString) : '';
+  const search = useMemo(() => searchParamsFromLocation(listSearch), [listSearch]);
   const read = (field: keyof ListUrlValues) => (key ? search.get(`${key}.${field}`) : null);
   const filters = read('filters');
+  const keyword = read('keyword');
   const page = parseListUrlValue(listUrlPage, read('page'));
   const pageSize = parseListUrlValue(listUrlPageSize, read('pageSize'));
   const sortBy = read('sortBy');
@@ -49,23 +55,21 @@ export function useListUrl(key?: string) {
   const update = useCallback(
     (values: ListUrlValues, replace = false, resetPageKeys?: readonly string[]) => {
       if (!key || !pathname) return;
-      replaceSearch(
-        (current) => {
-          for (const [field, value] of Object.entries(values)) {
-            const name = `${key}.${field}`;
-            if (value == null) current.delete(name);
-            else current.set(name, String(value));
-          }
-          for (const pageKey of resetPageKeys ?? []) current.delete(`${pageKey}.page`);
-          return current;
-        },
-        { pathname, replace },
-      );
+      const apply = (current: URLSearchParams) => {
+        for (const [field, value] of Object.entries(values)) {
+          const name = `${key}.${field}`;
+          if (value == null) current.delete(name);
+          else current.set(name, String(value));
+        }
+        return resetPageKeys ? clearListPages(current, resetPageKeys) : current;
+      };
+      if (updateLocal) updateLocal(apply);
+      else replaceSearch(apply, { pathname, replace });
     },
-    [key, pathname, replaceSearch],
+    [key, pathname, replaceSearch, updateLocal],
   );
 
-  return { active: !!(key && pathname), filters, page, pageSize, sortBy, sortOrder, locationKey, update };
+  return { active: !!(key && pathname), filters, keyword, page, pageSize, sortBy, sortOrder, locationKey, update };
 }
 
 export type ListUrl = ReturnType<typeof useListUrl>;

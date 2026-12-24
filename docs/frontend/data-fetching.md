@@ -111,13 +111,13 @@ export const useAssignXxxMenus = () =>
 
 标准分页资源将 `contract` 和对应域的 `useList` 交给 `useListPage()`。筛选类型与列表 key 由 `contract.list` 派生。分页子列表可以传 `op: contract.events` 一类操作，沿用同样的接线。默认筛选用 `defaults` 指定，固定作用域通过 `params` 传入。
 
-可独立访问的后台列表声明 `urlKey`。单列表页可用 `list`，同页多列表应使用不同的业务名，例如 `accounts`、`journals`。URL 保存已提交的筛选和分页/排序，编辑中的输入保留在草稿中。服务器分页的 `useServerTableSort` 和客户端排序表格的 `clientSortKey` 使用所属列表的同一个 key。单独使用 `useListSearch` 或 `usePagination` 时也通过 `urlKey` 接入。
+可独立访问的后台列表声明 `urlKey`。单列表页可用 `list`，同页多列表应使用不同的业务名，例如 `accounts`、`journals`。已提交的筛选、分页和排序由共享列表 hooks 根据「列表状态同步到地址栏」偏好写入 URL 或保存在当前页面实例。编辑中的输入保留在草稿中。服务器分页的 `useServerTableSort` 和客户端排序表格的 `clientSortKey` 使用所属列表的同一个 key。单独使用 `useListSearch` 或 `usePagination` 时也通过 `urlKey` 接入。
 
-`<key>.filters` 保存筛选对象，`<key>.page`、`<key>.pageSize`、`<key>.sortBy`、`<key>.sortOrder` 保存列表导航状态。契约模式复用 query schema。映射模式通过 `defaults` 声明可恢复字段，可选字段也要声明，或者通过 `urlFields` 显式校验领域枚举和复杂值。可切换的业务作用域（例如站点）用 `useListScope` 或 `usePageSearch` 声明，修改时一起重置受影响列表的页码。即时搜索可用 `useListKeyword(key)`，写入 `<key>.keyword` 并替换当前历史条目。
+`<key>.filters` 保存筛选对象，`<key>.page`、`<key>.pageSize`、`<key>.sortBy`、`<key>.sortOrder` 保存列表导航状态。契约模式复用 query schema。映射模式通过 `defaults` 声明可恢复字段，可选字段也要声明，或者通过 `urlFields` 显式校验领域枚举和复杂值。自定义列表筛选在 `usePageSearch` 中用 `<key>.<field>` 声明，业务作用域（例如站点）用独立字段并在切换时重置受影响列表的页码。`filter.<id>` 由看板保留。即时搜索可用 `useListKeyword(key)`，使用 `<key>.keyword`，开启同步时替换当前历史条目。
 
-提交查询、改变排序和改变每页条数时，将所属列表切回第一页。多个列表共用已提交筛选时，在搜索选项的 `resetPageKeys` 声明需要一起重置的列表，切换页签时恢复各自的分页和排序。分享视图使用当前地址。一次性详情或筛选入口使用 `useListDeepLink`，校验通过后在移除入口参数的同一次地址替换中提交筛选或切换页签。没有有效入口值时只移除入口参数。切回标签与重新挂载的行为见[标签页与页面缓存](./routing.md#标签页与页面缓存)。
+提交查询、改变排序和改变每页条数时，将所属列表切回第一页。多个列表共用已提交筛选时，在搜索选项的 `resetPageKeys` 声明需要一起重置的列表，切换页签时恢复各自的分页和排序。开启同步时可以复制当前地址分享视图。一次性详情或筛选入口使用 `useListDeepLink`，校验通过后提交筛选或切换页签，并移除入口参数。没有有效入口值时只移除入口参数。切回标签与重新挂载的行为见[标签页与页面缓存](./routing.md#标签页与页面缓存)。
 
-临时弹窗、资源选择器、任意 SQL 工作区和无限滚动的加载进度由组件管理。无限滚动列表的已提交筛选仍同步到 URL。
+临时弹窗、资源选择器、任意 SQL 工作区和无限滚动的加载进度由组件管理。无限滚动列表的已提交筛选也遵循列表同步偏好。
 
 返回值包含已提交筛选 `filterQuery`、列表结果 `listQuery`、表格 `tableProps` 和工具栏绑定。导出使用 `filterQuery`，需要站点或账号作用域时一同传入相应上下文。
 

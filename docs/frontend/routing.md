@@ -56,7 +56,7 @@ Web 使用 TanStack Router v1。后台浏览器入口使用 `createBrowserHistor
 
 ## 后台列表 URL
 
-后台列表的筛选、分页和排序使用 URL 作为已提交状态。每个列表声明自己的参数命名空间。页面内部的激活页签使用 `useUrlTabState`，例如 `?tab=journals&journals.page=3&accounts.page=2`。查询、排序和分页由 [列表页模式](./data-fetching.md#列表页模式) 管理。后台和公开看板按动态筛选器定义使用 `filter.<id>` 字段。
+偏好设置「列表状态同步到地址栏」默认关闭。开启后，后台列表将已提交的筛选、分页和排序写入 URL，便于复制链接分享当前列表。关闭时，列表状态保存在当前页面实例，带列表参数的链接会应用这些参数并清理地址栏。每个列表声明自己的参数命名空间。页面内部的激活页签由 `useUrlTabState` 管理，业务作用域、分栏选中项与详情入口按各自的路由规范处理。查询、排序和分页见[列表页模式](./data-fetching.md#列表页模式)。后台和公开看板按动态筛选器定义使用 `filter.<id>` 字段。
 
 后台标签切换时按[标签页与页面缓存](#标签页与页面缓存)恢复地址和页面状态。
 
@@ -223,7 +223,7 @@ const { hasPermission, hasAnyPermission } = usePermission();
 - 达到偏好 `tabsMaxCount` 时按 `tabEvictPolicy`（`fifo` / `lru`）淘汰可关闭标签，并显示一次提示
 - `openTabBehavior` 控制新标签追加到末尾或插入到当前标签后
 - 后台标签按 `pathname` 标识。切回已打开的标签时，通过该标签最后记录的完整站内地址恢复查询串和锚点。显式访问链接时以链接中的地址为准。开启「保持标签页」时，标签信息持久化到 `zenith_tabs`，完整地址按账号和租户保存于浏览器会话。
-- 菜单「页面缓存」`keepAlive` 与用户偏好 `enableTabs`、`enablePageCache` 同时生效时，`AdminPageHost` 用 `<Activity>` 保留动态菜单页面实例、未提交的筛选草稿和滚动位置。缓存按已打开标签回收，最多保留 10 页。关闭页面缓存时，切回标签会重新挂载页面并按完整 URL 恢复已提交的筛选、分页和排序。
+- 菜单「页面缓存」`keepAlive` 与用户偏好 `enableTabs`、`enablePageCache` 同时生效时，`AdminPageHost` 用 `<Activity>` 保留动态菜单页面实例、列表状态、草稿和滚动位置。缓存按已打开标签回收，最多保留 10 页。页面重新挂载时，开启同步的列表从 URL 恢复，关闭同步的列表从默认状态开始，显式传入的列表参数仍会应用。
 - 缓存页通过 `PageRouteProvider` 读取自己的位置快照，只有当前页面可以写入地址栏。切到固定壳层路由时，已保活的动态菜单页面进入隐藏状态。
 - 路由切换动画（偏好 `routeAnimation`：无 / 淡入 / 上滑 / 左滑）基于 React 19.3 `<ViewTransition>`：`layouts/RouteViewTransition.tsx`
   把偏好映射为 enter / exit class（`layouts/admin-styles/layout-modes-route.css` 的 `::view-transition-*(.route-vt-*)`），包裹 `AdminPageHost` 的缓存/非缓存
@@ -263,7 +263,7 @@ const { hasPermission, hasAnyPermission } = usePermission();
 - `pnpm --filter @zenith/web run smoke:router`：启动本地 dev server 后运行三入口 smoke 矩阵（管理后台登录/typed search/固定深链/Devtools、会员公开页/受保护回跳/Devtools、移动审批未登录回跳/登录/查询恢复/Devtools）
 - `pnpm --filter @zenith/web run smoke:router:bundle`：可离线运行的构建产物 smoke 矩阵，托管 `dist` 并用 Playwright 拦截 `/api/**` 固定 fixture，不依赖后端和真实账号即可验证三入口核心路由与守卫
 
-列表与标签改动可在同一个列表分别开启、关闭菜单「页面缓存」，核对切走后再切回是否恢复筛选、页码和排序。开启时核对草稿与滚动位置，关闭时等待列表请求完成后核对页面内容。另用带参链接打开同页，核对链接中的查询条件生效。
+列表与标签改动要验证两种同步模式。开启时检查 URL、前进后退及标签恢复，关闭时检查列表操作与带参访问后的地址栏。另分别开启、关闭页面缓存，核对切回后恢复的状态和实际的列表请求。
 
 ---
 

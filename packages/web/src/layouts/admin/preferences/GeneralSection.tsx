@@ -26,6 +26,7 @@ export function PrefsGeneralSection({
     openLockPasswordModal: (mode: 'set' | 'change') => void;
   }>) {
   const lockScreenKey = useHotkeyLabel('layout.lockScreen');
+  const listUrlPreference = preferenceDefinitionMap.syncListStateToUrl;
   const toggleSidebarKey = useHotkeyLabel('layout.toggleSidebar');
   const contentFullscreenKey = useHotkeyLabel('layout.toggleContentFullscreen');
   const paletteKey = useHotkeyLabel('palette.toggle');
@@ -157,6 +158,24 @@ export function PrefsGeneralSection({
             <Switch
               checked={preferences.enableShortcuts ?? true}
               onChange={(v) => setPreferences({ enableShortcuts: v })}
+            />
+          </div>
+        </PreferenceControl>
+      )}
+
+      {matchesPref(['地址栏', 'URL', '查询参数', '筛选', '分页', '排序', '列表', '分享'], 'syncListStateToUrl') && (
+        <PreferenceControl path="syncListStateToUrl">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              {listUrlPreference.label}
+              <Tooltip content={listUrlPreference.description} position="right">
+                <Info size={13} style={{ color: 'var(--semi-color-text-2)', cursor: 'help' }} />
+              </Tooltip>
+            </span>
+            <Switch
+              aria-label={listUrlPreference.label}
+              checked={preferences.syncListStateToUrl ?? false}
+              onChange={(v) => setPreferences({ syncListStateToUrl: v })}
             />
           </div>
         </PreferenceControl>

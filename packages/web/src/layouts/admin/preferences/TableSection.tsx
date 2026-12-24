@@ -76,10 +76,7 @@ export function PrefsTableSection({ prefSection, matchesPref, preferences, setPr
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
               记住临时列表筛选条件
-              <Tooltip
-                content="恢复弹窗等临时列表上次提交的筛选条件，分页从第 1 页开始。页面列表通过地址栏恢复筛选。"
-                position="right"
-              >
+              <Tooltip content="恢复弹窗等临时列表上次提交的筛选条件，分页从第 1 页开始。" position="right">
                 <Info size={13} style={{ color: 'var(--semi-color-text-2)', cursor: 'help' }} />
               </Tooltip>
             </span>

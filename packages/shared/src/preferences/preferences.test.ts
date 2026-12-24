@@ -21,7 +21,7 @@ import {
 describe('偏好策略与个人覆盖', () => {
   it('保留全部现有默认值，108 项策略排除个人收藏', () => {
     const policy = preferencePolicySchema.parse({});
-    expect(preferenceDefinitions).toHaveLength(108);
+    expect(preferenceDefinitions).toHaveLength(109);
     expect(defaultPreferences.filesPreviewMode).toBe('sidebar');
     expect(defaultPreferences.enableCharacterShortcuts).toBe(true);
     expect(policy.defaults.enableCharacterShortcuts).toBe(true);
