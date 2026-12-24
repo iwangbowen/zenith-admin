@@ -13,6 +13,7 @@ import {
   useServerTableSort,
 } from '@/utils/table-columns';
 import { reportSubscriptionSortFields } from '@zenith/shared/report';
+import { enumValueOf } from '@zenith/shared/core';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import { useQueryClient } from '@tanstack/react-query';
@@ -35,6 +36,7 @@ import { NOTIFY_CHANNEL_LABELS } from '@zenith/shared/messaging';
 import type { NotifyChannel } from '@zenith/shared/messaging';
 import {
   REPORT_DELIVERY_STATUS_LABELS,
+  REPORT_DELIVERY_STATUSES,
   REPORT_DELIVERY_TRIGGER_LABELS,
   REPORT_MISFIRE_POLICY_OPTIONS,
 } from '@zenith/shared/report';
@@ -43,8 +45,11 @@ import { CreateButton } from '@/components/toolbar-controls';
 import { deleteAction, ListSearchToolbar, useRowSelection } from '@/components/list-page';
 import { DEFAULT_TIMEZONE } from '@/utils/timezones';
 import { useListPage } from '@/hooks/useListPage';
+import { useListDeepLink } from '@/hooks/useListDeepLink';
+import { useListUrl } from '@/hooks/useListUrl';
 import { EditFormSheet } from '@/components/EditFormModal';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
+import { encodeListFilters } from '@/lib/list-url-state';
 import SubscriptionRunsView from './SubscriptionRunsView';
 
 const deliveryStatusColorMap: Record<string, 'green' | 'red' | 'orange' | 'grey' | 'blue' | 'amber'> = {
@@ -58,6 +63,15 @@ const deliveryStatusColorMap: Record<string, 'green' | 'red' | 'orange' | 'grey'
 
 export default function SubscriptionsPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['subscriptions', 'runs'] as const, 'subscriptions');
+  const runsUrl = useListUrl('subscriptionRuns');
+  useListDeepLink(
+    ['status'],
+    ({ status: value }) => {
+      const status = enumValueOf(REPORT_DELIVERY_STATUSES, value);
+      if (status) runsUrl.update({ filters: encodeListFilters({ status }, {}), page: null }, true);
+    },
+    { getNextParams: ({ status }) => (enumValueOf(REPORT_DELIVERY_STATUSES, status) ? { tab: 'runs' } : undefined) },
+  );
   const { options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
   const queryClient = useQueryClient();

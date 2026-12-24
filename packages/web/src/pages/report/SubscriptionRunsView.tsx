@@ -1,8 +1,6 @@
 import { List, Space, Tag, Typography } from '@douyinfe/semi-ui';
-import { enumValueOf } from '@zenith/shared/core';
 import { NOTIFY_CHANNEL_LABELS } from '@zenith/shared/messaging';
 import {
-  REPORT_DELIVERY_STATUSES,
   REPORT_DELIVERY_STATUS_LABELS,
   REPORT_DELIVERY_STATUS_OPTIONS,
   REPORT_DELIVERY_TRIGGER_LABELS,
@@ -14,7 +12,6 @@ import {
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { ListSearchToolbar } from '@/components/list-page';
 import { StatusSelect } from '@/components/search-filters';
-import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { useListPage } from '@/hooks/useListPage';
 import { useReportDeliveryRunList } from '@/hooks/queries/report-subscriptions';
 import { formatDurationMs } from '@/utils/format';
@@ -88,9 +85,6 @@ export default function SubscriptionRunsView({ active }: Readonly<{ active: bool
     extraQuery: sort,
     table: { empty: '暂无投递记录' },
   });
-  useListDeepLink(['status'], (picked) =>
-    page.applySearch({ status: enumValueOf(REPORT_DELIVERY_STATUSES, picked.status) }),
-  );
   return (
     <>
       <ListSearchToolbar

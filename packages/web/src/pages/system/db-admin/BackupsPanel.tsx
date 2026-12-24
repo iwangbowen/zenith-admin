@@ -83,8 +83,13 @@ export function BackupsPanel({ canMaintain, active }: Readonly<{ canMaintain: bo
     defaults: defaultSearchParams,
     listKey: dbAdminKeys.backupLists,
   });
-  useListDeepLink(['status'], (params) =>
-    applySearch({ ...defaultSearchParams, status: enumValueOf(DB_BACKUP_STATUSES, params.status) }),
+  useListDeepLink(
+    ['status'],
+    ({ status: value }) => {
+      const status = enumValueOf(DB_BACKUP_STATUSES, value);
+      if (status) applySearch({ ...submittedParams, status });
+    },
+    { getNextParams: ({ status }) => (enumValueOf(DB_BACKUP_STATUSES, status) ? { tab: 'backups' } : undefined) },
   );
   const { sort, sortColumn, changeSort } = useServerTableSort(dbBackupSortFields, {
     urlKey: 'backups',

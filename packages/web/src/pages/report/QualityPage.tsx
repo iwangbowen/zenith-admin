@@ -221,8 +221,13 @@ export default function QualityPage() {
     }),
     table: { empty: <Empty title="暂无质量规则" /> },
   });
-  useListDeepLink(['status'], (picked) =>
-    applyParams({ ...defaultSearchParams, runStatus: enumValueOf(REPORT_DQ_RUN_STATUSES, picked.status) }),
+  useListDeepLink(
+    ['status'],
+    ({ status }) => {
+      const runStatus = enumValueOf(REPORT_DQ_RUN_STATUSES, status);
+      if (runStatus) applyParams({ ...submitted, runStatus });
+    },
+    { getNextParams: ({ status }) => (enumValueOf(REPORT_DQ_RUN_STATUSES, status) ? { tab: 'runs' } : undefined) },
   );
   const [formRuleType, setFormRuleType] = useState<ReportDqRuleType>('not_null');
   const [cronExprValue, setCronExprValue] = useState('');

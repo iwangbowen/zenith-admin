@@ -76,7 +76,10 @@ export default function BroadcastsPage() {
   const qc = useQueryClient();
   const page = useListPage({ urlKey: 'list', contract: broadcastContract, useList: useBroadcastList });
   const { tableProps } = page;
-  useListDeepLink(['status'], (picked) => page.applySearch({ status: enumValueOf(BROADCAST_STATUSES, picked.status) }));
+  useListDeepLink(['status'], ({ status: value }) => {
+    const status = enumValueOf(BROADCAST_STATUSES, value);
+    if (status) page.applySearch({ ...page.submittedParams, status });
+  });
 
   // 群发任务实时进度;任务结束时刷新列表让状态列落定
   const { tasks } = useMyAsyncTasks({ taskTypes: ['messaging-broadcast'] });
