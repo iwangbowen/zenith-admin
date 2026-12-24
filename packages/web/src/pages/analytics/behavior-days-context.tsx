@@ -18,9 +18,16 @@ const behaviorDays = numberOptionField(
   BEHAVIOR_DAYS_OPTIONS.map(({ value }) => value),
   7,
 );
+const DATE_SCOPED_LISTS = [
+  'analyticsUsers',
+  'analyticsDwell',
+  'analyticsFeature',
+  'analyticsPath',
+  'analyticsPerf',
+] as const;
 
 export function BehaviorDaysProvider({ children }: { children: ReactNode }) {
-  const [days, setDays] = usePageSearchValue('days', behaviorDays, { resetListPages: true });
+  const [days, setDays] = usePageSearchValue('days', behaviorDays, { resetListPages: DATE_SCOPED_LISTS });
   const value = useMemo(() => ({ days, setDays }), [days, setDays]);
   return <BehaviorDaysContext.Provider value={value}>{children}</BehaviorDaysContext.Provider>;
 }

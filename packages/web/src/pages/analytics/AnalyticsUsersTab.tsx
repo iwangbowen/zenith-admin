@@ -26,7 +26,12 @@ function nameOf(user: { username: string | null; userId: number | null; memberId
 export default function AnalyticsUsersTab() {
   const [days, setDays] = useBehaviorDays();
   const { siteId, appId, environment } = useBehaviorScope();
-  const [timelineSubject, setTimelineSubject] = useState<Pick<UserStatsRow, 'distinctId' | 'tenantId'> | null>(null);
+  const scopeKey = JSON.stringify([siteId, appId, environment]);
+  const [timelineSelection, setTimelineSelection] = useState<
+    (Pick<UserStatsRow, 'distinctId' | 'tenantId'> & { scopeKey: string }) | null
+  >(null);
+  const timelineSubject = timelineSelection?.scopeKey === scopeKey ? timelineSelection : null;
+  if (timelineSelection && timelineSelection.scopeKey !== scopeKey) setTimelineSelection(null);
   // 天数切换回到第 1 页（resetKey），不会先用旧页码请求一次
   const { page, pageSize, buildPagination, resetPage } = usePagination({ urlKey: 'analyticsUsers', resetKey: days });
   const { sort, sortColumn, changeSort } = useServerTableSort(analyticsUserStatsSortFields, {
@@ -49,7 +54,7 @@ export default function AnalyticsUsersTab() {
     [data, page, pageSize],
   );
   const openTimeline = (record: UserStatsRow) => {
-    setTimelineSubject({ distinctId: record.distinctId, tenantId: record.tenantId });
+    setTimelineSelection({ scopeKey, distinctId: record.distinctId, tenantId: record.tenantId });
   };
 
   const columns: ColumnProps<UserStatsRow>[] = [
@@ -123,7 +128,7 @@ export default function AnalyticsUsersTab() {
         title="用户行为时间线"
         visible={timelineSubject != null}
         width={560}
-        onCancel={() => setTimelineSubject(null)}
+        onCancel={() => setTimelineSelection(null)}
       >
         {timelineLoading && !timeline ? (
           <PageLoading inline />

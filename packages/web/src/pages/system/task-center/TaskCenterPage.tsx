@@ -52,7 +52,7 @@ import { useIsPlatformAdmin } from '@/hooks/useIsPlatformAdmin';
 import { config as appConfig } from '@/config';
 import { useTaskProgressEvents } from '@/hooks/useAsyncTasks';
 import { useListSearch } from '@/hooks/useListSearch';
-import { useTaskCenterEntry } from './useTaskCenterEntry';
+import { TASK_ITEMS_URL_KEY, useTaskCenterEntry } from './useTaskCenterEntry';
 import { ASYNC_TASK_STATUS_TAG_MAP as statusTagMap, asyncTaskRateColor as rateColor } from '@/utils/async-task';
 import { formatDurationMs as formatDuration } from '@/utils/format';
 import { formatDateTime } from '@/utils/date';
@@ -152,13 +152,15 @@ export default function TaskCenterPage() {
   const { selectedRowKeys, setSelectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
 
   // 详情抽屉：任务项明细
-  const [itemStatusFilter, setItemStatusFilter] = useState<string | undefined>();
+  const [itemFilter, setItemFilter] = useState({ taskId: detailId, status: undefined as string | undefined });
+  const itemStatusFilter = itemFilter.taskId === detailId ? itemFilter.status : undefined;
+  if (itemFilter.taskId !== detailId) setItemFilter({ taskId: detailId, status: undefined });
   const {
     page: itemsPage,
     pageSize: itemsPageSize,
     setPage: setItemsPage,
     buildPagination: buildItemsPagination,
-  } = usePagination({ pageSize: 10, urlKey: 'items' });
+  } = usePagination({ pageSize: 10, urlKey: TASK_ITEMS_URL_KEY });
 
   // 类型策略弹窗
   const [configType, setConfigType] = useState<AsyncTaskTypeMeta | null>(null);
@@ -322,8 +324,7 @@ export default function TaskCenterPage() {
 
   const openDetail = (record: AsyncTask) => {
     openTask(record);
-    setItemStatusFilter(undefined);
-    setItemsPage(1);
+    setItemFilter({ taskId: record.id, status: undefined });
   };
 
   const openConfig = (meta: AsyncTaskTypeMeta) => {
@@ -829,8 +830,7 @@ export default function TaskCenterPage() {
                   items={itemStatusOptions}
                   value={itemStatusFilter}
                   onChange={(value) => {
-                    const next = value;
-                    setItemStatusFilter(next);
+                    setItemFilter({ taskId: detailId, status: value });
                     setItemsPage(1);
                   }}
                   size="small"

@@ -129,7 +129,10 @@ export default function AnalyticsSessionsTab() {
     toQuery: (s) => ({ username: s.username.trim(), deviceType: s.deviceType }),
     extraQuery: sort,
   });
-  const [timelineSessionId, setTimelineSessionId] = useState<number | null>(null);
+  const scopeKey = JSON.stringify([siteId, appId, environment]);
+  const [timeline, setTimeline] = useState<{ scopeKey: string; id: number } | null>(null);
+  const timelineSessionId = timeline?.scopeKey === scopeKey ? timeline.id : null;
+  if (timeline && timeline.scopeKey !== scopeKey) setTimeline(null);
 
   const columns: ColumnProps<SessionListItem>[] = [
     {
@@ -175,7 +178,9 @@ export default function AnalyticsSessionsTab() {
     { ...dateTimeColumn('开始时间', 'startedAt'), ...sortColumn('startedAt') },
     createOperationColumn<SessionListItem>({
       width: 110,
-      actions: (record) => [{ key: 'timeline', label: '时间轴', onClick: () => setTimelineSessionId(record.id) }],
+      actions: (record) => [
+        { key: 'timeline', label: '时间轴', onClick: () => setTimeline({ scopeKey, id: record.id }) },
+      ],
     }),
   ];
 
@@ -200,7 +205,7 @@ export default function AnalyticsSessionsTab() {
         onChange={(change) => changeSort(change, resetPage)}
         {...tableProps}
       />
-      <SessionTimelineSheet id={timelineSessionId} onClose={() => setTimelineSessionId(null)} />
+      <SessionTimelineSheet id={timelineSessionId} onClose={() => setTimeline(null)} />
     </div>
   );
 }
