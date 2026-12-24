@@ -46,6 +46,7 @@ interface ErrorDetailDrawerProps {
   onClose: () => void;
   detail: FrontendErrorGroupDetailData | null;
   loading: boolean;
+  failed: boolean;
   showSymbolicated: boolean;
   onShowSymbolicatedChange: (value: boolean) => void;
   activeStack: string;
@@ -64,6 +65,7 @@ export function ErrorDetailDrawer({
   onClose,
   detail,
   loading,
+  failed,
   showSymbolicated,
   onShowSymbolicatedChange,
   activeStack,
@@ -218,7 +220,7 @@ export function ErrorDetailDrawer({
           </Card>
         </Space>
       ) : (
-        <Empty title="正在加载错误详情..." />
+        <Empty title={failed ? '错误详情不存在或无权查看' : '正在加载错误详情…'} />
       )}
     </SideSheet>
   );

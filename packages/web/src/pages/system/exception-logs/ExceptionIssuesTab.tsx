@@ -1,15 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Banner, Button, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { optionalNumberField, usePageSearch } from '@/lib/page-search';
-import type {
-  AnalyticsEnvironment,
-  ErrorEvent,
-  ErrorGroup,
-  ErrorLevel,
-  ErrorStatus,
-  ServerErrorType,
-} from '@zenith/shared/analytics';
+import type { ErrorEvent, ErrorGroup, ErrorStatus } from '@zenith/shared/analytics';
 import {
   ANALYTICS_ENVIRONMENT_OPTIONS,
   ERROR_LEVEL_OPTIONS,
@@ -47,7 +39,7 @@ import {
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { useListSearch } from '@/hooks/useListSearch';
 import { errorGroupSortFields } from '@zenith/shared/analytics';
-import { useListDeepLink } from '@/hooks/useListDeepLink';
+import { EXCEPTION_ISSUE_FILTERS, EXCEPTION_ISSUES_URL_KEY } from './exception-log-search';
 import { usePermission } from '@/hooks/usePermission';
 import { formatDateTimeRangeForApi } from '@/utils/date';
 import { EMPTY_PLACEHOLDER, dateTimeColumn, useServerTableSort } from '@/utils/table-columns';
@@ -56,39 +48,20 @@ import { ExceptionIssueDetailSheet } from './ExceptionIssueDetailSheet';
 
 const { Text } = Typography;
 
-interface IssueFilters {
-  keyword: string;
-  status?: ErrorStatus;
-  errorType?: ServerErrorType;
-  level?: ErrorLevel;
-  environment?: AnalyticsEnvironment;
-  range: [Date, Date] | null;
-}
-
-const DEFAULT_FILTERS: IssueFilters = {
-  keyword: '',
-  status: undefined,
-  errorType: undefined,
-  level: undefined,
-  environment: undefined,
-  range: null,
-};
 const OVERVIEW_DAYS = 30;
 
-const exceptionIssuesSearch = {
-  issue: optionalNumberField({ integer: true, positive: true }),
-};
-
-export function ExceptionIssuesTab({ active }: Readonly<{ active: boolean }>) {
+export function ExceptionIssuesTab({
+  active,
+  detailGroupId,
+  onDetailChange,
+}: Readonly<{ active: boolean; detailGroupId?: number; onDetailChange: (id?: number) => void }>) {
   const { hasPermission } = usePermission();
   const canManage = hasPermission('system:exception-log:manage');
-  const pageSearch = usePageSearch(exceptionIssuesSearch);
-  const detailGroupId = pageSearch.values.issue;
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
-  const search = useListSearch<IssueFilters>({
-    urlKey: 'exceptionIssues',
-    defaults: DEFAULT_FILTERS,
+  const search = useListSearch({
+    urlKey: EXCEPTION_ISSUES_URL_KEY,
+    defaults: EXCEPTION_ISSUE_FILTERS,
     listKey: exceptionLogKeys.groupsLists,
     extraKeys: [exceptionLogKeys.overview],
     pageSize: 20,
@@ -116,7 +89,7 @@ export function ExceptionIssuesTab({ active }: Readonly<{ active: boolean }>) {
     ...formatDateTimeRangeForApi(submittedParams.range),
   });
   const { sort, sortColumn, changeSort } = useServerTableSort(errorGroupSortFields, {
-    urlKey: 'exceptionIssues',
+    urlKey: EXCEPTION_ISSUES_URL_KEY,
     defaultSort: { sortBy: 'lastSeenAt', sortOrder: 'desc' },
   });
   const groupsQuery = useExceptionGroups({ page, pageSize, ...filterQuery, ...sort }, active);
@@ -129,10 +102,8 @@ export function ExceptionIssuesTab({ active }: Readonly<{ active: boolean }>) {
   const batchStatusMutation = useBatchUpdateExceptionGroups();
   const batchDeleteMutation = useBatchDeleteExceptionGroups();
 
-  // ?issue= 深链：通知 / 前端错误页跳转直达分组详情
-  useListDeepLink(['keyword'], ({ keyword }) => applySearch({ ...DEFAULT_FILTERS, keyword }));
-  const openDetail = (id: number) => pageSearch.set({ issue: id }, { replace: true });
-  const closeDetail = () => pageSearch.set({ issue: undefined }, { replace: true });
+  const openDetail = onDetailChange;
+  const closeDetail = () => onDetailChange();
   const [eventDetail, setEventDetail] = useState<ErrorEvent | null>(null);
 
   const updateStatus = async (id: number, status: ErrorStatus) => {

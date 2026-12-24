@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import type { ErrorEvent, ErrorLevel, ServerErrorType } from '@zenith/shared/analytics';
+import type { ErrorEvent } from '@zenith/shared/analytics';
 import { ERROR_LEVEL_OPTIONS, SERVER_ERROR_TYPE_OPTIONS } from '@zenith/shared/analytics';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { ErrorLevelTag, ErrorTypeTag } from '@/components/error-tracking';
@@ -10,7 +10,7 @@ import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { DateRangeFilter, FilterSelect, KeywordInput } from '@/components/search-filters';
 import { exceptionLogKeys, useExceptionEvents } from '@/hooks/queries/exception-logs';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
-import { useListDeepLink } from '@/hooks/useListDeepLink';
+import { EXCEPTION_EVENT_FILTERS, EXCEPTION_EVENTS_URL_KEY } from './exception-log-search';
 import { useListSearch } from '@/hooks/useListSearch';
 import { formatDateTimeRangeForApi } from '@/utils/date';
 import {
@@ -22,50 +22,18 @@ import {
 } from '@/utils/table-columns';
 import { ExceptionEventDetailSheet } from './ExceptionEventDetailSheet';
 
-interface EventFilters {
-  correlationId: string;
-  route: string;
-  jobType: string;
-  hostname: string;
-  errorType?: ServerErrorType;
-  level?: ErrorLevel;
-  range: [Date, Date] | null;
-}
-
-const DEFAULT_FILTERS: EventFilters = {
-  correlationId: '',
-  route: '',
-  jobType: '',
-  hostname: '',
-  errorType: undefined,
-  level: undefined,
-  range: null,
-};
-
 export function ExceptionEventsTab({ active }: Readonly<{ active: boolean }>) {
   const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt', 'level'] as const, {
-    urlKey: 'exceptionEvents',
+    urlKey: EXCEPTION_EVENTS_URL_KEY,
     defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },
   });
-  const search = useListSearch<EventFilters>({
-    urlKey: 'exceptionEvents',
-    defaults: DEFAULT_FILTERS,
+  const search = useListSearch({
+    urlKey: EXCEPTION_EVENTS_URL_KEY,
+    defaults: EXCEPTION_EVENT_FILTERS,
     listKey: exceptionLogKeys.eventsLists,
     pageSize: 20,
   });
-  const {
-    bind,
-    bindKeyword,
-    submittedParams,
-    page,
-    pageSize,
-    buildPagination,
-    handleSearch,
-    handleReset,
-    applySearch,
-  } = search;
-  // ?correlationId= 深链：前端错误监控 / 链路追踪跳过来时按链路 ID 定位（消费即焚）
-  useListDeepLink(['correlationId'], ({ correlationId }) => applySearch({ ...DEFAULT_FILTERS, correlationId }));
+  const { bind, bindKeyword, submittedParams, page, pageSize, buildPagination, handleSearch, handleReset } = search;
   const filterQuery = useFilterQuery({
     correlationId: submittedParams.correlationId.trim(),
     route: submittedParams.route.trim(),

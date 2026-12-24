@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { JsonBlock } from '@/components/JsonBlock';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import {
   confirmAndDelete,
@@ -9,7 +9,15 @@ import {
   listTableProps,
   useRowSelection,
 } from '@/components/list-page';
-import { numberOptionField, optionalNumberField, usePageSearch, usePageSearchValue } from '@/lib/page-search';
+import {
+  numberOptionField,
+  optionalNumberField,
+  optionalStringField,
+  usePageSearch,
+  usePageSearchValue,
+} from '@/lib/page-search';
+import { usePageLocation } from '@/lib/page-route-context';
+import { useReplaceRouterSearchBatch } from '@/hooks/useReplaceRouterSearch';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Banner,
@@ -145,6 +153,8 @@ const defaultSourceMapUpload: SourceMapUploadForm = {
 
 const frontendErrorsSearch = {
   issue: optionalNumberField({ integer: true, positive: true }),
+  correlationId: optionalStringField(),
+  'event.correlationId': optionalStringField(),
 };
 
 const overviewDaysField = numberOptionField([7, 30, 90], 30);
@@ -177,8 +187,11 @@ export default function FrontendErrorsPage() {
     submittedParams: submittedIssueFilters,
   } = issueSearch;
 
-  const [detailVisible, setDetailVisible] = useState(false);
-  const [detailGroupId, setDetailGroupId] = useState<number | undefined>(undefined);
+  const { pathname } = usePageLocation();
+  const replaceBatch = useReplaceRouterSearchBatch();
+  const { values, set: setErrorSearch } = usePageSearch(frontendErrorsSearch);
+  const detailGroupId = values.issue;
+  const detailVisible = detailGroupId !== undefined && activeTab === 'issues';
   const [showSymbolicated, setShowSymbolicated] = useState(true);
   const [groupForm, setGroupForm] = useState<GroupHandleForm>({
     status: 'unresolved',
@@ -191,16 +204,24 @@ export default function FrontendErrorsPage() {
   const {
     page: eventPage,
     pageSize: eventPageSize,
-    setPage: setEventPage,
     buildPagination: buildEventPagination,
   } = usePagination({ pageSize: 20, urlKey: 'event' });
   // 事件按业务关联 ID 定位（服务端异常日志「查看前端现场」跳过来时通过 ?correlationId= 带入，消费即焚）
-  const [eventCorrelationId, setEventCorrelationId] = useState<string | undefined>(undefined);
-  useListDeepLink(['correlationId'], ({ correlationId }) => {
-    setEventCorrelationId(correlationId);
-    setEventPage(1);
-    setActiveTab('events');
-  });
+  const eventCorrelationId = values['event.correlationId'];
+  const setEventCorrelationId = (id: string | undefined) =>
+    setErrorSearch({ 'event.correlationId': id }, { replace: true, resetListPages: 'event' });
+  useEffect(() => {
+    if (detailGroupId !== undefined && !values.correlationId?.trim() && activeTab !== 'issues') setActiveTab('issues');
+  }, [detailGroupId, values.correlationId, activeTab, setActiveTab]);
+  useListDeepLink(
+    ['correlationId'],
+    ({ correlationId }) => {
+      const id = correlationId?.trim();
+      if (id)
+        setErrorSearch({ issue: undefined, 'event.correlationId': id }, { replace: true, resetListPages: 'event' });
+    },
+    { getNextParams: ({ correlationId }) => (correlationId?.trim() ? { tab: 'events' } : undefined) },
+  );
 
   const [uploadVisible, setUploadVisible] = useState(false);
   const [uploadForm, setUploadForm] = useState<SourceMapUploadForm>(defaultSourceMapUpload);
@@ -300,41 +321,17 @@ export default function FrontendErrorsPage() {
     }
   }, [detail]);
 
-  const openGroupDetail = useCallback((groupId: number) => {
-    setDetailVisible(true);
-    setDetailGroupId(groupId);
-    setShowSymbolicated(true);
-  }, []);
-
-  // ?issue= 深链：进入页面（或外部导航带参）时直达 Issue 详情，关闭详情时清除参数。
-  // lastWrittenIssueRef 区分「自己写回 URL」与「外部变化」，issueSyncReadyRef 保证
-  // 挂载首轮由 URL 主导（深链先落地），state 追平后才开始反向接管。
-  const issuePageSearch = usePageSearch(frontendErrorsSearch);
-  const issueParam = issuePageSearch.values.issue;
-  const setIssuePageSearch = issuePageSearch.set;
-  const lastWrittenIssueRef = useRef<string | null>(null);
-  const issueSyncReadyRef = useRef(false);
-
-  useEffect(() => {
-    const raw = issueParam !== undefined ? String(issueParam) : null;
-    if (raw === lastWrittenIssueRef.current) return;
-    lastWrittenIssueRef.current = raw;
-    if (issueParam !== undefined) openGroupDetail(issueParam);
-    else if (issueSyncReadyRef.current) {
-      setDetailVisible(false);
-    }
-  }, [issueParam, openGroupDetail]);
-
-  useEffect(() => {
-    const val = detailVisible && detailGroupId ? String(detailGroupId) : null;
-    if (!issueSyncReadyRef.current) {
-      if (val === lastWrittenIssueRef.current) issueSyncReadyRef.current = true;
-      return;
-    }
-    if (val === lastWrittenIssueRef.current) return;
-    lastWrittenIssueRef.current = val;
-    setIssuePageSearch({ issue: detailVisible && detailGroupId ? detailGroupId : undefined }, { replace: true });
-  }, [detailVisible, detailGroupId, setIssuePageSearch]);
+  const openGroupDetail = useCallback(
+    (groupId: number) => {
+      setShowSymbolicated(true);
+      replaceBatch(pathname, () => {
+        setActiveTab('issues');
+        setErrorSearch({ issue: groupId }, { replace: true });
+      });
+    },
+    [pathname, replaceBatch, setActiveTab, setErrorSearch],
+  );
+  const closeGroupDetail = useCallback(() => setErrorSearch({ issue: undefined }, { replace: true }), [setErrorSearch]);
 
   const updateGroupStatus = useCallback(
     async (id: number, status: ErrorStatus) => {
@@ -558,8 +555,7 @@ export default function FrontendErrorsPage() {
             onDeleted: () => {
               setSelectedRowKeys((prev) => prev.filter((key) => key !== record.id));
               if (detailGroupId === record.id) {
-                setDetailVisible(false);
-                setDetailGroupId(undefined);
+                closeGroupDetail();
               }
             },
           }),
@@ -569,6 +565,7 @@ export default function FrontendErrorsPage() {
     [
       batchDeleteMutation,
       canManageError,
+      closeGroupDetail,
       detailGroupId,
       openGroupDetail,
       setSelectedRowKeys,
@@ -752,7 +749,12 @@ export default function FrontendErrorsPage() {
         collapsible="auto"
         type="line"
         activeKey={activeTab}
-        onChange={(key) => setActiveTab(key as TabKey)}
+        onChange={(key) =>
+          replaceBatch(pathname, () => {
+            setActiveTab(key as TabKey);
+            if (key !== 'issues') closeGroupDetail();
+          })
+        }
         lazyRender
       >
         <TabPane tab="错误 Issue" itemKey="issues">
@@ -969,7 +971,6 @@ export default function FrontendErrorsPage() {
                     theme="borderless"
                     onClick={() => {
                       setEventCorrelationId(undefined);
-                      setEventPage(1);
                     }}
                   >
                     清除
@@ -1046,9 +1047,10 @@ export default function FrontendErrorsPage() {
       </Tabs>
       <ErrorDetailDrawer
         visible={detailVisible}
-        onClose={() => setDetailVisible(false)}
+        onClose={closeGroupDetail}
         detail={detail}
         loading={detailQuery.isFetching}
+        failed={detailQuery.isError}
         showSymbolicated={showSymbolicated}
         onShowSymbolicatedChange={setShowSymbolicated}
         activeStack={activeStack}

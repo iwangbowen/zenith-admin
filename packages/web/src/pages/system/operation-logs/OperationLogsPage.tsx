@@ -9,7 +9,8 @@ import { formatDateTimeRangeForApi, parseDateTimeParam } from '@/utils/date';
 import OperationLogStatsPanel from './OperationLogStatsPanel';
 import { operationLogKeys, useCleanOperationLogs, useOperationLogList } from '@/hooks/queries/operation-logs';
 import { useListSearch } from '@/hooks/useListSearch';
-import { useListDeepLink } from '@/hooks/useListDeepLink';
+import { parseListDeepLinkId, useListDeepLink } from '@/hooks/useListDeepLink';
+import { useTabScopedSelection } from '@/hooks/useTabScopedSelection';
 import { DateRangeFilter, FilterSelect, KeywordInput, NumberFilter, StatusSelect } from '@/components/search-filters';
 import { enumValueOf } from '@zenith/shared/core';
 import { OPERATION_LOG_RESULT_OPTIONS, OPERATION_LOG_RESULTS, operationLogSortFields } from '@zenith/shared/platform';
@@ -58,6 +59,7 @@ const defaultParams: SearchParams = {
 export default function OperationLogsPage() {
   const { hasPermission } = usePermission();
   const [activeTab, setActiveTab] = useUrlTabState(['list', 'stats'] as const, 'list');
+  const [linkedId, setLinkedId] = useTabScopedSelection<number>(activeTab, 'list');
   const {
     page,
     pageSize,
@@ -74,18 +76,33 @@ export default function OperationLogsPage() {
   // （?description=）走同一套一次性消费；带模块的深链在同一次导航里切回列表页签，
   // 否则停在上次离开的「统计分析」看不到结果
   useListDeepLink(
-    ['description', 'module', 'startTime', 'endTime'],
+    ['description', 'module', 'startTime', 'endTime', 'operationLogId'],
     (params) => {
+      const id = parseListDeepLinkId(params.operationLogId);
+      if (id !== undefined) setLinkedId(id);
       const startTime = parseDateTimeParam(params.startTime);
       const endTime = parseDateTimeParam(params.endTime);
+      const timeRange: [Date, Date] | null = startTime && endTime && startTime <= endTime ? [startTime, endTime] : null;
+      if (!params.description && !params.module && !timeRange) return;
       applySearch({
         ...defaultParams,
         description: params.description ?? '',
         module: params.module ?? '',
-        timeRange: startTime && endTime ? [startTime, endTime] : null,
+        timeRange,
       });
     },
-    { getNextParams: (params) => (params.module ? { tab: 'list' } : undefined) },
+    {
+      getNextParams: (params) => {
+        const start = parseDateTimeParam(params.startTime);
+        const end = parseDateTimeParam(params.endTime);
+        return params.module ||
+          params.description ||
+          parseListDeepLinkId(params.operationLogId) ||
+          (start && end && start <= end)
+          ? { tab: 'list' }
+          : undefined;
+      },
+    },
   );
   // 已提交筛选 → 契约查询参数：列表与导出共用同一份映射
   const filterQuery = useFilterQuery({
@@ -165,6 +182,8 @@ export default function OperationLogsPage() {
           />
 
           <OperationLogsTable
+            linkedId={linkedId}
+            onLinkedClose={() => setLinkedId(undefined)}
             dataSource={data}
             loading={listQuery.isFetching}
             onRefresh={() => void listQuery.refetch()}

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { optionalNumberField, usePageSearch } from '@/lib/page-search';
+import PageLoading from '@/components/PageLoading';
 import { Button, Descriptions, JsonViewer, TabPane, Tabs, Tag, Tooltip, Typography } from '@douyinfe/semi-ui';
 import AppModal from '@/components/AppModal';
 import type { ColumnProps, TableProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -24,6 +24,8 @@ interface OperationLogsTableProps {
   readonly sortColumn?: (field: 'createdAt' | 'durationMs') => Pick<ColumnProps<OperationLog>, 'sorter' | 'sortOrder'>;
   readonly columnSettings?: boolean;
   readonly columnSettingsKey?: string;
+  readonly linkedId?: number;
+  readonly onLinkedClose?: () => void;
 }
 
 const detailLabelStyle: CSSProperties = { color: 'var(--semi-color-text-2)', fontSize: 12, marginBottom: 2 };
@@ -131,10 +133,6 @@ function DataDiff({ beforeData, afterData }: Readonly<{ beforeData: string | nul
   );
 }
 
-const operationLogsSearch = {
-  operationLogId: optionalNumberField({ integer: true, positive: true }),
-};
-
 export function OperationLogsTable({
   dataSource,
   loading,
@@ -144,28 +142,26 @@ export function OperationLogsTable({
   sortColumn,
   columnSettings,
   columnSettingsKey,
+  linkedId,
+  onLinkedClose,
 }: OperationLogsTableProps) {
-  const pageSearch = usePageSearch(operationLogsSearch);
-  const linkedOperationLogId = pageSearch.values.operationLogId;
-  const [detailLog, setDetailLog] = useState<OperationLog | null>(null);
-  const linkedDetailQuery = useOperationLogDetail(linkedOperationLogId, linkedOperationLogId !== undefined);
+  const [localLog, setLocalLog] = useState<OperationLog | null>(null);
+  const linkedDetailQuery = useOperationLogDetail(linkedId);
+  const detailLog = linkedId === undefined ? localLog : linkedDetailQuery.data;
   const [detailActiveTab, setDetailActiveTab] = useState('basic');
+  const [previousLinkedId, setPreviousLinkedId] = useState(linkedId);
+  if (previousLinkedId !== linkedId) {
+    setPreviousLinkedId(linkedId);
+    setLocalLog(null);
+    setDetailActiveTab('basic');
+  }
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
-  const clearOperationLogParam = useCallback(() => {
-    pageSearch.set({ operationLogId: undefined }, { replace: true });
-  }, [pageSearch.set]);
-  useEffect(() => {
-    if (!linkedOperationLogId || !linkedDetailQuery.data) return;
-    setDetailLog(linkedDetailQuery.data);
-    clearOperationLogParam();
-  }, [linkedOperationLogId, linkedDetailQuery.data, clearOperationLogParam]);
 
   const closeDetail = () => {
-    setDetailLog(null);
+    setLocalLog(null);
     setDetailActiveTab('basic');
-    if (linkedOperationLogId === undefined) return;
-    clearOperationLogParam();
+    if (linkedId !== undefined) onLinkedClose?.();
   };
 
   const columns = useMemo<ColumnProps<OperationLog>[]>(
@@ -231,7 +227,7 @@ export function OperationLogsTable({
       },
       createOperationColumn<OperationLog>({
         width: 100,
-        actions: (record) => [{ key: 'detail', label: '详情', onClick: () => setDetailLog(record) }],
+        actions: (record) => [{ key: 'detail', label: '详情', onClick: () => setLocalLog(record) }],
       }),
     ],
     [sortColumn],
@@ -254,13 +250,17 @@ export function OperationLogsTable({
 
       <AppModal
         title="操作日志详情"
-        visible={detailLog !== null}
+        visible={linkedId !== undefined || localLog !== null}
         onCancel={closeDetail}
         footer={null}
         width={700}
         style={{ top: 40 }}
         bodyStyle={{ padding: '0 0 4px' }}
       >
+        {linkedId !== undefined && linkedDetailQuery.isPending && <PageLoading inline />}
+        {linkedId !== undefined && linkedDetailQuery.isError && (
+          <Typography.Text type="danger">操作日志不存在或无权查看</Typography.Text>
+        )}
         {detailLog &&
           (() => {
             const resCode = detailLog.responseCode;
