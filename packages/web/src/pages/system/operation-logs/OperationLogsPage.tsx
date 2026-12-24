@@ -154,7 +154,7 @@ export default function OperationLogsPage() {
                 <FilterSelect placeholder="全部请求方法" items={METHOD_OPTIONS} {...bind('method')} width={140} />
                 <KeywordInput placeholder="请输入请求路径" {...bindKeyword('path')} width={180} />
                 <KeywordInput placeholder="请输入 IP 地址" {...bindKeyword('ip')} width={160} />
-                <KeywordInput placeholder="请求/变更内容包含…" {...bindKeyword('content')} width={180} />
+                <KeywordInput placeholder="请求/变更内容包含…" {...bindKeyword('content')} width={200} />
                 <StatusSelect items={OPERATION_LOG_RESULT_OPTIONS} {...bind('status')} />
                 <FilterSelect
                   placeholder="全部操作来源"
