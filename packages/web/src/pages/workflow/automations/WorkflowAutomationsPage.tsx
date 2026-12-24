@@ -859,7 +859,7 @@ export default function WorkflowAutomationsPage() {
         </Spin>
       </SideSheet>
 
-      <AutomationRunsSheet rule={runsRule} onClose={() => setRunsRule(null)} />
+      {runsRule && <AutomationRunsSheet key={runsRule.id} rule={runsRule} onClose={() => setRunsRule(null)} />}
     </div>
   );
 }

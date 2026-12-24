@@ -473,7 +473,7 @@ function OtaTasksTab({
           empty: '暂无升级任务，在「固件包」页签对固件「发起升级」',
         })}
       />
-      <OtaTaskDetailDrawer task={detailTask} onClose={() => onOpenDetail(null)} />
+      <OtaTaskDetailDrawer key={detailTask?.id ?? 'closed'} task={detailTask} onClose={() => onOpenDetail(null)} />
     </>
   );
 }
