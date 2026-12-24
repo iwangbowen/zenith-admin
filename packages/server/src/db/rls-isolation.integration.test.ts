@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { TransactionSql } from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPgClient } from './client';
 
@@ -18,7 +19,7 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
   let roleB: number;
   let roleP: number;
 
-  const setScope = async (tx: { unsafe: (q: string, p?: unknown[]) => Promise<unknown> }, scope: string, tenant?: number) => {
+  const setScope = async (tx: TransactionSql, scope: string, tenant?: number) => {
     await tx.unsafe("select set_config('app.tenant_scope', $1, true), set_config('app.tenant_id', $2, true)", [
       scope,
       tenant == null ? '' : String(tenant),
@@ -29,24 +30,26 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
     if (!sql) return;
     await sql.begin(async (tx) => {
       await setScope(tx, 'system');
-      const tenants = await tx.unsafe(
-        `insert into tenants (name, code) values ($1, $2), ($3, $4) returning id`,
-        [`RLS A ${label}`, `${label}-a`, `RLS B ${label}`, `${label}-b`],
-      );
-      const rows = tenants as Array<{ id: number }>;
+      const tenants = await tx.unsafe(`insert into tenants (name, code) values ($1, $2), ($3, $4) returning id`, [
+        `RLS A ${label}`,
+        `${label}-a`,
+        `RLS B ${label}`,
+        `${label}-b`,
+      ]);
+      const rows = tenants as unknown as Array<{ id: number }>;
       tenantA = rows[0].id;
       tenantB = rows[1].id;
       const roles = await tx.unsafe(
         `insert into roles (code, name, tenant_id) values ($1, $2, $3), ($4, $5, $6) returning id`,
         [`${label}-a`, 'A', tenantA, `${label}-b`, 'B', tenantB],
       );
-      const roleRows = roles as Array<{ id: number }>;
+      const roleRows = roles as unknown as Array<{ id: number }>;
       roleA = roleRows[0].id;
       roleB = roleRows[1].id;
       const [platformRole] = (await tx.unsafe(
         `insert into roles (code, name, tenant_id) values ($1, $2, null) returning id`,
         [`${label}-p`, 'P'],
-      )) as Array<{ id: number }>;
+      )) as unknown as Array<{ id: number }>;
       roleP = platformRole.id;
     });
   }, 60_000);
@@ -76,8 +79,12 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
         id: number;
         tenant_id: number | null;
       }>;
-      expect(visible.map((row) => row.id)).toEqual([roleA]);
-      const updated = (await tx.unsafe(`update roles set name = 'hacked' where id = $1 returning id`, [roleB])) as Array<{
+      // 角色为平台共享只读资产：租户可见自身角色 + 平台角色（tenant_id IS NULL），但不可见其他租户角色
+      expect(visible.map((row) => row.id)).toEqual([roleA, roleP]);
+      expect(visible.filter((row) => row.tenant_id === tenantB)).toHaveLength(0);
+      const updated = (await tx.unsafe(`update roles set name = 'hacked' where id = $1 returning id`, [
+        roleB,
+      ])) as Array<{
         id: number;
       }>;
       expect(updated).toHaveLength(0);
@@ -89,10 +96,7 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
     await expect(
       sql.begin(async (tx) => {
         await setScope(tx, 'tenant', tenantA);
-        await tx.unsafe(`insert into roles (code, name, tenant_id) values ($1, 'cross', $2)`, [
-          `${label}-x`,
-          tenantB,
-        ]);
+        await tx.unsafe(`insert into roles (code, name, tenant_id) values ($1, 'cross', $2)`, [`${label}-x`, tenantB]);
       }),
     ).rejects.toThrow(/row-level security/i);
   });
@@ -121,10 +125,184 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
       expect(visible.every((row) => row.tenant_id == null)).toBe(true);
       await setScope(tx, 'tenant', tenantA);
       await tx.unsafe('set local role zenith_readonly');
-      const readonlyVisible = (await tx.unsafe(`select id from roles where code like $1`, [`${label}-%`])) as Array<{
+      const readonlyVisible = (await tx.unsafe(`select id, tenant_id from roles where code like $1`, [
+        `${label}-%`,
+      ])) as Array<{
         id: number;
+        tenant_id: number | null;
       }>;
-      expect(readonlyVisible.map((row) => row.id)).toEqual([roleA]);
+      expect(readonlyVisible.map((row) => row.id)).toEqual([roleA, roleP]);
+      expect(readonlyVisible.filter((row) => row.tenant_id === tenantB)).toHaveLength(0);
     });
+  });
+
+  it('继承平台默认值的表：tenant 可读平台行但只能写自身租户行', async () => {
+    if (!sql) return;
+    const platformCode = `${label}-platform-channel`;
+    const ownCode = `${label}-own-channel`;
+    const foreignCode = `${label}-foreign-channel`;
+    let platformId: number;
+    await sql.begin(async (tx) => {
+      await setScope(tx, 'system');
+      const [row] = (await tx.unsafe(
+        `insert into channels (code, name, type, status, tenant_id) values ($1, 'platform', 'system', 'enabled', null) returning id`,
+        [platformCode],
+      )) as Array<{ id: number }>;
+      platformId = row.id;
+    });
+    try {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantA);
+        const rows = (await tx.unsafe(`select id, tenant_id from channels where code = $1`, [platformCode])) as Array<{
+          id: number;
+          tenant_id: number | null;
+        }>;
+        expect(rows).toEqual([{ id: platformId, tenant_id: null }]);
+
+        // 平台行对 tenant 只读：UPDATE / DELETE 不应命中任何行
+        const updated = (await tx.unsafe(`update channels set name = 'hacked' where id = $1 returning id`, [
+          platformId,
+        ])) as unknown[];
+        expect(updated).toHaveLength(0);
+        const deleted = (await tx.unsafe(`delete from channels where id = $1 returning id`, [platformId])) as unknown[];
+        expect(deleted).toHaveLength(0);
+
+        const own = (await tx.unsafe(
+          `insert into channels (code, name, type, status, tenant_id) values ($1, 'own', 'system', 'enabled', $2) returning id`,
+          [ownCode, tenantA],
+        )) as Array<{ id: number }>;
+        expect(own).toHaveLength(1);
+      });
+      await expect(
+        sql.begin(async (tx) => {
+          await setScope(tx, 'tenant', tenantA);
+          await tx.unsafe(
+            `insert into channels (code, name, type, status, tenant_id) values ($1, 'foreign', 'system', 'enabled', $2)`,
+            [foreignCode, tenantB],
+          );
+        }),
+      ).rejects.toThrow(/row-level security/i);
+    } finally {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        await tx.unsafe(`delete from channels where code like $1`, [`${label}-%`]);
+      });
+    }
+  });
+
+  it('tenant_id=0 哨兵表：tenantless 可读写平台行，tenant 不可越权', async () => {
+    if (!sql) return;
+    const eventName = `${label}-sentinel`;
+    try {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        await tx.unsafe(
+          `insert into analytics_event_quality_daily (tenant_id, stat_date, event_name, issue_type, count)
+           values (0, current_date, $1, 'origin_rejected', 1)
+           on conflict (tenant_id, stat_date, event_name, issue_type) do nothing`,
+          [eventName],
+        );
+      });
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenantless');
+        const rows = (await tx.unsafe(`select tenant_id from analytics_event_quality_daily where event_name = $1`, [
+          eventName,
+        ])) as Array<{ tenant_id: number }>;
+        expect(rows).toEqual([{ tenant_id: 0 }]);
+      });
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantA);
+        const rows = (await tx.unsafe(`select tenant_id from analytics_event_quality_daily where event_name = $1`, [
+          eventName,
+        ])) as unknown[];
+        expect(rows).toHaveLength(0);
+      });
+      await expect(
+        sql.begin(async (tx) => {
+          await setScope(tx, 'tenant', tenantA);
+          await tx.unsafe(
+            `insert into analytics_event_quality_daily (tenant_id, stat_date, event_name, issue_type, count)
+             values (0, current_date, $1, 'quota_exceeded', 1)`,
+            [eventName],
+          );
+        }),
+      ).rejects.toThrow(/row-level security/i);
+    } finally {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        await tx.unsafe(`delete from analytics_event_quality_daily where event_name = $1`, [eventName]);
+      });
+    }
+  });
+
+  it('全局事件字典表：已认证租户可共享读写，未设置 scope 仍 fail-closed', async () => {
+    if (!sql) return;
+    const eventName = `${label}-global-meta`;
+    try {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        await tx.unsafe(
+          `insert into analytics_event_meta (tenant_id, event_name, display_name, status) values ($1, $2, 'shown', 'active')`,
+          [tenantB, eventName],
+        );
+      });
+      const noScope = (await sql.unsafe(`select id from analytics_event_meta where event_name = $1`, [
+        eventName,
+      ])) as unknown[];
+      expect(noScope).toHaveLength(0);
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantA);
+        const updated = (await tx.unsafe(
+          `update analytics_event_meta set display_name = 'updated' where event_name = $1 returning tenant_id`,
+          [eventName],
+        )) as Array<{ tenant_id: number | null }>;
+        expect(updated).toEqual([{ tenant_id: tenantB }]);
+      });
+    } finally {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        await tx.unsafe(`delete from analytics_event_meta where event_name = $1`, [eventName]);
+      });
+    }
+  });
+
+  it('user_events：tenant 只能额外读取可信 CMS 事实，且不能修改平台行', async () => {
+    if (!sql) return;
+    const trustedId = randomUUID();
+    const untrustedId = randomUUID();
+    try {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        await tx.unsafe(
+          `insert into user_events (event_id, tenant_id, event_type, event_name, page_path, properties)
+           values ($1, null, 'custom', $2, '/cms', '{"trustedCms":true}'::jsonb),
+                  ($3, null, 'custom', $2, '/cms', '{"trustedCms":false}'::jsonb)`,
+          [trustedId, `${label}-cms-event`, untrustedId],
+        );
+        const stored = (await tx.unsafe(
+          `select event_id, properties from user_events where event_name = $1 order by event_id`,
+          [`${label}-cms-event`],
+        )) as Array<{ event_id: string; properties: Record<string, unknown> }>;
+        expect(stored).toHaveLength(2);
+        expect(stored.find((row) => row.event_id === trustedId)?.properties).toEqual({ trustedCms: true });
+      });
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantA);
+        const visible = (await tx.unsafe(`select event_id from user_events where event_name = $1`, [
+          `${label}-cms-event`,
+        ])) as Array<{ event_id: string }>;
+        expect(visible.map((row) => row.event_id)).toEqual([trustedId]);
+        const updated = (await tx.unsafe(
+          `update user_events set page_path = '/hacked' where event_id = $1 returning event_id`,
+          [trustedId],
+        )) as unknown[];
+        expect(updated).toHaveLength(0);
+      });
+    } finally {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        await tx.unsafe(`delete from user_events where event_id = $1 or event_id = $2`, [trustedId, untrustedId]);
+      });
+    }
   });
 });

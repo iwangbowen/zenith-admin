@@ -3,6 +3,7 @@ import { errBody } from '../lib/openapi-schemas';
 import { tagMiddleware } from '../lib/route-facts';
 import { isPlatformAdmin } from '../lib/tenant';
 import { config } from '../config';
+import { withDbScope } from '../db/scope';
 import type { AppEnv } from '../lib/context';
 
 /**
@@ -26,7 +27,9 @@ export function platformAdminOnly(options?: { message?: string; onlyInMultiTenan
       if (!isPlatformAdmin(user)) {
         return c.json(errBody(message, 403), 403);
       }
-      await next();
+      // 平台专属路由始终在 platform 数据作用域下执行：即使平台超管当前切到了某个租户视角，
+      // 平台治理数据（跨租户列表、平台默认配置、服务端异常等）也不能被租户 RLS 过滤。
+      await withDbScope({ mode: 'platform', actorUserId: user?.userId, reason: 'platform-only-route' }, () => next());
     }),
     { kind: 'platform', onlyInMultiTenant },
   );

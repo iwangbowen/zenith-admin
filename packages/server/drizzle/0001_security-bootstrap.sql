@@ -25,6 +25,7 @@ LANGUAGE sql STABLE PARALLEL SAFE AS $$
 $$;
 
 REVOKE ALL ON SCHEMA app_security FROM PUBLIC;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA app_security FROM PUBLIC;
 
 -- 只读执行角色：用户手写 SQL（数据库管理控制台 / 导出 / 报表数据集）的最小权限。
 -- 无 CREATEROLE 权限的部署会跳过创建（不阻断迁移），服务端降级为白名单 + READ ONLY 事务。
@@ -101,6 +102,11 @@ BEGIN
   GRANT USAGE, CREATE ON SCHEMA public TO zenith_app;
   GRANT USAGE ON SCHEMA app_security TO zenith_app;
   GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app_security TO zenith_app;
+  BEGIN
+    GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app_security TO zenith_readonly;
+  EXCEPTION WHEN undefined_object THEN
+    RAISE WARNING 'zenith_readonly 不存在，跳过 app_security 函数执行授权';
+  END;
 
   -- 基础设施 schema 不给 PUBLIC，只给运行时角色
   GRANT USAGE, CREATE ON SCHEMA pgboss TO zenith_app;

@@ -70,7 +70,7 @@ pnpm run db:seed
 1. `0000_baseline.sql`：当前 Drizzle schema 全量结构（含 `pg_trgm`、分区父表与唯一索引外键顺序修正）
 2. `0001_security-bootstrap.sql`：`app_security` RLS 上下文函数、角色授权、`pgboss` / `mastra` 基础设施 schema、`zenith_readonly`
 3. `0002_integrity-triggers.sql`：条件扩展、初始子分区、缓存失效 NOTIFY、不可变历史与工作流生命周期触发器
-4. `0003_rls-policies.sql`：255 张带 `tenant_id` 的业务表启用并强制 RLS，逐表策略与分区子表策略
+4. `0003_rls-policies.sql`：255 张带 `tenant_id` 的业务表启用并强制 RLS，逐表策略（严格独占 / 平台共享只读 / `tenant_id = 0` 哨兵 / 全局事件字典）与分区子表策略
 
 不再保留历史迁移数据兼容；升级到该基准需要重建数据库后执行 `db:migrate` 与 `db:seed`。
 
