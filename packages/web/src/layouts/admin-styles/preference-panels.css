@@ -126,7 +126,7 @@
     /* 次列子菜单条目 */
     repeating-linear-gradient(to bottom, var(--semi-color-fill-2) 0 3px, transparent 3px 9px) no-repeat 11px 8px / 18px
       calc(100% - 16px),
-    /* 首列图标轨 */
+    /* 第一列图标轨 */
     linear-gradient(var(--semi-color-fill-2), var(--semi-color-fill-2)) no-repeat 0 0 / 8px 100%;
   background-color: var(--semi-color-fill-1);
 }

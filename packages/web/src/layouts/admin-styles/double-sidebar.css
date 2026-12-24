@@ -1,5 +1,5 @@
 /* ===== 双列侧边栏布局 =====
-   首列两种形态由偏好 doubleRailStyle 决定（见 DoubleSidebar.tsx）：
+   第一列两种形态由偏好 doubleRailStyle 决定（见 DoubleSidebar.tsx）：
    - .admin-sidebar--double-icon：仅图标，宽度与单列「收起侧边栏」一致（--sidebar-collapsed-width）；
    - .admin-sidebar--double-icon-text：图标 + 文字，名称直接可读，但条目更高。
    第二列两种形态由偏好 doubleSubStyle 决定：

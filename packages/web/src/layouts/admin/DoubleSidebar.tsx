@@ -6,7 +6,7 @@ import { decorateNavItemsWithBadges, type NavItem } from './utils';
 
 const EMPTY_OPEN_KEYS: string[] = [];
 
-// 双列侧边栏（double 布局）：左侧首列（见偏好 doubleRailStyle）+ 右侧子导航（见偏好 doubleSubStyle）
+// 双列侧边栏（double 布局）：左侧第一列（见偏好 doubleRailStyle）+ 右侧第二列（见偏好 doubleSubStyle）
 export function DoubleSidebar({
   sidebarRef,
   doubleSubItems,
@@ -46,7 +46,7 @@ export function DoubleSidebar({
   getPopupContainer?: () => HTMLElement;
   /** 子菜单展开/收起箭头位置，默认右侧 */
   toggleIconPosition?: 'left' | 'right';
-  /** 首列形态：仅图标（默认，与单列收起同宽）/ 图标 + 文字 */
+  /** 第一列形态：仅图标（默认，与单列收起同宽）/ 图标 + 文字 */
   railStyle?: DoubleRailStyle;
   /** 第二列形态：仅图标（收起为图标栏）/ 图标 + 文字（默认） */
   subStyle?: DoubleSubStyle;

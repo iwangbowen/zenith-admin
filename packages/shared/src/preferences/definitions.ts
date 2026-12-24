@@ -20,11 +20,12 @@ const metadata: Record<PreferencePath, Entry> = {
     options: options(C.NAV_LAYOUTS, ['左侧菜单', '顶部菜单', '混合菜单', '双列菜单']),
   },
   doubleRailStyle: {
-    label: '双列首列形式',
+    label: '双列第一列形式',
     group: 'layout',
     options: options(C.DOUBLE_RAIL_STYLES, ['仅图标', '图标 + 文字']),
     applicableWhen: { field: 'navLayout', equals: 'double' },
-    description: '仅图标与单列收起侧边栏同宽，名称靠悬浮提示；图标 + 文字直接显示名称，占用更多高度。',
+    description:
+      '仅图标时第一列收起为图标栏，与单列收起侧边栏同宽，名称靠悬浮提示；图标 + 文字直接显示名称，占用更多高度。',
   },
   doubleSubStyle: {
     label: '双列第二列形式',

@@ -35,7 +35,7 @@ export const ROUTE_ANIMATIONS = ['none', 'fade', 'slide-up', 'slide-left'] as co
 export type RouteAnimation = (typeof ROUTE_ANIMATIONS)[number];
 export const SIDEBAR_TOGGLE_ICON_POSITIONS = ['left', 'right'] as const;
 export type SidebarToggleIconPosition = (typeof SIDEBAR_TOGGLE_ICON_POSITIONS)[number];
-/** 双列布局首列形态：仅图标 / 图标 + 文字 */
+/** 双列布局第一列形态：仅图标 / 图标 + 文字 */
 export const DOUBLE_RAIL_STYLES = ['icon', 'icon-text'] as const;
 export type DoubleRailStyle = (typeof DOUBLE_RAIL_STYLES)[number];
 /** 双列布局第二列形态：仅图标 / 图标 + 文字 */

@@ -50,15 +50,18 @@ export function PrefsLayoutSection({
         </PreferenceControl>
       )}
 
-      {/* ── 双列首列形式（仅双列布局适用，依赖 navLayout）── */}
+      {/* ── 双列第一列形式（仅双列布局适用，依赖 navLayout）── */}
       {navLayout === 'double' &&
-        matchesPref(['双列', '双列菜单', '首列', '双列首列', '图标', '图标文字'], 'doubleRailStyle') && (
+        matchesPref(
+          ['双列', '双列菜单', '第一列', '双列第一列', '首列', '双列首列', '图标', '图标文字'],
+          'doubleRailStyle',
+        ) && (
           <PreferenceControl path="doubleRailStyle">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                双列首列形式
+                双列第一列形式
                 <Tooltip
-                  content="仅图标：与左侧菜单收起时同宽，名称靠悬浮提示，可容纳更多一级模块；图标 + 文字：名称直接可读，但条目更高，矮窗口需要滚动"
+                  content="仅图标：第一列收起为图标栏，与左侧菜单收起时同宽，名称靠悬浮提示，可容纳更多一级模块；图标 + 文字：名称直接可读，但条目更高，矮窗口需要滚动"
                   position="right"
                 >
                   <Info size={13} style={{ color: 'var(--semi-color-text-2)', cursor: 'help' }} />
