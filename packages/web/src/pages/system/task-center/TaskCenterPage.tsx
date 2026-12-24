@@ -586,7 +586,7 @@ export default function TaskCenterPage() {
               <>
                 <FilterSelect placeholder="全部任务类型" items={typeOptions} {...bind('taskType')} width={210} />
                 <StatusSelect items={statusOptions} {...bind('status')} />
-                <KeywordInput placeholder="任务内容包含…" {...bindKeyword('content')} />
+                <KeywordInput placeholder="任务内容关键词" {...bindKeyword('content')} />
                 <KeywordInput placeholder="提交人（用户名/昵称）" {...bindKeyword('createdBy')} />
               </>
             }
