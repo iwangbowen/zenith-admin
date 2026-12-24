@@ -62,6 +62,7 @@ import { useAppPaymentMethodOptions, useEnabledPaymentAppLookup } from './paymen
 import { PaymentAppField, PaymentAppFilterSelect, PaymentCurrencyField } from './payment-form-fields';
 import { deleteAction, ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
+import { optionalNumberField, usePageSearchValue } from '@/lib/page-search';
 import { compactParams } from '@/lib/query';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EditFormModal } from '@/components/EditFormModal';
@@ -110,6 +111,8 @@ interface SearchParams {
 }
 const defaultSearchParams: SearchParams = { keyword: '', status: undefined, channel: undefined };
 
+const paymentAppField = optionalNumberField({ integer: true, positive: true });
+
 export default function PaymentContractsPage() {
   const { hasPermission } = usePermission();
   const canManage = hasPermission('payment:contract:manage');
@@ -139,7 +142,9 @@ export default function PaymentContractsPage() {
   const { page: pPage, pageSize: pPageSize, buildPagination: buildPPagination } = planSearch;
   const [planPeriod, setPlanPeriod] = useState<PaymentDeductPeriod>('monthly');
   const [selectedAppId, setSelectedAppId] = useState<number | null>(null);
-  const [contractAppId, setContractAppId] = useState<number | null>(null);
+  const [contractAppId, setContractAppId] = usePageSearchValue('c.applicationId', paymentAppField, {
+    resetListPages: 'c',
+  });
 
   const {
     apps: paymentApps,
@@ -510,10 +515,7 @@ export default function PaymentContractsPage() {
               <>
                 <PaymentAppFilterSelect
                   value={effectiveContractAppId}
-                  onChange={(appId) => {
-                    setContractAppId(appId);
-                    setCPage(1);
-                  }}
+                  onChange={(appId) => setContractAppId(appId ?? undefined)}
                   optionList={appOptions}
                   loading={appsFetching}
                 />
