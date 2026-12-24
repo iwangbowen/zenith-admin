@@ -1,9 +1,7 @@
-import { Typography } from '@douyinfe/semi-ui';
 import type { AiFeedbackContext } from '@zenith/shared/ai';
+import PageLoading from '@/components/PageLoading';
 import AppModal from '@/components/AppModal';
 import AiMessagesViewer from './AiMessagesViewer';
-
-const { Text } = Typography;
 
 interface AiConversationContextModalProps {
   visible: boolean;
@@ -35,9 +33,7 @@ export function AiConversationContextModal({
       closeOnEsc
     >
       {loading ? (
-        <div style={{ textAlign: 'center', padding: '32px 0' }}>
-          <Text type="tertiary">加载中…</Text>
-        </div>
+        <PageLoading inline />
       ) : (
         <AiMessagesViewer
           messages={context?.messages ?? []}

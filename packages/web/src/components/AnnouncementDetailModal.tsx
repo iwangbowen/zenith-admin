@@ -9,6 +9,7 @@ import type { Announcement, AnnouncementAttachment } from '@zenith/shared/messag
 import DateTimeText from '@/components/DateTimeText';
 import FileAttachment from '@/components/FileAttachment';
 import { useDictItems } from '@/hooks/useDictItems';
+import PageLoading from '@/components/PageLoading';
 
 const { Text } = Typography;
 
@@ -98,7 +99,8 @@ export default function AnnouncementDetailModal({
       closeOnEsc
       maskClosable={!loading}
     >
-      <Spin spinning={loading} tip="加载中..." size="small">
+      {loading && !announcement && <PageLoading inline />}
+      <Spin spinning={loading && !!announcement} tip="加载中..." size="small">
         {announcement && (
           <div>
             {/* 元信息区 */}

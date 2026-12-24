@@ -14,6 +14,7 @@ import {
 } from '@zenith/shared/open-platform';
 import type { OAuth2Client, OAuth2GrantType } from '@zenith/shared/open-platform';
 import ConfigurableTable from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import { useOAuth2ApiScopes } from '@/hooks/queries/oauth2-apps';
 import {
   useDeleteMyApp,
@@ -406,7 +407,7 @@ export default function MyAppsPage() {
             }
           />
         ) : quotaQuery.isFetching && !quotaQuery.data ? (
-          <Text type="tertiary">配额用量加载中…</Text>
+          <PageLoading inline />
         ) : (
           <>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 20 }}>

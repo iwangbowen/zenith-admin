@@ -14,6 +14,7 @@ import { ChevronDown, Upload } from 'lucide-react';
 import { isAsyncTaskTerminal, type AsyncTaskItem, type ImportDuplicateMode } from '@zenith/shared/tasks';
 import { ImportDuplicateModeField } from './ImportDuplicateModeField';
 import AsyncTaskProgress from '@/components/AsyncTaskProgress';
+import PageLoading from '@/components/PageLoading';
 import { useAllAsyncTaskItems } from '@/hooks/queries/async-tasks';
 import {
   downloadImportErrorFile,
@@ -316,6 +317,7 @@ export function ImportButton({
                       : '等待读取文件…'
               }
             />
+            {inspectMutation.isPending && <PageLoading inline />}
             {inspectMutation.isError && (
               <Button
                 onClick={() =>

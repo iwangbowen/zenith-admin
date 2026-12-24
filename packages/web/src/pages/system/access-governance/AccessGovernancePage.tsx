@@ -7,7 +7,6 @@ import {
   Form,
   SideSheet,
   Skeleton,
-  Spin,
   TabPane,
   Table,
   Tabs,
@@ -167,30 +166,34 @@ function UserGovernanceSheet({ userId, onClose }: { readonly userId: number; rea
   ];
   return (
     <SideSheet title={`用户权限治理 · 用户 #${userId}`} visible onCancel={onClose} width={820} closeOnEsc footer={null}>
-      <Spin spinning={overview.isFetching}>
-        <Divider align="left" style={{ margin: '0 0 10px' }}>
-          临时授权（{data?.grants.length ?? 0}）
-        </Divider>
-        <Table
-          columns={singleLineColumns(grantColumns)}
-          dataSource={data?.grants ?? []}
-          rowKey="id"
-          size="small"
-          pagination={false}
-          empty="暂无临时授权"
-        />
-        <Divider align="left" style={{ margin: '16px 0 10px' }}>
-          权限复核（{data?.reviews.length ?? 0}）
-        </Divider>
-        <Table
-          columns={singleLineColumns(reviewColumns)}
-          dataSource={data?.reviews ?? []}
-          rowKey="id"
-          size="small"
-          pagination={false}
-          empty="暂无复核项"
-        />
-      </Spin>
+      {overview.isFetching && !data ? (
+        <PageLoading inline />
+      ) : (
+        <>
+          <Divider align="left" style={{ margin: '0 0 10px' }}>
+            临时授权（{data?.grants.length ?? 0}）
+          </Divider>
+          <Table
+            columns={singleLineColumns(grantColumns)}
+            dataSource={data?.grants ?? []}
+            rowKey="id"
+            size="small"
+            pagination={false}
+            empty="暂无临时授权"
+          />
+          <Divider align="left" style={{ margin: '16px 0 10px' }}>
+            权限复核（{data?.reviews.length ?? 0}）
+          </Divider>
+          <Table
+            columns={singleLineColumns(reviewColumns)}
+            dataSource={data?.reviews ?? []}
+            rowKey="id"
+            size="small"
+            pagination={false}
+            empty="暂无复核项"
+          />
+        </>
+      )}
     </SideSheet>
   );
 }

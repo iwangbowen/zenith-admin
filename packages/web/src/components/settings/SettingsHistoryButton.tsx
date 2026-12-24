@@ -8,7 +8,6 @@ import {
   List,
   SideSheet,
   Space,
-  Spin,
   TabPane,
   Tabs,
   Tag,
@@ -30,6 +29,7 @@ import {
   type SettingsRevisionDetail,
 } from '@zenith/shared/settings';
 import { ListPagination } from '@/components/ListPagination';
+import PageLoading from '@/components/PageLoading';
 import { ModalFooter } from '@/components/ModalFooter';
 import { usePagination } from '@/hooks/usePagination';
 import {
@@ -359,19 +359,23 @@ function HistoryDrawer({
       </Typography.Title>
       <Tabs collapsible="auto" activeKey={tab} onChange={setTab}>
         <TabPane tab="版本详情" itemKey="detail">
-          <Spin spinning={detail.isLoading}>
-            {detail.isError ? <Banner type="danger" description="版本详情加载失败，请重试。" /> : null}
-            {detail.data ? (
-              <>
-                <Typography.Paragraph type="tertiary">
-                  {selectedVersion === 0
-                    ? '继承当前上级配置，尚未创建保存记录。'
-                    : `保存时继承版本 ${detail.data.inheritedVersion}；以下为当时的完整生效配置。`}
-                </Typography.Paragraph>
-                <Snapshot revision={detail.data} />
-              </>
-            ) : null}
-          </Spin>
+          {detail.isLoading && !detail.data ? (
+            <PageLoading inline />
+          ) : (
+            <>
+              {detail.isError ? <Banner type="danger" description="版本详情加载失败，请重试。" /> : null}
+              {detail.data ? (
+                <>
+                  <Typography.Paragraph type="tertiary">
+                    {selectedVersion === 0
+                      ? '继承当前上级配置，尚未创建保存记录。'
+                      : `保存时继承版本 ${detail.data.inheritedVersion}；以下为当时的完整生效配置。`}
+                  </Typography.Paragraph>
+                  <Snapshot revision={detail.data} />
+                </>
+              ) : null}
+            </>
+          )}
         </TabPane>
         <TabPane tab="版本比较" itemKey="compare">
           <Space wrap spacing={12} style={{ margin: '12px 0' }}>
@@ -402,10 +406,14 @@ function HistoryDrawer({
               />
             </label>
           </Space>
-          <Spin spinning={comparison.isLoading}>
-            {comparison.data ? <Changes changes={comparison.data.changes} /> : null}
-          </Spin>
-          {comparison.isError ? <Banner type="danger" description="版本比较失败，请检查版本号后重试。" /> : null}
+          {comparison.isLoading && !comparison.data ? (
+            <PageLoading inline />
+          ) : (
+            <>
+              {comparison.data ? <Changes changes={comparison.data.changes} /> : null}
+              {comparison.isError ? <Banner type="danger" description="版本比较失败，请检查版本号后重试。" /> : null}
+            </>
+          )}
         </TabPane>
         <TabPane tab="恢复版本" itemKey="restore">
           <Banner

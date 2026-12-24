@@ -7,6 +7,7 @@ import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { Plus, FileUp, Globe } from 'lucide-react';
 import type { AiKnowledgeBase, AiKbDocument, AddAiKbDocumentInput } from '@zenith/shared/ai';
 import { AppModal } from '@/components/AppModal';
+import PageLoading from '@/components/PageLoading';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { SearchToolbar } from '@/components/SearchToolbar';
@@ -298,9 +299,7 @@ export default function AiKnowledgePage() {
         closeOnEsc
       >
         {chunksQuery.isLoading ? (
-          <div style={{ textAlign: 'center', padding: '32px 0' }}>
-            <Text type="tertiary">加载中…</Text>
-          </div>
+          <PageLoading inline />
         ) : (
           <div
             style={{
