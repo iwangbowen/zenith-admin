@@ -1,6 +1,6 @@
 import { JsonBlock } from '@/components/JsonBlock';
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
-import { optionalNumberField, optionalStringField, usePageSearch, useListScope } from '@/lib/page-search';
+import { usePageSearch, useListScope } from '@/lib/page-search';
 import EntityRelationButton, { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { usePaymentReconAdjustment } from '@/hooks/queries/payment-recon';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
@@ -110,7 +110,7 @@ import {
 import { PaymentAppField, PaymentCurrencyField, PaymentMerchantConfigField } from './payment-form-fields';
 import { useAppMerchantConfigLookup } from './payment-app-options';
 import { ReconAdjustmentDetails } from './PaymentReconAdjustmentApprovalView';
-import { usePaymentReconNavigation } from './payment-recon-navigation';
+import { paymentReconSearch, usePaymentReconNavigation } from './payment-recon-navigation';
 import './PaymentReconPage.css';
 import { TASK_TYPES } from './payment-recon-options';
 
@@ -200,15 +200,12 @@ function encodeFile(file: File): Promise<string> {
   });
 }
 
-const paymentReconSearch = {
-  adjustmentId: optionalNumberField({ integer: true, positive: true }),
-  tab: optionalStringField(),
-};
+const ACCOUNT_LISTS = ['periods', 'cases', 'runs', 'entry'] as const;
 
 export default function PaymentReconPage() {
   const qc = useQueryClient();
   const { hasPermission } = usePermission();
-  const [accountId, setAccountId] = useListScope('accountId');
+  const [accountId, setAccountId] = useListScope('accountId', ACCOUNT_LISTS);
   const { tab, setTab, periodId, statementId, setStatementId, caseId, openPeriod, closePeriod, openCase, closeCase } =
     usePaymentReconNavigation();
   const [adjustment, setAdjustment] = useState<PaymentReconAdjustment>();
@@ -1039,6 +1036,8 @@ export default function PaymentReconPage() {
               )}
             </section>
           </div>
+        ) : caseDetail.isError ? (
+          <Empty description="差异案件不存在或无权查看" />
         ) : (
           <Spin />
         )}

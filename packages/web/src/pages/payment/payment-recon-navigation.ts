@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
+import { optionalNumberField, optionalStringField } from '@/lib/page-search';
+
+export const paymentReconSearch = {
+  adjustmentId: optionalNumberField({ integer: true, positive: true }),
+  tab: optionalStringField(),
+};
 
 function parseId(value: string | undefined): number | undefined {
   if (!value || !/^[1-9]\d*$/.test(value)) return undefined;

@@ -281,8 +281,11 @@ export function usePageSearchValue<T>(key: string, field: PageSearchField<T>, op
 
 const positiveId = optionalNumberField({ integer: true, positive: true });
 
-export function useListScope(key: string) {
-  return usePageSearchValue(key, positiveId, { resetListPages: true });
+export function useListScope(
+  key: string,
+  resetListPages: NonNullable<PageSearchUpdateOptions['resetListPages']> = true,
+) {
+  return usePageSearchValue(key, positiveId, { resetListPages });
 }
 
 export function useListKeyword(scope: string) {
