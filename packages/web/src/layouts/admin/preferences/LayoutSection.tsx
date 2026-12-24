@@ -61,7 +61,7 @@ export function PrefsLayoutSection({
               <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                 双列第一列形式
                 <Tooltip
-                  content="仅图标：第一列收起为图标栏，与左侧菜单收起时同宽，名称靠悬浮提示，可容纳更多一级模块；图标 + 文字：名称直接可读，但条目更高，矮窗口需要滚动"
+                  content="仅图标：第一列收起为图标栏，与左侧菜单收起时同宽，名称靠悬浮提示，可容纳更多一级模块；图标 + 文字：图标与名称单行横向排列，名称直接可读，但第一列会相应变宽"
                   position="right"
                 >
                   <Info size={13} style={{ color: 'var(--semi-color-text-2)', cursor: 'help' }} />

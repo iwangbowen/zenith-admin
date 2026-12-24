@@ -17,8 +17,8 @@
   /* 与 @zenith/shared/preferences 的 DEFAULT_SIDEBAR_WIDTH 保持一致（CSS 无法引用 TS 常量，改默认值时两处同步） */
   --sidebar-width: 214px;
   --sidebar-collapsed-width: 40px;
-  /* 双列布局：第一列（图标 + 文字）+ 第二列子导航；仅图标时第一列改用 --sidebar-collapsed-width */
-  --sidebar-double-rail-width: 64px;
+  /* 双列布局：第一列（图标 + 文字单行横向）+ 第二列子导航；仅图标时第一列改用 --sidebar-collapsed-width */
+  --sidebar-double-rail-width: 140px;
   --sidebar-double-sub-width: 196px;
   --header-height: 34px;
   --radius: 6px;

@@ -25,7 +25,7 @@ const metadata: Record<PreferencePath, Entry> = {
     options: options(C.DOUBLE_RAIL_STYLES, ['仅图标', '图标 + 文字']),
     applicableWhen: { field: 'navLayout', equals: 'double' },
     description:
-      '仅图标时第一列收起为图标栏，与单列收起侧边栏同宽，名称靠悬浮提示；图标 + 文字直接显示名称，占用更多高度。',
+      '仅图标时第一列收起为图标栏，与单列收起侧边栏同宽，名称靠悬浮提示；图标 + 文字单行横向显示图标与名称，名称直接可读，但第一列更宽。',
   },
   doubleSubStyle: {
     label: '双列第二列形式',

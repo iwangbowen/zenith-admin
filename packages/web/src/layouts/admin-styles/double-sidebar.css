@@ -1,7 +1,7 @@
 /* ===== 双列侧边栏布局 =====
    第一列两种形态由偏好 doubleRailStyle 决定（见 DoubleSidebar.tsx）：
    - .admin-sidebar--double-icon：仅图标，宽度与单列「收起侧边栏」一致（--sidebar-collapsed-width）；
-   - .admin-sidebar--double-icon-text：图标 + 文字，名称直接可读，但条目更高。
+   - .admin-sidebar--double-icon-text：图标 + 文字单行横向排列，名称直接可读，第一列相应变宽。
    第二列两种形态由偏好 doubleSubStyle 决定：
    - .admin-sidebar--double-sub-icon：仅图标，复用 Semi Nav 收起形态，宽度与收起侧边栏一致；
    - .admin-sidebar--double-sub-icon-text：图标 + 文字（默认）。 */
@@ -104,6 +104,25 @@
 
 .admin-sidebar--double-icon .double-sidebar__rail-icon {
   font-size: 18px;
+}
+
+/* 图标 + 文字：图标与名称同一行，名称左对齐并支持省略 */
+.admin-sidebar--double-icon-text .double-sidebar__rail-item {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 8px;
+  height: 36px;
+  min-height: 0;
+  padding: 0 10px;
+}
+
+.admin-sidebar--double-icon-text .double-sidebar__rail-label {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
 }
 
 .double-sidebar__rail-item:hover {
