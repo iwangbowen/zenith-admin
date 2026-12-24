@@ -11,7 +11,25 @@
  */
 import '@hono/zod-openapi';
 import { vi } from 'vitest';
+import { installRealmStructuredClone } from './test-utils/realm-structured-clone';
 import { createRedisStub } from './test-utils/redis-stub';
+
+installRealmStructuredClone();
+
+/**
+ * vmForks 复用同一子进程执行多个测试文件时，TZ 相关用例（vi.stubEnv('TZ', ...)）在
+ * unstub 后删除 TZ，但 Node 在 Windows 上不会把已缓存的默认时区切回系统时区，污染后续文件。
+ * 每个文件执行前把时区重新固定到该进程首次启动时的系统时区。
+ */
+{
+  const stateKey = Symbol.for('zenith.test.timezone');
+  const processWithState = process as unknown as { [key: symbol]: { zone: string } | undefined };
+  const currentZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const state = (processWithState[stateKey] ??= { zone: currentZone });
+  if (currentZone !== state.zone) {
+    process.env.TZ = state.zone;
+  }
+}
 
 vi.mock('./lib/redis', () => ({ default: createRedisStub(), closeRedis: vi.fn() }));
 

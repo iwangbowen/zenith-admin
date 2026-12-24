@@ -16,8 +16,9 @@ export default defineConfig({
     },
     // 全局替换模块加载期就建 TCP 连接的 lib/redis，见 src/test-setup.ts
     setupFiles: ['src/test-setup.ts'],
-    // fork 拥有独立 libuv 线程池，避免压缩 / 文件 I/O 测试共享线程池时相互阻塞。
-    pool: 'forks',
+    // vmForks 的 worker 仍是独立子进程（拥有独立 libuv 线程池，避免压缩 / 文件 I/O 测试
+    // 共享线程池时相互阻塞），同时在 VM 上下文中执行用例以降低模块重复加载成本。
+    pool: 'vmForks',
     // 限制并发转译与模块加载的资源开销；需要调优时使用同口径的测试基准。
     maxWorkers: 8,
     // 普通用例 / hook 的预算；完整 App 与领域装配在各自套件声明独立预算。

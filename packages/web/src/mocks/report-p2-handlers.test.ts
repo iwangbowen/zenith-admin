@@ -81,7 +81,10 @@ describe('report P2 platform handlers', () => {
       'GET',
       `/api/report/metrics/${created.data.id}/refs`,
     );
-    expect(refs.data).toEqual(expect.objectContaining({ dashboards: expect.any(Array), alerts: expect.any(Array) }));
+    // vm pool 下响应数组来自 VM realm，expect.any(Array) 的 instanceof 判定会跨 realm 失败，改用 Array.isArray。
+    expect(Array.isArray(refs.data.dashboards)).toBe(true);
+    expect(Array.isArray(refs.data.alerts)).toBe(true);
+    expect(Array.isArray(refs.data.metrics)).toBe(true);
 
     const page = await call<PaginatedResponse<ReportMetric>>(
       'GET',
