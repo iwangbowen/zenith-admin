@@ -11,7 +11,7 @@
 /* oxlint-disable react/only-export-components */
 import { uniquePositiveInts } from '@zenith/shared/core';
 import { useEffect, useId, useMemo, useState } from 'react';
-import { Button, Empty, Select, Space, Spin, Tag, Timeline, Typography } from '@douyinfe/semi-ui';
+import { Button, Empty, Select, Space, Tag, Timeline, Typography } from '@douyinfe/semi-ui';
 import { Clock, Flag, GitBranch, Mail, Send, UserPlus, type LucideIcon } from 'lucide-react';
 import { WORKFLOW_APPROVE_METHOD_LABELS as METHOD_LABEL, WORKFLOW_PATH_STATUS_LABELS } from '@zenith/shared/workflow';
 import type { WorkflowApproverPreviewNode } from '@zenith/shared/workflow';
@@ -23,6 +23,7 @@ import {
   type PreviewBranchGroup,
 } from '@/components/workflow/approval-chain-groups';
 import { useWorkflowApprovalPreview } from '@/hooks/queries/workflow-shared';
+import PageLoading from '@/components/PageLoading';
 
 export type SelectedInitiatorApprovers = Record<string, number[]>;
 
@@ -355,9 +356,7 @@ export function WorkflowApprovalChain({
   return (
     <div>
       {loading && nodes.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: 24 }}>
-          <Spin />
-        </div>
+        <PageLoading inline />
       ) : error ? (
         <div style={{ textAlign: 'center', padding: 24 }}>
           <Typography.Text type="tertiary" style={{ display: 'block', marginBottom: 8 }}>

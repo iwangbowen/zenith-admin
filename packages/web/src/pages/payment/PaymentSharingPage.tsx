@@ -79,6 +79,7 @@ import { useTabScopedSelection } from '@/hooks/useTabScopedSelection';
 import { parseListDeepLinkId, useListDeepLink } from '@/hooks/useListDeepLink';
 import { useListPage } from '@/hooks/useListPage';
 import { EditFormModal } from '@/components/EditFormModal';
+import PageLoading from '@/components/PageLoading';
 const yuan = formatYuan;
 const receiverTypeOptions = PAYMENT_SHARING_RECEIVER_TYPE_OPTIONS;
 const ORDER_STATUS_COLOR = {
@@ -582,7 +583,7 @@ export default function PaymentSharingPage() {
         width={680}
         closeOnEsc
       >
-        {receiverDetailQuery.isLoading && <Spin />}
+        {receiverDetailQuery.isLoading && <PageLoading inline />}
         {receiverDetailQuery.isError && <Empty description="分账接收方不存在或无权查看" />}
         {receiverDetailTarget && (
           <>
@@ -619,7 +620,7 @@ export default function PaymentSharingPage() {
         width={760}
         closeOnEsc
       >
-        {orderDetailQuery.isLoading && <Spin />}
+        {orderDetailQuery.isLoading && <PageLoading inline />}
         {orderDetailQuery.isError && <Empty description="分账单不存在或无权查看" />}
         {orderDetailTarget && (
           <>

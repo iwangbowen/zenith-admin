@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Spin } from '@douyinfe/semi-ui';
 import WorkflowInstanceDetailPanel from '@/components/workflow/WorkflowInstanceDetailPanel';
 import WorkflowSideSheet from '@/components/workflow/WorkflowSideSheet';
 import { useWorkflowInstanceWithDefinition } from '@/hooks/queries/workflow-shared';
+import PageLoading from '@/components/PageLoading';
 
 /**
  * 只读流程实例详情抽屉（抄送我的 / 我已办 等场景复用）。
@@ -33,9 +33,7 @@ export default function WorkflowInstanceDetailSheet({
     <WorkflowSideSheet title={title} visible={visible} onCancel={onClose} variant="split">
       {/* 占位符只在首次加载时出现，后台 refetch 不能卸载面板（否则 Tabs 页签与面板内状态会重置） */}
       {loading && !data ? (
-        <div style={{ textAlign: 'center', padding: 40 }}>
-          <Spin />
-        </div>
+        <PageLoading inline />
       ) : (
         <WorkflowInstanceDetailPanel
           instance={data}

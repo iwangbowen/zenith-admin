@@ -4,7 +4,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Select, Typography, Empty, Spin } from '@douyinfe/semi-ui';
+import { Button, Select, Typography, Empty } from '@douyinfe/semi-ui';
 import { RefreshCw, Pencil } from 'lucide-react';
 import type { WorkflowForm } from '@zenith/shared/workflow';
 import WorkflowFormRenderer from './WorkflowFormRenderer';
@@ -12,6 +12,7 @@ import WorkflowFormInlineEditor from '../../forms/WorkflowFormInlineEditor';
 import { useWorkflowDesignerFormOptions, workflowDesignerKeys } from '@/hooks/queries/workflow-designer';
 import { CreateButton } from '@/components/toolbar-controls';
 import { emptyIllustration } from '@/components/EmptyIllustration';
+import PageLoading from '@/components/PageLoading';
 
 interface FormSelectorPanelProps {
   formId: number | null;
@@ -140,9 +141,7 @@ export default function FormSelectorPanel({
       ) : (
         <div className="fd-form-selector__preview">
           {loading ? (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: '60px 0' }}>
-              <Spin />
-            </div>
+            <PageLoading inline />
           ) : !selected ? (
             <Empty
               {...emptyIllustration('Idle', 140)}

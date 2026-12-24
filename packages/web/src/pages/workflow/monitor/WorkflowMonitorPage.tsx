@@ -16,7 +16,6 @@ import {
   Modal,
   SideSheet,
   Space,
-  Spin,
   Tabs,
   TabPane,
   Tag,
@@ -1174,9 +1173,7 @@ export default function WorkflowMonitorPage() {
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           {/* 占位符只在首次加载时出现，后台 refetch 不能卸载面板（否则 Tabs 页签与面板内状态会重置） */}
           {detailLoading && !detail ? (
-            <div style={{ textAlign: 'center', padding: 40 }}>
-              <Spin />
-            </div>
+            <PageLoading inline />
           ) : (
             <WorkflowInstanceDetailPanel
               instance={detail}
@@ -1217,9 +1214,7 @@ export default function WorkflowMonitorPage() {
             诊断读取失败。<Button onClick={() => void diagnosticsQuery.refetch()}>重试</Button>
           </div>
         ) : diagnosticsLoading ? (
-          <div style={{ textAlign: 'center', padding: 40 }}>
-            <Spin />
-          </div>
+          <PageLoading inline />
         ) : (
           renderDiagnostics()
         )}
@@ -1234,13 +1229,7 @@ export default function WorkflowMonitorPage() {
         bodyStyle={{ padding: 0, height: '100%' }}
       >
         {defSnapshotVisible && (
-          <Suspense
-            fallback={
-              <div style={{ textAlign: 'center', padding: 40 }}>
-                <Spin />
-              </div>
-            }
-          >
+          <Suspense fallback={<PageLoading inline />}>
             <WorkflowDesignerPage
               embedded
               readOnly

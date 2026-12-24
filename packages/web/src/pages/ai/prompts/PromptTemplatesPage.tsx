@@ -2,7 +2,7 @@ import PageLoading from '@/components/PageLoading';
 import { aiPromptTemplateSortFields } from '@zenith/shared/ai';
 import { useState } from 'react';
 import { ListSearchToolbar, useCrudOperationColumn } from '@/components/list-page';
-import { Button, Col, Form, Modal, Row, SideSheet, Space, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Col, Form, Modal, Row, SideSheet, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -219,7 +219,7 @@ export default function PromptTemplatesPage() {
         width={560}
       >
         {versionsQuery.isLoading ? (
-          <Spin style={{ margin: '48px auto', display: 'block' }} />
+          <PageLoading inline />
         ) : (versionsQuery.data ?? []).length === 0 ? (
           <Typography.Text type="tertiary">暂无历史版本（编辑内容保存后自动留档）</Typography.Text>
         ) : (

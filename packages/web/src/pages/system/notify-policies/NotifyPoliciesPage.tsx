@@ -13,7 +13,6 @@ import {
   Descriptions,
   Modal,
   SideSheet,
-  Spin,
   Switch,
   Tabs,
   Tag,
@@ -425,7 +424,7 @@ function DispatchContent({ dispatch }: { dispatch: NotificationDispatch }) {
         ]}
       />
       {query.isPending ? (
-        <Spin />
+        <PageLoading inline />
       ) : query.isError ? (
         <Text type="danger">{query.error.message || '无法读取通知内容'}</Text>
       ) : result?.status === 'unavailable' ? (

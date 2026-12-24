@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
-import { Banner, SideSheet, Spin } from '@douyinfe/semi-ui';
+import { Banner, SideSheet } from '@douyinfe/semi-ui';
 import type { Menu } from '@zenith/shared/identity';
 import { PermissionScopePermissionList } from '@/components/permissions/PermissionScopePermissionList';
 import { createAdminScopeData } from '@/components/permissions/scope-adapters';
 import { usePermissionCatalog } from '@/hooks/queries/permission-matrix';
+import PageLoading from '@/components/PageLoading';
 
 type Props = Readonly<{
   menu: Menu | null;
@@ -39,7 +40,7 @@ export default function PagePermissionsDrawer({ menu, visible, onClose }: Props)
         description="操作权限由代码权限注册表和权限目录维护，这里只读展示当前页面可用能力；菜单管理不直接编辑权限码。"
       />
       {catalogQuery.isLoading ? (
-        <Spin />
+        <PageLoading inline />
       ) : catalogQuery.error ? (
         <Banner type="danger" closeIcon={null} description={catalogQuery.error.message} />
       ) : (

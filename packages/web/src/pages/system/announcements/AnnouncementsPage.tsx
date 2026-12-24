@@ -68,6 +68,7 @@ import { confirmDanger } from '@/utils/confirm';
 import { abortSubmit } from '@/lib/abort-submit';
 import ModalFooter from '@/components/ModalFooter';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
+import PageLoading from '@/components/PageLoading';
 
 const RichTextEditor = lazy(() => import('@/components/RichTextEditor'));
 const editorLoadingFallback = (
@@ -835,13 +836,7 @@ export default function AnnouncementsPage() {
         width={640}
         footer={null}
       >
-        {statsLoading && !statsData ? (
-          <div style={{ textAlign: 'center', padding: 60 }}>
-            <Spin size="large" />
-          </div>
-        ) : (
-          renderStatsContent()
-        )}
+        {statsLoading && !statsData ? <PageLoading inline /> : renderStatsContent()}
       </SideSheet>
     </div>
   );

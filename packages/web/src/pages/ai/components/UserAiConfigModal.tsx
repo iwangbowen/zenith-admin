@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Button, Collapse, List, Popconfirm, SideSheet, Space, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Collapse, List, Popconfirm, SideSheet, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import { Plus } from 'lucide-react';
 import type { AiChatModel, UserAiConfig } from '@zenith/shared/ai';
 import { AI_COMMON_PROVIDERS } from '@zenith/shared/ai';
 import AiProviderFormModal from './AiProviderFormModal';
 import { useAiChatModels } from '@/hooks/queries/ai-providers';
 import { useAiUserConfigs, useDeleteAiUserConfig } from '@/hooks/queries/ai-user-config';
+import PageLoading from '@/components/PageLoading';
 
 const { Text } = Typography;
 
@@ -84,9 +85,7 @@ export default function UserAiConfigModal({ visible, onClose, onSaved }: UserAiC
         footer={null}
       >
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '64px 0' }}>
-            <Spin size="large" />
-          </div>
+          <PageLoading inline />
         ) : (
           <>
             {activeProviders.length === 0 ? (

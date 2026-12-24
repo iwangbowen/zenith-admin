@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Banner, Button, Collapse, Empty, Progress, SideSheet, Space, Spin, Tag, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Collapse, Empty, Progress, SideSheet, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { RefreshCw } from 'lucide-react';
 import type {
   WorkflowDefinitionHealthIssue,
@@ -8,6 +8,7 @@ import type {
 } from '@zenith/shared/workflow';
 import { useWorkflowDesignerHealthCheck, workflowHealthCheckInput } from '@/hooks/queries/workflow-designer';
 import { WORKFLOW_HEALTH_SEVERITY_META as SEVERITY_META } from '../../constants';
+import PageLoading from '@/components/PageLoading';
 
 interface Props {
   visible: boolean;
@@ -99,11 +100,7 @@ export default function WorkflowHealthCheckDrawer({ visible, flowData, definitio
         </Button>
       </div>
 
-      {loading && !report && (
-        <div style={{ textAlign: 'center', padding: 40 }}>
-          <Spin />
-        </div>
-      )}
+      {loading && !report && <PageLoading inline />}
       {!loading && !report && <Empty description="暂无体检结果" />}
 
       {report && (

@@ -10,10 +10,11 @@
  *  - extraTreeData?:  叶/节点额外渲染内容（key->ReactNode），用于显示来源 Tag
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Banner, Button, Space, Spin, Tree } from '@douyinfe/semi-ui';
+import { Banner, Button, Space, Tree } from '@douyinfe/semi-ui';
 import type { Menu } from '@zenith/shared/identity';
 import { usePinyinReady } from '@/hooks/usePinyinReady';
 import { textMatches } from '@/utils/pinyin';
+import PageLoading from '@/components/PageLoading';
 
 type MenuPermissionPanelProps = Readonly<{
   allMenus: Menu[];
@@ -83,11 +84,7 @@ export function MenuPermissionPanel({
   usePinyinReady();
 
   if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}>
-        <Spin />
-      </div>
-    );
+    return <PageLoading inline />;
   }
 
   // 父子不联动（精确授权）。页面读权限由服务端按页面自动补齐。

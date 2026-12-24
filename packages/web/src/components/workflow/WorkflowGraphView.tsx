@@ -6,7 +6,7 @@
  * 在图顶部展示 Banner，并通过 data-fd-node-id 给相关节点卡片注入高亮样式。
  */
 import { lazy, Suspense, useId, useMemo } from 'react';
-import { Banner, Space, Spin, Typography } from '@douyinfe/semi-ui';
+import { Banner, Space, Typography } from '@douyinfe/semi-ui';
 import { CornerUpLeft } from 'lucide-react';
 import {
   projectWorkflowGraph,
@@ -17,6 +17,7 @@ import {
 import FlowRenderer from '@/pages/workflow/designer/components/FlowRenderer';
 import type { FlowProcess, FlowNode } from '@/pages/workflow/designer/types';
 import { buildNodeRuntimeMap } from './workflow-runtime';
+import PageLoading from '@/components/PageLoading';
 import '@/pages/workflow/designer/styles/flow-designer.css';
 
 const GraphCanvas = lazy(() => import('./WorkflowGraphCanvas'));
@@ -162,7 +163,13 @@ export default function WorkflowGraphView({
 
   if (projection?.kind === 'graph' && flowData) {
     return (
-      <Suspense fallback={<Spin style={{ height }} />}>
+      <Suspense
+        fallback={
+          <div style={{ height }}>
+            <PageLoading inline />
+          </div>
+        }
+      >
         <GraphCanvas flowData={flowData} nodeRuntime={runtimeMap} height={height} instanceStatus={instanceStatus} />
       </Suspense>
     );

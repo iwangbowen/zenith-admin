@@ -11,7 +11,6 @@ import {
   Row,
   Select,
   Space,
-  Spin,
   Switch,
   Table,
   TabPane,
@@ -81,6 +80,7 @@ import { batchStatusHandler, deleteAction, ListSearchToolbar, useRowSelection } 
 import { useListPage } from '@/hooks/useListPage';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { EditFormSheet } from '@/components/EditFormModal';
+import PageLoading from '@/components/PageLoading';
 
 const DatasetRefsModal = lazy(() =>
   import('./components/DatasetRefsModal').then(({ DatasetRefsModal }) => ({ default: DatasetRefsModal })),
@@ -1365,13 +1365,7 @@ export default function DatasetsPage() {
       </EditFormSheet>
 
       {refsMounted && (
-        <Suspense
-          fallback={
-            <div style={{ padding: 48, textAlign: 'center' }}>
-              <Spin />
-            </div>
-          }
-        >
+        <Suspense fallback={<PageLoading inline />}>
           <DatasetRefsModal dataset={refsTarget} onClose={() => setRefsTarget(null)} />
         </Suspense>
       )}

@@ -9,7 +9,7 @@ import PageLoading from '@/components/PageLoading';
 import { isAdminFixedPath } from '@/router/admin-fixed-paths';
 import { RouteErrorBoundary } from '@/components/PageErrorBoundary';
 import ExportConfigHost from '@/components/ExportConfigHost';
-import { BackTop, Divider, Spin, Toast, Tooltip } from '@douyinfe/semi-ui';
+import { BackTop, Divider, Toast, Tooltip } from '@douyinfe/semi-ui';
 import { AppSideSheet } from '@/components/AppSideSheet';
 import { ChevronLeft, ChevronRight, Expand, Shrink } from 'lucide-react';
 import { scopedStorageKey } from '@/utils/storage';
@@ -1098,13 +1098,7 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
                 width="100%"
               />
 
-              <Suspense
-                fallback={
-                  <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}>
-                    <Spin />
-                  </div>
-                }
-              >
+              <Suspense fallback={<PageLoading inline />}>
                 <PreferencesSheetBody
                   prefSection={prefSection}
                   matchesPref={matchesPref}

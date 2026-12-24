@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Banner, Button, Space, Spin, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Space, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
 import type { Menu } from '@zenith/shared/identity';
 import { PermissionScopePageTree } from './PermissionScopePageTree';
 import { PermissionScopePermissionList } from './PermissionScopePermissionList';
 import type { PermissionScopeData, PermissionScopeValue } from './scope-types';
+import PageLoading from '@/components/PageLoading';
 
 type Props = Readonly<{
   data: PermissionScopeData;
@@ -134,12 +135,7 @@ export function PermissionScopeWorkspace({
   );
 
   if (error) return <Banner type="danger" closeIcon={null} description={error} />;
-  if (loading)
-    return (
-      <div style={{ padding: 40, textAlign: 'center' }}>
-        <Spin />
-      </div>
-    );
+  if (loading) return <PageLoading inline />;
 
   return (
     <div>

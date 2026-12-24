@@ -3,8 +3,9 @@
  * 页面读权限在页面已选中时自动视为授予，避免页面和读权限漏配；操作权限不会带出页面。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Banner, Button, Checkbox, Input, Space, Spin, Tag, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Checkbox, Input, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { usePermissionCatalog } from '@/hooks/queries/permission-matrix';
+import PageLoading from '@/components/PageLoading';
 
 type CapabilityItem = {
   code: string;
@@ -89,12 +90,7 @@ export function CapabilityPanel({
     setExpandedGroups(new Set(grouped.map(([group]) => group)));
   }, [grouped, onlySelected, selectionSignature]);
 
-  if (catalogQuery.isLoading)
-    return (
-      <div style={{ padding: 40, textAlign: 'center' }}>
-        <Spin />
-      </div>
-    );
+  if (catalogQuery.isLoading) return <PageLoading inline />;
   if (catalogQuery.error) return <Banner type="danger" closeIcon={null} description={catalogQuery.error.message} />;
 
   const toggle = (item: CapabilityItem, checked: boolean) => {

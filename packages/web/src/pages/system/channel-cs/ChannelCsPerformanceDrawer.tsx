@@ -3,11 +3,12 @@
  *
  * 打开时拉取客服绩效统计，展示每位客服的回复数、解决数、平均响应时长与平均评分。
  */
-import { Empty, SideSheet, Space, Spin } from '@douyinfe/semi-ui';
+import { Empty, SideSheet, Space } from '@douyinfe/semi-ui';
 import { Star } from 'lucide-react';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { listTableProps } from '@/components/list-page';
 import { useChannelCsPerformance } from '@/hooks/queries/channel-cs';
+import PageLoading from '@/components/PageLoading';
 
 interface Props {
   visible: boolean;
@@ -51,9 +52,7 @@ export function ChannelCsPerformanceDrawer({ visible, onClose }: Readonly<Props>
   return (
     <SideSheet title="客服绩效统计" visible={visible} onCancel={onClose} width={640}>
       {loading ? (
-        <div style={{ textAlign: 'center', padding: 60 }}>
-          <Spin />
-        </div>
+        <PageLoading inline />
       ) : list.length === 0 ? (
         <Empty description="暂无绩效数据" style={{ padding: 60 }} />
       ) : (

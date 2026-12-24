@@ -1,9 +1,10 @@
-import { Descriptions, Progress, SideSheet, Spin, Typography } from '@douyinfe/semi-ui';
+import { Descriptions, Progress, SideSheet, Typography } from '@douyinfe/semi-ui';
 import { IOT_OTA_DEVICE_STATUS_LABELS } from '@zenith/shared/iot';
 import { formatBytes } from '@zenith/shared/core';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import DateTimeText from '@/components/DateTimeText';
 import { useIotFirmwareDetail, useIotOtaDeviceDetail } from '@/hooks/queries/iot-ota';
+import PageLoading from '@/components/PageLoading';
 
 export function IotFirmwareDetail({ id, onClose }: { readonly id: number | null; readonly onClose: () => void }) {
   const query = useIotFirmwareDetail(id ?? undefined);
@@ -11,7 +12,7 @@ export function IotFirmwareDetail({ id, onClose }: { readonly id: number | null;
   return (
     <SideSheet title="固件详情" width={720} visible={id !== null} onCancel={onClose}>
       {query.isLoading ? (
-        <Spin />
+        <PageLoading inline />
       ) : row ? (
         <>
           <Descriptions
@@ -48,7 +49,7 @@ export function IotOtaDeviceDetail({ id, onClose }: { readonly id: number | null
   return (
     <SideSheet title="设备升级结果" width={720} visible={id !== null} onCancel={onClose}>
       {query.isLoading ? (
-        <Spin />
+        <PageLoading inline />
       ) : row ? (
         <>
           <Descriptions

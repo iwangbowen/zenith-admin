@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Form, Popconfirm, Spin, Tabs, TabPane, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Form, Popconfirm, Tabs, TabPane, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import AppModal from '@/components/AppModal';
 import {
@@ -9,6 +9,7 @@ import {
   useSaveAiMemoryProfile,
   useClearAiMemoryProfile,
 } from '@/hooks/queries/ai-extras';
+import PageLoading from '@/components/PageLoading';
 
 const { Text } = Typography;
 
@@ -145,9 +146,7 @@ export default function AiSettingsModal({ visible, initialTab = 'instructions', 
                 </Popconfirm>
               </div>
               {profileQuery.isLoading ? (
-                <div style={{ textAlign: 'center', padding: '16px 0' }}>
-                  <Spin />
-                </div>
+                <PageLoading inline />
               ) : (
                 <TextArea
                   value={profileContent}

@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Banner, Button, Empty, Spin, Space, Tag, Timeline, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Empty, Space, Tag, Timeline, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { AlertTriangle, Clock, RefreshCw } from 'lucide-react';
 import type { WorkflowEngineTraceEntry } from '@zenith/shared/workflow';
 import { useWorkflowInstanceTrace, workflowMonitorKeys } from '@/hooks/queries/workflow-monitor';
 import { WORKFLOW_HEALTH_SEVERITY_META as SEVERITY_META } from '../constants';
+import PageLoading from '@/components/PageLoading';
 
 type TagColor = 'amber' | 'blue' | 'cyan' | 'green' | 'grey' | 'orange' | 'red' | 'violet' | 'light-blue';
 type TimelineType = 'default' | 'ongoing' | 'success' | 'warning' | 'error';
@@ -99,12 +100,7 @@ export default function WorkflowEngineTraceView({ instanceId }: Props) {
   const data = traceQuery.data ?? null;
   const loading = traceQuery.isFetching;
 
-  if (loading && !data)
-    return (
-      <div style={{ textAlign: 'center', padding: 40 }}>
-        <Spin />
-      </div>
-    );
+  if (loading && !data) return <PageLoading inline />;
   if (!data) return <Empty description="暂无运行轨迹" />;
 
   const { explanation: ex, trace } = data;

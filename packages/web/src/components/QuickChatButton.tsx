@@ -1,12 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useHotkey } from '@tanstack/react-hotkeys';
-import { FloatButton, Spin } from '@douyinfe/semi-ui';
+import { FloatButton } from '@douyinfe/semi-ui';
 import { MessageCircle, X } from 'lucide-react';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import type { WsMessage } from '@zenith/shared/platform';
 import { useAuth } from '@/hooks/useAuth';
 import { useConversations } from '@/hooks/queries/chat';
 import { useWebSocket, useWsConnected } from '@/hooks/useWebSocket';
+import PageLoading from '@/components/PageLoading';
 import './QuickChatButton.css';
 
 const QuickChatPanel = lazy(() => import('@/pages/chat/ChatPage'));
@@ -169,7 +170,7 @@ export default function QuickChatButton({ onHide }: Readonly<{ onHide?: () => vo
           <Suspense
             fallback={
               <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Spin />
+                <PageLoading inline />
               </div>
             }
           >

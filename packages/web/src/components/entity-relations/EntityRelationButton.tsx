@@ -1,11 +1,12 @@
 import { lazy, Suspense, useState } from 'react';
-import { Button, Spin } from '@douyinfe/semi-ui';
+import { Button } from '@douyinfe/semi-ui';
 import { Link2 } from 'lucide-react';
 import {
   supportsEntityRelations,
   type CanonicalEntityRef,
   type CanonicalEntityType,
 } from '@zenith/shared/platform/entity-catalog';
+import PageLoading from '@/components/PageLoading';
 
 const EntityContextRuntime = lazy(() => import('./EntityContextRuntime'));
 export const EntityContextSheet = lazy(() =>
@@ -19,7 +20,7 @@ export function EntityContextView(props: {
   readonly showAnchor?: boolean;
 }) {
   return (
-    <Suspense fallback={<Spin size="small" />}>
+    <Suspense fallback={<PageLoading inline />}>
       <EntityContextRuntime {...props} />
     </Suspense>
   );

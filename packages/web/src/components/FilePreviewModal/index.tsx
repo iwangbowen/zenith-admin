@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, lazy, Suspense, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Modal, Spin, Toast, AudioPlayer, VideoPlayer, Typography } from '@douyinfe/semi-ui';
+import { Button, Modal, Toast, AudioPlayer, VideoPlayer, Typography } from '@douyinfe/semi-ui';
 import { X } from 'lucide-react';
 import { fileContract } from '@zenith/shared/platform';
 import { contractKey } from '@/lib/contract-query';
@@ -28,6 +28,7 @@ import {
 } from '@/utils/file-utils';
 import AppModal from '@/components/AppModal';
 import type { CSSProperties, ReactNode } from 'react';
+import PageLoading from '@/components/PageLoading';
 import './filePreview.css';
 
 // @embedpdf 引擎 ~1MB，懒加载，避免经 FileAttachment 链进入首屏
@@ -152,7 +153,7 @@ function PreviewModalShell({
       <Suspense
         fallback={
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1 }}>
-            <Spin size="large" tip="加载预览组件..." />
+            <PageLoading inline label="加载预览组件" />
           </div>
         }
       >
@@ -193,7 +194,7 @@ function PreviewSidebarShell({
         <Suspense
           fallback={
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1 }}>
-              <Spin size="large" />
+              <PageLoading inline />
             </div>
           }
         >
@@ -373,7 +374,7 @@ export default function FilePreviewModal({
     if (isSidebar) {
       return renderSidebarShell(
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1 }}>
-          <Spin size="large" tip="加载中..." />
+          <PageLoading inline label="加载中" />
         </div>,
       );
     }
@@ -395,7 +396,7 @@ export default function FilePreviewModal({
           height: presentation === 'fullscreen' ? '100vh' : undefined,
         }}
       >
-        <Spin size="large" tip="加载中..." />
+        <PageLoading inline label="加载中" />
       </AppModal>
     );
   }
@@ -406,7 +407,7 @@ export default function FilePreviewModal({
         <Suspense
           fallback={
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1 }}>
-              <Spin size="large" />
+              <PageLoading inline />
             </div>
           }
         >
@@ -440,7 +441,7 @@ export default function FilePreviewModal({
         <Suspense
           fallback={
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%' }}>
-              <Spin size="large" />
+              <PageLoading inline />
             </div>
           }
         >

@@ -43,6 +43,7 @@ import { usePermission } from '@/hooks/usePermission';
 import { COMPACT_PAGINATION_PROPS, usePagination } from '@/hooks/usePagination';
 import { StatusSelect } from '@/components/search-filters';
 import { formatDateTimeForApi } from '@/utils/date';
+import PageLoading from '@/components/PageLoading';
 
 const STATUS_COLORS: Record<DriveAccessRequestStatus, 'orange' | 'green' | 'red' | 'grey'> = {
   pending: 'orange',
@@ -101,7 +102,7 @@ export function DriveAccessGate({ nodeId, error, onRetry }: AccessGateProps) {
   if (target.isPending)
     return (
       <div className="drive-access-gate">
-        <Spin />
+        <PageLoading inline />
       </div>
     );
   const info = target.data;

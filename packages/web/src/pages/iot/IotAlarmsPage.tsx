@@ -5,7 +5,6 @@ import {
   Form,
   Modal,
   SideSheet,
-  Spin,
   TabPane,
   Tabs,
   Tag,
@@ -82,6 +81,7 @@ import { IOT_ALARM_LEVEL_COLORS } from './iot-tag-colors';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EditFormModal, EditFormSheet } from '@/components/EditFormModal';
 import { RuleFormBody } from './IotAlarmRuleFields';
+import PageLoading from '@/components/PageLoading';
 
 const { Text } = Typography;
 
@@ -394,7 +394,7 @@ function AlarmRecordsTab({
           ) : null
         }
       >
-        {detailQuery.isLoading && <Spin />}
+        {detailQuery.isLoading && <PageLoading inline />}
         {detailTarget && (
           <>
             <Descriptions

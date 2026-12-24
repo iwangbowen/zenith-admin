@@ -5,20 +5,7 @@
  * 其余项可逐项修改或恢复系统默认；保存时整体替换该用户的偏好覆盖文档。
  */
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Banner,
-  Button,
-  Empty,
-  Input,
-  InputNumber,
-  Select,
-  Space,
-  Spin,
-  Switch,
-  Tabs,
-  Tag,
-  Toast,
-} from '@douyinfe/semi-ui';
+import { Banner, Button, Empty, Input, InputNumber, Select, Space, Switch, Tabs, Tag, Toast } from '@douyinfe/semi-ui';
 import { RotateCcw, Search } from 'lucide-react';
 import AppModal from '@/components/AppModal';
 import { SettingDivider, SettingRow } from '@/components/settings/SettingRow';
@@ -39,6 +26,7 @@ import {
   type PreferencePath,
   type PreferenceScalar,
 } from '@zenith/shared/preferences';
+import PageLoading from '@/components/PageLoading';
 
 type Props = Readonly<{
   userId: number;
@@ -250,9 +238,7 @@ export function UserPreferencesModal({ userId, userName, visible, onClose }: Pro
       {preferencesQuery.isError ? (
         <Empty title="偏好设置加载失败" description="请关闭弹窗后重试" />
       ) : !loaded ? (
-        <div style={{ padding: 48, textAlign: 'center' }}>
-          <Spin />
-        </div>
+        <PageLoading inline />
       ) : groups.length === 0 ? (
         <Empty title="没有匹配的设置项" description="试试其他关键词" />
       ) : (

@@ -31,6 +31,7 @@ import { abortSubmit } from '@/lib/abort-submit';
 import { formatDateTimeForApi, parseDateTimeParam } from '@/utils/date';
 import { singleLineColumns } from '@/utils/table-columns';
 import AccessWorkflowResult from './AccessWorkflowResult';
+import PageLoading from '@/components/PageLoading';
 
 const { Text } = Typography;
 const TYPE_OPTIONS = createLabelOptionsFromMap(ACCESS_REQUEST_TYPE_LABELS);
@@ -271,7 +272,7 @@ export default function AccessRequestWorkflowForm({
         {instanceId && bizId ? <AccessWorkflowResult instanceId={instanceId} requestClient={requestClient} /> : null}
       </>
     );
-  if (optionsQuery.isLoading) return <Spin />;
+  if (optionsQuery.isLoading) return <PageLoading inline />;
   if (optionsQuery.error) return <Banner type="warning" closeIcon={null} description={optionsQuery.error.message} />;
 
   const registerApi = (api: FormApi) => {

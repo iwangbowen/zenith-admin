@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { Empty, Spin } from '@douyinfe/semi-ui';
+import { Empty } from '@douyinfe/semi-ui';
 import { useDebouncedValue } from '@tanstack/react-pacer';
 import '@/pages/report/report-grid.css';
 import '@/pages/report/report-screen.css';
@@ -31,6 +31,7 @@ import type {
 import { useReportDashboardWidgetData } from '@/hooks/queries/report-dashboards';
 import { useReportEmbedDashboard, useReportEmbedData } from '@/hooks/queries/reports-embed';
 import { sanitizeReportEmbedFilterValues, useReportEmbedBridge } from './report-embed-bridge';
+import PageLoading from '@/components/PageLoading';
 
 export interface ReportEmbedHandle {
   refresh: () => Promise<void>;
@@ -333,7 +334,7 @@ export const ReportEmbed = forwardRef<ReportEmbedHandle, Readonly<ReportEmbedPro
   if (dashboardQuery.isLoading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', padding: 40, ...style }} className={className}>
-        <Spin />
+        <PageLoading inline />
       </div>
     );
   }

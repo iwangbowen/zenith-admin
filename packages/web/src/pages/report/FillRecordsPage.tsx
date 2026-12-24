@@ -9,7 +9,6 @@ import {
   Modal,
   SideSheet,
   Space,
-  Spin,
   TabPane,
   Tabs,
   Tag,
@@ -56,6 +55,7 @@ import { useServerTableSort } from '@/utils/table-columns';
 
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
+import PageLoading from '@/components/PageLoading';
 interface MineFilters {
   keyword: string;
   status?: ReportFillRecordStatus;
@@ -503,7 +503,7 @@ export default function FillRecordsPage() {
         }
       >
         {detailQuery.isLoading ? (
-          <Spin />
+          <PageLoading inline />
         ) : detailQuery.isError ? (
           <Banner type="danger" closeIcon={null} description={detailQuery.error.message} />
         ) : detail ? (

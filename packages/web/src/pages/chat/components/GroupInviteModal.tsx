@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Spin, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Toast, Typography } from '@douyinfe/semi-ui';
 import { QRCodeSVG } from 'qrcode.react';
 import { Copy } from 'lucide-react';
 import { AppModal } from '@/components/AppModal';
@@ -7,6 +7,7 @@ import { copyTextWithToast } from '@/utils/clipboard';
 import { useChatGroupInvite, useResetChatGroupInvite } from '@/hooks/queries/chat';
 import type { ChatGroupInvite } from '@zenith/shared/chat';
 import { ResetButton } from '@/components/toolbar-controls';
+import PageLoading from '@/components/PageLoading';
 
 const { Text } = Typography;
 
@@ -59,11 +60,7 @@ export function GroupInviteModal({
 
   return (
     <AppModal title={`邀请加入「${groupName}」`} visible={visible} onCancel={onClose} footer={null} width={400}>
-      {getInviteMutation.isPending && (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
-          <Spin />
-        </div>
-      )}
+      {getInviteMutation.isPending && <PageLoading inline />}
       {!getInviteMutation.isPending && invite && (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
           <div

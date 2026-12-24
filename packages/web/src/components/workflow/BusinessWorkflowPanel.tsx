@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Banner, Button, Empty, Select, Space, Spin, Tag, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Empty, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import type { WorkflowBusinessContext, WorkflowBusinessPreview } from '@zenith/shared/workflow';
 import { formatDateTime } from '@/utils/date';
 import WorkflowProcessLayout from './WorkflowProcessLayout';
@@ -7,6 +7,7 @@ import WorkflowInstanceDetailPanel from './WorkflowInstanceDetailPanel';
 import { WorkflowApprovalChain } from './WorkflowApprovalChainPanel';
 import WorkflowGraphView from './WorkflowGraphView';
 import { INSTANCE_STATUS_MAP } from './workflow-runtime';
+import PageLoading from '@/components/PageLoading';
 
 interface Props {
   preview?: WorkflowBusinessPreview | null;
@@ -66,9 +67,7 @@ export default function BusinessWorkflowPanel({
       )}
     </div>
   ) : loading ? (
-    <div style={{ padding: 24, textAlign: 'center' }}>
-      <Spin />
-    </div>
+    <PageLoading inline />
   ) : !definition ? (
     <Empty description="未启用或未配置可用的审批流程" style={{ padding: 24 }} />
   ) : null;

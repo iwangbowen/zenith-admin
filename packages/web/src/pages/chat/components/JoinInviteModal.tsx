@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Button, Spin, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import { Users } from 'lucide-react';
 import { AppModal } from '@/components/AppModal';
 import { useChatInviteInfo, useJoinChatByInvite } from '@/hooks/queries/chat';
+import PageLoading from '@/components/PageLoading';
 
 const { Text, Title } = Typography;
 
@@ -41,11 +42,7 @@ export function JoinInviteModal({
 
   return (
     <AppModal title="加入群聊" visible onCancel={onClose} footer={null} width={380}>
-      {infoQuery.isLoading && (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
-          <Spin />
-        </div>
-      )}
+      {infoQuery.isLoading && <PageLoading inline />}
       {!infoQuery.isLoading && !info && (
         <Text type="tertiary" style={{ display: 'block', textAlign: 'center', padding: '24px 0' }}>
           邀请链接不存在、已失效或已过期

@@ -3,10 +3,11 @@
  * 详情面板 / 我的申请 / 待办 / 已办 / 流程监控共用；PDF 引擎按需懒加载，不进入首屏。
  */
 import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from 'react';
-import { Button, Modal, Spin, Tag, Toast, Tooltip } from '@douyinfe/semi-ui';
+import { Button, Modal, Tag, Toast, Tooltip } from '@douyinfe/semi-ui';
 import { Download, Printer, RefreshCw, ShieldCheck } from 'lucide-react';
 import { fetchWorkflowInstancePrintPdf, type WorkflowInstancePrintPdf } from '@/hooks/queries/workflow-instances';
 import { downloadBlob } from '@/utils/download';
+import PageLoading from '@/components/PageLoading';
 
 const PDFPreviewPanel = lazy(() =>
   import('@/components/PDFPreviewPanel').then((m) => ({ default: m.PDFPreviewPanel })),
@@ -103,7 +104,7 @@ export default function WorkflowPrintButton({
           <Suspense
             fallback={
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%' }}>
-                <Spin size="large" tip="加载预览组件..." />
+                <PageLoading inline label="加载预览组件" />
               </div>
             }
           >

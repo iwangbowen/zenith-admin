@@ -1,4 +1,4 @@
-import { Banner, Descriptions, Space, Spin, Table, Tag, Typography } from '@douyinfe/semi-ui';
+import { Banner, Descriptions, Space, Table, Tag, Typography } from '@douyinfe/semi-ui';
 import {
   ACCESS_GRANT_STATUS_LABELS,
   ACCESS_PROVISION_STATUS_LABELS,
@@ -10,6 +10,7 @@ import { DATA_SCOPE_OPTIONS } from '@/components/permissions/DataScopePanel';
 import { useAccessWorkflowResult } from '@/hooks/queries/identity-access-governance';
 import { dateTimeColumn } from '@/utils/table-columns';
 import type { ApiClient } from '@/lib/contract-query';
+import PageLoading from '@/components/PageLoading';
 
 export default function AccessWorkflowResult({
   instanceId,
@@ -19,7 +20,7 @@ export default function AccessWorkflowResult({
   readonly requestClient?: ApiClient;
 }) {
   const result = useAccessWorkflowResult(instanceId, requestClient);
-  if (result.isPending) return <Spin tip="读取授权结果" />;
+  if (result.isPending) return <PageLoading inline label="读取授权结果" />;
   if (!result.data) return <Banner type="warning" closeIcon={null} description="暂时无法读取授权结果，请刷新重试。" />;
   const { request, grant } = result.data;
   return (

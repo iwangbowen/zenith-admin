@@ -12,13 +12,14 @@ import {
   type Edge as RFEdge,
   type NodeProps,
 } from '@xyflow/react';
-import { Switch, Space, Typography, Empty, Spin } from '@douyinfe/semi-ui';
+import { Switch, Space, Typography, Empty } from '@douyinfe/semi-ui';
 import type { WorkflowFormField } from '@zenith/shared/workflow';
 import { ThemedReactFlow } from '@/components/ThemedReactFlow';
 import { useGraphSelectionHighlight } from '@/hooks/useGraphSelectionHighlight';
 import { layoutWithDagre } from '@/utils/graph-layout';
 import { FORM_FIELD_TYPES } from '../form-types';
 import { buildFieldDependencyGraph, DEP_KIND_COLOR, type DepKind } from '../form-graph';
+import PageLoading from '@/components/PageLoading';
 
 const NODE_WIDTH = 190;
 const NODE_HEIGHT = 54;
@@ -264,7 +265,7 @@ function FieldDependencyGraphInner({ fields }: Readonly<{ fields: WorkflowFormFi
         </ThemedReactFlow>
       ) : (
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Spin size="large" />
+          <PageLoading inline />
         </div>
       )}
     </div>

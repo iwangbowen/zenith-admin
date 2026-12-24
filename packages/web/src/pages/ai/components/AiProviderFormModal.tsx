@@ -1,6 +1,6 @@
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useEffect, useState } from 'react';
-import { Button, Col, Form, Row, SideSheet, Spin, Toast, useFormState } from '@douyinfe/semi-ui';
+import { Button, Col, Form, Row, SideSheet, Toast, useFormState } from '@douyinfe/semi-ui';
 import type {
   AiModelFallbackRef,
   AiModelSettings,
@@ -25,6 +25,7 @@ import {
 } from '@/hooks/queries/ai-providers';
 import { useSaveAiUserConfig } from '@/hooks/queries/ai-user-config';
 import { useEditModal } from '@/hooks/useEditModal';
+import PageLoading from '@/components/PageLoading';
 
 interface FormValues {
   name: string;
@@ -422,9 +423,7 @@ export default function AiProviderFormModal(props: AiProviderFormModalProps) {
       closeOnEsc
     >
       {detailLoading ? (
-        <div style={{ textAlign: 'center', padding: '32px 0' }}>
-          <Spin />
-        </div>
+        <PageLoading inline />
       ) : (
         <Form
           key={activeModal.formKey}

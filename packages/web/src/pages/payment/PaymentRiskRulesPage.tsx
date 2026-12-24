@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useState } from 'react';
 import { formatYuan } from '@/utils/payment';
-import { Banner, Button, Empty, Form, Spin, Tabs, TabPane, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Empty, Form, Tabs, TabPane, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
@@ -71,6 +71,7 @@ import { useTabScopedSelection } from '@/hooks/useTabScopedSelection';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { EditFormModal } from '@/components/EditFormModal';
+import PageLoading from '@/components/PageLoading';
 const yuan = formatYuan;
 const channelOptions = PAYMENT_CHANNEL_OPTIONS;
 const scopeOptions = PAYMENT_RISK_SCOPE_OPTIONS;
@@ -551,7 +552,7 @@ export default function PaymentRiskRulesPage() {
         footer={null}
         closeOnEsc
       >
-        {hitDetailQuery.isLoading && <Spin />}
+        {hitDetailQuery.isLoading && <PageLoading inline />}
         {hitDetailQuery.isError && <Empty description="风控记录不存在或无权查看" />}
         {hitDetailQuery.data && (
           <>
@@ -572,7 +573,7 @@ export default function PaymentRiskRulesPage() {
         footer={null}
         closeOnEsc
       >
-        {reviewDetailQuery.isLoading && <Spin />}
+        {reviewDetailQuery.isLoading && <PageLoading inline />}
         {reviewDetailQuery.isError && <Empty description="风控记录不存在或无权查看" />}
         {reviewDetailQuery.data && (
           <>

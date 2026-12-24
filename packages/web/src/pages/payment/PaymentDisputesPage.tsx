@@ -1,19 +1,7 @@
 import { useEffect, useState } from 'react';
 import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { formatYuan } from '@/utils/payment';
-import {
-  Banner,
-  Button,
-  Input,
-  Modal,
-  SideSheet,
-  Spin,
-  Tag,
-  TextArea,
-  Timeline,
-  Toast,
-  Typography,
-} from '@douyinfe/semi-ui';
+import { Banner, Button, Input, Modal, SideSheet, Tag, TextArea, Timeline, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { FlaskConical } from 'lucide-react';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -68,6 +56,7 @@ import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
 import { confirmDanger } from '@/utils/confirm';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
+import PageLoading from '@/components/PageLoading';
 
 const yuan = formatYuan;
 const STATUS_COLOR = {
@@ -330,9 +319,7 @@ export default function PaymentDisputesPage() {
         closeOnEsc
       >
         {detailQuery.isLoading || !detail ? (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}>
-            <Spin />
-          </div>
+          <PageLoading inline />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {detail.overdue && (

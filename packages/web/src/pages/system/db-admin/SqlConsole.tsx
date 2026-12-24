@@ -7,7 +7,6 @@ import {
   Form,
   Pagination,
   Space,
-  Spin,
   Tag,
   Toast,
   Tooltip,
@@ -67,6 +66,7 @@ import { request } from '@/utils/request';
 import { EditFormModal } from '@/components/EditFormModal';
 import { TabBar } from '@/components/tabs/TabBar';
 import { closeTabs, tabCloseTarget, type TabCloseAction } from '@/utils/tab-list';
+import PageLoading from '@/components/PageLoading';
 
 const PAGE_SIZE = 100;
 const SAVE_FAVORITE_LABEL_WIDTH = 72;
@@ -898,9 +898,7 @@ export const SqlConsole = forwardRef<SqlConsoleHandle, SqlConsoleProps>(function
         width={860}
       >
         {explainLoading ? (
-          <div style={{ textAlign: 'center', padding: 48 }}>
-            <Spin />
-          </div>
+          <PageLoading inline />
         ) : (
           <ExplainView plan={explainData} analyzed={explainAnalyzed} durationMs={explainDuration} />
         )}

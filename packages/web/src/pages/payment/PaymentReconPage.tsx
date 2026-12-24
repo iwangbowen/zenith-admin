@@ -15,7 +15,6 @@ import {
   Select,
   SideSheet,
   Space,
-  Spin,
   Tabs,
   Tag,
   Timeline,
@@ -111,6 +110,7 @@ import { PaymentAppField, PaymentCurrencyField, PaymentMerchantConfigField } fro
 import { useAppMerchantConfigLookup } from './payment-app-options';
 import { ReconAdjustmentDetails } from './PaymentReconAdjustmentApprovalView';
 import { paymentReconSearch, usePaymentReconNavigation } from './payment-recon-navigation';
+import PageLoading from '@/components/PageLoading';
 import './PaymentReconPage.css';
 import { TASK_TYPES } from './payment-recon-options';
 
@@ -1039,7 +1039,7 @@ export default function PaymentReconPage() {
         ) : caseDetail.isError ? (
           <Empty description="差异案件不存在或无权查看" />
         ) : (
-          <Spin />
+          <PageLoading inline />
         )}
       </SideSheet>
       <EditFormModal modal={handleModal} title="追加案件处理记录">
@@ -1164,7 +1164,7 @@ export default function PaymentReconPage() {
         }
       >
         {currentAdjustment && (
-          <Suspense fallback={<Spin />}>
+          <Suspense fallback={<PageLoading inline />}>
             <BusinessWorkflowPanel
               context={workflow.data}
               preview={preview.data}

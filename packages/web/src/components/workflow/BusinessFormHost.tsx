@@ -8,11 +8,12 @@
  * 业务页面契约见下方 `WorkflowBusinessFormProps`。
  */
 import { Suspense, useMemo } from 'react';
-import { Empty, Spin, Typography } from '@douyinfe/semi-ui';
+import { Empty, Typography } from '@douyinfe/semi-ui';
 import type { WorkflowCustomFormConfig, WorkflowCustomFormVariable } from '@zenith/shared/workflow';
 import { lazyBusinessFormComponent } from '@/utils/business-form-registry';
 import { emptyIllustration } from '@/components/EmptyIllustration';
 import type { ApiClient } from '@/lib/contract-query';
+import PageLoading from '@/components/PageLoading';
 
 export type WorkflowBusinessFormMode = 'create' | 'view' | 'approve' | 'action';
 
@@ -132,13 +133,7 @@ export default function BusinessFormHost({
   };
 
   return (
-    <Suspense
-      fallback={
-        <div style={{ textAlign: 'center', padding: 40 }}>
-          <Spin />
-        </div>
-      }
-    >
+    <Suspense fallback={<PageLoading inline />}>
       <Component {...(businessProps as unknown as Record<string, unknown>)} />
     </Suspense>
   );

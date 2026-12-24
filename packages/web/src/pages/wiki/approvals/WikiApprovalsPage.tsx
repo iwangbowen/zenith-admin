@@ -1,17 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import {
-  Banner,
-  Button,
-  Modal,
-  Space,
-  Spin,
-  Tabs,
-  Tag,
-  TextArea,
-  Timeline,
-  Toast,
-  Typography,
-} from '@douyinfe/semi-ui';
+import { Banner, Button, Modal, Space, Tabs, Tag, TextArea, Timeline, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Check, X } from 'lucide-react';
 import type { WikiDoc, WikiReviewRecord } from '@zenith/shared/wiki';
@@ -38,6 +26,7 @@ import {
 } from '@/hooks/queries/wiki-docs';
 import { WIKI_DOC_STATUS_TAG_COLOR } from '../wiki-tag-colors';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
+import PageLoading from '@/components/PageLoading';
 
 const { Text } = Typography;
 
@@ -216,7 +205,7 @@ function PendingPane() {
           <Suspense
             fallback={
               <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Spin size="large" tip="加载预览组件..." />
+                <PageLoading inline label="加载预览组件" />
               </div>
             }
           >
@@ -313,7 +302,7 @@ function MySubmissionsPane() {
         footer={null}
         onCancel={() => setTimelineDocId(undefined)}
       >
-        {timelineQuery.isPending ? <Spin /> : null}
+        {timelineQuery.isPending ? <PageLoading inline /> : null}
         {timelineQuery.isError ? (
           <div>
             <Text type="danger">审核记录加载失败。</Text>

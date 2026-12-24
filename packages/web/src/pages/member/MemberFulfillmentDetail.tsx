@@ -1,8 +1,9 @@
-import { Descriptions, SideSheet, Spin, Typography } from '@douyinfe/semi-ui';
+import { Descriptions, SideSheet, Typography } from '@douyinfe/semi-ui';
 import { WALLET_TX_TYPE_LABELS } from '@zenith/shared/member';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import DateTimeText from '@/components/DateTimeText';
 import { useMemberVipRenewalDetail, useMemberWalletTransactionDetail } from '@/hooks/queries/member-fulfillment';
+import PageLoading from '@/components/PageLoading';
 
 export function MemberWalletTransactionDetail({
   id,
@@ -16,7 +17,7 @@ export function MemberWalletTransactionDetail({
   return (
     <SideSheet title="钱包流水详情" visible={id !== null} onCancel={onClose} width={720}>
       {query.isLoading ? (
-        <Spin />
+        <PageLoading inline />
       ) : record ? (
         <>
           <Descriptions
@@ -47,7 +48,7 @@ export function MemberVipRenewalDetail({ id, onClose }: { readonly id: number | 
   return (
     <SideSheet title="VIP 续费履约详情" visible={id !== null} onCancel={onClose} width={720}>
       {query.isLoading ? (
-        <Spin />
+        <PageLoading inline />
       ) : record ? (
         <>
           <Descriptions

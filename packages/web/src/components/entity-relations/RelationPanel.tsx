@@ -43,6 +43,7 @@ import RelationFilters, { type RelationSearchState } from './RelationFilters';
 import ManagedBusinessFileView from './ManagedBusinessFileView';
 import EntityWatchButton from './EntityWatchButton';
 import WorkflowAttachmentView from './WorkflowAttachmentView';
+import PageLoading from '@/components/PageLoading';
 const emptyRelationSearch = (): RelationSearchState => ({
   keyword: '',
   status: undefined,
@@ -492,7 +493,7 @@ export default function RelationPanel({
     refetchOnSearch: false,
   });
   if (!enabled || !entityKey) return null;
-  if (query.isLoading) return <Spin size="small" />;
+  if (query.isLoading) return <PageLoading inline />;
   if (query.isError)
     return (
       <Space wrap>

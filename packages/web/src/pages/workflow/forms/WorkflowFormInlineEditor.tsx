@@ -7,7 +7,6 @@ import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Button,
-  Spin,
   Toast,
   Typography,
   Input,
@@ -565,7 +564,7 @@ export default function WorkflowFormInlineEditor({
   if (embedded ? detailQuery.isFetching : detailQuery.isLoading)
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 240 }}>
-        {embedded ? <Spin size="large" /> : <PageLoading inline />}
+        <PageLoading inline />
       </div>
     );
 
@@ -1050,13 +1049,7 @@ export default function WorkflowFormInlineEditor({
         closeOnEsc
       >
         {graphVisible && (
-          <Suspense
-            fallback={
-              <div style={{ padding: 48, textAlign: 'center' }}>
-                <Spin />
-              </div>
-            }
-          >
+          <Suspense fallback={<PageLoading inline />}>
             <FieldDependencyGraph fields={fields} />
           </Suspense>
         )}

@@ -15,7 +15,7 @@ import {
   type Edge as RFEdge,
   type NodeProps,
 } from '@xyflow/react';
-import { Badge, Empty, Spin, Tag, Typography } from '@douyinfe/semi-ui';
+import { Badge, Empty, Tag, Typography } from '@douyinfe/semi-ui';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { listTableProps } from '@/components/list-page';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -25,6 +25,7 @@ import { EMPTY_PLACEHOLDER, dateTimeColumn } from '@/utils/table-columns';
 import { layoutWithDagre } from '@/utils/graph-layout';
 import { useIotDeviceTopology, iotTopologyKeys } from '@/hooks/queries/iot-devices';
 import { useWebSocket } from '@/hooks/useWebSocket';
+import PageLoading from '@/components/PageLoading';
 
 const { Text } = Typography;
 
@@ -229,11 +230,7 @@ function IotTopologyGraph({ deviceId, onOpenChild }: Readonly<IotTopologyViewPro
   }, [ready, laidOutNodes, updateNodeInternals, fitView]);
 
   if (topologyQuery.isLoading) {
-    return (
-      <div style={{ padding: '48px 0', textAlign: 'center' }}>
-        <Spin size="large" />
-      </div>
-    );
+    return <PageLoading inline />;
   }
   if (!topology) return null;
   if (topology.children.length === 0) {
@@ -304,7 +301,7 @@ function IotTopologyGraph({ deviceId, onOpenChild }: Readonly<IotTopologyViewPro
         </ThemedReactFlow>
       ) : (
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Spin size="large" />
+          <PageLoading inline />
         </div>
       )}
     </div>

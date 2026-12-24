@@ -1,5 +1,5 @@
 import { JsonBlock } from '@/components/JsonBlock';
-import { Descriptions, Empty, Spin, Typography } from '@douyinfe/semi-ui';
+import { Descriptions, Empty, Typography } from '@douyinfe/semi-ui';
 import {
   formatReconciliationAmount,
   PAYMENT_RECON_ADJUSTMENT_STATUS_LABELS,
@@ -8,6 +8,7 @@ import {
 } from '@zenith/shared/payment';
 import type { WorkflowBusinessFormProps } from '@/components/workflow/BusinessFormHost';
 import { usePaymentReconApprovalDetail } from '@/hooks/queries/payment-recon';
+import PageLoading from '@/components/PageLoading';
 
 export function ReconAdjustmentDetails({ adjustment }: Readonly<{ adjustment: PaymentReconAdjustment }>) {
   return (
@@ -36,7 +37,7 @@ export function ReconAdjustmentDetails({ adjustment }: Readonly<{ adjustment: Pa
 /** external 审批入口只读取本轮冻结资料，由服务端验证流程参与者和租户。 */
 export default function PaymentReconAdjustmentApprovalView({ bizId, instanceId }: Readonly<WorkflowBusinessFormProps>) {
   const detail = usePaymentReconApprovalDetail(bizId ? Number(bizId) : undefined, instanceId ?? undefined);
-  if (detail.isLoading) return <Spin />;
+  if (detail.isLoading) return <PageLoading inline />;
   if (!detail.data) return <Empty description={detail.error?.message ?? '无法加载本轮调整资料'} />;
   return <ReconAdjustmentDetails adjustment={detail.data} />;
 }

@@ -9,7 +9,6 @@ import {
   Form,
   Row,
   SideSheet,
-  Spin,
   Tabs,
   TabPane,
   Toast,
@@ -98,6 +97,7 @@ import { useAppPaymentMethodOptions } from './payment-app-options';
 import { EditFormModal } from '@/components/EditFormModal';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { invalidateEntityRelations } from '@/lib/entity-relation-cache';
+import PageLoading from '@/components/PageLoading';
 const yuan = formatYuan;
 const PAYMENT_CREATE_METHODS = createPaymentSchema.shape.payMethod.options;
 
@@ -530,7 +530,7 @@ export default function PaymentOrdersPage() {
         width={680}
         closeOnEsc
       >
-        {detailQuery.isLoading && <Spin />}
+        {detailQuery.isLoading && <PageLoading inline />}
         {detailQuery.isError && <Empty description="订单不存在或没有访问权限" />}
         {detailOrder && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 24 }}>

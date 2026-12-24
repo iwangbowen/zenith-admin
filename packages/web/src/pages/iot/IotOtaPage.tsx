@@ -6,7 +6,7 @@ import { CreateOtaTaskModal } from './CreateOtaTaskModal';
 import { useIotOtaTaskDetail } from '@/hooks/queries/iot-ota';
 import { IotFirmwareDetail, IotOtaDeviceDetail } from './IotOtaRecordDetails';
 import { useRef, useState } from 'react';
-import { Button, Form, SideSheet, TabPane, Tabs, Tag, Toast, Typography, Upload, Spin } from '@douyinfe/semi-ui';
+import { Button, Form, SideSheet, TabPane, Tabs, Tag, Toast, Typography, Upload } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
 import { FileUp } from 'lucide-react';
@@ -58,6 +58,7 @@ import {
 import { USER_STATUSES, enumValueOf, formatBytes } from '@zenith/shared/core';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EditFormModal } from '@/components/EditFormModal';
+import PageLoading from '@/components/PageLoading';
 
 const { Text } = Typography;
 
@@ -660,7 +661,7 @@ export default function IotOtaPage() {
         visible={activeTab === 'tasks' && deepTaskId !== null && !deepTaskQuery.data}
         onCancel={() => setDeepTaskId(null)}
       >
-        {deepTaskQuery.isLoading ? <Spin /> : <Text type="danger">升级任务不存在或无权查看</Text>}
+        {deepTaskQuery.isLoading ? <PageLoading inline /> : <Text type="danger">升级任务不存在或无权查看</Text>}
       </SideSheet>
       <IotFirmwareDetail id={activeTab === 'firmwares' ? firmwareId : null} onClose={() => setFirmwareId(null)} />
       <IotOtaDeviceDetail id={activeTab === 'tasks' ? otaDeviceId : null} onClose={() => setOtaDeviceId(null)} />

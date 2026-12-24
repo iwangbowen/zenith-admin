@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { Empty, Spin, Tag, Typography, Space, Button } from '@douyinfe/semi-ui';
+import { Empty, Tag, Typography, Space, Button } from '@douyinfe/semi-ui';
 import { Background, Controls, type Edge, type Node } from '@xyflow/react';
 import AppModal from '@/components/AppModal';
 import { ThemedReactFlow } from '@/components/ThemedReactFlow';
 import type { ReportDataset } from '@zenith/shared/report';
 import { useReportDatasetRefs } from '@/hooks/queries/report-datasets';
+import PageLoading from '@/components/PageLoading';
 
 interface Props {
   dataset: ReportDataset | null;
@@ -101,9 +102,7 @@ export function DatasetRefsModal({ dataset, onClose }: Readonly<Props>) {
       fullscreenable={false}
     >
       {refsQuery.isFetching && !refs ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}>
-          <Spin />
-        </div>
+        <PageLoading inline />
       ) : empty ? (
         <Empty description="暂无下游引用，删除该数据集不会影响其它资源" style={{ padding: '24px 0' }} />
       ) : (

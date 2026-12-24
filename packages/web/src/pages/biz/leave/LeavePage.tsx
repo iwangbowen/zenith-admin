@@ -6,7 +6,7 @@ import { toHistoryState } from '@/lib/router-core';
 import EntityRelationButton from '@/components/entity-relations/EntityRelationButton';
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
 import { useDebouncedValue } from '@tanstack/react-pacer';
-import { Button, Form, Modal, Space, Spin, Tag, Toast } from '@douyinfe/semi-ui';
+import { Button, Form, Modal, Space, Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import dayjs from 'dayjs';
 import {
@@ -48,6 +48,7 @@ import { abortSubmit } from '@/lib/abort-submit';
 import { useListPage } from '@/hooks/useListPage';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import LeaveDetails from './LeaveDetails';
+import PageLoading from '@/components/PageLoading';
 
 const BusinessWorkflowPanel = lazy(() => import('@/components/workflow/BusinessWorkflowPanel'));
 const STATUS_COLORS: Record<BizLeaveStatus, 'grey' | 'blue' | 'green' | 'red' | 'orange'> = {
@@ -375,7 +376,7 @@ export default function LeavePage() {
         }
       >
         {modal.visible && (
-          <Suspense fallback={<Spin />}>
+          <Suspense fallback={<PageLoading inline />}>
             <BusinessWorkflowPanel
               formContent={formContent}
               preview={preview.data}

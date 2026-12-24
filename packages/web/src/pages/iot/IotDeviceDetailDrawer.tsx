@@ -78,6 +78,7 @@ import { useIotThingModel } from '@/hooks/queries/iot-products';
 import { useWebSocket, useWsConnected } from '@/hooks/useWebSocket';
 import IotTopologyView from './IotTopologyView';
 import { FilterSelect } from '@/components/search-filters';
+import PageLoading from '@/components/PageLoading';
 
 const { Text } = Typography;
 
@@ -628,7 +629,7 @@ export default function IotDeviceDetailDrawer({
       closeOnEsc
       bodyStyle={{ paddingBottom: 24 }}
     >
-      {!device && loading && <Spin />}
+      {!device && loading && <PageLoading inline />}
       {device && (
         <>
           <Descriptions
