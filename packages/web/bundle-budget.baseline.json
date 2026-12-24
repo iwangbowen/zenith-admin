@@ -58,11 +58,11 @@
     },
     {
       "metric": "index.html.routes.DashboardPage.maxGzKB",
-      "value": 645,
+      "value": 646,
       "owner": "@frontend",
-      "reason": "全量启用 React Compiler 后工作台路由增量实测 643.9 KB gz",
+      "reason": "全量启用 React Compiler 后工作台路由增量实测 643.9 KB gz；v4.12 列表状态深链等共享逻辑后实测 645.1 KB gz",
       "expires": "2027-06-30",
-      "tracking": "React Compiler 全量接入"
+      "tracking": "React Compiler 全量接入 / v4.12 列表状态共享逻辑"
     },
     {
       "metric": "index.html.authenticatedFirstScreen.maxGzKB",

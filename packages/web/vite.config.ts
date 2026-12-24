@@ -526,12 +526,12 @@ export default defineConfig(({ command, mode }) => {
                 ? [
                     {
                       name: 'approval-ui',
-                      test: /[\\/]packages[\\/]web[\\/]src[\\/](?:components[\\/](?:UserAvatar|workflow[\\/]WorkflowPriorityTag)\.tsx$|hooks[\\/]usePinyinReady\.ts$)/,
+                      test: /[\\/]packages[\\/]web[\\/]src[\\/](?:components[\\/](?:UserAvatar|PageLoading|workflow[\\/]WorkflowPriorityTag)\.tsx$|hooks[\\/]usePinyinReady\.ts$)/,
                       priority: 12,
                     },
                     {
                       name: 'approval-list-state',
-                      test: /[\\/]packages[\\/]web[\\/]src[\\/](?:hooks[\\/]use(?:ListSearch|ListUrl|Pagination|FilterQuery|ReplaceRouterSearch)\.ts$|lib[\\/](?:list-(?:url-state|filter-memory)|entity-relation-navigation)\.ts$|lib[\\/]page-route-context\.tsx$)/,
+                      test: /[\\/]packages[\\/]web[\\/]src[\\/](?:hooks[\\/]use(?:ListSearch|ListUrl|Pagination|FilterQuery|ReplaceRouterSearch)\.ts$|lib[\\/](?:list-(?:url-state|filter-memory)\.ts|list-page-state\.tsx|entity-relation-navigation\.ts)$|lib[\\/]page-route-context\.tsx$)/,
                       priority: 12,
                     },
                   ]
