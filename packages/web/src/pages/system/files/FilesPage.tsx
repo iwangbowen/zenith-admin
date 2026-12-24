@@ -91,7 +91,7 @@ export default function FilesPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['list', 'stats'] as const, 'list');
   const queryClient = useQueryClient();
   const { hasPermission } = usePermission();
-  const { preferences, setPreferences, canEditPreference } = usePreferences();
+  const { preferences, setPreferences, canEditPreference, ready: preferencesReady } = usePreferences();
   interface SearchParams {
     keyword: string;
     provider?: string;
@@ -108,8 +108,6 @@ export default function FilesPage() {
     timeRange: null,
   };
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  /** 区分"页面内点击切换"与"偏好面板外部修改"，防止双重请求 */
-  const isInternalToggleRef = useRef(false);
   const [uploadItems, setUploadItems] = useState<UploadItem[]>([]);
   const [resumeCandidates, setResumeCandidates] = useState<DirectUploadResumeCandidate[]>([]);
   const uploadControllersRef = useRef(new Map<string, AbortController>());
@@ -135,7 +133,13 @@ export default function FilesPage() {
     pageSizeOpts: FILE_LIST_PAGE_SIZE_OPTIONS,
   });
   // 全局搜索深链：?keyword= 消费即焚，落到文件列表筛选
-  useListDeepLink(['keyword'], (picked) => applySearch({ ...defaultSearchParams, keyword: picked.keyword ?? '' }));
+  useListDeepLink(
+    ['keyword'],
+    ({ keyword }) => {
+      if (keyword?.trim()) applySearch({ ...defaultSearchParams, keyword: keyword.trim() });
+    },
+    { getNextParams: ({ keyword }) => (keyword?.trim() ? { tab: 'list' } : undefined) },
+  );
   const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
   const [batchDownloadLoading, setBatchDownloadLoading] = useState(false);
   const [detailFile, setDetailFile] = useState<ManagedFile | null>(null);
@@ -144,6 +148,7 @@ export default function FilesPage() {
   const canSelectRows = hasPermission('system:file:delete') || canAuditFiles;
 
   const viewMode = preferences.filesViewMode ?? 'list';
+  const previousViewMode = useRef<typeof viewMode | undefined>(preferencesReady ? viewMode : undefined);
   const defaultConfigQuery = useDefaultFileStorageConfig();
   const defaultConfig = defaultConfigQuery.data ?? null;
   // 已提交筛选 → 契约查询参数：只映射一次
@@ -217,13 +222,8 @@ export default function FilesPage() {
   }, [defaultStorageConfig?.id, defaultStorageConfig?.uploadMode]);
 
   const toggleViewMode = (mode: 'list' | 'grid') => {
-    if (!canEditPreference('filesViewMode')) return;
-    isInternalToggleRef.current = true;
+    if (!canEditPreference('filesViewMode') || mode === viewMode) return;
     setPreferences({ filesViewMode: mode });
-    const newPageSize = mode === 'grid' ? FILE_GRID_PAGE_SIZE : FILE_LIST_PAGE_SIZE;
-    setPage(1);
-    setPageSize(newPageSize);
-    void queryClient.invalidateQueries({ queryKey: fileKeys.lists });
   };
 
   const previewWorkspace = useFilePreviewWorkspace<PreviewableFile>({
@@ -256,17 +256,15 @@ export default function FilesPage() {
     setImageResolution(null);
   };
 
-  // 偏好面板修改视图模式时同步 pageSize 并重新拉取数据
+  // 视图切换重置分页，初次读取偏好保留链接指定的页码和每页条数。
   useEffect(() => {
-    if (isInternalToggleRef.current) {
-      isInternalToggleRef.current = false;
-      return;
-    }
+    if (!preferencesReady) return;
+    const previous = previousViewMode.current;
+    previousViewMode.current = viewMode;
+    if (previous === undefined || previous === viewMode) return;
     const newPageSize = viewMode === 'grid' ? FILE_GRID_PAGE_SIZE : FILE_LIST_PAGE_SIZE;
-    setPage(1);
     setPageSize(newPageSize);
-    void queryClient.invalidateQueries({ queryKey: fileKeys.lists });
-  }, [viewMode, setPage, setPageSize, queryClient]);
+  }, [viewMode, setPageSize, preferencesReady]);
 
   useEffect(() => {
     const file = detailData;
