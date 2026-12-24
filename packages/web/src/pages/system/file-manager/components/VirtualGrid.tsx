@@ -1,8 +1,10 @@
 /**
- * 网格视图：自实现的按行虚拟滚动（行高固定，ResizeObserver 自适应列数）。
+ * 网格视图：基于 @tanstack/react-virtual 的按行虚拟滚动（行高固定，容器宽度自适应列数）。
  * 卡片高度 VG_CARD_H 与公共 `.file-grid-card` 的 height 保持一致。
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { useElementSize } from '@/hooks/useElementSize';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { getFileIcon, getFolderIcon } from '@/utils/fileIcons';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
@@ -67,68 +69,41 @@ export default function VirtualGrid({
   onOpen,
   onContextMenu,
 }: Readonly<VirtualGridProps>) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  const [scrollTop, setScrollTop] = useState(0);
-
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const ob = new ResizeObserver((res) => {
-      const r = res[0].contentRect;
-      setSize({ w: r.width, h: r.height });
-    });
-    ob.observe(el);
-    return () => ob.disconnect();
-  }, []);
-
-  const cols = size.w > 0 ? Math.max(1, Math.floor((size.w - VG_PAD * 2 + VG_GAP) / (VG_CARD_MIN_W + VG_GAP))) : 0;
-
-  if (cols === 0) {
-    // 尚未完成宽度测量，展示占位
-    return <div ref={containerRef} style={{ height: '100%' }} />;
-  }
-
-  const rowCount = Math.ceil(entries.length / cols);
-
-  // 每行用实际组件渲染，高度由 DOM 决定。作为虚拟滚动可视区估算基准
-  const estimatedRowH = VG_CARD_H + VG_GAP;
-
-  const firstRow = Math.max(0, Math.floor((scrollTop - VG_PAD) / estimatedRowH) - VG_OVERSCAN);
-  const lastRow = Math.min(rowCount - 1, Math.ceil((scrollTop + size.h - VG_PAD) / estimatedRowH) + VG_OVERSCAN);
-
-  const topSpace = firstRow * estimatedRowH;
-  const bottomSpace = Math.max(0, (rowCount - 1 - lastRow) * estimatedRowH);
+  const { ref: containerRef, width } = useElementSize<HTMLDivElement>();
+  const cols = width > 0 ? Math.max(1, Math.floor((width - VG_PAD * 2 + VG_GAP) / (VG_CARD_MIN_W + VG_GAP))) : 0;
+  const rowCount = cols > 0 ? Math.ceil(entries.length / cols) : 0;
+  const rowVirtualizer = useVirtualizer({
+    count: rowCount,
+    getScrollElement: () => containerRef.current,
+    estimateSize: () => VG_CARD_H,
+    gap: VG_GAP,
+    overscan: VG_OVERSCAN,
+    paddingStart: VG_PAD,
+    paddingEnd: VG_PAD,
+  });
 
   return (
-    <div
-      ref={containerRef}
-      style={{ height: '100%', overflowY: 'auto' }}
-      onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
-    >
-      <div
-        style={{
-          paddingTop: VG_PAD + topSpace,
-          paddingBottom: VG_PAD + bottomSpace,
-          paddingLeft: VG_PAD,
-          paddingRight: VG_PAD,
-        }}
-      >
-        {Array.from({ length: lastRow - firstRow + 1 }, (_, i) => {
-          const rowIdx = firstRow + i;
-          return (
+    <div ref={containerRef} style={{ height: '100%', overflowY: 'auto' }}>
+      {cols > 0 && (
+        <div style={{ height: rowVirtualizer.getTotalSize(), position: 'relative' }}>
+          {rowVirtualizer.getVirtualItems().map((row) => (
             <div
-              key={rowIdx}
+              key={row.key}
               style={{
+                position: 'absolute',
+                top: 0,
+                left: VG_PAD,
+                right: VG_PAD,
+                height: VG_CARD_H,
+                transform: `translateY(${row.start}px)`,
                 display: 'grid',
                 gridTemplateColumns: `repeat(${cols}, 1fr)`,
                 gap: VG_GAP,
-                marginBottom: VG_GAP,
                 justifyItems: 'center',
               }}
             >
               {Array.from({ length: cols }, (_, ci) => {
-                const idx = rowIdx * cols + ci;
+                const idx = row.index * cols + ci;
                 if (idx >= entries.length) return <div key={`empty-${ci}`} />;
                 const e = entries[idx];
                 return (
@@ -144,9 +119,9 @@ export default function VirtualGrid({
                 );
               })}
             </div>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
