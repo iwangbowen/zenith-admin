@@ -116,6 +116,7 @@ export default function LoginLogsPage() {
                 <FilterSelect
                   placeholder="全部登录方式"
                   items={LOGIN_AUTH_PROTOCOL_OPTIONS}
+                  width={160}
                   {...bind('authProtocol')}
                 />
                 <StatusSelect items={LOGIN_STATUS_OPTIONS} {...bind('status')} />
