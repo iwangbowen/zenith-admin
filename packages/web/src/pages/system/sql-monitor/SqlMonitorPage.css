@@ -92,13 +92,6 @@
   margin-bottom: 12px;
 }
 
-.sql-monitor-session-principal {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 2px;
-}
-
 .sql-monitor-error-state {
   display: flex;
   align-items: center;

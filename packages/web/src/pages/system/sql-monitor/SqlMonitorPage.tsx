@@ -288,14 +288,8 @@ export default function SqlMonitorPage() {
       key: 'username',
       title: '用户 / 应用',
       width: 170,
-      render: (_: unknown, row: SqlMonitorSession) => (
-        <div className="sql-monitor-session-principal">
-          <Text>{row.username ?? EMPTY_PLACEHOLDER}</Text>
-          <Text type="tertiary" size="small">
-            {row.applicationName ?? EMPTY_PLACEHOLDER}
-          </Text>
-        </div>
-      ),
+      render: (_: unknown, row: SqlMonitorSession) =>
+        renderEllipsis([row.username, row.applicationName].filter(Boolean).join(' / ')),
     },
     {
       key: 'database',
