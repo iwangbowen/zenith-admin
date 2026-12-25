@@ -94,3 +94,19 @@ export function scopeKey(scope: DbScope): string {
   if (scope.mode === 'tenant') return `tenant:${scope.tenantId}`;
   return scope.mode;
 }
+
+/**
+ * 把当前数据库作用域转成结构化日志字段，供 logger mixin 自动附加到每条日志。
+ * 只暴露作用域模式与租户 / 操作者标识，不改变业务日志原有字段。
+ */
+export function scopeLogFields(scope: DbScope | undefined): Record<string, string | number> {
+  if (!scope) return {};
+  const fields: Record<string, string | number> = { tenantScope: scope.mode };
+  if (scope.mode === 'tenant') fields.tenantId = scope.tenantId;
+  if (scope.mode !== 'system' && scope.actorUserId != null) fields.actorUserId = scope.actorUserId;
+  return fields;
+}
+
+export function currentLogScopeFields(): Record<string, string | number> {
+  return scopeLogFields(resolveDbScope());
+}

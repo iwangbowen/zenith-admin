@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../config', () => ({ config: { multiTenantMode: true } }));
 
-import { resolveDbScope, scopeFromUser, withSystemDbScope } from './scope';
+import { resolveDbScope, scopeFromUser, scopeLogFields, withSystemDbScope } from './scope';
 
 describe('DB 租户作用域解析', () => {
   it('平台超管默认进入 platform 作用域，切换租户后进入对应 tenant 作用域', () => {
@@ -38,5 +38,24 @@ describe('DB 租户作用域解析', () => {
     await withSystemDbScope('test:system', () => {
       expect(resolveDbScope()).toEqual({ mode: 'system', reason: 'test:system' });
     });
+  });
+
+  it('结构化日志字段携带 tenantScope / tenantId / actorUserId', () => {
+    expect(scopeLogFields(undefined)).toEqual({});
+    expect(scopeLogFields({ mode: 'tenant', tenantId: 7 })).toEqual({ tenantScope: 'tenant', tenantId: 7 });
+    expect(scopeLogFields({ mode: 'tenant', tenantId: 7, actorUserId: 1 })).toEqual({
+      tenantScope: 'tenant',
+      tenantId: 7,
+      actorUserId: 1,
+    });
+    expect(scopeLogFields({ mode: 'platform', actorUserId: 1 })).toEqual({
+      tenantScope: 'platform',
+      actorUserId: 1,
+    });
+    expect(scopeLogFields({ mode: 'tenantless', actorUserId: 9 })).toEqual({
+      tenantScope: 'tenantless',
+      actorUserId: 9,
+    });
+    expect(scopeLogFields({ mode: 'system', reason: 'seed' })).toEqual({ tenantScope: 'system' });
   });
 });
