@@ -4,6 +4,19 @@
 
 ---
 
+## v4.15.0 - 2026-12-26
+
+### Changed
+
+#### 数据库迁移基线
+
+- 按当前完整 schema 重建数据库迁移基线，将命令账本表、RLS 策略、任务中心 `command_id` / `dedupe_key` 关联以及历史幂等字段清理等增量迁移收敛为 `0000_security-bootstrap.sql`、`0001_baseline.sql`、`0002_integrity-triggers.sql`、`0003_rls-enforcement.sql` 四个基准文件，移除 `0004`–`0010` 增量迁移与历史快照。
+- 重建后的 `0001_baseline.sql` 直接包含当前 559 张表、391 张租户表与 426 条静态 RLS 策略；`0002_integrity-triggers.sql` 不再包含已删除的旧工作流回执表触发器 / 索引，`0003_rls-enforcement.sql` 的 `FORCE RLS` 清单与当前租户表完全一致。
+
+### 数据库说明
+
+- 本版本再次重建数据库迁移基线，旧库 `__drizzle_migrations` 记录与新迁移链不兼容；升级前请备份数据并按新的基线流程在空库执行迁移与 seed，再导入业务数据。全新安装不受影响。
+
 ## v4.14.0 - 2026-12-26
 
 ### Added
