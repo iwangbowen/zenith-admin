@@ -138,6 +138,12 @@ export const reportFillContract = defineContract(
       summary: '已发布填报模板选项',
     }),
     createTemplate: op.post('/templates', {
+      command: {
+        type: 'report.report.fill.create-template',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:fill:template:create' },
       audit: '创建填报模板',
       body: createReportFillTemplateSchema,
@@ -151,6 +157,12 @@ export const reportFillContract = defineContract(
       summary: '填报模板详情',
     }),
     updateTemplate: op.put('/templates/{id}', {
+      command: {
+        type: 'report.report.fill.update-template',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:fill:template:update' },
       audit: '更新填报模板',
       params: idParam,
@@ -159,6 +171,12 @@ export const reportFillContract = defineContract(
       summary: '更新填报模板',
     }),
     templateLifecycle: op.post('/templates/{id}/lifecycle', {
+      command: {
+        type: 'report.report.fill.template-lifecycle',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:fill:template:publish' },
       audit: '变更填报模板生命周期',
       params: idParam,
@@ -167,6 +185,12 @@ export const reportFillContract = defineContract(
       summary: '发布或下线填报模板',
     }),
     cloneTemplate: op.post('/templates/{id}/clone', {
+      command: {
+        type: 'report.report.fill.clone-template',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:fill:template:clone' },
       audit: '克隆填报模板',
       params: idParam,
@@ -175,6 +199,12 @@ export const reportFillContract = defineContract(
       summary: '克隆填报模板',
     }),
     removeTemplate: op.delete('/templates/{id}', {
+      command: {
+        type: 'report.report.fill.remove-template',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:fill:template:delete' },
       audit: '删除填报模板',
       params: idParam,
@@ -193,6 +223,12 @@ export const reportFillContract = defineContract(
       summary: '填报记录管理列表',
     }),
     createRecord: op.post('/records', {
+      command: {
+        type: 'report.report.fill.create-record',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:fill:record:create' },
       audit: '创建填报草稿',
       body: createReportFillRecordSchema,
@@ -206,6 +242,12 @@ export const reportFillContract = defineContract(
       summary: '填报记录详情',
     }),
     updateRecord: op.put('/records/{id}', {
+      command: {
+        type: 'report.report.fill.update-record',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:fill:record:update' },
       audit: '编辑填报草稿',
       params: idParam,
@@ -214,6 +256,12 @@ export const reportFillContract = defineContract(
       summary: '编辑填报草稿',
     }),
     submitRecord: op.post('/records/{id}/submit', {
+      command: {
+        type: 'report.report.fill.submit-record',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:fill:record:submit' },
       audit: '提交填报记录',
       params: idParam,
@@ -222,6 +270,12 @@ export const reportFillContract = defineContract(
       summary: '提交填报记录',
     }),
     cancelRecord: op.post('/records/{id}/cancel', {
+      command: {
+        type: 'report.report.fill.cancel-record',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:fill:record:cancel' },
       audit: '取消填报记录',
       params: idParam,
@@ -230,6 +284,12 @@ export const reportFillContract = defineContract(
       summary: '取消填报记录',
     }),
     withdrawRecord: op.post('/records/{id}/withdraw', {
+      command: {
+        type: 'report.report.fill.withdraw-record',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:fill:record:cancel' },
       audit: '撤回填报记录',
       params: idParam,
@@ -238,6 +298,12 @@ export const reportFillContract = defineContract(
       summary: '撤回填报记录',
     }),
     reviewRecord: op.post('/records/{id}/review', {
+      command: {
+        type: 'report.report.fill.review-record',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:fill:record:review' },
       audit: '审核填报记录',
       params: idParam,

@@ -55,6 +55,7 @@ export const reportPublicContract = defineContract(
   '/api/report/public',
   {
     access: op.post('/dashboards/{token}/access', {
+      command: { type: 'report.report.public.access', execution: 'sync', idempotency: 'natural' },
       params: reportPublicTokenParam,
       body: reportPublicAccessSchema,
       response: reportPublicAccessSessionSchema,
@@ -69,6 +70,7 @@ export const reportPublicContract = defineContract(
       description: '须携带 `session` 请求头（由 access 接口签发）',
     }),
     dashboardData: op.post('/dashboards/{token}/data', {
+      command: { type: 'report.report.public.dashboard-data', execution: 'sync', idempotency: 'natural' },
       params: reportPublicTokenParam,
       body: reportDashboardDataBodySchema,
       response: reportDashboardDataSchema,
@@ -83,6 +85,7 @@ export const reportPublicContract = defineContract(
       summary: '匿名嵌入读取仪表盘',
     }),
     embedData: op.post('/embed/{token}/data', {
+      command: { type: 'report.report.public.embed-data', execution: 'sync', idempotency: 'natural' },
       params: reportPublicTokenParam,
       body: reportDashboardDataBodySchema,
       response: reportDashboardDataSchema,

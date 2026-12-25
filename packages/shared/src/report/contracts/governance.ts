@@ -195,6 +195,12 @@ export const reportGovernanceContract = defineContract(
       summary: '资源转移列表',
     }),
     createTransfer: op.post('/transfers', {
+      command: {
+        type: 'report.report.governance.create-transfer',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:resource:transfer' },
       audit: '申请资源转移',
       body: createReportResourceTransferSchema,
@@ -202,6 +208,12 @@ export const reportGovernanceContract = defineContract(
       summary: '申请资源转移',
     }),
     decideTransfer: op.post('/transfers/{id}/decision', {
+      command: {
+        type: 'report.report.governance.decide-transfer',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:resource:transfer' },
       audit: '处理资源转移',
       params: idParam,
@@ -210,6 +222,12 @@ export const reportGovernanceContract = defineContract(
       summary: '接受或拒绝资源转移',
     }),
     cancelTransfer: op.post('/transfers/{id}/cancel', {
+      command: {
+        type: 'report.report.governance.cancel-transfer',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:resource:transfer' },
       audit: '取消资源转移',
       params: idParam,
@@ -224,6 +242,12 @@ export const reportGovernanceContract = defineContract(
       summary: '发布审批列表',
     }),
     createApproval: op.post('/approvals', {
+      command: {
+        type: 'report.report.governance.create-approval',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:approval:request' },
       audit: '申请发布审批',
       body: createReportPublishApprovalSchema,
@@ -231,6 +255,12 @@ export const reportGovernanceContract = defineContract(
       summary: '申请发布审批',
     }),
     decideApproval: op.post('/approvals/{id}/decision', {
+      command: {
+        type: 'report.report.governance.decide-approval',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:approval:approve' },
       audit: '处理发布审批',
       params: idParam,
@@ -239,6 +269,12 @@ export const reportGovernanceContract = defineContract(
       summary: '通过或拒绝发布审批',
     }),
     cancelApproval: op.post('/approvals/{id}/cancel', {
+      command: {
+        type: 'report.report.governance.cancel-approval',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:approval:request' },
       audit: '取消发布审批',
       params: idParam,
