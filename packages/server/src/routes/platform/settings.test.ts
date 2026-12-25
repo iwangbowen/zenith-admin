@@ -23,6 +23,24 @@ import {
 
 const BASE_TOKEN = 'a'.repeat(64);
 
+vi.mock('../../lib/command-kernel/execute', () => ({
+  executeSyncCommand: async ({
+    run,
+  }: {
+    run: (ctx: { tx: unknown }) => Promise<{ data: unknown; message?: string; status?: number }>;
+  }) => {
+    const outcome = await run({ tx: {} });
+    return {
+      commandId: 'test-command',
+      replayed: false,
+      status: outcome.status ?? 200,
+      message: outcome.message ?? 'success',
+      data: outcome.data ?? null,
+      resourceRef: null,
+    };
+  },
+}));
+
 const { guardCalls } = vi.hoisted(() => ({ guardCalls: [] as unknown[] }));
 
 vi.mock('../../config', () => ({
@@ -47,7 +65,11 @@ vi.mock('../../db', () => {
       { username: 'admin', status: 'enabled', tenantId: null, tenantStatus: null, tenantExpireAt: null },
     ],
   };
-  return { db: { select: () => chain }, pgClient: { listen: vi.fn() } };
+  return {
+    db: { select: () => chain },
+    pgClient: { listen: vi.fn() },
+    withDbExecutor: async (_tx: unknown, fn: () => Promise<unknown>) => fn(),
+  };
 });
 
 vi.mock('../../lib/session-manager', () => ({
@@ -202,10 +224,14 @@ describe('settings routes', () => {
 
   it('PUT 缺字段 → 400；完整文档 → 保存并返回新版本', async () => {
     const app = buildApp();
-    const headers = { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' };
+    const writeHeaders = async () => ({
+      Authorization: `Bearer ${await token()}`,
+      'Content-Type': 'application/json',
+      'Idempotency-Key': crypto.randomUUID(),
+    });
     const bad = await app.request('/api/settings/ui', {
       method: 'PUT',
-      headers,
+      headers: await writeHeaders(),
       body: JSON.stringify({ version: 2, data: { quickChatEnabled: true } }),
     });
     expect(bad.status).toBe(400);
@@ -214,7 +240,7 @@ describe('settings routes', () => {
     const overrides = { watermark: { enabled: false } };
     const ok = await app.request('/api/settings/ui', {
       method: 'PUT',
-      headers,
+      headers: await writeHeaders(),
       body: JSON.stringify({ baseToken: BASE_TOKEN, overrides }),
     });
     expect(ok.status).toBe(200);
@@ -226,7 +252,7 @@ describe('settings routes', () => {
 
     const unknownKey = await app.request('/api/settings/ui', {
       method: 'PUT',
-      headers,
+      headers: await writeHeaders(),
       body: JSON.stringify({ baseToken: BASE_TOKEN, overrides: { extra: 1 } }),
     });
     expect(unknownKey.status).toBe(400);
@@ -259,7 +285,11 @@ describe('settings routes', () => {
 
   it('偏好策略值经过真实写入契约校验，非法枚举与范围不能入库', async () => {
     const app = buildApp();
-    const headers = { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' };
+    const headers = {
+      Authorization: `Bearer ${await token()}`,
+      'Content-Type': 'application/json',
+      'Idempotency-Key': crypto.randomUUID(),
+    };
     for (const overrides of [{ colorMode: 'invalid' }, { tablePageSize: -1 }]) {
       const full = SETTINGS_MODULES.ui.schema.parse({});
       const data = {
@@ -268,7 +298,7 @@ describe('settings routes', () => {
       };
       const response = await app.request('/api/settings/ui', {
         method: 'PUT',
-        headers,
+        headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() },
         body: JSON.stringify({ baseToken: BASE_TOKEN, overrides: data }),
       });
       expect(response.status).toBe(400);
@@ -290,13 +320,17 @@ describe('设置版本接口', () => {
   });
   it('恢复要求说明和并发指纹，v0可恢复', async () => {
     const app = buildApp();
-    const headers = { Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' };
+    const writeHeaders = async () => ({
+      Authorization: 'Bearer ' + (await token()),
+      'Content-Type': 'application/json',
+      'Idempotency-Key': crypto.randomUUID(),
+    });
     const route = settingsHistoryOps('ui').restore.fullPath.replace('{version}', '0');
     expect(
       (
         await app.request(route, {
           method: 'POST',
-          headers,
+          headers: await writeHeaders(),
           body: JSON.stringify({ baseToken: BASE_TOKEN, note: ' ' }),
         })
       ).status,
@@ -304,7 +338,7 @@ describe('设置版本接口', () => {
     expect(restoreSettings).not.toHaveBeenCalled();
     const response = await app.request(route, {
       method: 'POST',
-      headers,
+      headers: await writeHeaders(),
       body: JSON.stringify({ baseToken: BASE_TOKEN, note: '恢复继承' }),
     });
     expect(response.status).toBe(200);
@@ -312,8 +346,12 @@ describe('设置版本接口', () => {
       baseToken: BASE_TOKEN,
       note: '恢复继承',
     });
-    expect((await app.request(settingsHistoryOps('ui').compare.fullPath + '?from=0&to=1', { headers })).status).toBe(
-      200,
-    );
+    expect(
+      (
+        await app.request(settingsHistoryOps('ui').compare.fullPath + '?from=0&to=1', {
+          headers: { Authorization: 'Bearer ' + (await token()) },
+        })
+      ).status,
+    ).toBe(200);
   });
 });

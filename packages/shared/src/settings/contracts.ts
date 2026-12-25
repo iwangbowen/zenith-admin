@@ -118,6 +118,12 @@ function moduleOps<M extends SettingsModuleKey>(module: M) {
       body: settingsWriteSchema(module),
       response: envelope,
       summary: `保存「${def.title}」设置（显式覆盖，baseToken 并发校验）`,
+      command: {
+        type: `settings.${module}.update`,
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
   };
 }

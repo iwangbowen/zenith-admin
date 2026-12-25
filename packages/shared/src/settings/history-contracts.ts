@@ -123,6 +123,11 @@ function createSettingsHistoryContract<M extends SettingsModuleKey>(module: M) {
         body: settingsRestorePreviewBodySchema,
         response: settingsRestorePreviewSchema,
         summary: `预览恢复「${def.title}」历史版本`,
+        command: {
+          type: `settings.${module}.restore-preview`,
+          execution: 'sync',
+          idempotency: 'natural',
+        },
       }),
       restore: op.post('/{version}/restore', {
         access: writeAccess,
@@ -131,6 +136,12 @@ function createSettingsHistoryContract<M extends SettingsModuleKey>(module: M) {
         response: settingsGetOp(module).response as z.ZodType<SettingsEnvelope<M>>,
         audit: { description: `恢复「${def.title}」设置版本`, module: '系统设置' },
         summary: `恢复「${def.title}」历史覆盖并创建新版本`,
+        command: {
+          type: `settings.${module}.restore`,
+          execution: 'sync',
+          idempotency: 'required',
+          maxExecutionMs: 2000,
+        },
       }),
     },
     { tags: ['Settings'], ...(def.feature ? { feature: def.feature } : {}) },
