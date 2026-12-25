@@ -124,6 +124,8 @@ Redis 不存在数据库层 RLS：租户隔离由 key 设计、全局 `REDIS_KEY
 - 迁移基线分类与 RLS 策略一致性：`src/db/rls-baseline.test.ts`（常规测试自动运行）。
 - 真实 PostgreSQL RLS 运行态：设置 `RLS_TEST_DATABASE_URL`（`zenith_app` 连接已迁移库）后运行
   `src/db/rls-isolation.integration.test.ts`，校验全部 `tenant_id` 表 `ENABLE + FORCE RLS`、分区子表策略与运行时隔离。
+- 文件下载 / 预览 / 导出链接租户隔离：同一 `RLS_TEST_DATABASE_URL` 下运行
+  `src/services/files/file-link-tenant-isolation.integration.test.ts`，覆盖脱离登录态、跨租户、受控文件审计链路、业务附件与导出任务下载链接；公共文件按 `public` 可见性保持 UUID 能力链接语义。
 - 迁移基线与租户子表触发器 / 索引门禁：`src/db/migration-baseline.test.ts`（校验 129 张子表的租户一致性触发器与索引）。
 - 服务层静态租户隔离扫描：`src/services/tenant-isolation.test.ts`（新增子表访问点须叠加租户条件或登记在基线并说明理由）。
 - 日志可观测性：`lib/logger.ts` 通过 `db/scope.ts` 自动为每条结构化日志附加 `tenantScope`、`tenantId`（租户作用域）与 `actorUserId`（存在时）。

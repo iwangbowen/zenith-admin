@@ -78,6 +78,8 @@ Windows PowerShell 可直接执行上述 `pnpm` 命令。
 
 双租户回归使用已迁移的本地隔离数据库 `zenith_tenant_review`。设置 `TENANT_ISOLATION_TEST_DATABASE_URL` 后执行 `pnpm run test:server:domain --group tenant-isolation`。测试使用真实 PostgreSQL 和内存 Redis 替身，覆盖同租户操作、跨租户拒绝与平台授权。
 
+数据库 RLS 与文件链接隔离回归使用已迁移的本地隔离库：设置 `RLS_TEST_DATABASE_URL`（`zenith_app` 连接）后运行 `src/db/rls-isolation.integration.test.ts` 和 `src/services/files/file-link-tenant-isolation.integration.test.ts`，分别校验全部租户表 / 子表触发器 / 分区策略，以及文件下载、预览、业务附件和导出下载链接在匿名、跨租户场景下的拒绝行为。
+
 ### 路由快照
 
 领域路径库存位于 `src/__snapshots__/domains/`，完整应用库存位于 `src/__snapshots__/app.contract.test.ts.snap`。
