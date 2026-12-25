@@ -11,12 +11,14 @@ export interface PayloadCommandEnvelope {
   readonly input?: PayloadCommandInput;
   readonly actor?: StoredCommandActor | null;
   readonly clientIp?: string;
+  readonly headers?: { readonly session?: string };
 }
 
 export interface PayloadEffectContext {
   readonly input: PayloadCommandInput;
   readonly actor: StoredCommandActor | null;
   readonly clientIp?: string;
+  readonly headers: { readonly session?: string };
   readonly commandId: string;
   readonly effectKey: string;
 }
@@ -36,6 +38,7 @@ export function registerPayloadEffect(
         input: envelope.input ?? {},
         actor: envelope.actor ?? null,
         clientIp: envelope.clientIp,
+        headers: envelope.headers ?? {},
         commandId,
         effectKey,
       }),

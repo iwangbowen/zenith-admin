@@ -111,6 +111,12 @@ export const cmsCollectContract = defineContract(
       params: idParam,
       response: asyncTaskSchema,
       summary: '执行采集（任务中心异步）',
+      command: {
+        type: 'cms.collect.rules.id.run.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     items: op.get('/rules/{id}/items', {
       access: { permission: 'cms:collect:list' },

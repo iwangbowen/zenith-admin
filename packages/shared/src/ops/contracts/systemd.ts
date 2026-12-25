@@ -57,6 +57,7 @@ export const systemdContract = defineContract(
       params: systemdControlParam,
       query: hostQuery,
       summary: '控制服务（启停 / 重启 / 开机自启 / 屏蔽）',
+      command: { type: 'systemd.name.action.post', execution: 'durable', idempotency: 'required' },
     }),
     detail: op.get('/{name}/detail', {
       access: { permission: 'system:service:view', platformOnly: 'multi-tenant' },

@@ -85,6 +85,7 @@ export const sshSftpContract = defineContract(
       body: fsWriteTextSchema,
       response: sftpFileEntrySchema,
       summary: '保存远程文本文件内容',
+      command: { type: 'ssh.sftp.profileId.content.put', execution: 'durable', idempotency: 'required' },
     }),
     create: op.post('/{profileId}/create', {
       access: { permission: 'system:terminal:execute', platformOnly: 'multi-tenant' },
@@ -93,6 +94,7 @@ export const sshSftpContract = defineContract(
       body: fsCreateEntrySchema,
       response: sftpFileEntrySchema,
       summary: '新建远程文件或目录',
+      command: { type: 'ssh.sftp.profileId.create.post', execution: 'durable', idempotency: 'required' },
     }),
     rename: op.post('/{profileId}/rename', {
       access: { permission: 'system:terminal:execute', platformOnly: 'multi-tenant' },
@@ -101,6 +103,7 @@ export const sshSftpContract = defineContract(
       body: fsRenameSchema,
       response: sftpFileEntrySchema,
       summary: '重命名 / 移动远程文件或目录',
+      command: { type: 'ssh.sftp.profileId.rename.post', execution: 'durable', idempotency: 'required' },
     }),
     remove: op.delete('/{profileId}/entry', {
       access: { permission: 'system:terminal:execute', platformOnly: 'multi-tenant' },
@@ -108,6 +111,7 @@ export const sshSftpContract = defineContract(
       params: sshSftpProfileIdParam,
       query: fsPathQuery,
       summary: '删除远程文件或目录',
+      command: { type: 'ssh.sftp.profileId.entry.delete', execution: 'durable', idempotency: 'required' },
     }),
     chmod: op.post('/{profileId}/chmod', {
       access: { permission: 'system:terminal:execute', platformOnly: 'multi-tenant' },
@@ -115,6 +119,7 @@ export const sshSftpContract = defineContract(
       params: sshSftpProfileIdParam,
       body: fsChmodSchema,
       summary: '修改远程文件 / 目录权限',
+      command: { type: 'ssh.sftp.profileId.chmod.post', execution: 'durable', idempotency: 'required' },
     }),
     download: op.get('/{profileId}/download', {
       access: { permission: 'system:terminal:execute', platformOnly: 'multi-tenant' },
@@ -130,6 +135,7 @@ export const sshSftpContract = defineContract(
       body: fsUploadBody,
       response: sftpFileEntrySchema,
       summary: '上传文件到远程目录',
+      command: { type: 'ssh.sftp.profileId.upload.post', execution: 'sync', idempotency: 'natural' },
     }),
   },
   { auditModule: 'Web 终端', tags: ['SshSftp'] },

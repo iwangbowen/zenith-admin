@@ -93,6 +93,7 @@ export const processContract = defineContract(
       query: hostQuery,
       body: killProcessSchema,
       summary: '结束进程',
+      command: { type: 'processes.pid.delete', execution: 'durable', idempotency: 'required' },
     }),
     setPriority: op.put('/{pid}/priority', {
       access: { permission: 'system:process:priority', platformOnly: 'multi-tenant' },
@@ -101,6 +102,7 @@ export const processContract = defineContract(
       query: hostQuery,
       body: setProcessPrioritySchema,
       summary: '调整进程优先级',
+      command: { type: 'processes.pid.priority.put', execution: 'durable', idempotency: 'required' },
     }),
   },
   { auditModule: '进程管理', tags: ['进程管理'] },

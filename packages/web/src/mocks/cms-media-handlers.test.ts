@@ -12,7 +12,10 @@ async function call<T>(method: string, path: string, body?: unknown) {
   for (const handler of cmsMediaHandlers) {
     const request = new Request(`${MOCK_ORIGIN}/api/cms/resources${path}`, {
       method,
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        ...(method !== 'GET' ? { 'idempotency-key': crypto.randomUUID() } : {}),
+      },
       body: body ? JSON.stringify(body) : undefined,
     });
     const result = await (handler as unknown as { run(args: unknown): Promise<{ response?: Response } | null> }).run({

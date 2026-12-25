@@ -84,6 +84,7 @@ export const logFileContract = defineContract(
       audit: '删除日志文件',
       params: logFileNameParam,
       summary: '删除日志文件',
+      command: { type: 'log.files.filename.delete', execution: 'durable', idempotency: 'required' },
     }),
     removeBatch: op.delete('/batch', {
       access: { permission: 'system:log:files:delete', platformOnly: 'multi-tenant' },
@@ -91,6 +92,7 @@ export const logFileContract = defineContract(
       body: logFileNamesBody,
       response: logFileBatchDeleteResultSchema,
       summary: '批量删除日志文件',
+      command: { type: 'log.files.batch.delete', execution: 'durable', idempotency: 'required' },
     }),
     batchDownload: op.post('/batch-download', {
       access: { permission: 'system:log:files:download', platformOnly: 'multi-tenant' },

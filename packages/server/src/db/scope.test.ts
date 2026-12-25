@@ -40,6 +40,15 @@ describe('DB 租户作用域解析', () => {
     });
   });
 
+  it('withSystemDbScope 在 thenable 延迟执行时仍保留作用域', async () => {
+    const thenable = {
+      then(onFulfilled: (value: string) => unknown) {
+        return Promise.resolve(resolveDbScope() ? 'scoped' : 'missing').then(onFulfilled);
+      },
+    } as PromiseLike<string>;
+    await expect(withSystemDbScope('test:thenable', () => thenable)).resolves.toBe('scoped');
+  });
+
   it('结构化日志字段携带 tenantScope / tenantId / actorUserId', () => {
     expect(scopeLogFields(undefined)).toEqual({});
     expect(scopeLogFields({ mode: 'tenant', tenantId: 7 })).toEqual({ tenantScope: 'tenant', tenantId: 7 });

@@ -135,6 +135,11 @@ export const openPaymentContract = defineContract(
       response: openPaymentIntentSchema,
       summary: '取消未支付的支付单',
       description: '所需 scope：payment:intent:create；仅签名通道可调用。',
+      command: {
+        type: 'open.v1.payments.intents.paymentNo.cancel.post',
+        execution: 'durable',
+        idempotency: 'required',
+      },
     }),
     createRefund: op.post('/v1/payments/refunds', {
       security: 'open-gateway',

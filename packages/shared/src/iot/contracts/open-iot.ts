@@ -67,6 +67,7 @@ export const openIotContract = defineContract(
       body: sendIotCommandSchema,
       response: openIotCommandAcceptedSchema,
       summary: '下发服务调用指令（在线即推、离线排队至过期）',
+      command: { type: 'open.v1.iot.devices.sn.commands.post', execution: 'durable', idempotency: 'required' },
     }),
     setDesired: op.post('/v1/iot/devices/{sn}/desired', {
       security: 'open-gateway',
@@ -74,6 +75,7 @@ export const openIotContract = defineContract(
       body: setIotDesiredSchema,
       response: openIotShadowSchema,
       summary: '设置期望属性（合并写入，设备上线后收敛）',
+      command: { type: 'open.v1.iot.devices.sn.desired.post', execution: 'durable', idempotency: 'required' },
     }),
   },
   { tags: ['开放 API · IoT'] },

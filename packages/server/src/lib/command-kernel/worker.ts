@@ -119,6 +119,10 @@ async function loadCommandForEffect(commandId: string): Promise<CommandRow | nul
   });
 }
 
+function failureStatus(error: unknown): number {
+  return error instanceof HTTPException ? error.status : 500;
+}
+
 async function markEffectFailed(claimed: ClaimedCommandEffect, error: unknown, permanent: boolean): Promise<void> {
   const message = (error instanceof Error ? error.message : String(error)).slice(0, 2048);
   const dead = permanent || claimed.attempts >= claimed.maxAttempts;
@@ -158,7 +162,7 @@ async function markEffectFailed(claimed: ClaimedCommandEffect, error: unknown, p
           .update(commands)
           .set({
             status: 'failed',
-            resultStatus: 500,
+            resultStatus: failureStatus(error),
             resultMessage: message.slice(0, 256),
             lastError: message,
             completedAt: new Date(),

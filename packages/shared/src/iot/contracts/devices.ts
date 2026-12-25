@@ -278,6 +278,7 @@ export const iotDeviceContract = defineContract(
       body: sendIotCommandSchema,
       response: iotCommandSchema,
       summary: '下发指令（WS 在线即时推送，离线等待上线补推）',
+      command: { type: 'iot.devices.id.commands.post', execution: 'durable', idempotency: 'required' },
     }),
     resetSecret: op.post('/{id}/reset-secret', {
       command: {
@@ -317,6 +318,7 @@ export const iotDeviceContract = defineContract(
       body: setIotDesiredSchema,
       response: iotDeviceShadowSchema,
       summary: '设置期望属性（rw 属性，按物模型校验；WS 在线即时推送）',
+      command: { type: 'iot.devices.id.shadow.desired.put', execution: 'durable', idempotency: 'required' },
     }),
     clearDesired: op.delete('/{id}/shadow/desired', {
       access: { permission: 'iot:command:send' },
@@ -324,6 +326,7 @@ export const iotDeviceContract = defineContract(
       params: idParam,
       response: iotDeviceShadowSchema,
       summary: '清空期望属性（放弃未确认的下发）',
+      command: { type: 'iot.devices.id.shadow.desired.delete', execution: 'durable', idempotency: 'required' },
     }),
     events: op.get('/{id}/events', {
       access: { permission: 'iot:device:list' },

@@ -40,6 +40,7 @@ export const hostFileContract = defineContract(
       body: fsWriteTextSchema,
       response: sftpFileEntrySchema,
       summary: '保存远程主机文本文件',
+      command: { type: 'host.files.hostId.content.put', execution: 'durable', idempotency: 'required' },
     }),
     create: op.post('/{hostId}/create', {
       access: { permission: 'system:file:write', platformOnly: 'multi-tenant' },
@@ -48,6 +49,7 @@ export const hostFileContract = defineContract(
       body: fsCreateEntrySchema,
       response: sftpFileEntrySchema,
       summary: '新建远程主机文件或目录',
+      command: { type: 'host.files.hostId.create.post', execution: 'durable', idempotency: 'required' },
     }),
     rename: op.post('/{hostId}/rename', {
       access: { permission: 'system:file:write', platformOnly: 'multi-tenant' },
@@ -56,6 +58,7 @@ export const hostFileContract = defineContract(
       body: fsRenameSchema,
       response: sftpFileEntrySchema,
       summary: '重命名 / 移动远程主机文件',
+      command: { type: 'host.files.hostId.rename.post', execution: 'durable', idempotency: 'required' },
     }),
     remove: op.delete('/{hostId}/entry', {
       access: { permission: 'system:file:write', platformOnly: 'multi-tenant' },
@@ -63,6 +66,7 @@ export const hostFileContract = defineContract(
       params: hostFileHostIdParam,
       query: fsPathQuery,
       summary: '删除远程主机文件或目录',
+      command: { type: 'host.files.hostId.entry.delete', execution: 'durable', idempotency: 'required' },
     }),
     chmod: op.post('/{hostId}/chmod', {
       access: { permission: 'system:file:write', platformOnly: 'multi-tenant' },
@@ -70,6 +74,7 @@ export const hostFileContract = defineContract(
       params: hostFileHostIdParam,
       body: fsChmodSchema,
       summary: '修改远程主机文件权限',
+      command: { type: 'host.files.hostId.chmod.post', execution: 'durable', idempotency: 'required' },
     }),
     download: op.get('/{hostId}/download', {
       access: { permission: 'system:file:use', platformOnly: 'multi-tenant' },
@@ -85,6 +90,7 @@ export const hostFileContract = defineContract(
       body: fsUploadBody,
       response: sftpFileEntrySchema,
       summary: '上传文件到远程主机',
+      command: { type: 'host.files.hostId.upload.post', execution: 'sync', idempotency: 'natural' },
     }),
   },
   { auditModule: '文件管理器', tags: ['HostFiles'] },

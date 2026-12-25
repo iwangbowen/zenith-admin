@@ -25,7 +25,10 @@ async function call<T>(method: string, path: string, body?: unknown) {
   for (const handler of cmsDeliveryHandlers) {
     const request = new Request(new URL(path, MOCK_ORIGIN), {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(method !== 'GET' ? { 'Idempotency-Key': crypto.randomUUID() } : {}),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const result = await handler.run({ request, requestId: `delivery-${Math.random()}` });

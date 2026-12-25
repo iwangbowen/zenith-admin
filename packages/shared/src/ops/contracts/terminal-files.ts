@@ -172,6 +172,7 @@ export const terminalFileContract = defineContract(
       body: fsUploadBody,
       response: fsEntrySchema,
       summary: '上传文件到目录',
+      command: { type: 'terminal.files.upload.post', execution: 'sync', idempotency: 'natural' },
     }),
     shells: op.get('/shells', {
       access: { permission: ['system:file:use', 'system:terminal:execute'], platformOnly: 'multi-tenant' },
@@ -190,6 +191,7 @@ export const terminalFileContract = defineContract(
       body: fsWriteTextSchema,
       response: fsEntrySchema,
       summary: '保存文本文件内容',
+      command: { type: 'terminal.files.content.put', execution: 'durable', idempotency: 'required' },
     }),
     create: op.post('/create', {
       access: { permission: ['system:file:write', 'system:terminal:execute'], platformOnly: 'multi-tenant' },
@@ -197,6 +199,7 @@ export const terminalFileContract = defineContract(
       body: fsCreateEntrySchema,
       response: fsEntrySchema,
       summary: '新建文件或目录',
+      command: { type: 'terminal.files.create.post', execution: 'durable', idempotency: 'required' },
     }),
     rename: op.post('/rename', {
       access: { permission: ['system:file:write', 'system:terminal:execute'], platformOnly: 'multi-tenant' },
@@ -204,12 +207,14 @@ export const terminalFileContract = defineContract(
       body: fsRenameSchema,
       response: fsEntrySchema,
       summary: '重命名 / 移动文件或目录',
+      command: { type: 'terminal.files.rename.post', execution: 'durable', idempotency: 'required' },
     }),
     remove: op.delete('/entry', {
       access: { permission: ['system:file:write', 'system:terminal:execute'], platformOnly: 'multi-tenant' },
       audit: { description: '终端删除文件/目录', module: 'Web 终端' },
       query: fsPathQuery,
       summary: '删除文件或目录',
+      command: { type: 'terminal.files.entry.delete', execution: 'durable', idempotency: 'required' },
     }),
     move: op.post('/move', {
       access: { permission: ['system:file:write', 'system:terminal:execute'], platformOnly: 'multi-tenant' },
@@ -217,6 +222,7 @@ export const terminalFileContract = defineContract(
       body: fsRenameSchema,
       response: fsEntrySchema,
       summary: '移动文件或目录',
+      command: { type: 'terminal.files.move.post', execution: 'durable', idempotency: 'required' },
     }),
     copy: op.post('/copy', {
       access: { permission: ['system:file:write', 'system:terminal:execute'], platformOnly: 'multi-tenant' },
@@ -224,6 +230,7 @@ export const terminalFileContract = defineContract(
       body: fsRenameSchema,
       response: fsEntrySchema,
       summary: '复制文件或目录',
+      command: { type: 'terminal.files.copy.post', execution: 'durable', idempotency: 'required' },
     }),
     compress: op.post('/compress', {
       access: { permission: ['system:file:write', 'system:terminal:execute'], platformOnly: 'multi-tenant' },
@@ -231,12 +238,19 @@ export const terminalFileContract = defineContract(
       body: fsCompressSchema,
       response: asyncTaskSchema,
       summary: '压缩文件 / 目录为 ZIP（异步任务）',
+      command: {
+        type: 'terminal.files.compress.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     chmod: op.post('/chmod', {
       access: { permission: ['system:file:write', 'system:terminal:execute'], platformOnly: 'multi-tenant' },
       audit: { description: '文件管理器修改权限', module: '文件管理' },
       body: fsChmodSchema,
       summary: '修改文件 / 目录权限（chmod）',
+      command: { type: 'terminal.files.chmod.post', execution: 'durable', idempotency: 'required' },
     }),
     extract: op.post('/extract', {
       access: { permission: ['system:file:write', 'system:terminal:execute'], platformOnly: 'multi-tenant' },
@@ -244,6 +258,12 @@ export const terminalFileContract = defineContract(
       body: fsExtractSchema,
       response: asyncTaskSchema,
       summary: '解压压缩包（异步任务）',
+      command: {
+        type: 'terminal.files.extract.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     checksum: op.get('/checksum', {
       access: { permission: ['system:file:use', 'system:terminal:execute'], platformOnly: 'multi-tenant' },

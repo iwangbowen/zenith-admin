@@ -16,6 +16,7 @@ import { reportChatbiHandlers } from '@/mocks/handlers/report-chatbi';
 import { reportFillHandlers } from '@/mocks/handlers/report-fill';
 import { reportPlatformHandlers } from '@/mocks/handlers/report-platform';
 import { reportQualityCapacityHandlers } from '@/mocks/handlers/report-quality-capacity';
+import { getMockCommandStatus } from '@/mocks/utils/command';
 
 const ORIGIN = MOCK_ORIGIN;
 const p2Handlers = [
@@ -47,7 +48,24 @@ async function call<T>(method: string, path: string, body?: unknown, rawBody?: s
         run: (args: unknown) => Promise<{ response?: Response } | null>;
       }
     ).run({ request, requestId: `p2-${Math.random()}` });
-    if (result?.response) return result.response.json() as Promise<ApiEnvelope<T>>;
+    if (!result?.response) continue;
+    if (result.response.status !== 202) return result.response.json() as Promise<ApiEnvelope<T>>;
+    const accepted = (await result.response.json()) as { data?: { commandId?: string } };
+    const commandId = accepted.data?.commandId;
+    if (!commandId) throw new Error(`accepted response missing commandId for ${method} ${path}`);
+    const deadline = Date.now() + 2000;
+    for (;;) {
+      const status = getMockCommandStatus(commandId);
+      if (status && (status.status === 'succeeded' || status.status === 'failed' || status.status === 'cancelled')) {
+        return {
+          code: status.status === 'succeeded' ? 0 : (status.resultStatus ?? 500),
+          message: status.message ?? status.error ?? 'success',
+          data: status.result as T,
+        };
+      }
+      if (Date.now() >= deadline) throw new Error(`command ${commandId} did not settle for ${method} ${path}`);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
   }
   throw new Error(`no handler matched ${method} ${path}`);
 }

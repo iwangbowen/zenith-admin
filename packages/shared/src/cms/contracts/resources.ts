@@ -178,7 +178,12 @@ export const cmsResourceContract = defineContract(
       response: asyncTaskSchema,
       audit: '处理 CMS 媒体',
       summary: '提取媒体信息、生成海报和响应式图片、关联字幕',
-      command: { type: 'cms.resources.id.media.process.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'cms.resources.id.media.process.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     selection: op.get('/selection', {
       access: { permission: 'cms:resource:list' },
@@ -294,6 +299,7 @@ export const cmsResourceContract = defineContract(
       body: cropCmsResourceSchema,
       response: cmsResourceSchema,
       summary: '裁剪图片（非破坏，另存为新素材）',
+      command: { type: 'cms.resources.id.crop.post', execution: 'durable', idempotency: 'required' },
     }),
     replace: op.post('/{id}/replace', {
       access: { permission: 'cms:resource:update' },
@@ -322,7 +328,12 @@ export const cmsResourceContract = defineContract(
       body: cmsResourceGovernanceSchema,
       response: asyncTaskSchema,
       summary: '提交孤立素材扫描/清理任务',
-      command: { type: 'cms.resources.governance.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'cms.resources.governance.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     rebuildRefs: op.post('/rebuild-refs', {
       access: { permission: 'cms:resource:update' },
@@ -330,7 +341,12 @@ export const cmsResourceContract = defineContract(
       body: cmsSiteIdBodySchema,
       response: asyncTaskSchema,
       summary: '提交素材引用索引重建任务（存量回填 / 索引修复）',
-      command: { type: 'cms.resources.rebuild.refs.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'cms.resources.rebuild.refs.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     move: op.post('/move', {
       command: { type: 'cms.cms.resources.move', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },

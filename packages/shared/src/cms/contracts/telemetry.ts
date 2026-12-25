@@ -73,6 +73,12 @@ export const cmsTelemetryAdminContract = defineContract(
       params: idParam.extend({ deliveryId: z.coerce.number().int().positive().meta({ description: '投递记录 ID' }) }),
       response: z.object({ queued: z.literal(true), eventId: z.uuid(), mode: z.enum(['delivery', 'attribution']) }),
       summary: '按原事件 ID 重新排队；已成功事件仅重算归因',
+      command: {
+        type: 'cms.telemetry.id.deliveries.deliveryId.replay.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     configure: op.put('/{id}', {
       access: { permission: 'cms:site:update' },

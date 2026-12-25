@@ -26,6 +26,25 @@ vi.mock('../../middleware/platform-admin', () => ({
   },
 }));
 
+let acceptedCommand: { commandType: string; input: unknown } | null = null;
+vi.mock('../../lib/command-kernel/execute', () => ({
+  createDurableCommand: async (request: {
+    commandType: string;
+    input: unknown;
+    accept: (ctx: { tx: unknown; commandId: string; context: unknown }) => Promise<unknown>;
+  }) => {
+    acceptedCommand = { commandType: request.commandType, input: request.input };
+    await request.accept({ tx: {}, commandId: 'test-command', context: {} });
+    return {
+      commandId: 'test-command',
+      replayed: false,
+      status: 'pending',
+      resourceRef: null,
+      result: null,
+    };
+  },
+}));
+
 const batchDeleteLogFiles = vi.fn(async (_names: string[]) => 2);
 const deleteLogFile = vi.fn(async (_name: string) => {});
 const getLogFileBeforeAudit = vi.fn(async (name: string) => ({
@@ -75,6 +94,7 @@ const { default: logFilesRouter } = await import('./log-files');
 const app = logFilesRouter.basePath('/api/log-files');
 
 beforeEach(() => {
+  acceptedCommand = null;
   batchDeleteLogFiles.mockClear();
   deleteLogFile.mockClear();
   batchDownloadLogFiles.mockReset();
@@ -104,24 +124,32 @@ describe('GET /api/log-files/locate 的分发与校验', () => {
 });
 
 describe('DELETE /api/log-files/batch 的分发归属', () => {
-  it('命中批量处理器而非 /{filename}', async () => {
+  it('批量删除匹配批量处理器而非 /{filename}', async () => {
     const res = await app.request('/batch', {
       method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify({ filenames: ['a.log', 'b.log'] }),
     });
 
-    expect(res.status).toBe(200);
-    await expect(res.json()).resolves.toMatchObject({ code: 0, message: '已删除 2 个日志文件', data: { deleted: 2 } });
-    expect(batchDeleteLogFiles).toHaveBeenCalledWith(['a.log', 'b.log']);
+    expect(res.status).toBe(202);
+    expect(acceptedCommand).toMatchObject({
+      commandType: 'log.files.batch.delete',
+      input: { body: { filenames: ['a.log', 'b.log'] } },
+    });
     expect(deleteLogFile).not.toHaveBeenCalled();
   });
 
   it('单个删除仍走 /{filename}，文件名 batch 之外的正常值不受影响', async () => {
-    const res = await app.request('/app.2026-10-13.1.log', { method: 'DELETE' });
+    const res = await app.request('/app.2026-10-13.1.log', {
+      method: 'DELETE',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+    });
 
-    expect(res.status).toBe(200);
-    expect(deleteLogFile).toHaveBeenCalledWith('app.2026-10-13.1.log');
+    expect(res.status).toBe(202);
+    expect(acceptedCommand).toMatchObject({
+      commandType: 'log.files.filename.delete',
+      input: { params: { filename: 'app.2026-10-13.1.log' } },
+    });
     expect(batchDeleteLogFiles).not.toHaveBeenCalled();
   });
 

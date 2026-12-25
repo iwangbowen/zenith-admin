@@ -135,6 +135,12 @@ export const cmsDeploymentRetentionContract = defineContract(
       response: asyncTaskSchema,
       audit: '刷新部署存储占用',
       summary: '后台测量数据库与静态文件占用',
+      command: {
+        type: 'cms.deployment.retention.sites.id.measure.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     preview: op.get('/sites/{id}/preview', {
       access: { permission: 'cms:publish:manage' },
@@ -153,6 +159,7 @@ export const cmsDeploymentRetentionContract = defineContract(
       response: cmsOrphanReportSchema,
       audit: '清理孤立 CMS 代次 schema',
       summary: '重新校验外部依赖与构建锁后回收指定的孤立 schema',
+      command: { type: 'cms.deployment.retention.orphans.cleanup.post', execution: 'durable', idempotency: 'required' },
     }),
     cleanup: op.post('/sites/{id}/cleanup', {
       access: { permission: 'cms:publish:manage' },
@@ -161,6 +168,12 @@ export const cmsDeploymentRetentionContract = defineContract(
       response: asyncTaskSchema,
       audit: '回收历史部署存储',
       summary: '固定预览对象并提交可恢复的存储回收任务',
+      command: {
+        type: 'cms.deployment.retention.sites.id.cleanup.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
   },
   { auditModule: 'CMS内容管理', tags: ['CMS-部署容量'] },

@@ -15,6 +15,7 @@ export const iotBatchContract = defineContract(
       body: iotBatchCommandSchema,
       response: asyncTaskSchema,
       summary: '批量下发指令（任务中心执行，行级明细可见）',
+      command: { type: 'iot.batch.commands.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     desired: op.post('/desired', {
       access: { permission: 'iot:device:batch' },
@@ -22,6 +23,7 @@ export const iotBatchContract = defineContract(
       body: iotBatchDesiredSchema,
       response: asyncTaskSchema,
       summary: '批量设置期望属性（任务中心执行）',
+      command: { type: 'iot.batch.desired.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: 'IoT 设备', tags: ['IoT 设备'], feature: 'iot' },

@@ -57,6 +57,7 @@ export const terminalSessionContract = defineContract(
       audit: '强制终止终端会话',
       params: terminalSessionIdParam,
       summary: '强制终止终端会话',
+      command: { type: 'terminal.sessions.sessionId.terminate.post', execution: 'sync', idempotency: 'natural' },
     }),
   },
   { auditModule: 'Web 终端', tags: ['TerminalSessions'] },

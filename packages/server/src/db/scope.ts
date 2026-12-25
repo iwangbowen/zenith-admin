@@ -14,11 +14,36 @@ export function currentExplicitDbScope(): DbScope | undefined {
   return explicitScope.getStore();
 }
 
-export function withDbScope<T>(scope: DbScope, fn: () => T | Promise<T>): Promise<T> {
-  return Promise.resolve(explicitScope.run(scope, fn));
+function isPromiseLike<T>(value: T | PromiseLike<T>): value is PromiseLike<T> {
+  return (
+    value !== null &&
+    (typeof value === 'object' || typeof value === 'function') &&
+    typeof (value as { then?: unknown }).then === 'function'
+  );
 }
 
-export function withSystemDbScope<T>(reason: string, fn: () => T | Promise<T>): Promise<T> {
+export function withDbScope<T>(scope: DbScope, fn: () => T | PromiseLike<T>): Promise<T> {
+  let result: T | PromiseLike<T> | undefined;
+  let failure: unknown;
+  let failed = false;
+  explicitScope.run(scope, () => {
+    try {
+      result = fn();
+    } catch (error) {
+      failure = error;
+      failed = true;
+    }
+  });
+  if (failed) throw failure;
+  if (!isPromiseLike<T>(result as T | PromiseLike<T>)) return Promise.resolve(result as T);
+  return new Promise<T>((resolve, reject) => {
+    explicitScope.run(scope, () => {
+      (result as PromiseLike<T>).then(resolve, reject);
+    });
+  });
+}
+
+export function withSystemDbScope<T>(reason: string, fn: () => T | PromiseLike<T>): Promise<T> {
   return withDbScope({ mode: 'system', reason }, fn);
 }
 

@@ -11,8 +11,6 @@ import { okBody } from '../openapi-schemas';
 import { CommandKernelError, commandKeyInvalidError, commandKeyRequiredError } from './errors';
 import type { CommandRunContext, DurableCommandAcceptResult } from './execute';
 import type { CommandActorContext } from './context';
-import { captureCommandActor } from './effects/actor';
-import { getClientIp } from '../request-helpers';
 
 type RouteHandler = (c: Context) => Response | Promise<Response>;
 export type DurableCommandAcceptHandler = (c: Context, ctx: CommandRunContext) => Promise<DurableCommandAcceptResult>;
@@ -102,6 +100,11 @@ export function autoDurableCommandAccept(op: AnyOperation): DurableCommandAccept
   }
   return async (c) => {
     const input = extractCommandInput(op, c);
+    const [{ captureCommandActor }, { getClientIp }] = await Promise.all([
+      import('./effects/actor'),
+      import('../request-helpers'),
+    ]);
+    const session = c.req.header('session') ?? c.req.query('session');
     return {
       effects: [
         {
@@ -111,6 +114,7 @@ export function autoDurableCommandAccept(op: AnyOperation): DurableCommandAccept
             input,
             actor: captureCommandActor(c),
             clientIp: getClientIp(c),
+            ...(session ? { headers: { session } } : {}),
           },
         },
       ],

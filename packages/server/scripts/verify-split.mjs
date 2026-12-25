@@ -1,6 +1,7 @@
 // Verifies API-first startup and actual job pickup with a fresh local database.
 import 'dotenv/config';
 import { spawn, spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -155,7 +156,7 @@ async function main() {
   const headers = { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' };
   const submit = await fetch(`${API}/api/task-demo/submit`, {
     method: 'POST',
-    headers,
+    headers: { ...headers, 'idempotency-key': randomUUID() },
     body: JSON.stringify({ taskType: 'demo-batch', totalItems: 5, itemDelayMs: 50 }),
   });
   const submitted = await submit.json();
@@ -173,7 +174,7 @@ async function main() {
   const tenantPassword = 'SplitQa123456';
   const tenantCreated = await fetch(`${API}/api/tenants`, {
     method: 'POST',
-    headers,
+    headers: { ...headers, 'idempotency-key': randomUUID() },
     body: JSON.stringify({
       name: `Split QA ${suffix}`,
       code: tenantCode,
@@ -193,7 +194,7 @@ async function main() {
   const tenantHeaders = { authorization: `Bearer ${tenantToken}`, 'content-type': 'application/json' };
   const tenantSubmit = await fetch(`${API}/api/task-demo/submit`, {
     method: 'POST',
-    headers: tenantHeaders,
+    headers: { ...tenantHeaders, 'idempotency-key': randomUUID() },
     body: JSON.stringify({ taskType: 'demo-batch', totalItems: 3, itemDelayMs: 30 }),
   }).then((res) => res.json());
   if (tenantSubmit.code !== 0) throw new Error(`租户提交任务失败：${tenantSubmit.message}`);

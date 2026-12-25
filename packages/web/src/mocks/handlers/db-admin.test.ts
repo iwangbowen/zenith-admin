@@ -15,10 +15,12 @@ async function requestJson(
   path: string,
   init?: RequestInit,
 ): Promise<{ status: number; body: { code: number; message: string; data: unknown } }> {
-  const response = await fetch(url(path), {
-    ...init,
-    headers: init?.body ? { 'Content-Type': 'application/json', ...init.headers } : init?.headers,
-  });
+  const headers: Record<string, string> = {
+    ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(init?.method && init.method !== 'GET' ? { 'Idempotency-Key': crypto.randomUUID() } : {}),
+    ...(init?.headers as Record<string, string> | undefined),
+  };
+  const response = await fetch(url(path), { ...init, headers });
   return { status: response.status, body: await response.json() };
 }
 

@@ -105,6 +105,7 @@ export const cmsUploadContract = defineContract(
       body: multipart(z.object({ file: fileField() })),
       response: cmsImageUploadSchema,
       summary: '上传图片（按站点配置执行压缩/水印/缩略图）',
+      command: { type: 'cms.upload.image.post', execution: 'sync', idempotency: 'natural' },
     }),
   },
   { auditModule: 'CMS内容管理', tags: ['CMS-内容管理'] },

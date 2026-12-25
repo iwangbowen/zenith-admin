@@ -36,6 +36,7 @@ export const portContract = defineContract(
       params: pidParam,
       query: hostQuery,
       summary: '结束占用端口的进程',
+      command: { type: 'ports.pid.delete', execution: 'durable', idempotency: 'required' },
     }),
   },
   { auditModule: '系统运维', tags: ['Ports'] },

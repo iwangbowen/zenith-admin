@@ -100,6 +100,7 @@ export const openDriveContract = defineContract(
       body: openDriveUploadBody,
       response: openDriveNodeSchema,
       summary: '上传文件到被授权空间（需 drive:write 与授权角色 editor）',
+      command: { type: 'open.v1.drive.nodes.post', execution: 'sync', idempotency: 'natural' },
     }),
   },
   { tags: ['开放平台-企业网盘'] },

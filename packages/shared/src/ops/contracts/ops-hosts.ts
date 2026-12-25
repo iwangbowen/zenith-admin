@@ -93,6 +93,7 @@ export const opsHostContract = defineContract(
       access: { permission: 'system:host:view', platformOnly: 'multi-tenant' },
       response: z.array(opsHostSchema),
       summary: '探测全部启用主机',
+      command: { type: 'ops.hosts.probe.all.post', execution: 'durable', idempotency: 'required' },
     }),
     importSshProfile: op.post('/import-ssh-profile/{profileId}', {
       command: {
@@ -142,18 +143,21 @@ export const opsHostContract = defineContract(
       params: idParam,
       response: opsHostTestResultSchema,
       summary: '测试主机连接',
+      command: { type: 'ops.hosts.id.test.post', execution: 'durable', idempotency: 'required' },
     }),
     probe: op.post('/{id}/probe', {
       access: { permission: 'system:host:view', platformOnly: 'multi-tenant' },
       params: idParam,
       response: opsHostSchema,
       summary: '立即探测主机',
+      command: { type: 'ops.hosts.id.probe.post', execution: 'durable', idempotency: 'required' },
     }),
     resetHostKey: op.post('/{id}/reset-host-key', {
       access: { permission: 'system:host:manage', platformOnly: 'multi-tenant' },
       audit: '重置主机指纹',
       params: idParam,
       summary: '重置 host key 指纹（主机重装后）',
+      command: { type: 'ops.hosts.id.reset.host.key.post', execution: 'durable', idempotency: 'required' },
     }),
   },
   { auditModule: '主机管理', tags: ['OpsHosts'] },

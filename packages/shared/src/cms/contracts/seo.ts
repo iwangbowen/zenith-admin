@@ -191,6 +191,7 @@ export const cmsSeoContract = defineContract(
       body: pushCmsUrlsSchema,
       response: z.array(cmsPushResultSchema),
       summary: '手动推送 URL 到搜索引擎（百度/IndexNow）',
+      command: { type: 'cms.seo.push.post', execution: 'durable', idempotency: 'required' },
     }),
     pushLogs: op.get('/push-logs', {
       access: { permission: 'cms:seo:view' },

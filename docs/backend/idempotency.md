@@ -74,7 +74,10 @@ command: {
 
 ## 迁移状态与约束
 
-- 新的写接口必须声明 `command` 并使用标准 `Idempotency-Key`；旧 Redis `idempotencyGuard` 与支付 / 导出 / 任务 / CMS 表上的请求幂等字段已删除，历史未迁移写接口只允许按清单逐步缩小。
+- 新的写接口必须声明 `command`；契约门禁已清空并删除历史基线清单，所有非 GET 接口未声明 `command` 会直接失败。旧 Redis `idempotencyGuard` 与支付 / 导出 / 任务 / CMS 表上的请求幂等字段已删除。
+- 声明为 `durable` 且未手写 `accept` 的契约路由统一使用通用受理：accept 只把校验后的 `params / query / body`、操作者快照、客户端地址与可见的分享会话写入 `command_effects`，Worker 恢复 `currentUser()` / 会员身份后执行 `services/command-effects/` 中注册的领域 effect handler。effect 返回的数据即命令最终结果；4xx `HTTPException` 视为永久失败并记录对应状态码，未知 / 5xx 错误按退避重试并受最大尝试次数约束。
+- 同步命令提交后的通知、WebSocket 推送、任务入队、领域事件唤醒、CMS 缓存失效与后台任务启动等后续动作统一通过 `deferTransactionEffectIfActive` 延后到事务提交之后，避免事务回滚后仍触发外部副作用。
+- multipart 协议型接口不进入通用 durable 输入快照，而是保留路由处理器并声明 `natural` 幂等；仅提交异步任务且本身只做数据库写入的接口使用 `sync` 命令。
 - Command 状态查询 `GET /api/commands/{id}` 按凭证自动解析作用域（管理端 / 会员 / 开放平台 / public）；公开页面刷新后可凭 sessionStorage 中保存的 commandId 恢复轮询；日志自动携带 `commandId` 与 `correlationId`，Prometheus 暴露命令吞吐、冲突、超时、时延与 backlog / effect 指标。
 - 已迁移示例：`POST /api/workflows/instances` 使用同步命令 `workflow.instance.create`，原 `workflow_launch_receipts` 表已由 `0005_lethal_loki.sql` 删除；命令回放返回发起瞬间的实例快照。
 - 已迁移示例：`POST /api/export-jobs` 使用同步命令 `export.job.create` 与标准 `Idempotency-Key`，原 `export_jobs.request_key` 列及请求体 `idempotencyKey` 已由 `0006_shallow_sersi.sql` 删除；定时模板调度通过内部派生键复用同一命令。

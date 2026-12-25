@@ -207,12 +207,14 @@ export const iotFirmwareContract = defineContract(
       body: updateIotFirmwareSchema,
       response: iotFirmwareSchema,
       summary: '更新固件（仅发布说明与状态；版本与文件不可变更）',
+      command: { type: 'iot.firmwares.id.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     remove: op.delete('/{id}', {
       access: { permission: 'iot:ota:firmware:manage' },
       audit: '删除 IoT 固件',
       params: idParam,
       summary: '删除固件（存在升级任务时拒绝，托管文件一并回收）',
+      command: { type: 'iot.firmwares.id.delete', execution: 'durable', idempotency: 'required' },
     }),
   },
   { auditModule: 'IoT 固件', tags: TAGS, feature: 'iot' },
@@ -239,6 +241,7 @@ export const iotOtaTaskContract = defineContract(
       body: createIotOtaTaskSchema,
       response: iotOtaTaskSchema,
       summary: '创建升级任务（WS 在线即推，离线心跳捎带；版本上报一致即成功）',
+      command: { type: 'iot.ota.tasks.post', execution: 'durable', idempotency: 'required' },
     }),
     detail: op.get('/{id}', {
       access: { permission: 'iot:ota:list' },
@@ -259,6 +262,7 @@ export const iotOtaTaskContract = defineContract(
       params: idParam,
       response: iotOtaTaskSchema,
       summary: '取消升级任务（未终态设备一并取消）',
+      command: { type: 'iot.ota.tasks.id.cancel.post', execution: 'durable', idempotency: 'required' },
     }),
     releaseNextBatch: op.post('/{id}/release-next-batch', {
       access: { permission: 'iot:ota:task:create' },
@@ -266,6 +270,7 @@ export const iotOtaTaskContract = defineContract(
       params: idParam,
       response: iotOtaTaskSchema,
       summary: '放量下一批（灰度任务；暂停中的任务放量即恢复）',
+      command: { type: 'iot.ota.tasks.id.release.next.batch.post', execution: 'durable', idempotency: 'required' },
     }),
     resume: op.post('/{id}/resume', {
       access: { permission: 'iot:ota:task:create' },
@@ -273,6 +278,7 @@ export const iotOtaTaskContract = defineContract(
       params: idParam,
       response: iotOtaTaskSchema,
       summary: '恢复被熔断暂停的任务（继续当前批，不放量）',
+      command: { type: 'iot.ota.tasks.id.resume.post', execution: 'durable', idempotency: 'required' },
     }),
   },
   { auditModule: 'IoT 固件', tags: TAGS, feature: 'iot' },

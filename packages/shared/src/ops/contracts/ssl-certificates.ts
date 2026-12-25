@@ -67,6 +67,7 @@ export const sslCertificateContract = defineContract(
       body: generateSelfSignedCertSchema,
       response: sslCertificateCreatedSchema,
       summary: '生成自签名证书',
+      command: { type: 'ssl.certificates.generate.post', execution: 'durable', idempotency: 'required' },
     }),
     upload: op.post('/upload', {
       access: { permission: 'system:ssl:create', platformOnly: 'multi-tenant' },
@@ -74,6 +75,7 @@ export const sslCertificateContract = defineContract(
       body: uploadCertSchema,
       response: sslCertificateCreatedSchema,
       summary: '上传自定义证书',
+      command: { type: 'ssl.certificates.upload.post', execution: 'durable', idempotency: 'required' },
     }),
     detail: op.get('/{id}', {
       access: { permission: 'system:ssl:view', platformOnly: 'multi-tenant' },
@@ -93,6 +95,7 @@ export const sslCertificateContract = defineContract(
       audit: '删除 SSL 证书',
       params: idParam,
       summary: '删除 SSL 证书',
+      command: { type: 'ssl.certificates.id.delete', execution: 'durable', idempotency: 'required' },
     }),
   },
   { auditModule: 'SSL 证书', tags: ['SslCertificates'] },

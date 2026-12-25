@@ -77,7 +77,9 @@ describe('Demo automation contract', () => {
     expect(workflowAutomationRunSchema.safeParse(returned).success).toBe(true);
     expect(returned).toMatchObject({ targetInstanceId: 30, targetTitle: '设备验收', status: 'succeeded' });
     const retryUrl = new URL(workflowAutomationContract.retryRun.fullPath.replace('{id}', '81'), MOCK_ORIGIN);
-    expect((await fetch(retryUrl, { method: 'POST' })).status).toBe(409);
+    expect(
+      (await fetch(retryUrl, { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() } })).status,
+    ).toBe(409);
     expect(row.status).toBe('succeeded');
   });
 });

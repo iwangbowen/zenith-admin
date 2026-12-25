@@ -409,16 +409,20 @@ const driveUploadVersionBody = multipart(
  * 网盘节点：静态路径（列表 / 个人视图 / 回收站 / 批量 / 上传）与单节点 `/{id}/...`
  * 共用一个契约；服务端按静态路径先于动态路径的顺序分两个路由器挂载。
  */
+const durable = (type: string) => ({ type, execution: 'durable' as const, idempotency: 'required' as const });
+const syncRequired = (type: string, maxExecutionMs = 2000) => ({
+  type,
+  execution: 'sync' as const,
+  idempotency: 'required' as const,
+  maxExecutionMs,
+});
+const syncNatural = (type: string) => ({ type, execution: 'sync' as const, idempotency: 'natural' as const });
+
 export const driveNodeContract = defineContract(
   '/api/drive/nodes',
   {
     ensureDirectories: op.post('/folders/ensure', {
-      command: {
-        type: 'drive.drive.nodes.ensure-directories',
-        execution: 'sync',
-        idempotency: 'required',
-        maxExecutionMs: 2000,
-      },
+      command: syncRequired('drive.drive.nodes.ensure-directories'),
       access: { permission: 'drive:node:upload' },
       body: ensureDriveDirectoriesSchema,
       response: z.array(z.object({ path: z.string(), nodeId: z.int() })),
@@ -465,26 +469,24 @@ export const driveNodeContract = defineContract(
       audit: '还原网盘文件',
       body: driveNodeIdsSchema,
       summary: '从回收站还原',
+      command: durable('drive.nodes.recycle.restore.post'),
     }),
     purge: op.post('/recycle/purge', {
       access: { permission: 'drive:recycle:purge' },
       audit: '彻底删除网盘文件',
       body: driveNodeIdsSchema,
       summary: '彻底删除',
+      command: durable('drive.nodes.recycle.purge.post'),
     }),
     emptyRecycle: op.delete('/recycle', {
       access: { permission: 'drive:recycle:purge' },
       audit: '清空网盘回收站',
       query: driveEmptyRecycleQuery,
       summary: '清空回收站（可按空间）',
+      command: durable('drive.nodes.recycle.delete'),
     }),
     createFolder: op.post('/folder', {
-      command: {
-        type: 'drive.drive.nodes.create-folder',
-        execution: 'sync',
-        idempotency: 'required',
-        maxExecutionMs: 2000,
-      },
+      command: syncRequired('drive.drive.nodes.create-folder'),
       access: { permission: 'drive:node:edit' },
       audit: '新建网盘文件夹',
       body: createDriveFolderSchema,
@@ -492,7 +494,7 @@ export const driveNodeContract = defineContract(
       summary: '新建文件夹',
     }),
     move: op.post('/move', {
-      command: { type: 'drive.drive.nodes.move', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: syncRequired('drive.drive.nodes.move'),
       access: { permission: 'drive:node:edit' },
       audit: '移动网盘文件',
       body: moveDriveNodesSchema,
@@ -504,12 +506,14 @@ export const driveNodeContract = defineContract(
       body: copyDriveNodesSchema,
       response: driveCopyResultSchema,
       summary: '复制到目标目录（大目录树转任务中心）',
+      command: durable('drive.nodes.copy.post'),
     }),
     removeBatch: op.delete('/batch', {
       access: { permission: 'drive:node:delete' },
       audit: '删除网盘文件',
       body: driveNodeIdsSchema,
       summary: '删除到回收站',
+      command: durable('drive.nodes.batch.delete'),
     }),
     batchDownload: op.post('/batch-download', {
       access: { permission: 'drive:node:download' },
@@ -520,10 +524,10 @@ export const driveNodeContract = defineContract(
       summary: '打包下载（小批量同步 zip，大批量返回任务）',
       description:
         '文件数 / 总大小低于阈值时直接返回 zip 流；超过阈值转任务中心并以 JSON 信封返回 DriveBatchDownloadResult',
-      command: { type: 'drive.nodes.batch.download.post', execution: 'sync', idempotency: 'natural' },
+      command: syncNatural('drive.nodes.batch.download.post'),
     }),
     precheck: op.post('/precheck', {
-      command: { type: 'drive.drive.nodes.precheck', execution: 'sync', idempotency: 'natural' },
+      command: syncNatural('drive.drive.nodes.precheck'),
       access: { permission: 'drive:node:upload' },
       body: driveUploadPrecheckSchema,
       response: driveUploadPrecheckResultSchema,
@@ -535,7 +539,7 @@ export const driveNodeContract = defineContract(
       body: driveUploadBody,
       response: driveNodeSchema,
       summary: '简单上传（单请求；超过分片阈值 files.chunkThresholdMb 需改用分片）',
-      command: { type: 'drive.nodes.upload.post', execution: 'sync', idempotency: 'natural' },
+      command: syncNatural('drive.nodes.upload.post'),
     }),
     uploadInit: op.post('/upload/init', {
       access: { permission: 'drive:node:upload' },
@@ -543,14 +547,14 @@ export const driveNodeContract = defineContract(
       body: driveUploadInitSchema,
       response: uploadSessionInitSchema,
       summary: '初始化分片上传',
-      command: { type: 'drive.nodes.upload.init.post', execution: 'sync', idempotency: 'natural' },
+      command: syncNatural('drive.nodes.upload.init.post'),
     }),
     uploadChunk: op.post('/upload/chunk', {
       access: { permission: 'drive:node:upload' },
       body: driveUploadChunkBody,
       response: uploadChunkResultSchema,
       summary: '上传单个分片',
-      command: { type: 'drive.nodes.upload.chunk.post', execution: 'sync', idempotency: 'natural' },
+      command: syncNatural('drive.nodes.upload.chunk.post'),
     }),
     uploadComplete: op.post('/upload/complete', {
       access: { permission: 'drive:node:upload' },
@@ -558,7 +562,7 @@ export const driveNodeContract = defineContract(
       body: driveUploadCompleteSchema,
       response: driveNodeSchema,
       summary: '完成分片上传并落地为节点',
-      command: { type: 'drive.nodes.upload.complete.post', execution: 'sync', idempotency: 'natural' },
+      command: syncNatural('drive.nodes.upload.complete.post'),
     }),
     uploadStatus: op.get('/upload/{uploadId}/status', {
       access: { permission: 'drive:node:upload' },
@@ -570,7 +574,7 @@ export const driveNodeContract = defineContract(
       access: { permission: 'drive:node:upload' },
       params: driveUploadIdParam,
       summary: '中止分片上传',
-      command: { type: 'drive.nodes.upload.uploadId.delete', execution: 'sync', idempotency: 'natural' },
+      command: syncNatural('drive.nodes.upload.uploadId.delete'),
     }),
     detail: op.get('/{id}', {
       access: { permission: 'drive:node:list' },
@@ -579,7 +583,7 @@ export const driveNodeContract = defineContract(
       summary: '节点详情',
     }),
     rename: op.put('/{id}/rename', {
-      command: { type: 'drive.drive.nodes.rename', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: syncRequired('drive.drive.nodes.rename'),
       access: { permission: 'drive:node:edit' },
       audit: '重命名网盘文件',
       params: idParam,
@@ -620,6 +624,7 @@ export const driveNodeContract = defineContract(
       body: driveUploadVersionBody,
       response: driveNodeSchema,
       summary: '上传新版本（单请求；超过分片阈值用分片 init 传 nodeId）',
+      command: syncNatural('drive.nodes.id.versions.post'),
     }),
     versionContent: op.get('/{id}/versions/{version}/content', {
       access: { permission: 'drive:node:download' },
@@ -633,12 +638,14 @@ export const driveNodeContract = defineContract(
       params: driveNodeVersionParams,
       response: driveNodeSchema,
       summary: '回滚到历史版本（生成新版本）',
+      command: durable('drive.nodes.id.versions.version.restore.post'),
     }),
     removeVersion: op.delete('/{id}/versions/{version}', {
       access: { permission: 'drive:node:delete' },
       audit: '删除网盘文件历史版本',
       params: driveNodeVersionParams,
       summary: '删除历史版本',
+      command: durable('drive.nodes.id.versions.version.delete'),
     }),
     permissions: op.get('/{id}/permissions', {
       access: { permission: 'drive:node:list' },
@@ -647,12 +654,7 @@ export const driveNodeContract = defineContract(
       summary: '节点授权（直接 + 继承）',
     }),
     savePermissions: op.put('/{id}/permissions', {
-      command: {
-        type: 'drive.drive.nodes.save-permissions',
-        execution: 'sync',
-        idempotency: 'required',
-        maxExecutionMs: 2000,
-      },
+      command: syncRequired('drive.drive.nodes.save-permissions'),
       access: { permission: 'drive:node:grant' },
       audit: '保存网盘节点授权',
       params: idParam,
@@ -661,12 +663,7 @@ export const driveNodeContract = defineContract(
       summary: '全量保存节点直接授权（需 manager）',
     }),
     setInherit: op.put('/{id}/inherit', {
-      command: {
-        type: 'drive.drive.nodes.set-inherit',
-        execution: 'sync',
-        idempotency: 'required',
-        maxExecutionMs: 2000,
-      },
+      command: syncRequired('drive.drive.nodes.set-inherit'),
       access: { permission: 'drive:node:grant' },
       audit: '变更网盘节点继承',
       params: idParam,
@@ -688,12 +685,7 @@ export const driveNodeContract = defineContract(
       summary: '评论列表',
     }),
     createComment: op.post('/{id}/comments', {
-      command: {
-        type: 'drive.drive.nodes.create-comment',
-        execution: 'sync',
-        idempotency: 'required',
-        maxExecutionMs: 2000,
-      },
+      command: syncRequired('drive.drive.nodes.create-comment'),
       access: { permission: 'drive:node:list' },
       params: idParam,
       body: createDriveNodeCommentSchema,
@@ -701,30 +693,25 @@ export const driveNodeContract = defineContract(
       summary: '发表评论',
     }),
     removeComment: op.delete('/{id}/comments/{commentId}', {
-      command: {
-        type: 'drive.drive.nodes.remove-comment',
-        execution: 'sync',
-        idempotency: 'required',
-        maxExecutionMs: 2000,
-      },
+      command: syncRequired('drive.drive.nodes.remove-comment'),
       access: { permission: 'drive:node:list' },
       params: driveNodeCommentParams,
       summary: '删除评论（作者或 manager）',
     }),
     star: op.post('/{id}/star', {
-      command: { type: 'drive.drive.nodes.star', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: syncRequired('drive.drive.nodes.star'),
       access: { permission: 'drive:node:list' },
       params: idParam,
       summary: '收藏',
     }),
     unstar: op.delete('/{id}/star', {
-      command: { type: 'drive.drive.nodes.unstar', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: syncRequired('drive.drive.nodes.unstar'),
       access: { permission: 'drive:node:list' },
       params: idParam,
       summary: '取消收藏',
     }),
     setTags: op.put('/{id}/tags', {
-      command: { type: 'drive.drive.nodes.set-tags', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: syncRequired('drive.drive.nodes.set-tags'),
       access: { permission: 'drive:node:edit' },
       params: idParam,
       body: setDriveNodeTagsSchema,
@@ -738,7 +725,7 @@ export const driveNodeContract = defineContract(
       body: lockDriveNodeSchema,
       response: driveNodeSchema,
       summary: '签出锁定',
-      command: { type: 'drive.nodes.id.lock.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: syncRequired('drive.nodes.id.lock.post'),
     }),
     unlock: op.delete('/{id}/lock', {
       access: { permission: 'drive:node:edit' },
@@ -746,7 +733,7 @@ export const driveNodeContract = defineContract(
       params: idParam,
       response: driveNodeSchema,
       summary: '解除锁定',
-      command: { type: 'drive.nodes.id.lock.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: syncRequired('drive.nodes.id.lock.delete'),
     }),
     shareLinks: op.get('/{id}/share-links', {
       access: { permission: 'drive:node:list' },
@@ -761,7 +748,7 @@ export const driveNodeContract = defineContract(
       body: createDriveShareLinkSchema,
       response: driveShareLinkSchema,
       summary: '创建外链（需 editor + drive:link:create）',
-      command: { type: 'drive.nodes.id.share.links.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: syncRequired('drive.nodes.id.share.links.post'),
     }),
     presence: op.get('/{id}/presence', {
       access: { permission: 'drive:node:list' },
@@ -774,13 +761,13 @@ export const driveNodeContract = defineContract(
       params: idParam,
       response: z.array(drivePresenceUserSchema),
       summary: '上报我正在查看该节点，并返回当前在线用户',
-      command: { type: 'drive.nodes.id.presence.post', execution: 'sync', idempotency: 'natural' },
+      command: syncNatural('drive.nodes.id.presence.post'),
     }),
     leavePresence: op.delete('/{id}/presence', {
       access: { permission: 'drive:node:list' },
       params: idParam,
       summary: '离开该节点（立即从在线列表移除）',
-      command: { type: 'drive.nodes.id.presence.delete', execution: 'sync', idempotency: 'natural' },
+      command: syncNatural('drive.nodes.id.presence.delete'),
     }),
     sendToChat: op.post('/{id}/send-to-chat', {
       access: { permission: 'drive:node:list' },
@@ -788,7 +775,7 @@ export const driveNodeContract = defineContract(
       body: sendDriveNodeToChatSchema,
       response: z.object({ sent: z.int() }),
       summary: '以卡片消息把文件 / 文件夹链接发送到聊天会话（需 viewer；收件人仍按网盘 ACL 访问）',
-      command: { type: 'drive.nodes.id.send.to.chat.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: syncRequired('drive.nodes.id.send.to.chat.post'),
     }),
   },
   { auditModule: '企业网盘', tags: ['企业网盘-文件'] },

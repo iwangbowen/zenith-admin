@@ -237,6 +237,7 @@ export const fileStorageConfigContract = defineContract(
       body: configureOssUploadCorsSchema,
       response: z.object({ changed: z.boolean() }),
       summary: '为当前网页来源配置 OSS 浏览器直传 CORS',
+      command: { type: 'file.storage.configs.oss.upload.cors.put', execution: 'durable', idempotency: 'required' },
     }),
     probeUploadCors: op.post('/test/upload-cors', {
       command: { type: 'platform.file-storage-configs.probe-upload-cors', execution: 'sync', idempotency: 'natural' },
@@ -259,6 +260,7 @@ export const fileStorageConfigContract = defineContract(
       body: configureUploadCorsSchema,
       response: z.object({ changed: z.boolean() }),
       summary: '为当前网页来源配置浏览器直传 CORS',
+      command: { type: 'file.storage.configs.upload.cors.put', execution: 'durable', idempotency: 'required' },
     }),
     readUploadCorsRules: op.post('/upload-cors/rules', {
       command: {
@@ -277,6 +279,7 @@ export const fileStorageConfigContract = defineContract(
       body: updateUploadCorsOriginsSchema,
       response: z.object({ changed: z.boolean() }),
       summary: '更新云存储 CORS 规则的允许来源',
+      command: { type: 'file.storage.configs.upload.cors.rules.put', execution: 'durable', idempotency: 'required' },
     }),
     detail: op.get('/{id}', {
       access: { permission: 'system:file:config', platformOnly: 'multi-tenant' },
@@ -301,6 +304,7 @@ export const fileStorageConfigContract = defineContract(
       body: updateDraftFileBucketAccessSchema,
       response: fileBucketAccessInfoSchema,
       summary: '修改新配置的 Bucket 访问权限',
+      command: { type: 'file.storage.configs.test.bucket.access.put', execution: 'durable', idempotency: 'required' },
     }),
     probeBucketAccess: op.post('/{id}/bucket-access/probe', {
       command: { type: 'platform.file-storage-configs.probe-bucket-access', execution: 'sync', idempotency: 'natural' },
@@ -316,6 +320,7 @@ export const fileStorageConfigContract = defineContract(
       body: updateFileBucketAccessSchema,
       response: fileBucketAccessInfoSchema,
       summary: '修改 Bucket 访问权限',
+      command: { type: 'file.storage.configs.id.bucket.access.put', execution: 'durable', idempotency: 'required' },
     }),
     create: op.post('/', {
       access: { permission: 'system:file:config:create', platformOnly: 'multi-tenant' },
@@ -332,7 +337,12 @@ export const fileStorageConfigContract = defineContract(
       body: updateFileStorageConfigSchema,
       response: fileStorageConfigSchema,
       summary: '更新配置',
-      command: { type: 'file.storage.configs.id.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'file.storage.configs.id.put',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     setDefault: op.put('/{id}/default', {
       command: {

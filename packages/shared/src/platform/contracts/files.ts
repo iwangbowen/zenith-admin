@@ -440,7 +440,12 @@ export const fileContract = defineContract(
       body: registerStorageObjectSchema,
       response: managedFileSchema,
       summary: '将存储文件收录到文件列表',
-      command: { type: 'files.browse.storage.register.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'files.browse.storage.register.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     registerStorageObjects: op.post('/browse-storage/register-batch', {
       access: { permission: 'system:file:upload', platformOnly: true },
@@ -448,13 +453,19 @@ export const fileContract = defineContract(
       body: registerStorageObjectsSchema,
       response: storageObjectRegisterBatchResultSchema,
       summary: '批量收录存储文件',
-      command: { type: 'files.browse.storage.register.batch.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'files.browse.storage.register.batch.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     removeStorageObject: op.delete('/browse-storage/object', {
       access: { permission: 'system:file:delete', platformOnly: true },
       audit: { description: '删除存储文件', recordBody: false },
       body: removeStorageObjectSchema,
       summary: '删除存储文件',
+      command: { type: 'files.browse.storage.object.delete', execution: 'durable', idempotency: 'required' },
     }),
     removeStorageObjects: op.delete('/browse-storage/batch', {
       access: { permission: 'system:file:delete', platformOnly: true },
@@ -462,6 +473,7 @@ export const fileContract = defineContract(
       body: removeStorageObjectsSchema,
       response: storageObjectRemoveBatchResultSchema,
       summary: '批量删除存储文件',
+      command: { type: 'files.browse.storage.batch.delete', execution: 'durable', idempotency: 'required' },
     }),
     uploadInit: op.post('/upload/init', {
       access: { permission: 'system:file:upload' },
@@ -511,7 +523,11 @@ export const fileContract = defineContract(
       params: directUploadPartParams,
       response: directUploadPartUrlSchema,
       summary: '签发浏览器直传分片地址',
-      command: { type: 'files.direct.uploads.uploadId.parts.partNumber.url.post', execution: 'sync', idempotency: 'natural' },
+      command: {
+        type: 'files.direct.uploads.uploadId.parts.partNumber.url.post',
+        execution: 'sync',
+        idempotency: 'natural',
+      },
     }),
     directUploadPartAck: op.post('/direct-uploads/{uploadId}/parts/{partNumber}/complete', {
       access: { permission: 'system:file:upload' },
@@ -519,7 +535,11 @@ export const fileContract = defineContract(
       body: directUploadPartAckSchema,
       response: uploadChunkResultSchema,
       summary: '确认浏览器直传分片',
-      command: { type: 'files.direct.uploads.uploadId.parts.partNumber.complete.post', execution: 'sync', idempotency: 'natural' },
+      command: {
+        type: 'files.direct.uploads.uploadId.parts.partNumber.complete.post',
+        execution: 'sync',
+        idempotency: 'natural',
+      },
     }),
     directUploadStatus: op.get('/direct-uploads/{uploadId}/status', {
       access: 'authenticated',
@@ -551,7 +571,11 @@ export const fileContract = defineContract(
       params: directUploadPartParams,
       response: directUploadPartUrlSchema,
       summary: '签发业务直传分片地址',
-      command: { type: 'files.business.uploads.uploadId.parts.partNumber.url.post', execution: 'sync', idempotency: 'natural' },
+      command: {
+        type: 'files.business.uploads.uploadId.parts.partNumber.url.post',
+        execution: 'sync',
+        idempotency: 'natural',
+      },
     }),
     businessUploadPartAck: op.post('/business-uploads/{uploadId}/parts/{partNumber}/complete', {
       access: 'authenticated',
@@ -559,7 +583,11 @@ export const fileContract = defineContract(
       body: directUploadPartAckSchema,
       response: uploadChunkResultSchema,
       summary: '确认业务直传分片',
-      command: { type: 'files.business.uploads.uploadId.parts.partNumber.complete.post', execution: 'sync', idempotency: 'natural' },
+      command: {
+        type: 'files.business.uploads.uploadId.parts.partNumber.complete.post',
+        execution: 'sync',
+        idempotency: 'natural',
+      },
     }),
     businessUploadStatus: op.get('/business-uploads/{uploadId}', {
       access: 'authenticated',
@@ -615,12 +643,14 @@ export const fileContract = defineContract(
       audit: { description: '批量删除文件', recordBody: false },
       body: fileIdsBody,
       summary: '批量删除文件',
+      command: { type: 'files.batch.delete', execution: 'durable', idempotency: 'required' },
     }),
     remove: op.delete('/{id}', {
       access: { permission: 'system:file:delete' },
       audit: { description: '删除文件', recordBody: false },
       params: fileIdParam,
       summary: '删除文件',
+      command: { type: 'files.id.delete', execution: 'durable', idempotency: 'required' },
     }),
   },
   { auditModule: '文件管理', tags: ['Files'] },

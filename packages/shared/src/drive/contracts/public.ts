@@ -148,6 +148,7 @@ export const drivePublicShareContract = defineContract(
       params: driveShareTokenParam,
       body: saveFromDriveShareSchema,
       summary: '转存到我的网盘（登录用户，需 download 能力）',
+      command: { type: 'drive.public.shares.token.save.post', execution: 'durable', idempotency: 'required' },
     }),
   },
   { auditModule: '企业网盘', tags: ['企业网盘-公开外链'] },

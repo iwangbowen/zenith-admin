@@ -18,9 +18,11 @@ integration('task-center real PostgreSQL transaction ownership', () => {
   let schema: typeof import('../../db/schema');
   let runner: typeof import('./runner');
   let context: typeof import('../context');
+  let scopeModule: typeof import('../../db/scope');
   let policyConfig: typeof import('./config');
   let actor: JwtPayload;
   let otherClient: ReturnType<typeof createPgClient> | undefined;
+  const withScope = <T>(fn: () => Promise<T> | T) => scopeModule.withSystemDbScope('task-center-integration', fn);
 
   beforeAll(async () => {
     const url = new URL(testDatabaseUrl!);
@@ -38,6 +40,7 @@ integration('task-center real PostgreSQL transaction ownership', () => {
     schema = await import('../../db/schema');
     context = await import('../context');
     runner = await import('./runner');
+    scopeModule = await import('../../db/scope');
     policyConfig = await import('./config');
     const { config } = await import('../../config');
     expect(config.database.maxConnections).toBe(1);
@@ -51,31 +54,39 @@ integration('task-center real PostgreSQL transaction ownership', () => {
       retryDelayMs: 6000,
       run: async () => {},
     });
-    const [user] = await database.db
-      .insert(schema.users)
-      .values({ username, nickname: 'before', password: 'test-only-not-a-login-hash' })
-      .returning();
+    const [user] = await withScope(() =>
+      database.db
+        .insert(schema.users)
+        .values({ username, nickname: 'before', password: 'test-only-not-a-login-hash' })
+        .returning(),
+    );
     actor = { userId: user.id, username, tenantId: null, roles: [] };
   }, 120_000);
 
   beforeEach(async () => {
-    await database.db.delete(schema.asyncTasks).where(eq(schema.asyncTasks.taskType, taskType));
-    await database.db.update(schema.users).set({ nickname: 'before' }).where(eq(schema.users.id, actor.userId));
-    await database.db
-      .insert(schema.asyncTaskTypeConfigs)
-      .values({ taskType, enabled: true, allowConcurrent: true, maxAttempts: 3, retryDelayMs: 7300 })
-      .onConflictDoUpdate({
-        target: schema.asyncTaskTypeConfigs.taskType,
-        set: { enabled: true, allowConcurrent: true, maxAttempts: 3, retryDelayMs: 7300 },
-      });
+    await withScope(async () => {
+      await database.db.delete(schema.asyncTasks).where(eq(schema.asyncTasks.taskType, taskType));
+      await database.db.update(schema.users).set({ nickname: 'before' }).where(eq(schema.users.id, actor.userId));
+      await database.db
+        .insert(schema.asyncTaskTypeConfigs)
+        .values({ taskType, enabled: true, allowConcurrent: true, maxAttempts: 3, retryDelayMs: 7300 })
+        .onConflictDoUpdate({
+          target: schema.asyncTaskTypeConfigs.taskType,
+          set: { enabled: true, allowConcurrent: true, maxAttempts: 3, retryDelayMs: 7300 },
+        });
+    });
   });
 
   afterAll(async () => {
     try {
       if (actor) {
-        await database.db.delete(schema.asyncTasks).where(eq(schema.asyncTasks.taskType, taskType));
-        await database.db.delete(schema.asyncTaskTypeConfigs).where(eq(schema.asyncTaskTypeConfigs.taskType, taskType));
-        await database.db.delete(schema.users).where(eq(schema.users.id, actor.userId));
+        await withScope(async () => {
+          await database.db.delete(schema.asyncTasks).where(eq(schema.asyncTasks.taskType, taskType));
+          await database.db
+            .delete(schema.asyncTaskTypeConfigs)
+            .where(eq(schema.asyncTaskTypeConfigs.taskType, taskType));
+          await database.db.delete(schema.users).where(eq(schema.users.id, actor.userId));
+        });
       }
     } finally {
       if (otherClient) await otherClient.end({ timeout: 1 });
@@ -84,7 +95,7 @@ integration('task-center real PostgreSQL transaction ownership', () => {
     }
   });
 
-  const asActor = <T>(fn: () => Promise<T>) => context.runWithCurrentUser(actor, fn);
+  const asActor = <T>(fn: () => Promise<T>) => withScope(() => context.runWithCurrentUser(actor, fn));
 
   it('submits and restarts using the only available database connection', async () => {
     const task = await asActor(() =>
@@ -94,12 +105,14 @@ integration('task-center real PostgreSQL transaction ownership', () => {
       }),
     );
     expect(task).toMatchObject({ status: 'pending', createdBy: actor.userId, maxAttempts: 3, retryDelayMs: 7300 });
-    const [user] = await database.db.select().from(schema.users).where(eq(schema.users.id, actor.userId));
-    expect(user.nickname).toBe('committed');
-    await database.db
-      .update(schema.asyncTasks)
-      .set({ status: 'failed', attempts: 1 })
-      .where(eq(schema.asyncTasks.id, task.id));
+    await withScope(async () => {
+      const [user] = await database.db.select().from(schema.users).where(eq(schema.users.id, actor.userId));
+      expect(user.nickname).toBe('committed');
+      await database.db
+        .update(schema.asyncTasks)
+        .set({ status: 'failed', attempts: 1 })
+        .where(eq(schema.asyncTasks.id, task.id));
+    });
     const restarted = await asActor(() =>
       database.db.transaction((tx) => runner.restartAsyncTaskInTransaction(tx, task.id)),
     );
@@ -118,16 +131,20 @@ integration('task-center real PostgreSQL transaction ownership', () => {
         }),
       ),
     ).rejects.toMatchObject({ cause: { code: '42703' } });
-    const [user] = await database.db.select().from(schema.users).where(eq(schema.users.id, actor.userId));
-    expect(user.nickname).toBe('before');
-    expect(await database.db.$count(schema.asyncTasks, eq(schema.asyncTasks.taskType, taskType))).toBe(0);
+    await withScope(async () => {
+      const [user] = await database.db.select().from(schema.users).where(eq(schema.users.id, actor.userId));
+      expect(user.nickname).toBe('before');
+      expect(await database.db.$count(schema.asyncTasks, eq(schema.asyncTasks.taskType, taskType))).toBe(0);
+    });
   }, 10_000);
 
   it('rolls back business writes when the policy disables admission', async () => {
-    await database.db
-      .update(schema.asyncTaskTypeConfigs)
-      .set({ enabled: false })
-      .where(eq(schema.asyncTaskTypeConfigs.taskType, taskType));
+    await withScope(() =>
+      database.db
+        .update(schema.asyncTaskTypeConfigs)
+        .set({ enabled: false })
+        .where(eq(schema.asyncTaskTypeConfigs.taskType, taskType)),
+    );
     await expect(
       asActor(() =>
         database.db.transaction(async (tx) => {
@@ -136,18 +153,22 @@ integration('task-center real PostgreSQL transaction ownership', () => {
         }),
       ),
     ).rejects.toMatchObject({ status: 400 });
-    const [user] = await database.db.select().from(schema.users).where(eq(schema.users.id, actor.userId));
-    expect(user.nickname).toBe('before');
-    expect(await database.db.$count(schema.asyncTasks, eq(schema.asyncTasks.taskType, taskType))).toBe(0);
+    await withScope(async () => {
+      const [user] = await database.db.select().from(schema.users).where(eq(schema.users.id, actor.userId));
+      expect(user.nickname).toBe('before');
+      expect(await database.db.$count(schema.asyncTasks, eq(schema.asyncTasks.taskType, taskType))).toBe(0);
+    });
   });
 
   it('atomically admits only one non-concurrent task across independent connections', async () => {
-    await database.db
-      .update(schema.asyncTaskTypeConfigs)
-      .set({ allowConcurrent: false })
-      .where(eq(schema.asyncTaskTypeConfigs.taskType, taskType));
+    await withScope(() =>
+      database.db
+        .update(schema.asyncTaskTypeConfigs)
+        .set({ allowConcurrent: false })
+        .where(eq(schema.asyncTaskTypeConfigs.taskType, taskType)),
+    );
     otherClient = createPgClient(testDatabaseUrl!, { max: 1 });
-    const otherDb = drizzle(otherClient, { schema, casing: 'snake_case' });
+    const otherDb = database.wrapExecutorForTest(drizzle(otherClient, { schema, casing: 'snake_case' }));
     const barrier = Promise.withResolvers<void>();
     let entered = 0;
     const attempt = async (tx: DbTransaction) => {
@@ -162,18 +183,22 @@ integration('task-center real PostgreSQL transaction ownership', () => {
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     const rejected = results.find((result) => result.status === 'rejected');
     expect(rejected).toMatchObject({ status: 'rejected', reason: { status: 400 } });
-    expect(await database.db.$count(schema.asyncTasks, eq(schema.asyncTasks.taskType, taskType))).toBe(1);
+    await withScope(async () => {
+      expect(await database.db.$count(schema.asyncTasks, eq(schema.asyncTasks.taskType, taskType))).toBe(1);
+    });
   }, 10_000);
 
   it('preserves retry snapshots until an explicit restart refreshes them', async () => {
     const task = await asActor(() => database.db.transaction((tx) => runner.persistAsyncTask(tx, { taskType })));
-    await database.db
-      .update(schema.asyncTaskTypeConfigs)
-      .set({ maxAttempts: 5, retryDelayMs: 9100 })
-      .where(eq(schema.asyncTaskTypeConfigs.taskType, taskType));
-    const [persisted] = await database.db.select().from(schema.asyncTasks).where(eq(schema.asyncTasks.id, task.id));
-    expect(persisted).toMatchObject({ maxAttempts: 3, retryDelayMs: 7300 });
-    await database.db.update(schema.asyncTasks).set({ status: 'failed' }).where(eq(schema.asyncTasks.id, task.id));
+    await withScope(async () => {
+      await database.db
+        .update(schema.asyncTaskTypeConfigs)
+        .set({ maxAttempts: 5, retryDelayMs: 9100 })
+        .where(eq(schema.asyncTaskTypeConfigs.taskType, taskType));
+      const [persisted] = await database.db.select().from(schema.asyncTasks).where(eq(schema.asyncTasks.id, task.id));
+      expect(persisted).toMatchObject({ maxAttempts: 3, retryDelayMs: 7300 });
+      await database.db.update(schema.asyncTasks).set({ status: 'failed' }).where(eq(schema.asyncTasks.id, task.id));
+    });
     const restarted = await asActor(() =>
       database.db.transaction((tx) => runner.restartAsyncTaskInTransaction(tx, task.id)),
     );
@@ -181,8 +206,10 @@ integration('task-center real PostgreSQL transaction ownership', () => {
   });
 
   it('uses registered defaults only when the policy row is absent', async () => {
-    await database.db.delete(schema.asyncTaskTypeConfigs).where(eq(schema.asyncTaskTypeConfigs.taskType, taskType));
-    const policy = await database.db.transaction((tx) => policyConfig.getTaskTypePolicy(tx, taskType));
-    expect(policy).toMatchObject({ maxAttempts: 2, retryDelayMs: 6000, enabled: true });
+    await withScope(async () => {
+      await database.db.delete(schema.asyncTaskTypeConfigs).where(eq(schema.asyncTaskTypeConfigs.taskType, taskType));
+      const policy = await database.db.transaction((tx) => policyConfig.getTaskTypePolicy(tx, taskType));
+      expect(policy).toMatchObject({ maxAttempts: 2, retryDelayMs: 6000, enabled: true });
+    });
   });
 });

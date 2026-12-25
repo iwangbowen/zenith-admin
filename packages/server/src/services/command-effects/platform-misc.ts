@@ -7,13 +7,7 @@ import { testPushSend } from '../messaging/push-configs.service';
 import { testRule } from '../platform/monitor-alert.service';
 import { actOnSqlMonitorSession, resetSqlMonitorStats } from '../platform/sql-monitor.service';
 import { askChatbi } from '../report/report-chatbi.service';
-import {
-  createCronJob,
-  deleteCronJob,
-  runCronJob,
-  setCronJobStatus,
-  updateCronJob,
-} from '../tasks/cron-jobs.service';
+import { createCronJob, deleteCronJob, runCronJob, setCronJobStatus, updateCronJob } from '../tasks/cron-jobs.service';
 import { runSystemSchedulerTask } from '../tasks/system-scheduler.service';
 import { inputBody, inputParams, registerPayloadEffect } from './payload';
 
@@ -80,13 +74,15 @@ export function registerPlatformMiscCommandEffects(): void {
 
   registerPayloadEffect('cron.jobs.id.run.post', async ({ input }) => {
     const { id } = inputParams(input) as { id: number };
-    return runCronJob(id);
+    await runCronJob(id);
+    return null;
   });
 
   registerPayloadEffect('cron.jobs.id.status.put', async ({ input }) => {
     const { id } = inputParams(input) as { id: number };
     const { status } = inputBody(input) as { status: 'enabled' | 'disabled' };
-    return setCronJobStatus(id, status);
+    await setCronJobStatus(id, status);
+    return null;
   });
 
   registerPayloadEffect('system.scheduler.tasks.name.run.post', async ({ input }) => {

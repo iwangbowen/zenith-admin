@@ -312,6 +312,7 @@ export const deployTargetContract = defineContract(
       body: createDeployTargetSchema,
       response: deployTargetSchema,
       summary: '新增部署目标',
+      command: { type: 'deploy.targets.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     update: op.put('/{id}', {
       access: { permission: 'system:deploy:manage', platformOnly: 'multi-tenant' },
@@ -320,12 +321,14 @@ export const deployTargetContract = defineContract(
       body: updateDeployTargetSchema,
       response: deployTargetSchema,
       summary: '更新部署目标',
+      command: { type: 'deploy.targets.id.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     remove: op.delete('/{id}', {
       access: { permission: 'system:deploy:manage', platformOnly: 'multi-tenant' },
       audit: '删除部署目标',
       params: idParam,
       summary: '删除部署目标（不触碰主机上的文件）',
+      command: { type: 'deploy.targets.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     sync: op.post('/{id}/sync', {
       access: { permission: 'system:deploy:execute', platformOnly: 'multi-tenant' },
@@ -333,6 +336,7 @@ export const deployTargetContract = defineContract(
       params: idParam,
       response: deployTargetSyncResultSchema,
       summary: '与主机对账：读取 current 指向与 releases 目录，修正登记表',
+      command: { type: 'deploy.targets.id.sync.post', execution: 'durable', idempotency: 'required' },
     }),
   },
   { auditModule: '应用部署', tags: ['Deploy'] },
@@ -366,6 +370,7 @@ export const deployRunContract = defineContract(
       body: createDeployRunSchema,
       response: deployRunSchema,
       summary: '发起部署 / 回滚 / 重启（异步，任务中心执行）',
+      command: { type: 'deploy.runs.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     retry: op.post('/{id}/retry', {
       access: { permission: 'system:deploy:execute', platformOnly: 'multi-tenant' },
@@ -373,6 +378,7 @@ export const deployRunContract = defineContract(
       params: idParam,
       response: deployRunSchema,
       summary: '对该 run 中失败 / 回滚 / 跳过的主机再发起一次同参数 run',
+      command: { type: 'deploy.runs.id.retry.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     cancel: op.post('/{id}/cancel', {
       access: { permission: 'system:deploy:execute', platformOnly: 'multi-tenant' },
@@ -380,6 +386,7 @@ export const deployRunContract = defineContract(
       params: idParam,
       response: deployRunSchema,
       summary: '请求取消（当前主机的步骤完成后停止，已切换的主机不回退）',
+      command: { type: 'deploy.runs.id.cancel.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '应用部署', tags: ['Deploy'] },
@@ -399,6 +406,7 @@ export const deployReleaseContract = defineContract(
       audit: '删除主机上的 release',
       params: idParam,
       summary: '删除主机上的 release 目录（current 不可删）',
+      command: { type: 'deploy.releases.id.delete', execution: 'durable', idempotency: 'required' },
     }),
   },
   { auditModule: '应用部署', tags: ['Deploy'] },

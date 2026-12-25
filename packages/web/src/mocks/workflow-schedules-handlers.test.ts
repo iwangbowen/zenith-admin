@@ -27,7 +27,10 @@ async function call<Op extends AnyOperation>(operation: Op, input: InputOf<Op>) 
   for (const handler of workflowExtraHandlers) {
     const request = new Request(url, {
       method: operation.method.toUpperCase(),
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        ...(operation.method !== 'get' ? { 'idempotency-key': crypto.randomUUID() } : {}),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const result = await (
