@@ -82,6 +82,7 @@ export const cmsCollectContract = defineContract(
       summary: '采集规则分页列表',
     }),
     create: op.post('/rules', {
+      command: { type: 'cms.cms.collect.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:collect:create' },
       audit: '创建 CMS 采集规则',
       body: createCmsCollectRuleSchema,
@@ -89,6 +90,7 @@ export const cmsCollectContract = defineContract(
       summary: '创建采集规则',
     }),
     update: op.put('/rules/{id}', {
+      command: { type: 'cms.cms.collect.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:collect:update' },
       audit: '更新 CMS 采集规则',
       params: idParam,
@@ -97,6 +99,7 @@ export const cmsCollectContract = defineContract(
       summary: '更新采集规则',
     }),
     remove: op.delete('/rules/{id}', {
+      command: { type: 'cms.cms.collect.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:collect:delete' },
       audit: '删除 CMS 采集规则',
       params: idParam,

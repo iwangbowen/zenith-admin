@@ -151,6 +151,7 @@ export const cmsWorkbenchContract = defineContract(
       summary: '当前已保存配置与实际线上快照的状态及授权发布入口',
     }),
     preview: op.post('/preview', {
+      command: { type: 'cms.cms.workbench.preview', execution: 'sync', idempotency: 'natural' },
       access: {
         permission: ['cms:content:list', 'cms:page:list', 'cms:widget:list', 'cms:site:list', 'cms:publish:view'],
       },

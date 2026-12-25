@@ -76,6 +76,7 @@ export const cmsEditorialContract = defineContract(
   '/api/cms/editorial',
   {
     previewConversion: op.post('/{id}/conversion-preview', {
+      command: { type: 'cms.cms.editorial.preview-conversion', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'cms:content:update' },
       params: idParam,
       body: cmsTypeConversionSchema,
