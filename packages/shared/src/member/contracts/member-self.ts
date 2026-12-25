@@ -245,7 +245,12 @@ export const memberSelfContract = defineContract(
       summary: '未读通知数',
     }),
     markAllRead: op.put('/notifications/read-all', {
-      command: { type: 'member.notification.read-all', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'member.notification.read-all',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       summary: '全部标记已读',
     }),
     markRead: op.put('/notifications/{id}/read', {

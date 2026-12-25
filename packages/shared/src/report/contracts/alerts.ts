@@ -165,7 +165,12 @@ export const reportAlertContract = defineContract(
       params: idParam,
       response: asyncTaskSchema,
       summary: '手动评估预警',
-      command: { type: 'report.alerts.id.evaluate.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'report.alerts.id.evaluate.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
   },
   { auditModule: '报表预警', tags: ['报表预警'] },

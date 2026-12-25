@@ -165,7 +165,9 @@ export async function listPublishedForUser() {
 export async function markAnnouncementRead(announcementId: number) {
   const userId = currentUser().userId;
   await db.insert(announcementReads).values({ announcementId, userId }).onConflictDoNothing();
-  scheduleAfterCommandOrImmediate(() => sendToUser(userId, { type: 'announcement:read', payload: { id: announcementId } }));
+  scheduleAfterCommandOrImmediate(() =>
+    sendToUser(userId, { type: 'announcement:read', payload: { id: announcementId } }),
+  );
 }
 
 export async function markAllAnnouncementsRead() {

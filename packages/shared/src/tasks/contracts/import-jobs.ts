@@ -191,7 +191,12 @@ export const importJobContract = defineContract(
       params: importTaskParam,
       response: asyncTaskSchema,
       summary: '将通过预检的任务转为正式导入',
-      command: { type: 'import.jobs.id.confirm.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'import.jobs.id.confirm.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     errorFile: op.get('/{id}/error-file', {
       access: 'authenticated',

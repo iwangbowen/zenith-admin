@@ -356,7 +356,12 @@ export const workflowInstanceOpsContract = defineContract(
       body: batchSkipStuckTokensSchema,
       response: workflowRecoveryBatchResultSchema,
       summary: '批量推进卡在指定节点的实例',
-      command: { type: 'workflows.instances.batch.skip.stuck.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'workflows.instances.batch.skip.stuck.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     batchSkipPreview: op.post('/instances/batch-skip-preview', {
       access: { permission: 'workflow:instance:intervene' },
@@ -372,7 +377,12 @@ export const workflowInstanceOpsContract = defineContract(
       body: workflowTokenOpSchema,
       response: workflowInstanceSchema,
       summary: '跳过卡死的执行 Token',
-      command: { type: 'workflows.instances.tokens.id.skip.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'workflows.instances.tokens.id.skip.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     replayToken: op.post('/instances/tokens/{id}/replay', {
       access: { permission: 'workflow:instance:intervene' },
@@ -381,7 +391,12 @@ export const workflowInstanceOpsContract = defineContract(
       body: workflowTokenOpSchema,
       response: workflowInstanceSchema,
       summary: '从执行 Token 节点重放流程',
-      command: { type: 'workflows.instances.tokens.id.replay.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'workflows.instances.tokens.id.replay.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     jump: op.post('/instances/{id}/jump', {
       access: { permission: 'workflow:instance:intervene' },
@@ -390,7 +405,12 @@ export const workflowInstanceOpsContract = defineContract(
       body: jumpWorkflowInstanceSchema,
       response: workflowInstanceSchema,
       summary: '管理员强制跳转节点',
-      command: { type: 'workflows.instances.id.jump.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'workflows.instances.id.jump.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     suspend: op.post('/instances/{id}/suspend', {
       access: { permission: 'workflow:engine:operate' },
@@ -399,7 +419,12 @@ export const workflowInstanceOpsContract = defineContract(
       body: suspendWorkflowInstanceSchema,
       response: workflowInstanceSchema,
       summary: '挂起流程实例',
-      command: { type: 'workflows.instances.id.suspend.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'workflows.instances.id.suspend.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     resume: op.post('/instances/{id}/resume', {
       access: { permission: 'workflow:engine:operate' },
@@ -407,7 +432,12 @@ export const workflowInstanceOpsContract = defineContract(
       params: idParam,
       response: workflowInstanceSchema,
       summary: '恢复挂起的流程实例',
-      command: { type: 'workflows.instances.id.resume.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'workflows.instances.id.resume.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     migratePreflight: op.get('/{id}/migrate/preflight', {
       access: { permission: 'workflow:engine:operate' },
@@ -434,7 +464,12 @@ export const workflowInstanceOpsContract = defineContract(
       audit: '批量迁移流程实例',
       params: workflowMigrateBatchParam,
       summary: '批量迁移定义下运行实例',
-      command: { type: 'workflows.migrate.batch.definitionId.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'workflows.migrate.batch.definitionId.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     compensations: op.get('/compensation/list', {
       access: { permission: 'workflow:instance:monitor' },
@@ -449,7 +484,12 @@ export const workflowInstanceOpsContract = defineContract(
       body: resolveWorkflowCompensationSchema,
       response: workflowCompensationSchema,
       summary: '处理补偿工单',
-      command: { type: 'workflows.compensation.id.resolve.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'workflows.compensation.id.resolve.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     addCompensationNote: op.post('/compensation/{id}/note', {
       access: { permission: 'workflow:engine:operate' },
@@ -458,7 +498,12 @@ export const workflowInstanceOpsContract = defineContract(
       body: addWorkflowCompensationNoteSchema,
       response: workflowCompensationDetailSchema,
       summary: '补偿工单：添加处理备注/附件',
-      command: { type: 'workflows.compensation.id.note.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'workflows.compensation.id.note.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     retryCompensation: op.post('/compensation/{id}/retry', {
       access: { permission: 'workflow:engine:operate' },
@@ -466,7 +511,12 @@ export const workflowInstanceOpsContract = defineContract(
       params: idParam,
       response: workflowCompensationDetailSchema,
       summary: '补偿工单：重试自动反向动作',
-      command: { type: 'workflows.compensation.id.retry.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'workflows.compensation.id.retry.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     resumeCompensation: op.post('/compensation/{id}/resume', {
       access: { permission: 'workflow:engine:operate' },
@@ -474,7 +524,12 @@ export const workflowInstanceOpsContract = defineContract(
       params: idParam,
       response: workflowCompensationDetailSchema,
       summary: '补偿工单：恢复后继续推进',
-      command: { type: 'workflows.compensation.id.resume.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'workflows.compensation.id.resume.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     compensationDetail: op.get('/compensation/{id}', {
       access: { permission: 'workflow:instance:monitor' },

@@ -143,7 +143,12 @@ export const channelCsContract = defineContract(
       body: channelReplySchema,
       response: channelMessageSchema,
       summary: '客服回复用户',
-      command: { type: 'channels.cs.id.conversations.userId.reply.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'channels.cs.id.conversations.userId.reply.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     assign: op.post('/cs/{id}/conversations/{userId}/assign', {
       command: { type: 'messaging.channels.assign', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },

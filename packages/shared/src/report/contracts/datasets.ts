@@ -300,7 +300,12 @@ export const reportDatasetContract = defineContract(
       params: idParam,
       response: asyncTaskSchema,
       summary: '手动刷新物化快照',
-      command: { type: 'report.datasets.id.materialize.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'report.datasets.id.materialize.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     refs: op.get('/{id}/refs', {
       access: { permission: 'report:dataset:list' },

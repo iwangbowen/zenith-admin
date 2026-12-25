@@ -253,7 +253,12 @@ export const directorySyncSourceContract = defineContract(
       params: idParam,
       response: asyncTaskSchema,
       summary: '预览差异（dry-run，任务中心执行）',
-      command: { type: 'directory.sync.sources.id.preview.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'directory.sync.sources.id.preview.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     run: op.post('/{id}/run', {
       access: { permission: 'system:dirsync-source:run' },
@@ -261,7 +266,12 @@ export const directorySyncSourceContract = defineContract(
       params: idParam,
       response: asyncTaskSchema,
       summary: '立即同步（任务中心执行）',
-      command: { type: 'directory.sync.sources.id.run.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'directory.sync.sources.id.run.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
   },
   { auditModule: '通讯录同步', tags: ['通讯录同步'] },

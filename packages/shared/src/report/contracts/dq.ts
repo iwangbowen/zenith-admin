@@ -236,7 +236,12 @@ export const reportDqContract = defineContract(
       body: runReportDqRuleSchema,
       response: asyncTaskSchema,
       summary: '异步执行质量规则',
-      command: { type: 'report.dq.rules.id.run.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'report.dq.rules.id.run.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     runs: op.get('/runs', {
       access: { permission: 'report:dq:list' },

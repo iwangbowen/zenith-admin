@@ -77,14 +77,24 @@ export const wikiGovernanceContract = defineContract(
       audit: '提醒文档负责人',
       body: wikiGovernanceBatchSchema,
       summary: '批量提醒负责人',
-      command: { type: 'wiki.governance.remind.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'wiki.governance.remind.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     archive: op.post('/archive', {
       access: { permission: 'wiki:governance:archive' },
       audit: '归档文档',
       body: wikiGovernanceArchiveSchema,
       summary: '批量归档 / 取消归档',
-      command: { type: 'wiki.governance.archive.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'wiki.governance.archive.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     setOwner: op.post('/owner', {
       command: {
@@ -116,7 +126,12 @@ export const wikiGovernanceContract = defineContract(
       body: importWikiDocsSchema,
       response: wikiImportResultSchema,
       summary: '批量导入 Markdown 文件为草稿',
-      command: { type: 'wiki.governance.import.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'wiki.governance.import.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
   },
   { auditModule: '知识中心', tags: ['知识中心-治理'] },

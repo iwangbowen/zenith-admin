@@ -1,11 +1,6 @@
 import { publishMpConditionalMenu } from '../mp/mp-conditional-menu.service';
 import { pushMpDraft } from '../mp/mp-draft.service';
-import {
-  blacklistMpFans,
-  syncMpBlacklist,
-  syncMpFans,
-  unblacklistMpFans,
-} from '../mp/mp-fan.service';
+import { blacklistMpFans, syncMpBlacklist, syncMpFans, unblacklistMpFans } from '../mp/mp-fan.service';
 import { syncMpKfAccounts } from '../mp/mp-kf.service';
 import {
   acceptMpKfSession,
@@ -17,12 +12,7 @@ import { syncMpMaterials } from '../mp/mp-material.service';
 import { deleteMpMenu, pullMpMenu, publishMpMenu } from '../mp/mp-menu.service';
 import { sendCustomMessage } from '../mp/mp-message.service';
 import { syncMpTags } from '../mp/mp-tag.service';
-import {
-  batchSendMpTemplate,
-  sendMpTemplate,
-  setMpTemplateIndustry,
-  syncMpTemplates,
-} from '../mp/mp-template.service';
+import { batchSendMpTemplate, sendMpTemplate, setMpTemplateIndustry, syncMpTemplates } from '../mp/mp-template.service';
 import { inputBody, inputParams, registerPayloadEffect } from './payload';
 
 export function registerMpExtraCommandEffects(): void {

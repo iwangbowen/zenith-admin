@@ -140,7 +140,12 @@ export const reportSlaContract = defineContract(
       params: idParam,
       response: asyncTaskSchema,
       summary: '异步评估 SLA',
-      command: { type: 'report.sla.rules.id.evaluate.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'report.sla.rules.id.evaluate.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     violations: op.get('/violations', {
       access: { permission: 'report:sla:list' },

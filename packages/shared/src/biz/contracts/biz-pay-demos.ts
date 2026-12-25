@@ -85,7 +85,12 @@ export const bizPayDemoContract = defineContract(
       params: idParam,
       response: bizPayDemoSchema,
       summary: '模拟支付成功（演示专用，驱动真实履约订阅器）',
-      command: { type: 'biz.pay.demos.id.simulate.paid.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'biz.pay.demos.id.simulate.paid.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
   },
   { tags: ['BizPayDemo'] },

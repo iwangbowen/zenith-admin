@@ -244,7 +244,12 @@ export const workflowEventSubscriptionContract = defineContract(
       params: idParam,
       response: workflowEventDeliverySchema,
       summary: '重试投递',
-      command: { type: 'workflows.event.subscriptions.deliveries.id.retry.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'workflows.event.subscriptions.deliveries.id.retry.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     replayDelivery: op.post('/deliveries/{id}/replay', {
       access: { permission: 'workflow:event-delivery:retry' },
@@ -252,7 +257,12 @@ export const workflowEventSubscriptionContract = defineContract(
       params: idParam,
       response: workflowEventDeliveryCountSchema,
       summary: '重新投递启用订阅的最新终态作业，保留原执行记录',
-      command: { type: 'workflows.event.subscriptions.deliveries.id.replay.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'workflows.event.subscriptions.deliveries.id.replay.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     batchRetryDeliveries: op.post('/deliveries/batch-retry', {
       access: { permission: 'workflow:event-delivery:retry' },
@@ -260,7 +270,12 @@ export const workflowEventSubscriptionContract = defineContract(
       body: batchIdsBody,
       response: workflowEventDeliveryCountSchema,
       summary: '批量重试投递',
-      command: { type: 'workflows.event.subscriptions.deliveries.batch.retry.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'workflows.event.subscriptions.deliveries.batch.retry.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     replayDeliveries: op.post('/deliveries/replay', {
       access: { permission: 'workflow:event-delivery:retry' },
@@ -268,7 +283,12 @@ export const workflowEventSubscriptionContract = defineContract(
       body: replayWorkflowEventDeliveriesSchema,
       response: workflowEventDeliveryCountSchema,
       summary: '按筛选批量重放投递（含补发已成功，支持订阅/事件类型/时间范围）',
-      command: { type: 'workflows.event.subscriptions.deliveries.replay.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'workflows.event.subscriptions.deliveries.replay.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
   },
   { auditModule: '工作流管理', tags: ['WorkflowEventSubscriptions'] },

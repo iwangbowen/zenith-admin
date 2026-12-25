@@ -254,8 +254,12 @@ export const errorAlertLogListQuery = paginationQuery.extend({
 export const frontendErrorContract = defineContract(
   '/api/frontend-errors',
   {
-    report: op.post('/', { body: reportFrontendErrorSchema, public: true, summary: '上报前端错误（匿名/登录均可）',   command: { type: 'frontend.errors.post', execution: 'sync', idempotency: 'natural' },
-}),
+    report: op.post('/', {
+      body: reportFrontendErrorSchema,
+      public: true,
+      summary: '上报前端错误（匿名/登录均可）',
+      command: { type: 'frontend.errors.post', execution: 'sync', idempotency: 'natural' },
+    }),
     overview: op.get('/overview', {
       access: { permission: 'monitor:error:list' },
       query: errorOverviewQuery,
@@ -304,7 +308,12 @@ export const frontendErrorContract = defineContract(
       body: updateErrorGroupSchema,
       response: errorGroupSchema,
       summary: '处理错误分组',
-      command: { type: 'frontend.errors.groups.id.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'frontend.errors.groups.id.put',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
 
     events: op.get('/events', {
@@ -336,13 +345,23 @@ export const frontendErrorContract = defineContract(
       body: sourceMapUploadSchema,
       response: sourceMapItemSchema,
       summary: '上传 Source Map',
-      command: { type: 'frontend.errors.source.maps.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'frontend.errors.source.maps.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     removeSourceMap: op.delete('/source-maps/{id}', {
       access: { permission: 'monitor:error:manage' },
       params: idParam,
       summary: '删除 Source Map',
-      command: { type: 'frontend.errors.source.maps.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'frontend.errors.source.maps.id.delete',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
 
     alerts: op.get('/alerts', {

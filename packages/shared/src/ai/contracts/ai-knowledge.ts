@@ -134,7 +134,11 @@ export const aiKnowledgeBaseContract = defineContract(
       body: importAiKbUrlSchema,
       response: aiKbDocumentSchema,
       summary: '从 URL 抓取网页正文入库',
-      command: { type: 'ai.knowledge.bases.id.documents.import.url.post', execution: 'durable', idempotency: 'required' },
+      command: {
+        type: 'ai.knowledge.bases.id.documents.import.url.post',
+        execution: 'durable',
+        idempotency: 'required',
+      },
     }),
     chunks: op.get('/{id}/documents/{docId}/chunks', {
       access: { permission: 'ai:kb:list' },

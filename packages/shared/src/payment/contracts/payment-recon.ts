@@ -331,7 +331,12 @@ export const paymentReconContract = defineContract(
       params: idParam,
       response: asyncTaskSchema,
       summary: '重新获取账单并核对',
-      command: { type: 'payment.recon.periods.id.retry.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'payment.recon.periods.id.retry.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     importBill: op.post('/imports', {
       access: { permission: 'payment:recon:import' },
@@ -373,7 +378,12 @@ export const paymentReconContract = defineContract(
       params: idParam,
       response: asyncTaskSchema,
       summary: '冻结事实快照并提交核对任务',
-      command: { type: 'payment.recon.statements.id.reconcile.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'payment.recon.statements.id.reconcile.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     runs: op.get('/runs', {
       access: { permission: 'payment:recon:list' },
@@ -400,7 +410,12 @@ export const paymentReconContract = defineContract(
       body: handlePaymentReconCaseSchema,
       response: paymentReconCaseSchema,
       summary: '调查、挂账、忽略或重新打开差异案件',
-      command: { type: 'payment.recon.cases.id.patch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'payment.recon.cases.id.patch',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     compensate: op.post('/cases/{id}/compensate', {
       access: { permission: 'payment:recon:compensate' },
@@ -408,7 +423,12 @@ export const paymentReconContract = defineContract(
       params: idParam,
       response: asyncTaskSchema,
       summary: '渠道查单后通过原支付链路安全补偿',
-      command: { type: 'payment.recon.cases.id.compensate.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'payment.recon.cases.id.compensate.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     adjustments: op.get('/adjustments', {
       access: { permission: 'payment:recon:list' },
@@ -429,7 +449,12 @@ export const paymentReconContract = defineContract(
       body: createPaymentReconAdjustmentSchema,
       response: paymentReconAdjustmentSchema,
       summary: '冻结案件证据并创建调整草稿',
-      command: { type: 'payment.recon.cases.id.adjustments.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'payment.recon.cases.id.adjustments.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     submitAdjustment: op.post('/adjustments/{id}/submit', {
       access: { permission: 'payment:recon:adjust' },
@@ -438,7 +463,12 @@ export const paymentReconContract = defineContract(
       body: submitPaymentReconAdjustmentSchema,
       response: paymentReconAdjustmentSchema,
       summary: '发起独立审批并冻结调整内容',
-      command: { type: 'payment.recon.adjustments.id.submit.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'payment.recon.adjustments.id.submit.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     executeAdjustment: op.post('/adjustments/{id}/execute', {
       access: { permission: 'payment:recon:execute' },
@@ -446,7 +476,12 @@ export const paymentReconContract = defineContract(
       params: idParam,
       response: paymentReconAdjustmentSchema,
       summary: '复核差异版本并原子过账双分录凭证',
-      command: { type: 'payment.recon.adjustments.id.execute.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'payment.recon.adjustments.id.execute.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     reverseAdjustment: op.post('/adjustments/{id}/reverse', {
       access: { permission: 'payment:recon:adjust' },
@@ -455,7 +490,12 @@ export const paymentReconContract = defineContract(
       body: reversePaymentReconAdjustmentSchema,
       response: paymentReconAdjustmentSchema,
       summary: '创建关联原调整的冲正审批草稿',
-      command: { type: 'payment.recon.adjustments.id.reverse.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'payment.recon.adjustments.id.reverse.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     workflowPreview: op.post('/adjustments/{id}/workflow-preview', {
       command: { type: 'payment.recon.workflow-preview', execution: 'sync', idempotency: 'natural' },
@@ -485,7 +525,12 @@ export const paymentReconContract = defineContract(
       body: matchPaymentBankEntriesSchema,
       response: z.array(paymentBankMatchSchema),
       summary: '按金额分配银行流水和渠道结算',
-      command: { type: 'payment.recon.bank.matches.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'payment.recon.bank.matches.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     summary: op.get('/summary', {
       access: { permission: 'payment:recon:list' },

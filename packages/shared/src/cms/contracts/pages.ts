@@ -121,7 +121,12 @@ export const cmsPageContract = defineContract(
       body: setCmsPageBlockAclSchema,
       response: z.array(cmsPageBlockAclSchema),
       summary: '批量设置页面区块 ACL（用户/角色）',
-      command: { type: 'cms.pages.id.block.acls.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'cms.pages.id.block.acls.put',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     detail: op.get('/{id}', {
       access: { permission: 'cms:page:list' },

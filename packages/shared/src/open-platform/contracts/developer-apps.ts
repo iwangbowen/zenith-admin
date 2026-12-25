@@ -97,7 +97,12 @@ export const developerAppContract = defineContract(
       params: idParam,
       response: oauth2ClientSchema,
       summary: '提交应用审核',
-      command: { type: 'developer.apps.id.submit.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'developer.apps.id.submit.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     regenerateSecret: op.post('/{id}/regenerate-secret', {
       command: {

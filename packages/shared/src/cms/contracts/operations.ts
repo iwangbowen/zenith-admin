@@ -277,7 +277,12 @@ export const cmsOperationsContract = defineContract(
       body: updateCmsFeedbackSchema,
       response: cmsFeedbackDetailSchema,
       summary: '按版本分派、备注与流转反馈',
-      command: { type: 'cms.operations.feedback.id.handle.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'cms.operations.feedback.id.handle.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     handlingPolicy: op.get('/forms/{id}/handling', {
       access: { permission: 'cms:form:list' },
@@ -292,7 +297,12 @@ export const cmsOperationsContract = defineContract(
       body: saveCmsFormHandlingPolicySchema,
       response: cmsFormHandlingPolicySchema,
       summary: '配置新来信的负责人及可选办理审批',
-      command: { type: 'cms.operations.forms.id.handling.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'cms.operations.forms.id.handling.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     workflowPreview: op.post('/feedback/{id}/workflow-preview', {
       access: { permission: 'cms:form:list' },
@@ -316,7 +326,12 @@ export const cmsOperationsContract = defineContract(
       body: submitCmsFeedbackWorkflowSchema,
       response: cmsFeedbackDetailSchema,
       summary: '将办理结果提交现有工作流审批',
-      command: { type: 'cms.operations.feedback.id.submit.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'cms.operations.feedback.id.submit.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     approvalDetail: op.get('/feedback/{id}/approval-detail', {
       access: 'authenticated',
@@ -357,7 +372,12 @@ export const cmsOperationsContract = defineContract(
       body: updateCmsEditorialTaskSchema,
       response: cmsEditorialTaskSchema,
       summary: '更新事项负责人、期限与稿件关系',
-      command: { type: 'cms.operations.tasks.id.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'cms.operations.tasks.id.put',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     completeTask: op.post('/tasks/{id}/complete', {
       access: { permission: 'cms:editorial-task:manage' },
@@ -366,7 +386,12 @@ export const cmsOperationsContract = defineContract(
       body: completeCmsEditorialTaskSchema,
       response: cmsEditorialTaskDetailSchema,
       summary: '绑定已审核修订与不可变处理目标',
-      command: { type: 'cms.operations.tasks.id.complete.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'cms.operations.tasks.id.complete.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     verifyTask: op.post('/tasks/{id}/verify', {
       access: { permission: 'cms:editorial-task:manage' },
@@ -375,7 +400,12 @@ export const cmsOperationsContract = defineContract(
       body: verifyCmsEditorialTaskSchema,
       response: cmsEditorialTaskDetailSchema,
       summary: '按充分观察证据或人工核验验证事项',
-      command: { type: 'cms.operations.tasks.id.verify.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'cms.operations.tasks.id.verify.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     reopenTask: op.post('/tasks/{id}/reopen', {
       access: { permission: 'cms:editorial-task:manage' },
@@ -384,7 +414,12 @@ export const cmsOperationsContract = defineContract(
       body: reopenCmsEditorialTaskSchema,
       response: cmsEditorialTaskDetailSchema,
       summary: '保留处理历史并开启新一轮',
-      command: { type: 'cms.operations.tasks.id.reopen.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'cms.operations.tasks.id.reopen.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     refreshTaskObservations: op.post('/tasks/{id}/observations/refresh', {
       access: { permission: 'cms:editorial-task:manage' },
@@ -393,7 +428,12 @@ export const cmsOperationsContract = defineContract(
       body: refreshCmsEditorialObservationsSchema,
       response: cmsEditorialTaskDetailSchema,
       summary: '按固定的7天30天窗口重算，不绕过覆盖和样本限制',
-      command: { type: 'cms.operations.tasks.id.observations.refresh.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'cms.operations.tasks.id.observations.refresh.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     attribution: op.get('/attribution', {
       access: { permission: 'cms:stat:view' },

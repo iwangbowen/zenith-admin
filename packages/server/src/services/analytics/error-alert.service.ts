@@ -306,7 +306,9 @@ export async function testAlertRule(id: number): Promise<void> {
   const detail = '这是一条测试告警消息，用于验证通知渠道配置是否可用';
   const outboxId = await db.transaction((tx) => recordAlert(tx, rule, detail, 'test'));
   if (outboxId) {
-    if (!deferTransactionEffectIfActive(`error-alert-test:${outboxId}`, async () => processNotificationOutbox(outboxId))) {
+    if (
+      !deferTransactionEffectIfActive(`error-alert-test:${outboxId}`, async () => processNotificationOutbox(outboxId))
+    ) {
       await processNotificationOutbox(outboxId);
     }
   }

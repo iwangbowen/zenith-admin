@@ -110,7 +110,12 @@ export const inAppMessageContract = defineContract(
       audit: '管理员删除站内信',
       params: idParam,
       summary: '管理员：删除任意站内信',
-      command: { type: 'in.app.messages.admin.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'in.app.messages.admin.id.delete',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     unreadCount: op.get('/unread-count', {
       access: 'authenticated',
@@ -138,13 +143,22 @@ export const inAppMessageContract = defineContract(
       summary: '当前用户指定事件分组全部标记已读',
       command: { type: 'in.app.messages.read.all.post', execution: 'sync', idempotency: 'natural' },
     }),
-    markReadBatch: op.post('/batch-read', { access: 'authenticated', body: batchIdsBody, summary: '批量标记为已读',   command: { type: 'in.app.messages.batch.read.post', execution: 'sync', idempotency: 'natural' },
-}),
+    markReadBatch: op.post('/batch-read', {
+      access: 'authenticated',
+      body: batchIdsBody,
+      summary: '批量标记为已读',
+      command: { type: 'in.app.messages.batch.read.post', execution: 'sync', idempotency: 'natural' },
+    }),
     removeBatch: op.delete('/batch', {
       access: { permission: 'system:in-app-message:delete' },
       body: batchIdsBody,
       summary: '批量删除站内信',
-      command: { type: 'in.app.messages.batch.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'in.app.messages.batch.delete',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     detail: op.get('/{id}', {
       access: 'authenticated',
@@ -152,8 +166,12 @@ export const inAppMessageContract = defineContract(
       response: inAppMessageSchema,
       summary: '我的站内信详情',
     }),
-    markRead: op.post('/{id}/read', { access: 'authenticated', params: idParam, summary: '标记为已读',   command: { type: 'in.app.messages.id.read.post', execution: 'sync', idempotency: 'natural' },
-}),
+    markRead: op.post('/{id}/read', {
+      access: 'authenticated',
+      params: idParam,
+      summary: '标记为已读',
+      command: { type: 'in.app.messages.id.read.post', execution: 'sync', idempotency: 'natural' },
+    }),
     remove: op.delete('/{id}', {
       access: { permission: 'system:in-app-message:delete' },
       params: idParam,

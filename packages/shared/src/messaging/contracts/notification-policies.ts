@@ -157,7 +157,12 @@ export const notificationPolicyContract = defineContract(
       body: testFireNotificationSchema,
       response: notificationTestFireResultSchema,
       summary: '测试触发事件（真实派发给当前管理员）',
-      command: { type: 'notification.policies.test.fire.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'notification.policies.test.fire.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     dispatches: op.get('/dispatches', {
       access: { permission: 'system:notify-policy:list' },

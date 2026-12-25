@@ -108,14 +108,24 @@ export const channelMessageContract = defineContract(
       params: idParam,
       response: channelMessageSchema,
       summary: '立即发送草稿 / 定时消息',
-      command: { type: 'channels.admin.messages.id.publish.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'channels.admin.messages.id.publish.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     retract: op.post('/admin/messages/{id}/retract', {
       access: { platformOnly: 'multi-tenant', permission: 'channel:message:publish' },
       audit: '撤回消息',
       params: idParam,
       summary: '撤回已发送的群发 / 客服消息',
-      command: { type: 'channels.admin.messages.id.retract.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'channels.admin.messages.id.retract.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     templates: op.get('/templates', {
       access: { platformOnly: 'multi-tenant', permission: 'channel:message:publish' },

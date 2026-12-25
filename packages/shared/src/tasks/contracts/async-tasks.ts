@@ -304,7 +304,12 @@ export const asyncTaskContract = defineContract(
       body: batchIdsBody,
       response: asyncTaskBatchResultSchema,
       summary: '批量取消任务',
-      command: { type: 'async.tasks.batch.cancel.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'async.tasks.batch.cancel.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     batchDelete: op.post('/batch-delete', {
       command: {
@@ -354,7 +359,12 @@ export const asyncTaskContract = defineContract(
       params: idParam,
       response: asyncTaskSchema,
       summary: '重新开始（清空进度从头执行）',
-      command: { type: 'async.tasks.id.restart.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'async.tasks.id.restart.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     remove: op.delete('/{id}', {
       command: { type: 'tasks.async-tasks.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },

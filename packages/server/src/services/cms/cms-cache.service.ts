@@ -45,9 +45,8 @@ export async function invalidateCmsSiteCaches(siteId: number, paths: readonly st
   if (cmsGenerationContext()?.candidate) return;
   if (!Number.isInteger(siteId) || siteId <= 0) return;
   if (
-    deferTransactionEffectIfActive(
-      `cms-cache:${siteId}:${++cmsCacheDeferSeq}`,
-      async () => invalidateCmsSiteCachesNow(siteId, paths),
+    deferTransactionEffectIfActive(`cms-cache:${siteId}:${++cmsCacheDeferSeq}`, async () =>
+      invalidateCmsSiteCachesNow(siteId, paths),
     )
   )
     return;

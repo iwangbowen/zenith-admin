@@ -96,7 +96,12 @@ export const cmsEditorialContract = defineContract(
       response: z.object({ version: z.int() }),
       audit: '转换 CMS 内容类型',
       summary: '显式字段映射并创建转换工作稿',
-      command: { type: 'cms.editorial.id.convert.type.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'cms.editorial.id.convert.type.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     distributionConflict: op.get('/{id}/distribution-conflict', {
       access: { permission: 'cms:content:list' },
@@ -123,7 +128,12 @@ export const cmsEditorialContract = defineContract(
       response: z.object({ version: z.int() }),
       audit: '合并 CMS 分发差异',
       summary: '逐字段选择来源或目标并生成工作稿',
-      command: { type: 'cms.editorial.id.distribution.conflict.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'cms.editorial.id.distribution.conflict.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     notes: op.get('/{id}/notes', {
       access: { permission: 'cms:content:list' },
@@ -138,7 +148,12 @@ export const cmsEditorialContract = defineContract(
       response: cmsEditorialNoteSchema,
       audit: '添加 CMS 审稿批注',
       summary: '添加字段或修订批注',
-      command: { type: 'cms.editorial.id.notes.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'cms.editorial.id.notes.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     resolveNote: op.put('/{id}/notes/{noteId}', {
       access: { permission: ['cms:content:update', 'cms:content:audit'] },
@@ -147,7 +162,12 @@ export const cmsEditorialContract = defineContract(
       response: cmsEditorialNoteSchema,
       audit: '处理 CMS 审稿批注',
       summary: '处理或重新打开批注',
-      command: { type: 'cms.editorial.id.notes.noteId.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'cms.editorial.id.notes.noteId.put',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     replyNote: op.post('/{id}/notes/{noteId}/replies', {
       access: { permission: ['cms:content:update', 'cms:content:audit'] },
@@ -156,7 +176,12 @@ export const cmsEditorialContract = defineContract(
       response: cmsEditorialNoteReplySchema,
       audit: '回复 CMS 审稿批注',
       summary: '回复批注会话（已解决会话须先重新打开）',
-      command: { type: 'cms.editorial.id.notes.noteId.replies.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'cms.editorial.id.notes.noteId.replies.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     quality: op.get('/{id}/quality', {
       access: { permission: 'cms:content:list' },
@@ -177,7 +202,12 @@ export const cmsEditorialContract = defineContract(
       response: z.object({ id: z.int() }),
       audit: '创建 CMS 人工翻译稿',
       summary: '创建独立审核发布的语言变体',
-      command: { type: 'cms.editorial.id.translations.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'cms.editorial.id.translations.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     metrics: op.get('/metrics', {
       access: { permission: 'cms:content:list' },

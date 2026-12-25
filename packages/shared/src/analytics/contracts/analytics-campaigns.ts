@@ -152,7 +152,12 @@ export const analyticsCampaignContract = defineContract(
       body: campaignExecuteBody,
       response: asyncTaskSchema,
       summary: '执行或重试失败的分群触达投递',
-      command: { type: 'analytics.campaigns.id.execute.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'analytics.campaigns.id.execute.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
   },
   { auditModule: '行为分析', tags: ['Analytics'] },

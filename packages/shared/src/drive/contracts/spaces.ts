@@ -222,7 +222,12 @@ export const driveSpaceContract = defineContract(
       body: createDriveQuotaRequestSchema,
       response: driveQuotaRequestSchema,
       summary: '申请扩容（需空间 manager；由网盘管理员审批）',
-      command: { type: 'drive.spaces.id.quota.requests.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'drive.spaces.id.quota.requests.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     quotaRequests: op.get('/{id}/quota-requests', {
       access: { permission: 'drive:node:list' },

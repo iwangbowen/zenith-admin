@@ -157,10 +157,17 @@ export const announcementContract = defineContract(
       response: announcementUnreadCountSchema,
       summary: '未读公告数',
     }),
-    markRead: op.post('/{id}/read', { access: 'authenticated', params: idParam, summary: '标记已读',   command: { type: 'announcements.id.read.post', execution: 'sync', idempotency: 'natural' },
-}),
-    markAllRead: op.post('/read-all', { access: 'authenticated', summary: '全部标记已读',   command: { type: 'announcements.read.all.post', execution: 'sync', idempotency: 'natural' },
-}),
+    markRead: op.post('/{id}/read', {
+      access: 'authenticated',
+      params: idParam,
+      summary: '标记已读',
+      command: { type: 'announcements.id.read.post', execution: 'sync', idempotency: 'natural' },
+    }),
+    markAllRead: op.post('/read-all', {
+      access: 'authenticated',
+      summary: '全部标记已读',
+      command: { type: 'announcements.read.all.post', execution: 'sync', idempotency: 'natural' },
+    }),
     inbox: op.get('/inbox', {
       access: 'authenticated',
       query: announcementInboxQuery,

@@ -236,7 +236,12 @@ export const oauth2ClientContract = defineContract(
       body: reviewOAuth2ClientSchema,
       response: oauth2ClientSchema,
       summary: '审核开发者应用',
-      command: { type: 'oauth2.clients.id.review.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'oauth2.clients.id.review.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     detail: op.get('/{id}', {
       access: { permission: 'system:oauth2-apps:view' },

@@ -238,7 +238,12 @@ export const reportDatasourceContract = defineContract(
       body: batchIdsBody,
       response: asyncTaskSchema,
       summary: '批量健康检查',
-      command: { type: 'report.datasources.health.check.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      command: {
+        type: 'report.datasources.health.check.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
   },
   { auditModule: '报表数据源', tags: ['报表数据源'] },

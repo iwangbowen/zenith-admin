@@ -456,7 +456,11 @@ export const appReleaseContract = defineContract(
       body: initAppArtifactUploadSchema,
       response: uploadSessionInitSchema,
       summary: '初始化制品分片上传',
-      command: { type: 'app.releases.releases.id.artifacts.upload.init.post', execution: 'sync', idempotency: 'natural' },
+      command: {
+        type: 'app.releases.releases.id.artifacts.upload.init.post',
+        execution: 'sync',
+        idempotency: 'natural',
+      },
     }),
     uploadChunk: op.post('/{id}/artifacts/upload/chunk', {
       access: { permission: 'system:app-release:create', platformOnly: 'multi-tenant' },
@@ -464,7 +468,11 @@ export const appReleaseContract = defineContract(
       body: uploadChunkBody,
       response: uploadChunkResultSchema,
       summary: '上传制品分片',
-      command: { type: 'app.releases.releases.id.artifacts.upload.chunk.post', execution: 'sync', idempotency: 'natural' },
+      command: {
+        type: 'app.releases.releases.id.artifacts.upload.chunk.post',
+        execution: 'sync',
+        idempotency: 'natural',
+      },
     }),
     uploadComplete: op.post('/{id}/artifacts/upload/complete', {
       access: { permission: 'system:app-release:create', platformOnly: 'multi-tenant' },
@@ -473,7 +481,11 @@ export const appReleaseContract = defineContract(
       body: completeChunkUploadSchema,
       response: appArtifactSchema,
       summary: '完成制品分片上传并登记制品（服务端计算 sha256）',
-      command: { type: 'app.releases.releases.id.artifacts.upload.complete.post', execution: 'sync', idempotency: 'natural' },
+      command: {
+        type: 'app.releases.releases.id.artifacts.upload.complete.post',
+        execution: 'sync',
+        idempotency: 'natural',
+      },
     }),
     uploadStatus: op.get('/{id}/artifacts/upload/{uploadId}/status', {
       access: { permission: 'system:app-release:create', platformOnly: 'multi-tenant' },
@@ -486,7 +498,11 @@ export const appReleaseContract = defineContract(
       audit: '中止制品分片上传',
       params: appArtifactUploadParams,
       summary: '中止制品分片上传',
-      command: { type: 'app.releases.releases.id.artifacts.upload.uploadId.delete', execution: 'sync', idempotency: 'natural' },
+      command: {
+        type: 'app.releases.releases.id.artifacts.upload.uploadId.delete',
+        execution: 'sync',
+        idempotency: 'natural',
+      },
     }),
   },
   { auditModule: '应用版本管理', tags: ['应用版本管理'] },
