@@ -1,12 +1,14 @@
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { isMultipart, type AnyOperation } from '@zenith/shared/core';
-import { withDbExecutor } from '../../db';
+import {
+  InvalidCommandKeyError,
+  isMultipart,
+  normalizeIdempotencyKey,
+  type AnyOperation,
+  type CommandRequestInput,
+} from '@zenith/shared/core';
 import { okBody } from '../openapi-schemas';
-import { CommandKernelError, commandKeyInvalidError } from './errors';
-import { resolveCommandContext } from './context';
-import { executeSyncCommand } from './execute';
-import type { CommandRequestInput } from '@zenith/shared/core';
+import { CommandKernelError, commandKeyInvalidError, commandKeyRequiredError } from './errors';
 
 type RouteHandler = (c: Context) => Response | Promise<Response>;
 
@@ -79,15 +81,25 @@ export function wrapSyncCommandRoute(op: AnyOperation, handler: RouteHandler): R
     try {
       const input = extractCommandInput(op, c);
       const rawKey = c.req.header('idempotency-key')?.trim() ?? '';
-      const idempotencyKey =
-        command.idempotency === 'derived'
-          ? command.deriveKey
-            ? command.deriveKey(input, c)
-            : (() => {
-                throw new Error(`derived Command 缺少 deriveKey：${command.type}`);
-              })()
-          : rawKey;
-      if (command.idempotency === 'required' && rawKey && !idempotencyKey) throw commandKeyInvalidError();
+      let idempotencyKey: string;
+      if (command.idempotency === 'derived') {
+        if (!command.deriveKey) throw new Error(`derived Command 缺少 deriveKey：${command.type}`);
+        idempotencyKey = command.deriveKey(input, c);
+      } else {
+        try {
+          const normalized = normalizeIdempotencyKey(rawKey);
+          if (!normalized) throw commandKeyRequiredError();
+          idempotencyKey = normalized;
+        } catch (error) {
+          if (error instanceof InvalidCommandKeyError) throw commandKeyInvalidError();
+          throw error;
+        }
+      }
+      const [{ executeSyncCommand }, { resolveCommandContext }, { withDbExecutor }] = await Promise.all([
+        import('./execute'),
+        import('./context'),
+        import('../../db'),
+      ]);
       const outcome = await executeSyncCommand({
         context: resolveCommandContext(c),
         commandType: command.type,

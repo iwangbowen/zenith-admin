@@ -328,6 +328,13 @@ export const explicitCrudRoutes: Readonly<Record<string, readonly ExplicitCrudEn
   'platform/cache.ts': [
     { contract: 'cacheContract', ops: ['list'], reason: '服务函数签名与契约入参不一致（取子字段 / 转换）' },
   ],
+  'platform/commands.ts': [
+    {
+      contract: 'commandContract',
+      ops: ['detail'],
+      reason: '命令状态查询需要从当前请求身份解析 scopeKey，并按 commandId + scopeKey + RLS 联合隔离',
+    },
+  ],
   'platform/numbering.ts': [
     {
       contract: 'numberingDefaultContract',
