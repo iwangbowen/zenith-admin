@@ -143,6 +143,7 @@ export const cmsPublishingContract = defineContract(
       body: submitCmsPublishSchema,
       response: asyncTaskSchema,
       summary: '统一提交内容/栏目/整站/影响重建任务',
+      command: { type: 'cms.publish.submit', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     batchAction: op.post('/batch-action', {
       access: { permission: 'cms:publish:manage' },
@@ -170,6 +171,7 @@ export const cmsPublishingContract = defineContract(
       body: submitCmsSiteGroupPublishSchema,
       response: cmsSiteGroupPublishResultSchema,
       summary: '站点父子树整组重建',
+      command: { type: 'cms.publish.group-submit', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: 'CMS内容管理', tags: ['CMS-发布中心'] },
@@ -184,6 +186,7 @@ export const cmsStaticContract = defineContract(
       body: cmsSiteIdBodySchema,
       response: asyncTaskSchema,
       summary: '提交全站静态化任务（任务中心执行）',
+      command: { type: 'cms.static.build', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: 'CMS内容管理', tags: ['CMS-静态化'] },

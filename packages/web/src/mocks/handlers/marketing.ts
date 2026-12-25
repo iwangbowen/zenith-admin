@@ -205,7 +205,7 @@ export const marketingHandlers = [
     if (member.status !== 'active') return forbidden('会员当前无法参与活动', { status: 403 });
     const campaign = getVisibleCampaign(params.id);
     if (!campaign) return notFound('活动不存在', { status: 404 });
-    const idempotencyKey = headers['x-idempotency-key'];
+    const idempotencyKey = headers['idempotency-key'];
     const replayKey = idempotencyKey ? `${member.id}:${campaign.id}:${idempotencyKey}` : null;
     for (const [key, replay] of drawReplay) {
       if (replay.expiresAt <= Date.now()) drawReplay.delete(key);

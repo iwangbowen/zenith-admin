@@ -77,9 +77,10 @@ export const memberMarketingContract = defineContract(
     }),
     draw: op.post('/campaigns/{id}/draw', {
       params: idParam,
-      headers: z.object({ 'x-idempotency-key': z.uuid().optional() }),
+      headers: z.object({ 'idempotency-key': z.string().trim().optional() }),
       response: marketingDrawResultSchema,
       summary: '参与抽奖（次数限制 + 库存原子扣减 + 中奖自动发放）',
+      command: { type: 'marketing.lottery.draw', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     myRecords: op.get('/campaigns/{id}/my-records', {
       params: idParam,

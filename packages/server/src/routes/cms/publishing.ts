@@ -1,6 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { cmsPublishingContract } from '@zenith/shared/cms';
-import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
@@ -23,12 +22,10 @@ const artifactsRoute = defineContractRoute(cmsPublishingContract.artifacts, {
 });
 
 const submitRoute = defineContractRoute(cmsPublishingContract.submit, {
-  middleware: [idempotencyGuard({ ttlSeconds: 30 })],
   handler: async (c) => c.json(okBody(await submitCmsPublishTask(c.req.valid('json')), '发布任务已提交'), 200),
 });
 
 const groupSubmitRoute = defineContractRoute(cmsPublishingContract.groupSubmit, {
-  middleware: [idempotencyGuard({ ttlSeconds: 30 })],
   handler: async (c) => c.json(okBody(await submitCmsSiteGroupPublish(c.req.valid('json')), '站群重建任务已提交'), 200),
 });
 

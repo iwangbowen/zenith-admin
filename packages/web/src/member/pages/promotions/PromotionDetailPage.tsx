@@ -65,7 +65,7 @@ function CampaignContent({ id }: Readonly<{ id: number }>) {
   const handleDraw = async () => {
     drawIntent.current ??= crypto.randomUUID();
     try {
-      await draw.mutateAsync({ params: { id }, headers: { 'x-idempotency-key': drawIntent.current } });
+      await draw.mutateAsync({ params: { id }, headers: { 'idempotency-key': drawIntent.current } });
       drawIntent.current = null;
     } catch (error) {
       // 请求结果不明确时保留请求标识，重试可回放同一次参与。

@@ -1,7 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { cmsDistributionContract } from '@zenith/shared/cms';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
-import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
@@ -46,7 +45,6 @@ const updateRoute = defineContractRoute(cmsDistributionContract.update, {
 });
 
 const runRoute = defineContractRoute(cmsDistributionContract.run, {
-  middleware: [idempotencyGuard({ ttlSeconds: 30 })],
   handler: async (c) => c.json(okBody(await submitCmsDistributionRun(c.req.valid('param').id), '分发任务已提交'), 200),
 });
 

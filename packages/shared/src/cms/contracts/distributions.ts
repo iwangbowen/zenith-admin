@@ -144,6 +144,7 @@ export const cmsDistributionContract = defineContract(
       params: idParam,
       response: asyncTaskSchema,
       summary: '提交分发同步任务',
+      command: { type: 'cms.distribution.run', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     detail: op.get('/{id}', {
       access: { permission: 'cms:distribution:list' },

@@ -1,6 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { cmsStaticContract } from '@zenith/shared/cms';
-import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
@@ -9,7 +8,6 @@ const { submitCmsPublishTask } = lazyService(() => import('../../services/cms/cm
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
 const buildRoute = defineContractRoute(cmsStaticContract.build, {
-  middleware: [idempotencyGuard({ ttlSeconds: 30 })],
   handler: async (c) => {
     const { siteId } = c.req.valid('json');
     const task = await submitCmsPublishTask({
