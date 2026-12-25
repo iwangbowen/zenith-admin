@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgTable, text, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, pgTable, text, uuid, varchar } from './pg-core';
 import type { CmsTelemetryAttributionStatus, CmsTelemetryBusinessPayload } from '@zenith/shared/cms';
 import { idColumn, timestamptz } from './common';
 import { cmsSites } from './cms';

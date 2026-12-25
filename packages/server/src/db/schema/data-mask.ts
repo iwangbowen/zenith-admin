@@ -1,5 +1,5 @@
 import { timestampColumns, idColumn, remarkColumn } from './common';
-import { pgTable, varchar, pgEnum, boolean, unique, jsonb } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, boolean, unique, jsonb } from './pg-core';
 import { MASK_TYPES, type CustomMaskRule } from '@zenith/shared/core';
 import { auditColumns } from './core';
 

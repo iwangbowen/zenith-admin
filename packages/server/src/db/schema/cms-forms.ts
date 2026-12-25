@@ -1,4 +1,4 @@
-import { pgTable, varchar, integer, jsonb, uniqueIndex, index } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, integer, jsonb, uniqueIndex, index } from './pg-core';
 import { timestampColumns, idColumn, statusColumn, timestamptz } from './common';
 import { auditColumns } from './core';
 import type { CmsFormField } from '@zenith/shared/cms';

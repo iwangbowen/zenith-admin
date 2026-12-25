@@ -1,4 +1,4 @@
-import { pgTable, varchar, integer, boolean, primaryKey, text, jsonb, uniqueIndex, index } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, integer, boolean, primaryKey, text, jsonb, uniqueIndex, index } from './pg-core';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { timestampColumns, idColumn, statusColumn, sortColumn, remarkColumn } from './common';

@@ -18,7 +18,7 @@ import {
   primaryKey,
   customType,
   type AnyPgColumn,
-} from 'drizzle-orm/pg-core';
+} from './pg-core';
 import { sql } from 'drizzle-orm';
 import type {
   AnalyticsEnvironment,

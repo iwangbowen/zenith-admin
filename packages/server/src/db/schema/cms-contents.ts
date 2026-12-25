@@ -1,15 +1,4 @@
-import {
-  pgTable,
-  varchar,
-  integer,
-  boolean,
-  primaryKey,
-  text,
-  jsonb,
-  uniqueIndex,
-  index,
-  customType,
-} from 'drizzle-orm/pg-core';
+import { pgTable, varchar, integer, boolean, primaryKey, text, jsonb, uniqueIndex, index, customType } from './pg-core';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { timestampColumns, idColumn, sortColumn, remarkColumn, timestamptz } from './common';
@@ -154,7 +143,7 @@ export const cmsContents = pgTable(
       .on(t.channelId, t.publishedAt.desc().nullsFirst(), t.id.desc().nullsFirst())
       .where(sql`${t.status} = 'published' and ${t.deletedAt} is null and ${t.archivedAt} is null`),
     index('cms_contents_search_idx').using('gin', t.searchVector),
-    // 标题模糊检索(pg_trgm 扩展由迁移基线 0000 顶部创建)
+    // 标题模糊检索(pg_trgm 扩展由迁移基线 0001_baseline.sql 顶部创建)
     index('cms_contents_title_trgm_idx').using('gin', t.title.op('gin_trgm_ops')),
     index('cms_contents_member_idx').on(t.memberId),
     index('cms_contents_mapping_source_idx').on(t.mappingSourceId),

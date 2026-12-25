@@ -1,4 +1,4 @@
-import { boolean, index, integer, pgTable, varchar } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, pgTable, varchar } from './pg-core';
 import { cmsSites } from './cms';
 import { idColumn, timestampColumns, timestamptz } from './common';
 

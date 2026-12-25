@@ -14,7 +14,7 @@ import {
   jsonb,
   uuid as pgUuid,
   type AnyPgColumn,
-} from 'drizzle-orm/pg-core';
+} from './pg-core';
 import { sql } from 'drizzle-orm';
 import { auditColumns, users, tenantIdColumn } from './core';
 import { managedFiles } from './files';
@@ -185,7 +185,7 @@ export const asyncTasks = pgTable(
     index('async_tasks_created_at_idx').on(t.createdAt),
     index('async_tasks_correlation_idx').on(t.correlationId),
     // payload / result 内容检索：jsonb 需先转 text 再挂 gin_trgm_ops
-    // （pg_trgm 扩展由迁移基线 0000 顶部创建）
+    // （pg_trgm 扩展由迁移基线 0001_baseline.sql 顶部创建）
     index('async_tasks_payload_trgm_idx').using('gin', sql`(${t.payload}::text) gin_trgm_ops`),
     index('async_tasks_result_trgm_idx').using('gin', sql`(${t.result}::text) gin_trgm_ops`),
     // 幂等键限定在「租户 + 提交人 + 任务类型」内唯一。

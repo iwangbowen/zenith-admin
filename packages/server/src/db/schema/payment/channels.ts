@@ -2,7 +2,7 @@
 import { timestampColumns, idColumn, statusColumn, remarkColumn, timestamptz } from '../common';
 import { auditColumns, users, tenantIdColumn } from '../core';
 import { sql } from 'drizzle-orm';
-import { pgTable, varchar, pgEnum, integer, boolean, unique, uniqueIndex, text, index } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, boolean, unique, uniqueIndex, text, index } from '../pg-core';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 支付中心（Payment Center）

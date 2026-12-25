@@ -1,4 +1,4 @@
-import { pgTable, varchar, integer, boolean, uniqueIndex, index, uuid as pgUuid } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, integer, boolean, uniqueIndex, index, uuid as pgUuid } from './pg-core';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { timestampColumns, idColumn, sortColumn, remarkColumn, timestamptz } from './common';

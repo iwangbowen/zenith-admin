@@ -13,7 +13,7 @@ import {
   uniqueIndex,
   varchar,
   type AnyPgColumn,
-} from 'drizzle-orm/pg-core';
+} from './pg-core';
 import {
   PAYMENT_RECON_ADJUSTMENT_STATUSES,
   PAYMENT_RECON_CASE_STATUSES,

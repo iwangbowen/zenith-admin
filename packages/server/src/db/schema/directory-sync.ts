@@ -1,4 +1,4 @@
-import { pgTable, varchar, pgEnum, integer, boolean, unique, text, index, jsonb } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, boolean, unique, text, index, jsonb } from './pg-core';
 import { sql } from 'drizzle-orm';
 import { timestampColumns, idColumn, statusColumn, timestamptz } from './common';
 import { auditColumns, users, departments, tenantIdColumn } from './core';

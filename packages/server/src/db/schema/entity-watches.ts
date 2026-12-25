@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, pgTable, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, integer, pgTable, uniqueIndex, uuid, varchar } from './pg-core';
 import { idColumn, timestamptz } from './common';
 import { tenantIdColumn, users } from './core';
 import { domainEvents } from './entity-relations';

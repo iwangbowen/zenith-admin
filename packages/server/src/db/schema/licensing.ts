@@ -1,4 +1,4 @@
-import { pgTable, varchar, integer, text, jsonb, index } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, integer, text, jsonb, index } from './pg-core';
 import type { LicenseFeatureKey, LicensePayload } from '@zenith/shared/licensing';
 import { idColumn, timestamptz } from './common';
 

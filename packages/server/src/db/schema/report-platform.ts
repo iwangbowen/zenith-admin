@@ -12,7 +12,7 @@ import {
   uniqueIndex,
   uuid as pgUuid,
   varchar,
-} from 'drizzle-orm/pg-core';
+} from './pg-core';
 import {
   REPORT_ACL_ROLES,
   REPORT_ACL_SUBJECT_TYPES,

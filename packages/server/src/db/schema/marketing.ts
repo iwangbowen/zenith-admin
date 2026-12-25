@@ -6,7 +6,7 @@
  * - marketing_participations  参与记录（追加型：prizeId 为 null 表示未中奖，中奖时带发放状态）
  */
 import { timestampColumns, idColumn, sortColumn, timestamptz } from './common';
-import { pgTable, pgEnum, varchar, integer, text, index } from 'drizzle-orm/pg-core';
+import { pgTable, pgEnum, varchar, integer, text, index } from './pg-core';
 import { auditColumns, tenantIdColumn } from './core';
 import { coupons } from './member';
 

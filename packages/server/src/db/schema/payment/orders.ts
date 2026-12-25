@@ -27,7 +27,7 @@ import {
   jsonb,
   check,
   uuid,
-} from 'drizzle-orm/pg-core';
+} from '../pg-core';
 
 /** 一笔业务应收只允许有一个支付单。渠道流水、凭据和支付参数归属尝试。 */
 export const paymentIntents = pgTable(

@@ -4,7 +4,7 @@ import { auditColumns, users, tenantIdColumn } from '../core';
 import { oauth2Clients } from '../open-platform';
 import { paymentChannelEnum, paymentMethodEnum, paymentChannelAccounts, paymentChannelConfigs } from './channels';
 import { sql } from 'drizzle-orm';
-import { pgTable, varchar, pgEnum, integer, boolean, unique, uniqueIndex, text, index } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, boolean, unique, uniqueIndex, text, index } from '../pg-core';
 
 // ─── 支付应用（开放平台客户端的一对一支付路由画像）────────────────────────────
 export const paymentApps = pgTable(

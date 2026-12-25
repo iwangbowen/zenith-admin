@@ -1,4 +1,4 @@
-import { pgTable, integer, varchar, text, jsonb, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, integer, varchar, text, jsonb, uniqueIndex } from './pg-core';
 import type { CmsCollectionDefinition } from '@zenith/shared/cms';
 import { cmsSites } from './cms';
 import { auditColumns, users } from './core';

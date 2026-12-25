@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgTable, varchar } from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, pgTable, varchar } from './pg-core';
 import { idColumn, timestamptz, timestampColumns } from './common';
 
 /**

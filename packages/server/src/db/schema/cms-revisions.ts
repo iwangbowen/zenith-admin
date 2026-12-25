@@ -1,4 +1,4 @@
-import { pgTable, pgEnum, integer, jsonb, varchar, uniqueIndex, index } from 'drizzle-orm/pg-core';
+import { pgTable, pgEnum, integer, jsonb, varchar, uniqueIndex, index } from './pg-core';
 import { CMS_EDITORIAL_STATUSES, CMS_REVISION_KINDS, type CmsContentRevisionSnapshot } from '@zenith/shared/cms';
 import { cmsContents } from './cms';
 import { auditColumns, users } from './core';

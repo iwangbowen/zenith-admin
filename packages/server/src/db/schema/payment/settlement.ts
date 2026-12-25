@@ -5,7 +5,7 @@ import { paymentApps } from './apps-contracts';
 import { paymentChannelEnum, paymentMethodEnum, paymentChannelAccounts, paymentChannelConfigs } from './channels';
 import { PAYMENT_SETTLEMENT_STATUSES } from '@zenith/shared/payment';
 import { sql } from 'drizzle-orm';
-import { pgTable, varchar, pgEnum, integer, index, check } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, index, check } from '../pg-core';
 
 // ─── 手续费/费率规则 ─────────────────────────────────────────────────────────
 export const paymentFeeRules = pgTable(

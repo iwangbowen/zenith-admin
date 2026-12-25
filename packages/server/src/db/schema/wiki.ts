@@ -10,7 +10,7 @@ import {
   index,
   text,
   type AnyPgColumn,
-} from 'drizzle-orm/pg-core';
+} from './pg-core';
 import { sql } from 'drizzle-orm';
 import { timestampColumns, idColumn, statusColumn, sortColumn, timestamptz } from './common';
 import { auditColumns, users, tenantIdColumn } from './core';
@@ -119,7 +119,7 @@ export const wikiDocs = pgTable(
     index('wiki_docs_space_idx').on(t.spaceId),
     index('wiki_docs_parent_idx').on(t.parentId),
     index('wiki_docs_status_idx').on(t.status),
-    // pg_trgm：加速标题/正文 ILIKE 模糊检索（扩展在 0000_baseline.sql 顶部创建）
+    // pg_trgm：加速标题/正文 ILIKE 模糊检索（扩展在 0001_baseline.sql 顶部创建）
     index('wiki_docs_title_trgm_idx').using('gin', t.title.op('gin_trgm_ops')),
     index('wiki_docs_content_trgm_idx').using('gin', t.content.op('gin_trgm_ops')),
   ],

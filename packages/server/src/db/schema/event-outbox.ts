@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { check, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, varchar } from './pg-core';
 import type { SubjectRef } from '@zenith/shared/core';
 import { idColumn, timestamptz } from './common';
 import { tenantIdColumn } from './core';

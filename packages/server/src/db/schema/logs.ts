@@ -1,15 +1,4 @@
-import {
-  check,
-  integer,
-  index,
-  jsonb,
-  pgEnum,
-  pgTable,
-  primaryKey,
-  smallint,
-  text,
-  varchar,
-} from 'drizzle-orm/pg-core';
+import { check, integer, index, jsonb, pgEnum, pgTable, primaryKey, smallint, text, varchar } from './pg-core';
 import { sql } from 'drizzle-orm';
 import { LOGIN_EVENT_TYPES } from '@zenith/shared/identity';
 import type { ApiAccessAccessorType, ApiAccessCredentialType } from '@zenith/shared/platform';
@@ -101,7 +90,7 @@ export const operationLogs = pgTable(
     index('operation_logs_module_idx').on(t.module),
     // 链路追踪查看器按 correlation_id（= correlationId）定位请求锚点
     index('operation_logs_correlation_idx').on(t.correlationId),
-    // pg_trgm：加速「变更内容包含」ILIKE 模糊检索（扩展在 0000_baseline.sql 顶部创建）
+    // pg_trgm：加速「变更内容包含」ILIKE 模糊检索（扩展在 0001_baseline.sql 顶部创建）
     index('operation_logs_before_trgm_idx').using('gin', t.beforeData.op('gin_trgm_ops')),
     index('operation_logs_after_trgm_idx').using('gin', t.afterData.op('gin_trgm_ops')),
     index('operation_logs_reqbody_trgm_idx').using('gin', t.requestBody.op('gin_trgm_ops')),

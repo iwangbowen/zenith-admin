@@ -1,5 +1,5 @@
 import { timestampColumns, idColumn, timestamptz } from './common';
-import { pgTable, varchar, pgEnum, integer, text, jsonb, real, uuid as pgUuid, index } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, text, jsonb, real, uuid as pgUuid, index } from './pg-core';
 import { uuidV7 as uuidv7 } from '@zenith/shared/core';
 import { TERMINAL_SESSION_KINDS, TERMINAL_SESSION_STATES } from '@zenith/shared/ops';
 import { users, tenantIdColumn } from './core';

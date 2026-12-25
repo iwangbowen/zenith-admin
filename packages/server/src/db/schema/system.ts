@@ -12,7 +12,7 @@ import {
   foreignKey,
   check,
   type AnyPgColumn,
-} from 'drizzle-orm/pg-core';
+} from './pg-core';
 import { sql } from 'drizzle-orm';
 import { PROCESS_ROLES } from '@zenith/shared/platform';
 import type { SettingsRevisionAction } from '@zenith/shared/settings';

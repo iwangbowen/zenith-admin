@@ -1,5 +1,5 @@
 import { timestampColumns, idColumn, timestamptz } from './common';
-import { pgTable, varchar, integer, unique, text, index } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, integer, unique, text, index } from './pg-core';
 import { auditColumns, tenantIdColumn } from './core';
 
 // ─── 公告表 ─────────────────────────────────────────────────────────────────

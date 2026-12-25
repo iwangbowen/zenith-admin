@@ -22,7 +22,7 @@ import {
   index,
   uniqueIndex,
   primaryKey,
-} from 'drizzle-orm/pg-core';
+} from './pg-core';
 import { sql } from 'drizzle-orm';
 import {
   DEPLOY_HOST_STATUSES,

@@ -1,5 +1,5 @@
 import { timestampColumns, idColumn, remarkColumn, timestamptz } from './common';
-import { pgTable, varchar, pgEnum, integer, text, jsonb, boolean, index } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, text, jsonb, boolean, index } from './pg-core';
 import { OPS_HOST_AUTH_TYPES, OPS_HOST_STATUSES } from '@zenith/shared/ops';
 import type { OpsHostSnapshot } from '@zenith/shared/ops';
 import { auditColumns } from './core';

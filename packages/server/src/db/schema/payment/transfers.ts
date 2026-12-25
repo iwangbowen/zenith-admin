@@ -5,7 +5,7 @@ import { paymentApps } from './apps-contracts';
 import { paymentChannelEnum, paymentChannelAccounts, paymentChannelConfigs } from './channels';
 import { paymentFundReservations } from './ledger';
 import { sql } from 'drizzle-orm';
-import { pgTable, varchar, pgEnum, integer, unique, uniqueIndex, index, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, unique, uniqueIndex, index, type AnyPgColumn } from '../pg-core';
 
 // ─── 预授权（资金冻结/解冻/转支付：押金类场景）───────────────────────────────
 export const paymentPreauthStatusEnum = pgEnum('payment_preauth_status', [

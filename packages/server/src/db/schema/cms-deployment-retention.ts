@@ -1,4 +1,4 @@
-import { bigint, boolean, index, integer, pgEnum, pgTable, text, varchar } from 'drizzle-orm/pg-core';
+import { bigint, boolean, index, integer, pgEnum, pgTable, text, varchar } from './pg-core';
 import { CMS_DEFAULT_DEPLOYMENT_RETENTION, CMS_DEPLOYMENT_STORAGE_STATES } from '@zenith/shared/cms';
 import { auditColumns } from './core';
 import { timestampColumns, timestamptz } from './common';

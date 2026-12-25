@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgTable, text, uniqueIndex, varchar, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, pgTable, text, uniqueIndex, varchar, type AnyPgColumn } from './pg-core';
 import { idColumn, timestampColumns, timestamptz } from './common';
 import { cmsResources, cmsSites } from './cms';
 import { cmsDeployments, cmsReleaseActivations, cmsReleases } from './cms-releases';

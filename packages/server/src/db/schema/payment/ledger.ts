@@ -17,7 +17,7 @@ import {
   index,
   check,
   type AnyPgColumn,
-} from 'drizzle-orm/pg-core';
+} from '../pg-core';
 
 // ─── 最终资金内核：不可变双分录、资金预占与结算逐笔归属 ───────────────────────
 export const paymentLedgerAccountCodeEnum = pgEnum('payment_ledger_account_code', PAYMENT_LEDGER_ACCOUNT_CODES);

@@ -18,7 +18,7 @@ import {
   index,
   uuid,
   uniqueIndex,
-} from 'drizzle-orm/pg-core';
+} from './pg-core';
 import {
   APP_ARCHES,
   APP_ARTIFACT_KINDS,

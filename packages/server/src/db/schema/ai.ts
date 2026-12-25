@@ -1,5 +1,5 @@
 import { timestampColumns, idColumn, sortColumn, timestamptz } from './common';
-import { pgTable, varchar, pgEnum, integer, boolean, text, jsonb, uniqueIndex, index } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, boolean, text, jsonb, uniqueIndex, index } from './pg-core';
 import type { AiModelSettings, AiModelFallbackRef, AiUserSettingsPatch } from '@zenith/shared/ai';
 import { auditColumns, users, tenantIdColumn } from './core';
 

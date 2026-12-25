@@ -1,16 +1,5 @@
 import { timestampColumns, idColumn, sortColumn, timestamptz } from './common';
-import {
-  pgTable,
-  varchar,
-  pgEnum,
-  integer,
-  boolean,
-  primaryKey,
-  unique,
-  text,
-  jsonb,
-  index,
-} from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, boolean, primaryKey, unique, text, jsonb, index } from './pg-core';
 import { auditColumns, users, tenantIdColumn } from './core';
 
 // ─── 聊天会话表 ───────────────────────────────────────────────────────────────

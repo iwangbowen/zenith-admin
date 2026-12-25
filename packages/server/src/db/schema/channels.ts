@@ -1,15 +1,4 @@
-import {
-  pgTable,
-  varchar,
-  pgEnum,
-  integer,
-  boolean,
-  primaryKey,
-  text,
-  jsonb,
-  index,
-  uniqueIndex,
-} from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, boolean, primaryKey, text, jsonb, index, uniqueIndex } from './pg-core';
 import { sql } from 'drizzle-orm';
 import { timestampColumns, idColumn, statusColumn, sortColumn, timestamptz } from './common';
 import { auditColumns, users, tenantIdColumn } from './core';

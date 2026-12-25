@@ -5,7 +5,7 @@ import { paymentApps } from './apps-contracts';
 import { paymentMethodEnum } from './channels';
 import { type CreatePaymentResult } from '@zenith/shared/payment';
 import { sql } from 'drizzle-orm';
-import { pgTable, varchar, pgEnum, integer, uniqueIndex, index, jsonb } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, uniqueIndex, index, jsonb } from '../pg-core';
 
 // ─── 支付链接/收款码 ─────────────────────────────────────────────────────────
 export const paymentLinkStatusEnum = pgEnum('payment_link_status', ['active', 'disabled', 'expired']);

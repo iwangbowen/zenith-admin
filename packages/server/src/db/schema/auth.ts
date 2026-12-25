@@ -1,17 +1,5 @@
 import { timestampColumns, idColumn, timestamptz } from './common';
-import {
-  pgTable,
-  varchar,
-  pgEnum,
-  integer,
-  boolean,
-  unique,
-  text,
-  uniqueIndex,
-  index,
-  jsonb,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, boolean, unique, text, uniqueIndex, index, jsonb, uuid } from './pg-core';
 import { OAUTH_PROVIDERS, IMPERSONATION_END_REASONS } from '@zenith/shared/identity';
 import { auditColumns, users, tenantIdColumn } from './core';
 import { managedFiles } from './files';

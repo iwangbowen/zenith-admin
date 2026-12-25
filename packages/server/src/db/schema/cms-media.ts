@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgEnum, pgTable, real, text, varchar } from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, pgEnum, pgTable, real, text, varchar } from './pg-core';
 import { CMS_MEDIA_PROCESSING_STATUSES, type CmsMediaResult } from '@zenith/shared/cms';
 import { idColumn, timestampColumns } from './common';
 import { auditColumns } from './core';

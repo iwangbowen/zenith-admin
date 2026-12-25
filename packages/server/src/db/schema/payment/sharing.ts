@@ -2,7 +2,7 @@
 import { timestampColumns, idColumn, statusColumn, remarkColumn, timestamptz } from '../common';
 import { auditColumns, tenantIdColumn } from '../core';
 import { sql } from 'drizzle-orm';
-import { pgTable, varchar, pgEnum, integer, boolean, unique, uniqueIndex, index } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, boolean, unique, uniqueIndex, index } from '../pg-core';
 
 // ─── 分账接收方 + 分账单 ─────────────────────────────────────────────────────
 export const paymentSharingReceiverTypeEnum = pgEnum('payment_sharing_receiver_type', ['merchant', 'personal']);

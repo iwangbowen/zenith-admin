@@ -1,5 +1,5 @@
 import { timestampColumns, idColumn, timestamptz } from './common';
-import { pgTable, varchar, pgEnum, integer, boolean, unique, text, index, jsonb } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, boolean, unique, text, index, jsonb } from './pg-core';
 import { auditColumns, users, tenantIdColumn } from './core';
 
 export const identityProviderTypeEnum = pgEnum('identity_provider_type', ['oidc', 'saml', 'ldap', 'ad']);

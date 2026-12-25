@@ -5,18 +5,7 @@
  * - short_link_clicks      点击明细（追加型日志，供统计与审计，保留策略管控）
  * - short_link_daily_stats 按日聚合（P2 起由定时任务物化，长周期趋势与明细瘦身后的数据源）
  */
-import {
-  pgTable,
-  pgEnum,
-  varchar,
-  integer,
-  text,
-  boolean,
-  date,
-  index,
-  uniqueIndex,
-  bigint,
-} from 'drizzle-orm/pg-core';
+import { pgTable, pgEnum, varchar, integer, text, boolean, date, index, uniqueIndex, bigint } from './pg-core';
 import { timestampColumns, idColumn, statusColumn, remarkColumn, timestamptz } from './common';
 import { auditColumns, tenantIdColumn } from './core';
 

@@ -16,7 +16,7 @@ import {
   uuid as pgUuid,
   customType,
   type AnyPgColumn,
-} from 'drizzle-orm/pg-core';
+} from './pg-core';
 import { sql } from 'drizzle-orm';
 import type { DriveCollectPolicy } from '@zenith/shared/drive';
 import { timestampColumns, idColumn, statusColumn, sortColumn, remarkColumn, timestamptz } from './common';
@@ -207,7 +207,7 @@ export const driveNodes = pgTable(
     index('drive_nodes_file_idx').on(t.fileId),
     index('drive_nodes_deleted_root_idx').on(t.deletedRootId),
     index('drive_nodes_content_hash_idx').on(t.contentHash),
-    // pg_trgm：节点名模糊检索（扩展在 0000_baseline.sql 顶部启用）
+    // pg_trgm：节点名模糊检索（扩展在 0001_baseline.sql 顶部启用）
     index('drive_nodes_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
     // 同层同名唯一（大小写不敏感、仅未删除节点；根级用 0 占位）
     uniqueIndex('drive_nodes_sibling_name_uq')
@@ -486,7 +486,7 @@ export type DriveOpenAppGrantRow = typeof driveOpenAppGrants.$inferSelect;
 
 /**
  * 外链访问留痕（含被拒绝的尝试）。
- * 按 created_at 月度 RANGE 分区（0000_baseline.sql 直接创建分区父表，0002_integrity-triggers.sql 初始化子分区）；
+ * 按 created_at 月度 RANGE 分区（0001_baseline.sql 直接创建分区父表，0002_integrity-triggers.sql 初始化子分区）；
  * 没有代理主键：分区键必须进主键，`id` 只作展示序号。保留策略按分区整表 DROP。
  */
 export const driveShareAccessLogs = pgTable(

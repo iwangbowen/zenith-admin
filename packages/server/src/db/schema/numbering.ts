@@ -1,4 +1,4 @@
-import { bigint, boolean, index, integer, jsonb, pgTable, text, unique, varchar } from 'drizzle-orm/pg-core';
+import { bigint, boolean, index, integer, jsonb, pgTable, text, unique, varchar } from './pg-core';
 import type { NumberingConfig } from '@zenith/shared/platform';
 import { auditColumns, tenantIdColumn } from './core';
 import { idColumn, statusColumn, timestampColumns, timestamptz } from './common';

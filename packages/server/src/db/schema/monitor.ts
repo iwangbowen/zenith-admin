@@ -12,7 +12,7 @@ import {
   bigint,
   doublePrecision,
   type AnyPgColumn,
-} from 'drizzle-orm/pg-core';
+} from './pg-core';
 import { MONITOR_ALERT_HANDLE_STATUSES, MONITOR_ALERT_NOTIFY_STATUSES, MONITOR_METRICS } from '@zenith/shared/platform';
 import { auditColumns, users, tenantIdColumn } from './core';
 

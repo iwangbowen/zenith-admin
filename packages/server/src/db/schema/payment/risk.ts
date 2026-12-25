@@ -4,7 +4,7 @@ import { auditColumns, users, tenantIdColumn } from '../core';
 import { paymentApps } from './apps-contracts';
 import { paymentChannelEnum } from './channels';
 import { sql } from 'drizzle-orm';
-import { pgTable, varchar, pgEnum, integer, uniqueIndex, index, jsonb } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, uniqueIndex, index, jsonb } from '../pg-core';
 
 // ─── 风控限额规则 ─────────────────────────────────────────────────────────────
 export const paymentRiskScopeEnum = pgEnum('payment_risk_scope', ['global', 'channel', 'bizType']);

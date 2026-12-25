@@ -12,7 +12,7 @@ import {
   uniqueIndex,
   primaryKey,
   smallint,
-} from 'drizzle-orm/pg-core';
+} from './pg-core';
 import { sql } from 'drizzle-orm';
 import {
   IN_APP_MESSAGE_TYPES,

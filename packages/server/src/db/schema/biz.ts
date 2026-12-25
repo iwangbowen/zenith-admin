@@ -1,5 +1,5 @@
 import { timestampColumns, idColumn, timestamptz } from './common';
-import { pgTable, varchar, pgEnum, integer, text, real, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, text, real, index, uniqueIndex } from './pg-core';
 import { sql } from 'drizzle-orm';
 import { auditColumns, tenantIdColumn } from './core';
 

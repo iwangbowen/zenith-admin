@@ -1,4 +1,4 @@
-import { pgEnum, pgTable, integer, varchar, boolean, jsonb, index, unique, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgEnum, pgTable, integer, varchar, boolean, jsonb, index, unique, uniqueIndex } from './pg-core';
 import { sql } from 'drizzle-orm';
 import {
   ACCESS_PROVISION_STATUSES,

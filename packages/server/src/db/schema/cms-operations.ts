@@ -1,4 +1,4 @@
-import { pgTable, pgEnum, integer, varchar, text, jsonb, uniqueIndex, index } from 'drizzle-orm/pg-core';
+import { pgTable, pgEnum, integer, varchar, text, jsonb, uniqueIndex, index } from './pg-core';
 import { CMS_EDITORIAL_TASK_SOURCES, CMS_EDITORIAL_TASK_STATUSES, CMS_FEEDBACK_STATUSES } from '@zenith/shared/cms';
 import type {
   CmsEditorialGoal,

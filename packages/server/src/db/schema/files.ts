@@ -11,7 +11,7 @@ import {
   uuid as pgUuid,
   index,
   jsonb,
-} from 'drizzle-orm/pg-core';
+} from './pg-core';
 import { sql } from 'drizzle-orm';
 import { uuidV7 as uuidv7 } from '@zenith/shared/core';
 import { timestampColumns, idColumn, statusColumn, remarkColumn, timestamptz } from './common';

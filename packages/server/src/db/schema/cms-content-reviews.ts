@@ -1,4 +1,4 @@
-import { boolean, index, integer, jsonb, pgTable, text, varchar } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, jsonb, pgTable, text, varchar } from './pg-core';
 import type { CmsContentReviewIssue } from '@zenith/shared/cms';
 import { idColumn, timestampColumns, timestamptz } from './common';
 import { auditColumns, users } from './core';

@@ -1,4 +1,4 @@
-import { pgTable, integer, jsonb, varchar, text, uniqueIndex, boolean } from 'drizzle-orm/pg-core';
+import { pgTable, integer, jsonb, varchar, text, uniqueIndex, boolean } from './pg-core';
 import type { CmsNestedFieldDefinition } from '@zenith/shared/cms';
 import { idColumn, statusColumn, timestampColumns, timestamptz } from './common';
 import { auditColumns } from './core';

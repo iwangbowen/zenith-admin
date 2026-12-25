@@ -15,7 +15,7 @@ import {
   uuid,
   varchar,
   type AnyPgColumn,
-} from 'drizzle-orm/pg-core';
+} from './pg-core';
 import { timestampColumns, idColumn, statusColumn, timestamptz, remarkColumn } from './common';
 import { auditColumns, users, tenantIdColumn } from './core';
 import { cmsSites } from './cms';
