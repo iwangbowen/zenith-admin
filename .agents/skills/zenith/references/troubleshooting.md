@@ -37,6 +37,16 @@ Drizzle 会自动处理；如需在中间插入，必须创建新枚举并迁移
 
 删除 `packages/server/drizzle/` 下最新的迁移文件，重新 `pnpm run db:generate`。
 
+### 新增租户表后 RLS / 迁移门禁失败
+
+1. schema 文件的 `pgTable` 是否从 `./pg-core`（`payment/` 下 `../pg-core`）导入？直接使用 `drizzle-orm/pg-core` 会绕过 RLS 包装。
+2. `rls-table-classification.json` 是否把该表归入 `strictTenantTables` / `inheritedTenantTables`？带 `tenant_id` 但未登记会直接报错；无 `tenant_id` 的平台全局表必须登记在 `tenant-table-audit.json`。
+3. 修改后执行 `pnpm run db:generate`，核对 `0001_baseline.sql` 的策略与 `0003_rls-enforcement.sql` 的 `FORCE RLS` 覆盖，再运行 `rls-baseline.test.ts` / `migration-baseline.test.ts`。规则见 [多租户指南](../../../../docs/backend/multi-tenant.md)。
+
+### 后台任务 / 脚本查询租户表为空或报 `MissingDbScopeError`
+
+业务连接必须使用 `DATABASE_URL` 的 `zenith_app`，不能使用超级用户或 `zenith_owner`；HTTP 请求会自动设置请求 scope，任务中心 / Outbox / 调度器 / 采样 / seed / 一次性脚本等无请求入口必须显式包 `withSystemDbScope()` 或 `withDbScope()`（`db/scope.ts`）。平台专属契约路由由 `platformOnly` 自动固定为 `platform` scope，不要在业务代码里手工拼 GUC。
+
 ### 新增路由后 `/api/docs` 不显示
 
 1. 路由是否已在 `routes/{业务域}/index.ts` 中挂载？（挂载点是域 barrel，不是 `src/index.ts`）

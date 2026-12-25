@@ -57,7 +57,13 @@
   且必须收口成一个具名 helper（如 `services/chat/chat-shared.ts` 的 `touchConversation(id)`），**禁止**在各调用点散写
 - **relations 集中**：`xxxRelations` 一律写在 `db/schema/relations.ts`；缺失时 `db.query.xxx` 无法识别关联
 - **数据权限字段**：`department_id` 只加到需按部门隔离查看的业务数据表；配置表、日志表、公共数据表不加
-- **多租户字段**：业务数据表加 `tenantId`，查询用 `tenantCondition(table, user)`，创建用 `getCreateTenantId(user)`
+- **多租户字段**：业务数据表与租户级业务配置表加 `tenantId: tenantIdColumn()`，查询用 `tenantCondition(table, user)`，创建用 `getCreateTenantId(user)`；
+  租户级业务配置（会员等级 / 标签 / 签到规则 / 签到设置 / 签到里程碑 / 流程数据源等）不使用平台全局表，平台默认行（`tenant_id IS NULL`）与每租户默认副本由 seed 和 `createTenant()` 的 `provisionTenantDefaults()` 初始化
+- **Schema 与 RLS 入口**：schema 文件必须从 `db/schema/pg-core.ts` 导入 `pgTable`（`payment/` 下从 `../pg-core`），**禁止**直接使用 `drizzle-orm/pg-core`；
+  带 `tenant_id` 的列由包装后的 `pgTable` 自动挂 `ENABLE RLS` 与分类策略（`strict` / `inherited` 分别对应 `tenant_isolation` / `tenant_isolation_read`），`FORCE ROW LEVEL SECURITY` 与分区策略由 `0003_rls-enforcement.sql` 覆盖。
+  新增或调整租户表 / 平台全局表时同步更新 `rls-table-classification.json` 与 `tenant-table-audit.json`，并通过 `rls-baseline` / `migration-baseline` / `tenant-table-audit` 门禁
+- **平台级全局表**：无 `tenant_id` 的表必须登记在 `tenant-table-audit.json` 并写明用途（平台共享配置、平台运维、基础设施、CMS、账户级偏好等）；
+  不得把租户业务或租户级业务配置放进平台全局表。平台共享配置 / 平台运维 / 基础设施 / 开放平台配置的管理接口门禁见 Route 层；账户级通知偏好只读写当前登录用户自己的 `recipientType + recipientId`，不接受外部 `recipientId` 参数
 
 ## Shared 层（Step 3-4）
 
@@ -184,6 +190,10 @@
   `inheritedTenantCondition`（平台级可被租户继承：`IS NULL OR =`）；**禁止**手写 `tenantId == null ? isNull(col) : eq(col, tenantId)` 三目。
   它们与 `tenantCondition(table, user)`（请求用户可见性，平台管理员可看全部）语义不同，不得互换。
   其它可空外键（`parentId` / `appId` / `definitionId` / `createdBy`…）与已知值的等值匹配用 `lib/where-helpers.ts` 的 `nullableEq(col, value)`，同样**禁止**手写三目
+- **数据库 RLS 会话上下文**：业务运行时连接固定使用 `DATABASE_URL` 的 `zenith_app`（`NOSUPERUSER NOBYPASSRLS` 且非表 owner），
+  **禁止**用超级用户 / `zenith_owner` 执行业务查询。HTTP 请求由中间件按 `user` / `member` / `openPrincipal` / `iotDevice` 自动设置数据库 scope；
+  SSR、任务中心、Outbox、调度器、指标采样、seed 等无请求入口必须显式包 `withSystemDbScope()` / `withDbScope()`（`db/scope.ts`），否则抛 `MissingDbScopeError`。
+  RLS 是 `tenantCondition` / `tenantScope` 的数据库兜底，两者都不能省略；表类型与策略清单见 [多租户指南](../../../../docs/backend/multi-tenant.md)
 - **任务终态判定**：异步任务「是否已结束」一律用 `@zenith/shared/tasks` 的 `isAsyncTaskTerminal(status)` /
   `ASYNC_TASK_TERMINAL_STATUSES` / `ASYNC_TASK_ACTIVE_STATUSES`；列表筛选里的 `active` / `terminal` / 具体状态 → WHERE 条件用
   `lib/task-center` 的 `asyncTaskStatusCondition(status)`。**禁止**在 service / 路由 / 导出定义 / 前端 / Mock 里内联 `['success', 'failed', 'cancelled']`
@@ -272,6 +282,9 @@
   **禁止**在路由文件 import / 使用 `authMiddleware`、`guard()`、`platformAdminOnly()`，**禁止**路由级覆盖审计文案
   （`app.contract.test.ts` 的「权限契约」用中间件自描述标记逐端点对账契约 ↔ 运行时，重复挂载即失败）。
   会员前台契约组整组声明 `defineContract(..., { security: 'member-bearer' })`，会员鉴权中间件仍写在路由 `middleware`
+- **平台级全局表写门禁**：平台共享配置（`ai_provider_configs`、`ai_http_tools`、`channel_message_templates`）、平台运维 / 基础设施 / 开放平台配置与全局配置写接口的契约操作
+  必须声明 `platformOnly: 'multi-tenant'`（多租户部署下仅平台超管，单租户部署按权限码）；不得用 `platformOnly: true` 替代多租户平台门禁（`true` 始终要求平台超管）。
+  保留公开升级 / 只读接口、CMS 站点 ACL 与账户级个人偏好三类边界；平台专属页面路径同步登记 `lib/page-access.ts` 的 `platformPaths`，由 `contract-rls-gates.test.ts` 守护
 - **路由一律由契约定义**：`defineContractRoute(xxxContract.op, { handler })`（`lib/contract-route.ts`）；
   方法、路径、入参校验、响应 schema、security、tags 与 `commonErrorResponses` 全部由契约推导。
   **禁止**在路由文件调用 `createRoute` / `defineOpenAPIRoute`、**禁止**手写 `request:` / `responses:`、
@@ -384,6 +397,9 @@
   禁止忽略聚合模块的反向依赖以缩小测试集合。选择器 / CI 改动必须通过 `test:graph` 的收集与分片回归。
 - **集成测试明确基础设施边界**：真实 PostgreSQL / Redis / 外部平台测试用显式开关和隔离 fixture，
   结束后清理；报告必须区分实际执行、替身与跳过项，禁止将默认跳过的数据库测试报告为已验证。
+- **RLS 门禁必跑**：新增或调整表、租户归属分类、平台全局表接口时，`rls-baseline.test.ts`、`migration-baseline.test.ts`、`tenant-table-audit.test.ts`
+  与 `packages/shared/src/contract-rls-gates.test.ts` 必须通过，且 `pnpm --filter @zenith/server run db:generate` 报告无 schema 漂移；
+  需要真实 PostgreSQL 验证时通过 `RLS_TEST_DATABASE_URL` 显式启用集成测试并在结束后清理隔离库。
 - **基准按同一口径比较**：保留源码标识、Node 与锁文件指纹、进程参数、文件清单、通过 / 失败 / 跳过数和耗时；
   测试范围变化单独说明，禁止把少跑测试称为同集合提速。CPU 与 RSS 必须说明采样进程口径，规范文档不保留单次改造历史。
 

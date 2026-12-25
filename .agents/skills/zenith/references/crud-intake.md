@@ -35,7 +35,7 @@
 | 时间范围筛选 | 列表搜索栏添加时间范围 | — |
 | 下拉源（`GET /all`） | 后端添加受相同行级权限约束的 `/all`，前端开启 `lookup` | 启用 MSW 时同步添加 Mock `/all` |
 | 数据权限（dataScope） | 表加 `department_id` + 查询追加 scope 条件 | 业务数据通常需要；配置数据通常不需要；日志按需求判断 |
-| 租户隔离 | 表加 `tenant_id` + `tenantCondition` | 业务数据通常需要；配置与平台级功能通常不需要；仅 `MULTI_TENANT_MODE=true` 时生效 |
+| 租户隔离 | 表加 `tenant_id` + `tenantCondition`，schema 走 `./pg-core` 自动装配 RLS | 业务数据与租户级业务配置需要；平台共享配置、平台运维、CMS 等平台级全局表不加 `tenant_id`，必须登记 `tenant-table-audit.json` 且管理接口声明 `platformOnly: 'multi-tenant'`；仅 `MULTI_TENANT_MODE=true` 时生效 |
 | 表格批量操作 | 有界、可快速完成的选中行操作使用同步 `/batch` | 大数据量、长耗时、需进度 / 重试 / 取消时改用任务中心 |
 
 dataScope、租户隔离的实现见 [backend-patterns.md](./backend-patterns.md)；

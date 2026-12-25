@@ -46,6 +46,8 @@ export type NewXxx = typeof xxxs.$inferInsert;
 Step 0 确认需要租户隔离时，才按 [backend-patterns.md → 多租户隔离](./backend-patterns.md#多租户隔离tenantscope)
 添加 `tenantId: tenantIdColumn()`（随租户级联删除；平台级资源被删后需保留行时 `tenantIdColumn('set null')`）；基础模板不默认调用租户工具。
 
+所有 schema 文件**必须**从 `db/schema/pg-core.ts` 导入 `pgTable`（`payment/` 下从 `../pg-core`），不要直接从 `drizzle-orm/pg-core` 导入；带 `tenantId` 的表会自动启用 `ENABLE RLS` 并生成策略。新增租户表或平台级全局表时同步更新 `packages/server/src/db/rls-table-classification.json` 与 `packages/server/src/db/tenant-table-audit.json`；无 `tenantId` 的平台共享配置 / 平台运维 / CMS / 账户级偏好等表必须在审计清单登记理由，管理接口声明 `platformOnly: 'multi-tenant'`（例外边界见 [多租户指南](../../../../docs/backend/multi-tenant.md)）。
+
 多对多联结表：
 
 ```ts
@@ -154,6 +156,8 @@ export const xxxContract = defineContract('/api/xxxs', {
   页面读权限放在页面节点（`seed/menus/page-permissions.ts`），操作权限只留在注册表/权限目录，纯 API 权限省略 `menu`
 - `access` 形态：`{ permission }`（数组 = 任一即可；`platformOnly: true` 始终平台超管 / `'multi-tenant'` 仅多租户模式）、
   `{ platformOnly: true }`（不看权限码）、`'authenticated'`（登录即可，归属 / 租户校验在 service）
+- 平台级全局表管理操作（平台共享配置、平台运维 / 基础设施、开放平台配置、全局配置写接口）必须声明 `platformOnly: 'multi-tenant'`；
+  平台专属页面路径同步登记 `lib/page-access.ts` 的 `platformPaths`。公开只读 / 升级接口、CMS 站点 ACL 与账户级通知偏好按各自边界处理，账户级偏好只读写当前登录用户自己的行
 - `audit`：字符串即 description；请求体含密码 / 密钥或响应含一次性凭证时用对象 `{ description, recordBody: false, recordResponseBody: false }`
 - License 门控：契约组 `defaults.feature` 或 op 级 `feature`（`LicenseFeatureKey`）
 - 非 JSON 响应：`kind: 'excel' | 'csv' | 'file' | 'sse'`（此时 `response` 忽略）；上传：`body: multipart(z.object({ file: fileField() }))`

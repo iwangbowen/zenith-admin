@@ -73,11 +73,11 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 
 ## 会员等级
 
-会员等级配置存储在 `member_levels` 表，用于维护等级序号、成长值门槛、折扣与权益展示。
+会员等级配置存储在 `member_levels` 表，用于维护等级序号、成长值门槛、折扣与权益展示。配置为租户级（`tenant_id` 严格 RLS），平台默认行（`tenant_id IS NULL`）与每个租户默认副本由 seed / 租户创建流程初始化。
 
 | 字段 | 说明 |
 |------|------|
-| `level` | 等级序号，数字越大等级越高，全局唯一 |
+| `level` | 等级序号，数字越大等级越高，同一租户内唯一（`(tenant_id, level)`） |
 | `growth_threshold` | 升至该等级所需成长值 |
 | `discount` | 等级折扣，百分比整数，`100` 表示原价，`95` 表示 95 折 |
 | `benefits` | 权益描述数组 |
@@ -87,7 +87,7 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 
 ### 会员标签（运营分群）
 
-标签存储在 `member_tags` 表，绑定关系在 `member_tag_bindings`（`member_id + tag_id` 唯一，均级联删除）。
+标签存储在 `member_tags` 表（租户级配置，`(tenant_id, name)` 唯一），绑定关系在 `member_tag_bindings`（`member_id + tag_id` 唯一，均级联删除，标签须与会员同租户）。
 
 - 标签管理：`/api/member-tags`（列表带各标签会员数；增删改权限码 `member:member:update`，带审计）。前端入口在会员管理页「标签管理」弹窗。
 - 会员打标：`PUT /api/members/{id}/tags`（覆盖式）、`PUT /api/members/batch-tags`（批量追加，`onConflictDoNothing` 跳过已有绑定）。
@@ -296,14 +296,14 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 
 ## 签到
 
-签到规则存储在 `checkin_rules` 表，签到记录存储在 `member_checkins` 表。
+签到规则存储在 `checkin_rules` 表（租户级配置），签到记录存储在 `member_checkins` 表。
 
 | 表 | 关键字段 |
 |----|----------|
 | `checkin_rules` | `day_number`、`points`、`experience`、`remark` |
 | `member_checkins` | `member_id`、`checkin_date`、`consecutive_days`、`points_awarded`、`experience_awarded` |
 
-`checkin_rules.day_number` 唯一。会员每天只能签到一次，`member_checkins` 对 `member_id + checkin_date` 建立唯一约束。
+`checkin_rules` 按 `(tenant_id, day_number)` 唯一。会员每天只能签到一次，`member_checkins` 对 `member_id + checkin_date` 建立唯一约束。
 
 签到奖励按连续天数匹配规则：
 
@@ -317,14 +317,14 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 
 ### 签到设置与自助补签
 
-签到设置为 `checkin_settings` 单行配置（get-or-create），包含补签开关（`makeup_enabled`）、补签消耗积分（`makeup_cost_points`）与补签可回溯天数（`makeup_max_days`）。查询走 `GET /api/checkin-settings`（权限码 `member:checkin:rule:list`），更新走 `PUT /api/checkin-settings`（权限码 `member:checkin:setting:update`，带审计），入口在「签到配置」页的「签到设置」按钮。
+签到设置为租户级每租户单行配置（`checkin_settings.tenant_id` 唯一，get-or-create），包含补签开关（`makeup_enabled`）、补签消耗积分（`makeup_cost_points`）与补签可回溯天数（`makeup_max_days`）。查询走 `GET /api/checkin-settings`（权限码 `member:checkin:rule:list`），更新走 `PUT /api/checkin-settings`（权限码 `member:checkin:setting:update`，带审计），入口在「签到配置」页的「签到设置」按钮。
 
 - **会员自助补签**：`POST /api/member/checkin/makeup`（带幂等），开关开启时可对可回溯天数内的漏签日期补签，消耗设置中的积分，无需原因。
 - **管理端补签**：`POST /api/members/{id}/checkin/makeup`（权限码 `member:checkin:makeup`）**必须提供 `reason`**（2-256 字符），原因记入 `member_checkins.remark` 与操作审计。
 
 ### 签到里程碑
 
-里程碑配置存储在 `checkin_milestones` 表：累计签到天数达标后发放奖励，`reward_type = points` 发积分、`reward_type = coupon` 发指定优惠券模板，支持启停。发放记录写入 `member_checkin_milestone_awards` 防止重复发放。
+里程碑配置存储在租户级 `checkin_milestones` 表（`(tenant_id, cumulative_days)` 唯一）：累计签到天数达标后发放奖励，`reward_type = points` 发积分、`reward_type = coupon` 发指定优惠券模板（平台券或同租户券），支持启停。发放记录写入 `member_checkin_milestone_awards` 防止重复发放，里程碑须与会员同租户。
 
 - 管理端：`/api/checkin-milestones` CRUD（权限码 `member:checkin:milestone:list/create/update/delete`），页面为「里程碑配置」（`/member/checkin-milestones`）。
 - 前台：`GET /api/member/checkin/milestones` 返回里程碑达成进度，签到页展示奖励进度。

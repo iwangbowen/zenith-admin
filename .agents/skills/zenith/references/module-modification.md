@@ -146,6 +146,14 @@
 4. **缓存与 Mock**：关系写入、解除和业务状态变化后失效关系查询；Demo 模式同步关系分组、摘要状态和目标权限，不用全量数据绕过授权。
 5. **验证**：补契约 / Provider / 权限 / 缓存测试；浏览器检查空、有数据、异常三种摘要状态、详情下钻和刷新时内容位置稳定。
 
+## 场景 8：调整租户归属或平台全局表
+
+1. **Schema**：租户表使用 `tenantId: tenantIdColumn()` 并从 `./pg-core` 导入 `pgTable`；平台级全局表不建 `tenant_id`，不得启用租户 RLS。租户级业务配置不得留在平台全局表；平台默认行与租户副本由 seed / `createTenant()` 补齐。
+2. **分类与清单**：同步更新 `rls-table-classification.json`、`tenant-table-audit.json` 及 `docs/backend/tenant-table-audit.md`，保持严格 / 继承 / 平台全局三类与文档一致。
+3. **迁移**：`pnpm run db:generate` 生成结构变更；`0001_baseline.sql` 的 `ENABLE RLS` / 策略与 `0003_rls-enforcement.sql` 的 `FORCE` 覆盖保持完整，重建基线后重跑 `db:generate` 应无漂移。
+4. **门禁与接口**：平台共享配置 / 平台运维 / 基础设施 / 开放平台配置管理接口声明 `platformOnly: 'multi-tenant'`；平台页面路径同步 `lib/page-access.ts` 的 `platformPaths`；公开只读 / 升级接口、CMS 站点 ACL 与账户级通知偏好按各自边界处理。
+5. **验证**：运行 `rls-baseline.test.ts`、`migration-baseline.test.ts`、`tenant-table-audit.test.ts`、`tenant-isolation.test.ts` 与 `contract-rls-gates.test.ts`；需要真实 PostgreSQL 验证时显式设置 `RLS_TEST_DATABASE_URL` 运行集成测试。
+
 ## 修改后的验证
 
 Server 测试范围与新增用例归属按 [后端测试工作流](./testing.md) 执行；共享基础设施和测试工具变更保留全量门禁。

@@ -173,6 +173,8 @@ await db.insert(orders).values({ ...data, tenantId: currentCreateTenantId() });
 
 按关联资源归属匹配时，用 `exactTenantCondition(column, tenantId)` 约束到订单、任务或事件持久化的租户，平台归属取 `IS NULL`。允许继承平台配置的场景使用 `inheritedTenantCondition()`。 [请求上下文](./request-context.md#多租户工具-无需-db)
 
+应用层条件之外，数据库会话级 RLS 提供强制兜底：业务运行时连接使用 `DATABASE_URL` 的 `zenith_app`（`NOBYPASSRLS`、非表 owner）；HTTP 请求由中间件按 `user` / `member` / `openPrincipal` / `iotDevice` 自动设置会话 scope，SSR、任务中心、Outbox、调度器、指标采样、seed 等无请求入口必须显式调用 `withSystemDbScope()` / `withDbScope()`（`db/scope.ts`），否则抛 `MissingDbScopeError`。契约声明 `platformOnly` 的平台治理路由由 `platformAdminOnly()` 固定进入 `platform` scope。平台级全局表没有 `tenant_id` 与 RLS，但管理接口必须声明 `platformOnly: 'multi-tenant'`；账户级通知偏好只允许当前登录用户读写自己的 `recipientType + recipientId`。完整规则见 [多租户指南](./multi-tenant.md#postgresql-rls-强制隔离)。
+
 ## 批量 upsert 与 `excluded` 引用
 
 不要在循环里逐条 upsert。使用 `.values([...])` 与 `onConflictDoUpdate`：

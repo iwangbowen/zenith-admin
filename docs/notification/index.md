@@ -111,11 +111,11 @@
 
 ### 个人偏好
 
-用户通过 `/api/notification-preferences/matrix` 读取偏好矩阵，通过同路径 `PUT` 保存开关；全局设置由 `/api/notification-preferences/settings` 读写。
+用户通过 `/api/notification-preferences/matrix` 读取偏好矩阵，通过同路径 `PUT` 保存开关；个人全局设置由 `/api/notification-preferences/settings` 读写，只绑定当前登录用户的 `recipientType + recipientId`，不接受外部收件人参数。
 
 个人中心以当前平台或租户视角读取策略，保存时按同一视角检查锁定状态。偏好矩阵只接受适用于当前收件人类型的事件。
 
-偏好存储在 `notification_preferences`，也是稀疏表：保存值等于“事件默认 + 平台/租户覆盖”的生效默认时会删行。全局设置存 `notification_recipient_settings`：
+偏好存储在 `notification_preferences`，也是稀疏表：保存值等于“事件默认 + 平台/租户覆盖”的生效默认时会删行。个人全局设置存 `notification_recipient_settings`（两表均为账户级个人偏好，不启用租户 RLS）：
 
 - `globalMuted`：全局免打扰，非必达事件被抑制。
 - `timezone`：免打扰和每日摘要按收件人本地时区计算，默认 `Asia/Shanghai`。

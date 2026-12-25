@@ -50,6 +50,8 @@ Hono 的 `requestId()` 接收或生成 `X-Request-Id`。请求中间件将同一
 
 涉及操作级数据范围时，用 `currentOperationPermissions()` 获取路由门禁通过的权限。后台入口参与同类数据范围计算时可通过 `runWithOperationPermissions()` 提供已经核验的操作权限。 [多租户](./multi-tenant.md) [数据权限](../iam/index.md#数据权限)
 
+HTTP 请求进入后，认证中间件按管理端 / 会员 / 开放平台 / IoT 身份建立对应的数据库 RLS 会话上下文；契约声明 `platformOnly` 的路由由 `platformAdminOnly()` 固定进入 `platform` scope。无请求的后台入口不继承请求上下文，必须显式调用 `withDbScope()` / `withSystemDbScope()`（`db/scope.ts`）。完整规则见 [多租户指南](./multi-tenant.md#postgresql-rls-强制隔离)。
+
 ## 其他常用快捷工具
 
 `isAuthenticated()` 检查当前是否有管理端身份。`hasPermission(...codes)` 判断是否具备任一操作权限，读取权限缓存，平台超管可直接通过。CMS 开放 API 使用独立的客户端、站点、栏目与权限上下文，服务层按该范围判定。 [权限与组织](../iam/index.md)

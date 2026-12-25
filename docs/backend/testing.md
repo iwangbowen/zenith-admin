@@ -78,7 +78,7 @@ Windows PowerShell 可直接执行上述 `pnpm` 命令。
 
 双租户回归使用已迁移的本地隔离数据库 `zenith_tenant_review`。设置 `TENANT_ISOLATION_TEST_DATABASE_URL` 后执行 `pnpm run test:server:domain --group tenant-isolation`。测试使用真实 PostgreSQL 和内存 Redis 替身，覆盖同租户操作、跨租户拒绝与平台授权。
 
-数据库 RLS 与文件链接隔离回归使用已迁移的本地隔离库：设置 `RLS_TEST_DATABASE_URL`（`zenith_app` 连接）后运行 `src/db/rls-isolation.integration.test.ts` 和 `src/services/files/file-link-tenant-isolation.integration.test.ts`，分别校验全部租户表 `ENABLE + FORCE RLS`、继承只读策略、子表与根配置表引用触发器（129 个 `tenant_consistency` + 2 个 `tenant_reference_consistency`）与分区策略，以及文件下载、预览、业务附件和导出下载链接在匿名、跨租户场景下的拒绝行为。静态 RLS 门禁通过 `src/db/rls-baseline.test.ts` 直接校验 Drizzle schema 元数据（`enableRLS` / 独立 `PgPolicy` 实例）、`0001_baseline.sql` 生成 SQL、`0003_rls-enforcement.sql` 强制步骤与 `rls-table-classification.json` 一致；修改 schema / 分类后执行 `pnpm --filter @zenith/server run db:generate` 应无 schema 漂移。平台级全局表写门禁由 `packages/shared/src/contract-rls-gates.test.ts` 覆盖。
+数据库 RLS 与文件链接隔离回归使用已迁移的本地隔离库：设置 `RLS_TEST_DATABASE_URL`（`zenith_app` 连接）后运行 `src/db/rls-isolation.integration.test.ts` 和 `src/services/files/file-link-tenant-isolation.integration.test.ts`，分别校验全部 390 张租户表 `ENABLE + FORCE RLS`、33 张继承只读表与 425 条静态策略、子表与根配置表引用触发器（129 个 `tenant_consistency` + 2 个 `tenant_reference_consistency`）及分区策略，以及文件下载、预览、业务附件和导出下载链接在匿名、跨租户场景下的拒绝行为。静态门禁由 `src/db/rls-baseline.test.ts`、`src/db/migration-baseline.test.ts` 与 `src/db/tenant-table-audit.test.ts` 覆盖 Drizzle schema 元数据（`enableRLS` / 独立 `PgPolicy` 实例）、`0001_baseline.sql` 生成 SQL、`0003_rls-enforcement.sql` 强制步骤、`rls-table-classification.json` 与 `tenant-table-audit.json` 分类清单；修改 schema / 分类后执行 `pnpm --filter @zenith/server run db:generate` 应无 schema 漂移。平台级全局表写门禁由 `packages/shared/src/contract-rls-gates.test.ts` 覆盖。
 
 ### 路由快照
 

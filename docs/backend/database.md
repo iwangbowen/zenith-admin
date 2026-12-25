@@ -65,16 +65,16 @@ pnpm run db:seed
 
 ### 迁移目录
 
-迁移文件按 `packages/server/drizzle/meta/_journal.json` 的顺序执行。当前迁移链已重建为四个基准文件：
+迁移文件按 `packages/server/drizzle/meta/_journal.json` 的顺序执行，迁移链由四个基准文件组成：
 
 1. `0000_security-bootstrap.sql`：`app_security` RLS 上下文函数、角色授权、`pgboss` / `mastra` 基础设施 schema、`zenith_readonly`
-2. `0001_baseline.sql`：Drizzle schema 全量结构与 Drizzle 原生 RLS DSL 生成的全部策略（含 `pg_trgm`、分区父表与唯一索引外键顺序修正）
+2. `0001_baseline.sql`：Drizzle schema 全量结构与 Drizzle 原生 RLS DSL 生成的全部策略（包含 `pg_trgm`、分区父表与唯一索引先于外键的结构）
 3. `0002_integrity-triggers.sql`：条件扩展、初始子分区、缓存失效 NOTIFY、不可变历史与工作流生命周期触发器
-4. `0003_rls-enforcement.sql`：custom migration，补齐 `FORCE ROW LEVEL SECURITY`、分区子表策略与 `pg_stat_statements` 授权
+4. `0003_rls-enforcement.sql`：custom migration，包含 `FORCE ROW LEVEL SECURITY`、分区子表策略与 `pg_stat_statements` 授权
 
-不再保留历史迁移数据兼容；升级到该基准需要重建数据库后执行 `db:migrate` 与 `db:seed`。
+迁移基线以空库初始化为准：在空库执行 `db:migrate` 与 `db:seed`；重建步骤见下方「重建基线」。
 
-`drizzle-kit@0.31.11` 不能生成 `FORCE ROW LEVEL SECURITY`，也无法表达触发器、分区子表与动态分区策略。静态 `ENABLE ROW LEVEL SECURITY` 与全部策略由 Drizzle 原生 RLS DSL（`schema/pg-core.ts` 包装 `pgTable` + `schema/rls.ts` 的 `pgPolicy` / `pgRole(...).existing()`）驱动：安全基座必须先于基线执行，`pgRole(...).existing()` 避免 drizzle-kit 生成角色 DDL；`0001_baseline.sql` 的生成结构再补齐 `pg_trgm` 扩展、三张分区父表的 `PARTITION BY RANGE` 与唯一索引先于外键的顺序。`0003_rls-enforcement.sql` 仅保留 Drizzle 无法表达的部分：390 张租户表的 `FORCE ROW LEVEL SECURITY`、分区子表动态启用 / 强制 RLS 并挂载策略、`pg_stat_statements` 授权。
+`drizzle-kit@0.31.11` 不能生成 `FORCE ROW LEVEL SECURITY`，也无法表达触发器、分区子表与动态分区策略。静态 `ENABLE ROW LEVEL SECURITY` 与全部策略由 Drizzle 原生 RLS DSL（`schema/pg-core.ts` 包装 `pgTable` + `schema/rls.ts` 的 `pgPolicy` / `pgRole(...).existing()`）驱动：安全基座必须先于基线执行，`pgRole(...).existing()` 避免 drizzle-kit 生成角色 DDL；重建基线时在生成结果上补齐 `pg_trgm` 扩展、三张分区父表的 `PARTITION BY RANGE` 与唯一索引先于外键的顺序。`0003_rls-enforcement.sql` 仅保留 Drizzle 无法表达的部分：390 张租户表的 `FORCE ROW LEVEL SECURITY`、分区子表动态启用 / 强制 RLS 并挂载策略、`pg_stat_statements` 授权。
 
 `0002_integrity-triggers.sql` 收口维护 Drizzle schema 无法表达的手写 DDL：
 
@@ -91,13 +91,13 @@ pnpm run db:seed
 
 三张分区父表直接在 `0001_baseline.sql` 中以 `PARTITION BY RANGE` 创建，列、外键与索引只在基线中定义一次。`0002_integrity-triggers.sql` 只预建初始子分区，不删除或重建父表；修改这些表后，按当前 schema 生成结构变更，并保留各自的分区键与 UTC 边界。`drive_activities` 的初始子分区与运行时新建分区都必须启用 RLS 并挂载与父表一致的 `tenant_isolation` 策略。
 
-`pg_trgm` 扩展在 `0001_baseline.sql` 顶部创建；trigram 索引（含 `async_tasks.payload/result` 的「表达式 + gin_trgm_ops」形态）已全部收进 schema DSL，由 `drizzle-kit generate` 随基线生成。`schema/pg-core.ts` 将 `drizzle-orm/pg-core` 的 `pgTable` 替换为自动 RLS 包装，所有 schema 文件必须从它导入 `pgTable`；租户表新增或调整分类时同步更新 `rls-table-classification.json`。
+`pg_trgm` 扩展在 `0001_baseline.sql` 顶部创建；trigram 索引（含 `async_tasks.payload/result` 的「表达式 + gin_trgm_ops」形态）全部由 schema DSL 声明，由 `drizzle-kit generate` 随基线生成。`schema/pg-core.ts` 将 `drizzle-orm/pg-core` 的 `pgTable` 替换为自动 RLS 包装，所有 schema 文件必须从它导入 `pgTable`；租户表新增或调整分类时同步更新 `rls-table-classification.json` 与 `tenant-table-audit.json`。
 
 无法用 schema 表达的 DDL 可用 Server 工作区的 `drizzle-kit generate --custom` 生成独立迁移。先核对生成的 SQL 和 journal，再在隔离数据库执行。
 
 ### 重建基线
 
-常规 schema 变更生成增量迁移。需重建基线时，在隔离库应用当前完整迁移链，用 `packages/server/scripts/schema-catalog.sql` 保存结构清单。用 `drizzle-kit generate --custom --name security-bootstrap` 创建空的安全基座迁移并填入 `app_security` 函数 / 角色授权 / 基础设施 schema，再运行 `drizzle-kit generate --name baseline` 生成包含 Drizzle 原生 RLS 策略的 `0001_baseline.sql`。生成后对基线 SQL 做三项结构补齐：顶部 `CREATE EXTENSION IF NOT EXISTS pg_trgm`、三张分区父表 `PARTITION BY RANGE`，以及把所有 `CREATE UNIQUE INDEX` 移到第一条外键之前；随后用 `--custom` 恢复 `0002_integrity-triggers.sql` 与 `0003_rls-enforcement.sql`（后者补齐 `FORCE`、分区策略与 `pg_stat_statements` 授权）。
+常规 schema 变更生成增量迁移。需重建基线时，在隔离库应用当前完整迁移链，用 `packages/server/scripts/schema-catalog.sql` 保存结构清单。用 `drizzle-kit generate --custom --name security-bootstrap` 创建空的安全基座迁移并填入 `app_security` 函数 / 角色授权 / 基础设施 schema，再运行 `drizzle-kit generate --name baseline` 生成包含 Drizzle 原生 RLS 策略的 `0001_baseline.sql`。生成后对基线 SQL 做三项结构补齐：顶部 `CREATE EXTENSION IF NOT EXISTS pg_trgm`、三张分区父表 `PARTITION BY RANGE`，以及把所有 `CREATE UNIQUE INDEX` 移到第一条外键之前；随后用 `--custom` 生成并填入 `0002_integrity-triggers.sql` 与 `0003_rls-enforcement.sql`（后者补齐 `FORCE`、分区策略与 `pg_stat_statements` 授权）。
 
 在第二个空库执行新链，再对比结构清单并运行 seed、`migration-baseline.test.ts` 和 `pnpm run db:generate`。
 

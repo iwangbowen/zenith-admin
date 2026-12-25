@@ -24,6 +24,7 @@ Zenith Admin 是基于 **Hono + React + Drizzle ORM** 的全栈后台管理系�
 | --- | --- | --- |
 | CRUD 开发 | 实现 XXX CRUD、新增 XXX 模块、开发 XXX 功能、新增管理页面 | 本文件 Step 0 → Step 11 |
 | 修改已有模块 | 给 XXX 加字段、修改 XXX 接口、XXX 添加关联、改枚举、删字段 | [module-modification.md](./references/module-modification.md)：各场景的步骤序列 |
+| 多租户 / 数据库 RLS / 平台全局表 | 租户表、平台共享配置、RLS 策略、平台门禁、迁移基线 | [多租户指南](../../../docs/backend/multi-tenant.md) 与 [constraints.md](./references/constraints.md) |
 | 后端测试 | 新增 test、领域契约、跨域回归、affected 测试、测试基准 | [testing.md](./references/testing.md)：测试归属、验证范围、领域快照和基准采集 |
 | 领域事件 / 持久化 Outbox | 事件发布、消费者、Webhook 交接、失败重试、租约恢复 | [领域事件规范](../../../docs/backend/domain-events.md) |
 | 多选下拉展示 | Select / TreeSelect 多选、标签折叠、选择时换行 | [前端约束 → 表单与展示组件](./references/constraints-frontend.md#表单与展示组件) 与 [多选下拉展示](./references/crud-frontend.md#多选下拉展示) |
@@ -66,7 +67,7 @@ Zenith Admin 是基于 **Hono + React + Drizzle ORM** 的全栈后台管理系�
 
 | Step | 任务 | 文件 |
 | --- | --- | --- |
-| 1 | 数据库 Schema | `packages/server/src/db/schema/{业务域}.ts`（relations 写在 `db/schema/relations.ts`） |
+| 1 | 数据库 Schema | `packages/server/src/db/schema/{业务域}.ts`（从 `./pg-core` 导入 `pgTable`，自动装配 RLS；relations 写在 `db/schema/relations.ts`） |
 | 2 | 生成并执行迁移 | `pnpm run db:generate && pnpm run db:migrate` |
 | 3 | 共享 Zod 校验 Schema | `packages/shared/src/{业务域}/validation.ts`（枚举常量放同域 `constants.ts`） |
 | 4 | 共享契约（实体 schema + 操作） | `packages/shared/src/{业务域}/contracts/xxxs.ts`（在 `contracts/index.ts` 登记） |
