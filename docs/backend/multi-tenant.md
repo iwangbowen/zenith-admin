@@ -59,6 +59,10 @@ Service、导出定义和后台任务应优先复用这些工具，避免手写 
 `tenant_package_features`（整段清空）表上的 `notify_cache_invalidate` 触发器经 `invalidation-bus` 广播到全部实例
 （`0002_integrity-triggers.sql`），TTL 只是 NOTIFY 不可用时的兜底。返回的集合在调用方之间共享，只读。
 
+除菜单 / 权限裁剪外，契约路由还会通过 `middleware/tenant-feature.ts` 在认证之后按路由挂载前缀校验租户套餐功能：
+平台超管与无租户主体不受限；未绑定套餐视为不限功能；套餐禁用时功能集为空，所有相关 API 按 fail-closed 拒绝（403）。
+该门控覆盖 `access: 'authenticated'` 等没有权限码的路由，并同时适用于会员 / 开放平台 / 设备主体。
+
 ## 用户席位与 License
 
 租户创建、用户启用等场景会调用 `reserveTenantSeats(tx, tenantId, adding)`。该函数在事务中使用 advisory lock，并同时检查：
@@ -103,3 +107,15 @@ Service、导出定义和后台任务应优先复用这些工具，避免手写 
 4. 平台管理接口在契约操作上声明 `access: { platformOnly: true }`（仅多租户模式下限定用 `'multi-tenant'`），`defineContractRoute` 据此装配 `platformAdminOnly()`。
 5. 套餐控制菜单可见性时使用 feature key，不引入菜单 ID 白名单模型。
 6. 业务运行时不得使用 `DATABASE_URL` 连接超级用户 / 表 owner；新增后台入口必须显式进入租户或 system scope。
+
+## 验证与门禁
+
+- 迁移基线分类与 RLS 策略一致性：`src/db/rls-baseline.test.ts`（常规测试自动运行）。
+- 真实 PostgreSQL RLS 运行态：设置 `RLS_TEST_DATABASE_URL`（`zenith_app` 连接已迁移库）后运行
+  `src/db/rls-isolation.integration.test.ts`，校验全部 `tenant_id` 表 `ENABLE + FORCE RLS`、分区子表策略与运行时隔离。
+- 服务层静态租户隔离扫描：`src/services/tenant-isolation.test.ts`（基线只准缩小）。
+- 多租户真实 UI E2E：`pnpm --filter @zenith/web run e2e:multi-tenant`（使用运行中的开发服务器，
+  覆盖套餐 CRUD / 分配功能、租户创建初始化管理员 / 概览 / 删除、租户视角切换、租户管理员权限与套餐功能门控）。
+- API / Worker 拆分验证：`pnpm run verify:split`（使用隔离数据库与独立端口验证双 Worker 抢占任务）。
+- License 三模式与席位限制：`src/lib/licensing/index.test.ts`、`src/services/platform/licensing.service.test.ts` 与
+  `src/lib/tenant-quota.test.ts`。`required / warn / off` 与租户 / 套餐席位取最小值的并发校验均需保持通过。

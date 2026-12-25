@@ -15,6 +15,7 @@
     "smoke": "node scripts/smoke-bundle.mjs",
     "smoke:router": "node scripts/smoke-router-matrix.mjs",
     "smoke:router:bundle": "node scripts/smoke-router-bundle.mjs",
+    "e2e:multi-tenant": "node scripts/e2e-multi-tenant.mjs",
     "precompress": "node scripts/precompress.mjs dist",
     "bench:runtime": "node scripts/bench-runtime.mjs",
     "icons": "node scripts/gen-icons.mjs",
