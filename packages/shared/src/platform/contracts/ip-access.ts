@@ -30,6 +30,7 @@ export const ipAccessContract = defineContract('/api/ip-access', {
     summary: '查询当前 API 实例的拦截日志缓冲状态',
   }),
   diagnose: op.post('/diagnose', {
+    command: { type: 'platform.ip-access.diagnose', execution: 'sync', idempotency: 'natural' },
     access: { permission: 'system:ip-access:view', platformOnly: 'multi-tenant' },
     body: z.object({
       policy: ipAccessSettingsSchema,

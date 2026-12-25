@@ -118,6 +118,7 @@ export const userGroupContract = defineContract(
       summary: '用户组列表',
     }),
     rulePreview: op.post('/rule-preview', {
+      command: { type: 'identity.user-groups.rule-preview', execution: 'sync', idempotency: 'natural' },
       access: { permission: ['system:user-groups:create', 'system:user-groups:update'] },
       body: userGroupRulePreviewSchema,
       response: userGroupRulePreviewResultSchema,
@@ -131,6 +132,12 @@ export const userGroupContract = defineContract(
     }),
     memberPreview: memberPreviewOp('用户组成员分页预览', 'system:user-groups:list'),
     setMembers: op.put('/{id}/members', {
+      command: {
+        type: 'identity.user-groups.set-members',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:user-groups:assign' },
       audit: '设置用户组成员',
       params: idParam,
@@ -138,6 +145,12 @@ export const userGroupContract = defineContract(
       summary: '设置用户组成员（全量覆盖）',
     }),
     addMembers: op.post('/{id}/members', {
+      command: {
+        type: 'identity.user-groups.add-members',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:user-groups:assign' },
       audit: '添加用户组成员',
       params: idParam,
@@ -145,6 +158,12 @@ export const userGroupContract = defineContract(
       summary: '添加用户组成员',
     }),
     removeMembers: op.delete('/{id}/members', {
+      command: {
+        type: 'identity.user-groups.remove-members',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:user-groups:assign' },
       audit: '移除用户组成员',
       params: idParam,
@@ -158,6 +177,12 @@ export const userGroupContract = defineContract(
       summary: '获取用户组绑定的角色',
     }),
     setRoles: op.put('/{id}/roles', {
+      command: {
+        type: 'identity.user-groups.set-roles',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:user-groups:assign' },
       audit: '分配用户组角色',
       params: idParam,
@@ -165,6 +190,7 @@ export const userGroupContract = defineContract(
       summary: '设置用户组角色（全量覆盖，组内成员自动继承）',
     }),
     sync: op.post('/{id}/sync', {
+      command: { type: 'identity.user-groups.sync', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:user-groups:assign' },
       audit: '手动同步动态组成员',
       params: idParam,
@@ -177,6 +203,12 @@ export const userGroupContract = defineContract(
       summary: '获取用户组详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'identity.user-groups.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:user-groups:create' },
       audit: '创建用户组',
       body: createUserGroupSchema,
@@ -184,6 +216,12 @@ export const userGroupContract = defineContract(
       summary: '新增用户组',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'identity.user-groups.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:user-groups:update' },
       audit: '更新用户组',
       params: idParam,
@@ -192,12 +230,24 @@ export const userGroupContract = defineContract(
       summary: '更新用户组',
     }),
     removeBatch: op.delete('/batch', {
+      command: {
+        type: 'identity.user-groups.remove-batch',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:user-groups:delete' },
       audit: '批量删除用户组',
       body: batchIdsBody,
       summary: '批量删除用户组',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'identity.user-groups.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:user-groups:delete' },
       audit: '删除用户组',
       params: idParam,

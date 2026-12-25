@@ -162,6 +162,12 @@ export const entityRelationsContract = defineContract(
   '/api/platform/entities',
   {
     link: op.post('/{type}/{key}/links', {
+      command: {
+        type: 'platform.platform.entities.link',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:relation:manage' },
       audit: '关联业务对象',
       params: entityRelationParamsSchema,
@@ -173,6 +179,12 @@ export const entityRelationsContract = defineContract(
       summary: '建立人工对象关联',
     }),
     unlink: op.delete('/{type}/{key}/links', {
+      command: {
+        type: 'platform.platform.entities.unlink',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:relation:manage' },
       audit: '解除业务对象关联',
       params: entityRelationParamsSchema,

@@ -100,6 +100,12 @@ export const apiAccessLogContract = defineContract(
       summary: 'API 访问日志分页列表',
     }),
     clean: op.delete('/clean', {
+      command: {
+        type: 'platform.api-access-logs.clean',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:api-access-log:clean', platformOnly: 'multi-tenant' },
       audit: '清除 API 访问日志',
       query: z.object({ days: logCleanupDaysQuery }),

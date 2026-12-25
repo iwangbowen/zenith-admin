@@ -41,12 +41,18 @@ export const apiTokenContract = defineContract(
       summary: '获取我的 API Token 列表',
     }),
     create: op.post('/', {
+      command: { type: 'identity.api-tokens.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       body: createApiTokenSchema,
       response: userApiTokenCreatedSchema,
       summary: '创建 API Token（完整 token 仅返回一次）',
     }),
-    remove: op.delete('/{id}', { access: 'authenticated', params: idParam, summary: '撤销 API Token' }),
+    remove: op.delete('/{id}', {
+      command: { type: 'identity.api-tokens.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      access: 'authenticated',
+      params: idParam,
+      summary: '撤销 API Token',
+    }),
   },
   { tags: ['ApiTokens'] },
 );

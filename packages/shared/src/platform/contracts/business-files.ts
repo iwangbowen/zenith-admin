@@ -66,6 +66,12 @@ export const businessFileContract = defineContract(
       summary: '获取业务附件列表',
     }),
     remove: op.delete('/{businessType}/{businessId}/{fileId}', {
+      command: {
+        type: 'platform.business-files.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:file:delete' },
       audit: '移除业务附件',
       params: businessFileItemParams,

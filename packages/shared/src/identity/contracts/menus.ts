@@ -79,6 +79,7 @@ export const menuContract = defineContract(
       summary: '获取菜单详情',
     }),
     create: op.post('/', {
+      command: { type: 'identity.menus.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:menu:create', platformOnly: 'multi-tenant' },
       audit: '创建菜单',
       body: createMenuSchema,
@@ -86,6 +87,7 @@ export const menuContract = defineContract(
       summary: '新增菜单',
     }),
     update: op.put('/{id}', {
+      command: { type: 'identity.menus.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:menu:update', platformOnly: 'multi-tenant' },
       audit: '更新菜单',
       params: idParam,
@@ -94,6 +96,7 @@ export const menuContract = defineContract(
       summary: '更新菜单',
     }),
     reorder: op.put('/sort', {
+      command: { type: 'identity.menus.reorder', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:menu:update', platformOnly: 'multi-tenant' },
       audit: '调整菜单排序',
       body: reorderMenusSchema,
@@ -101,6 +104,7 @@ export const menuContract = defineContract(
       summary: '同一父级下的菜单拖拽排序',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'identity.menus.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:menu:delete', platformOnly: 'multi-tenant' },
       audit: '删除菜单',
       params: idParam,

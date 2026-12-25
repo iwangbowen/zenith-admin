@@ -214,6 +214,7 @@ export const userContract = defineContract(
       summary: '用户列表',
     }),
     create: op.post('/', {
+      command: { type: 'identity.users.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:user:create' },
       audit: '创建用户',
       body: createUserSchema,
@@ -221,24 +222,48 @@ export const userContract = defineContract(
       summary: '创建用户',
     }),
     removeBatch: op.delete('/batch', {
+      command: {
+        type: 'identity.users.remove-batch',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:user:delete' },
       audit: '批量删除用户',
       body: batchIdsBody,
       summary: '批量删除用户',
     }),
     batchStatus: op.put('/batch-status', {
+      command: {
+        type: 'identity.users.batch-status',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:user:status' },
       audit: '批量修改用户状态',
       body: batchUpdateUserStatusSchema,
       summary: '批量修改用户状态',
     }),
     batchResetPassword: op.put('/batch-password', {
+      command: {
+        type: 'identity.users.batch-reset-password',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:user:credentials' },
       audit: '批量重置用户密码',
       body: batchResetUsersPasswordSchema,
       summary: '批量重置用户密码',
     }),
     resetPassword: op.put('/{id}/password', {
+      command: {
+        type: 'identity.users.reset-password',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:user:credentials' },
       audit: '修改用户密码',
       params: idParam,
@@ -246,12 +271,19 @@ export const userContract = defineContract(
       summary: '修改用户密码',
     }),
     unlock: op.post('/{id}/unlock', {
+      command: { type: 'identity.users.unlock', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:user:credentials' },
       audit: '清除账号登录验证码要求',
       params: idParam,
       summary: '清除登录验证码要求',
     }),
     organization: op.put('/{id}/organization', {
+      command: {
+        type: 'identity.users.organization',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:user:organization' },
       audit: '调整用户组织归属',
       params: idParam,
@@ -260,6 +292,7 @@ export const userContract = defineContract(
       summary: '调整部门及岗位',
     }),
     manage: op.put('/{id}/manage', {
+      command: { type: 'identity.users.manage', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: ['system:user:update', 'system:user:organization', 'system:user:assign'] },
       audit: '更新用户资料、组织及角色',
       params: idParam,
@@ -274,6 +307,7 @@ export const userContract = defineContract(
       summary: '获取用户详情',
     }),
     update: op.put('/{id}', {
+      command: { type: 'identity.users.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:user:update' },
       audit: '更新用户',
       params: idParam,
@@ -282,6 +316,7 @@ export const userContract = defineContract(
       summary: '更新用户',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'identity.users.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:user:delete' },
       audit: '删除用户',
       params: idParam,
@@ -294,6 +329,12 @@ export const userContract = defineContract(
       summary: '获取用户菜单权限',
     }),
     assignMenus: op.put('/{id}/menus', {
+      command: {
+        type: 'identity.users.assign-menus',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:user:assign' },
       audit: '分配用户菜单权限',
       params: idParam,
@@ -301,6 +342,12 @@ export const userContract = defineContract(
       summary: '分配用户菜单权限',
     }),
     assignRoles: op.put('/{id}/roles', {
+      command: {
+        type: 'identity.users.assign-roles',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:user:assign' },
       audit: '分配用户角色',
       params: idParam,
@@ -314,6 +361,12 @@ export const userContract = defineContract(
       summary: '获取用户数据权限',
     }),
     updateDataPermission: op.put('/{id}/data-permission', {
+      command: {
+        type: 'identity.users.update-data-permission',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:user:assign' },
       audit: '设置用户数据权限',
       params: idParam,
@@ -333,6 +386,12 @@ export const userContract = defineContract(
       summary: '获取用户偏好设置',
     }),
     updatePreferences: op.put('/{id}/preferences', {
+      command: {
+        type: 'identity.users.update-preferences',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:user:update' },
       audit: '修改用户偏好设置',
       params: idParam,

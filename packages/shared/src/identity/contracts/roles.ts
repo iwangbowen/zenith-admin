@@ -88,6 +88,7 @@ export const roleContract = defineContract(
       summary: '获取单个角色（含 menuIds）',
     }),
     create: op.post('/', {
+      command: { type: 'identity.roles.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:role:create' },
       audit: '创建角色',
       body: createRoleSchema,
@@ -95,6 +96,7 @@ export const roleContract = defineContract(
       summary: '新增角色',
     }),
     update: op.put('/{id}', {
+      command: { type: 'identity.roles.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:role:update' },
       audit: '更新角色',
       params: idParam,
@@ -103,12 +105,19 @@ export const roleContract = defineContract(
       summary: '更新角色',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'identity.roles.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:role:delete' },
       audit: '删除角色',
       params: idParam,
       summary: '删除角色',
     }),
     assignMenus: op.put('/{id}/menus', {
+      command: {
+        type: 'identity.roles.assign-menus',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:role:assign' },
       audit: '分配角色菜单',
       params: idParam,
@@ -122,6 +131,12 @@ export const roleContract = defineContract(
       summary: '获取角色关联用户',
     }),
     assignUsers: op.put('/{id}/users', {
+      command: {
+        type: 'identity.roles.assign-users',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:role:assign' },
       audit: '分配角色用户',
       params: idParam,

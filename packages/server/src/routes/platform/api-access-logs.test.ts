@@ -22,8 +22,24 @@ vi.mock('../../config', async (original) => ({
 }));
 vi.mock('../../db', () => {
   const executor = { insert: () => ({ values: state.audit }) };
-  return { db: { ...executor, transaction: async (fn: (tx: typeof executor) => Promise<unknown>) => fn(executor) } };
+  return {
+    db: { ...executor, transaction: async (fn: (tx: typeof executor) => Promise<unknown>) => fn(executor) },
+    withDbExecutor: async (_tx: unknown, fn: () => Promise<unknown>) => fn(),
+  };
 });
+vi.mock('../../lib/command-kernel/execute', () => ({
+  executeSyncCommand: async ({ run }: { run: (ctx: { tx: unknown }) => Promise<unknown> }) => {
+    const outcome = (await run({ tx: {} })) as { data: unknown; message?: string; status?: number };
+    return {
+      commandId: 'test-command',
+      replayed: false,
+      status: outcome.status ?? 200,
+      message: outcome.message ?? 'success',
+      data: outcome.data ?? null,
+      resourceRef: null,
+    };
+  },
+}));
 // Bind only the test principal; production authorization, validation and audit stay real.
 vi.mock('../../middleware/auth', () => ({
   authMiddleware: async (c: Context, next: Next) => {
@@ -51,7 +67,7 @@ function request(query = '', authenticated = true) {
   app.route(apiAccessLogContract.basePath, router);
   return app.request(`${apiAccessLogContract.clean.fullPath}${query}`, {
     method: 'DELETE',
-    headers: authenticated ? { Authorization: 'Bearer test-principal' } : {},
+    headers: authenticated ? { Authorization: 'Bearer test-principal', 'Idempotency-Key': crypto.randomUUID() } : {},
   });
 }
 

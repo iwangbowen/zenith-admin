@@ -39,6 +39,12 @@ export const oauthConfigContract = defineContract(
       summary: '获取所有 OAuth 配置',
     }),
     update: op.put('/{provider}', {
+      command: {
+        type: 'identity.oauth-config.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:oauth-config:update', platformOnly: 'multi-tenant' },
       audit: '更新OAuth配置',
       params: oauthProviderParam,

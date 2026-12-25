@@ -156,6 +156,12 @@ export const exceptionLogContract = defineContract(
       summary: '异常分组列表',
     }),
     batchUpdateGroupStatus: op.post('/groups/batch-status', {
+      command: {
+        type: 'platform.exception-logs.batch-update-group-status',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:exception-log:manage', platformOnly: 'multi-tenant' },
       audit: '批量更新异常分组状态',
       query: exceptionGroupBatchStatusQuery,
@@ -163,6 +169,12 @@ export const exceptionLogContract = defineContract(
       summary: '批量更新分组状态',
     }),
     batchDeleteGroups: op.delete('/groups/batch', {
+      command: {
+        type: 'platform.exception-logs.batch-delete-groups',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:exception-log:manage', platformOnly: 'multi-tenant' },
       audit: '批量删除异常分组',
       body: batchIdsBody,
@@ -175,6 +187,12 @@ export const exceptionLogContract = defineContract(
       summary: '异常分组详情',
     }),
     updateGroup: op.put('/groups/{id}', {
+      command: {
+        type: 'platform.exception-logs.update-group',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:exception-log:manage', platformOnly: 'multi-tenant' },
       audit: '处理异常分组',
       params: idParam,
@@ -203,6 +221,12 @@ export const exceptionLogContract = defineContract(
       summary: '服务端异常告警规则列表',
     }),
     createAlert: op.post('/alerts', {
+      command: {
+        type: 'platform.exception-logs.create-alert',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:exception-log:manage', platformOnly: 'multi-tenant' },
       audit: '新增异常告警规则',
       body: createErrorAlertRuleSchema,
@@ -210,6 +234,12 @@ export const exceptionLogContract = defineContract(
       summary: '新增告警规则（来源固定为服务端）',
     }),
     updateAlert: op.put('/alerts/{id}', {
+      command: {
+        type: 'platform.exception-logs.update-alert',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:exception-log:manage', platformOnly: 'multi-tenant' },
       audit: '更新异常告警规则',
       params: idParam,
@@ -218,6 +248,12 @@ export const exceptionLogContract = defineContract(
       summary: '更新告警规则',
     }),
     removeAlert: op.delete('/alerts/{id}', {
+      command: {
+        type: 'platform.exception-logs.remove-alert',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:exception-log:manage', platformOnly: 'multi-tenant' },
       audit: '删除异常告警规则',
       params: idParam,

@@ -127,6 +127,7 @@ export const loginLogContract = defineContract(
       summary: '登录日志统计',
     }),
     clean: op.delete('/clean', {
+      command: { type: 'identity.login-logs.clean', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:log:login:clean' },
       audit: '清除登录日志',
       query: loginLogCleanQuery,

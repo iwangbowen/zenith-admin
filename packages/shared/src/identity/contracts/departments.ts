@@ -68,6 +68,12 @@ export const departmentContract = defineContract(
       summary: '部门详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'identity.departments.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:department:create' },
       audit: '创建部门',
       body: createDepartmentSchema,
@@ -75,6 +81,12 @@ export const departmentContract = defineContract(
       summary: '创建部门',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'identity.departments.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:department:update' },
       audit: '更新部门',
       params: idParam,
@@ -83,6 +95,12 @@ export const departmentContract = defineContract(
       summary: '更新部门',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'identity.departments.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:department:delete' },
       audit: '删除部门',
       params: idParam,

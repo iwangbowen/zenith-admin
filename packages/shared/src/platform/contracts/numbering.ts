@@ -205,6 +205,7 @@ export const numberingRuleContract = defineContract(
       summary: '已注册的编号业务',
     }),
     preview: op.post('/preview', {
+      command: { type: 'platform.numbering-rules.preview', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:numbering:list' },
       body: numberingPreviewSchema,
       response: numberingPreviewResultSchema,
@@ -217,6 +218,12 @@ export const numberingRuleContract = defineContract(
       summary: '编号规则详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'platform.numbering-rules.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:numbering:create' },
       audit: '创建编号规则',
       body: createNumberingRuleSchema,
@@ -224,6 +231,12 @@ export const numberingRuleContract = defineContract(
       summary: '创建编号规则草稿',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'platform.numbering-rules.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:numbering:update' },
       audit: '修改编号规则',
       params: idParam,
@@ -232,12 +245,24 @@ export const numberingRuleContract = defineContract(
       summary: '修改编号规则草稿',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'platform.numbering-rules.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:numbering:delete' },
       audit: '删除编号规则',
       params: idParam,
       summary: '删除未使用的编号规则',
     }),
     publish: op.post('/{id}/publish', {
+      command: {
+        type: 'platform.numbering-rules.publish',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:numbering:publish' },
       audit: '发布编号规则',
       params: idParam,
@@ -277,6 +302,12 @@ export const numberingDefaultContract = defineContract(
       summary: '当前视角各业务类型的默认编号规则',
     }),
     update: op.put('/{scene}', {
+      command: {
+        type: 'platform.numbering-defaults.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:numbering:bind' },
       audit: '配置业务默认编号规则',
       params: numberingSceneParam,
@@ -285,6 +316,12 @@ export const numberingDefaultContract = defineContract(
       summary: '配置业务类型的默认编号规则',
     }),
     reset: op.delete('/{scene}', {
+      command: {
+        type: 'platform.numbering-defaults.reset',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:numbering:bind' },
       audit: '恢复业务默认编号规则',
       params: numberingSceneParam,

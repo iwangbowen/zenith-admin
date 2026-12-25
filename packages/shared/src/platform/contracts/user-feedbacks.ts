@@ -66,6 +66,7 @@ export const userFeedbackContract = defineContract(
       summary: '反馈列表',
     }),
     handle: op.put('/{id}/handle', {
+      command: { type: 'platform.feedbacks.handle', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:feedback:handle' },
       audit: '处理意见反馈',
       params: idParam,
@@ -74,12 +75,19 @@ export const userFeedbackContract = defineContract(
       summary: '处理反馈',
     }),
     removeBatch: op.delete('/batch', {
+      command: {
+        type: 'platform.feedbacks.remove-batch',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:feedback:delete' },
       audit: '批量删除意见反馈',
       body: batchIdsBody,
       summary: '批量删除反馈',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'platform.feedbacks.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:feedback:delete' },
       audit: '删除意见反馈',
       params: idParam,

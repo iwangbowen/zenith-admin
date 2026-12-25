@@ -15,6 +15,12 @@ export const entityWatchContract = defineContract(
       summary: '查看当前用户的对象关注状态',
     }),
     follow: op.post('/{type}/{key}/watch', {
+      command: {
+        type: 'platform.platform.entities.follow',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       params: canonicalEntityRefSchema,
       response: entityWatchStateSchema,
@@ -22,6 +28,12 @@ export const entityWatchContract = defineContract(
       summary: '关注对象后续业务事件',
     }),
     unfollow: op.delete('/{type}/{key}/watch', {
+      command: {
+        type: 'platform.platform.entities.unfollow',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       params: canonicalEntityRefSchema,
       response: entityWatchStateSchema,

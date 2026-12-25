@@ -173,6 +173,12 @@ export const operationLogContract = defineContract(
       summary: '操作日志统计',
     }),
     clean: op.delete('/clean', {
+      command: {
+        type: 'platform.operation-logs.clean',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:log:operation:clean' },
       audit: '清除操作日志',
       query: operationLogCleanQuery,

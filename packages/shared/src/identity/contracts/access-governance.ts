@@ -360,6 +360,7 @@ export const accessGovernanceContract = defineContract(
       summary: '按授权对象和委派范围加载页面与权限选项',
     }),
     workflowPreview: op.post('/workflow-preview', {
+      command: { type: 'identity.access-governance.workflow-preview', execution: 'sync', idempotency: 'natural' },
       access: 'authenticated',
       body: accessWorkflowPreviewInputSchema,
       response: accessWorkflowPreviewSchema,

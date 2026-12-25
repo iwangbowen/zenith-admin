@@ -60,6 +60,7 @@ export const tagContract = defineContract(
       summary: '标签详情',
     }),
     create: op.post('/', {
+      command: { type: 'platform.tags.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:tag:create', platformOnly: 'multi-tenant' },
       audit: '创建标签',
       body: createTagSchema,
@@ -67,6 +68,7 @@ export const tagContract = defineContract(
       summary: '创建标签',
     }),
     update: op.put('/{id}', {
+      command: { type: 'platform.tags.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:tag:update', platformOnly: 'multi-tenant' },
       audit: '更新标签',
       params: idParam,
@@ -75,12 +77,14 @@ export const tagContract = defineContract(
       summary: '更新标签',
     }),
     removeBatch: op.delete('/batch', {
+      command: { type: 'platform.tags.remove-batch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:tag:delete', platformOnly: 'multi-tenant' },
       audit: '批量删除标签',
       body: batchIdsBody,
       summary: '批量删除标签',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'platform.tags.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:tag:delete', platformOnly: 'multi-tenant' },
       audit: '删除标签',
       params: idParam,

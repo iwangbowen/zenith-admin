@@ -113,6 +113,7 @@ export const tenantContract = defineContract(
       summary: '租户详情',
     }),
     create: op.post('/', {
+      command: { type: 'identity.tenants.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { platformOnly: true },
       audit: { description: '创建租户', recordResponseBody: false },
       body: createTenantSchema,
@@ -120,6 +121,7 @@ export const tenantContract = defineContract(
       summary: '创建租户',
     }),
     update: op.put('/{id}', {
+      command: { type: 'identity.tenants.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { platformOnly: true },
       audit: '更新租户',
       params: idParam,
@@ -128,6 +130,7 @@ export const tenantContract = defineContract(
       summary: '更新租户',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'identity.tenants.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { platformOnly: true },
       audit: '删除租户',
       params: idParam,

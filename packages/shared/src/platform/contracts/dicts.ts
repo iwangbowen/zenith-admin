@@ -105,6 +105,7 @@ export const dictContract = defineContract(
       summary: '字典详情',
     }),
     create: op.post('/', {
+      command: { type: 'platform.dicts.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:dict:create' },
       audit: '创建字典',
       body: createDictSchema,
@@ -112,6 +113,7 @@ export const dictContract = defineContract(
       summary: '创建字典',
     }),
     update: op.put('/{id}', {
+      command: { type: 'platform.dicts.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:dict:update' },
       audit: '更新字典',
       params: idParam,
@@ -120,6 +122,7 @@ export const dictContract = defineContract(
       summary: '更新字典',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'platform.dicts.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:dict:delete' },
       audit: '删除字典',
       params: idParam,
@@ -144,6 +147,7 @@ export const dictContract = defineContract(
       summary: '获取字典项详情',
     }),
     createItem: op.post('/{id}/items', {
+      command: { type: 'platform.dicts.create-item', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:dict:item' },
       audit: '创建字典项',
       params: idParam,
@@ -152,6 +156,7 @@ export const dictContract = defineContract(
       summary: '创建字典项',
     }),
     updateItem: op.put('/{id}/items/{itemId}', {
+      command: { type: 'platform.dicts.update-item', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:dict:item' },
       audit: '更新字典项',
       params: dictItemParam,
@@ -160,6 +165,7 @@ export const dictContract = defineContract(
       summary: '更新字典项',
     }),
     removeItem: op.delete('/{id}/items/{itemId}', {
+      command: { type: 'platform.dicts.remove-item', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:dict:item' },
       audit: '删除字典项',
       params: dictItemParam,

@@ -73,6 +73,7 @@ export const regionContract = defineContract(
       summary: '地区详情',
     }),
     create: op.post('/', {
+      command: { type: 'platform.regions.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:region:create', platformOnly: 'multi-tenant' },
       audit: '创建地区',
       body: createRegionSchema,
@@ -80,6 +81,7 @@ export const regionContract = defineContract(
       summary: '新增地区',
     }),
     update: op.put('/{id}', {
+      command: { type: 'platform.regions.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:region:update', platformOnly: 'multi-tenant' },
       audit: '更新地区',
       params: idParam,
@@ -88,6 +90,7 @@ export const regionContract = defineContract(
       summary: '更新地区',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'platform.regions.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:region:delete', platformOnly: 'multi-tenant' },
       audit: '删除地区',
       params: idParam,

@@ -80,6 +80,7 @@ export const positionContract = defineContract(
       summary: '岗位详情',
     }),
     create: op.post('/', {
+      command: { type: 'identity.positions.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:position:create' },
       audit: '创建岗位',
       body: createPositionSchema,
@@ -87,6 +88,7 @@ export const positionContract = defineContract(
       summary: '创建岗位',
     }),
     update: op.put('/{id}', {
+      command: { type: 'identity.positions.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:position:update' },
       audit: '更新岗位',
       params: idParam,
@@ -95,12 +97,19 @@ export const positionContract = defineContract(
       summary: '更新岗位',
     }),
     removeBatch: op.delete('/batch', {
+      command: {
+        type: 'identity.positions.remove-batch',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:position:delete' },
       audit: '批量删除岗位',
       body: batchIdsBody,
       summary: '批量删除岗位',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'identity.positions.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:position:delete' },
       audit: '删除岗位',
       params: idParam,
@@ -114,6 +123,12 @@ export const positionContract = defineContract(
     }),
     memberPreview: memberPreviewOp('岗位成员分页预览', 'system:position:list'),
     setMembers: op.put('/{id}/members', {
+      command: {
+        type: 'identity.positions.set-members',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:position:update' },
       audit: '设置岗位成员',
       params: idParam,

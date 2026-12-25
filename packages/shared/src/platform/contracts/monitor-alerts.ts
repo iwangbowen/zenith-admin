@@ -202,12 +202,24 @@ export const monitorAlertContract = defineContract(
       summary: '获取告警事件列表',
     }),
     handleEventsBatch: op.patch('/events/batch/handle', {
+      command: {
+        type: 'platform.monitor-alerts.handle-events-batch',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'alert:event:handle' },
       audit: '批量处理告警事件',
       body: batchHandleMonitorAlertEventsSchema,
       summary: '批量处理告警事件',
     }),
     handleEvent: op.patch('/events/{id}/handle', {
+      command: {
+        type: 'platform.monitor-alerts.handle-event',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'alert:event:handle' },
       audit: '处理告警事件',
       params: idParam,
@@ -222,6 +234,12 @@ export const monitorAlertContract = defineContract(
       summary: '获取告警规则列表',
     }),
     create: op.post('/', {
+      command: {
+        type: 'platform.monitor-alerts.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'alert:rule:create' },
       audit: '创建告警规则',
       body: createMonitorAlertRuleSchema,
@@ -229,12 +247,24 @@ export const monitorAlertContract = defineContract(
       summary: '创建告警规则',
     }),
     setEnabledBatch: op.patch('/batch/enabled', {
+      command: {
+        type: 'platform.monitor-alerts.set-enabled-batch',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'alert:rule:update' },
       audit: '批量切换告警规则状态',
       body: batchSetMonitorAlertRulesEnabledSchema,
       summary: '批量启用/禁用告警规则',
     }),
     removeBatch: op.delete('/batch', {
+      command: {
+        type: 'platform.monitor-alerts.remove-batch',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'alert:rule:delete' },
       audit: '批量删除告警规则',
       body: monitorAlertRuleIdsBody,
@@ -248,6 +278,12 @@ export const monitorAlertContract = defineContract(
       summary: '试发告警通知',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'platform.monitor-alerts.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'alert:rule:update' },
       audit: '更新告警规则',
       params: idParam,
@@ -256,6 +292,12 @@ export const monitorAlertContract = defineContract(
       summary: '更新告警规则',
     }),
     setEnabled: op.patch('/{id}/enabled', {
+      command: {
+        type: 'platform.monitor-alerts.set-enabled',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'alert:rule:update' },
       audit: '切换告警规则状态',
       params: idParam,
@@ -264,6 +306,12 @@ export const monitorAlertContract = defineContract(
       summary: '启用/禁用告警规则',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'platform.monitor-alerts.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'alert:rule:delete' },
       audit: '删除告警规则',
       params: idParam,

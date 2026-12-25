@@ -101,6 +101,12 @@ export const dataMaskContract = defineContract(
       summary: '当前用户视角的脱敏字段',
     }),
     savePolicy: op.put('/fields/{entity}/{field}', {
+      command: {
+        type: 'platform.data-mask.save-policy',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:data-mask:update', platformOnly: 'multi-tenant' },
       audit: '保存脱敏策略',
       params: dataMaskFieldParams,
@@ -109,6 +115,12 @@ export const dataMaskContract = defineContract(
       summary: '保存字段脱敏策略（整体替换）',
     }),
     resetPolicy: op.delete('/fields/{entity}/{field}', {
+      command: {
+        type: 'platform.data-mask.reset-policy',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:data-mask:update', platformOnly: 'multi-tenant' },
       audit: '恢复脱敏默认策略',
       params: dataMaskFieldParams,
@@ -116,6 +128,7 @@ export const dataMaskContract = defineContract(
       summary: '恢复字段为契约默认策略',
     }),
     reveal: op.post('/reveal', {
+      command: { type: 'platform.data-mask.reveal', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:data-mask:reveal' },
       audit: { description: '查看脱敏字段明文', recordResponseBody: false },
       body: revealSensitiveValueSchema,

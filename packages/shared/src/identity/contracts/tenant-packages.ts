@@ -68,6 +68,12 @@ export const tenantPackageContract = defineContract(
       summary: '租户套餐详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'identity.tenant-packages.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: true },
       audit: '创建套餐',
       body: createTenantPackageSchema,
@@ -75,6 +81,12 @@ export const tenantPackageContract = defineContract(
       summary: '创建租户套餐',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'identity.tenant-packages.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: true },
       audit: '更新套餐',
       params: idParam,
@@ -83,6 +95,12 @@ export const tenantPackageContract = defineContract(
       summary: '更新租户套餐',
     }),
     assignFeatures: op.put('/{id}/features', {
+      command: {
+        type: 'identity.tenant-packages.assign-features',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: true },
       audit: '分配套餐功能',
       params: idParam,
@@ -90,12 +108,24 @@ export const tenantPackageContract = defineContract(
       summary: '分配套餐功能',
     }),
     removeBatch: op.delete('/batch', {
+      command: {
+        type: 'identity.tenant-packages.remove-batch',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: true },
       audit: '批量删除套餐',
       body: batchIdsBody,
       summary: '批量删除租户套餐',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'identity.tenant-packages.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: true },
       audit: '删除套餐',
       params: idParam,
