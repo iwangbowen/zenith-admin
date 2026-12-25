@@ -1,63 +1,79 @@
-# 幂等防重复提交
+# 写命令与幂等（Command Kernel）
 
-幂等保护由 `packages/server/src/middleware/idempotency.ts` 提供，用于审批、支付、发券、CMS 发布等不可安全重复执行的写接口。
+业务写接口的请求幂等、同步事务预算、durable 异步执行、加密结果快照和事务性副作用由统一的 PostgreSQL **Command Kernel** 承担。
 
-## 使用方式
+## 数据模型
 
-在路由中显式追加 `idempotencyGuard()`（认证 / 权限门禁由契约 `access` 自动装配，`middleware` 里的中间件在门禁之后执行）：
+| 表 | 说明 |
+| --- | --- |
+| `commands` | 窄命令账本：租户、调用方 `scope_key`、命令类型、请求指纹、状态、租约与过期时间 |
+| `command_payloads` | 与命令 1:1 的加密输入 / 结果 / 错误载荷（明文字节上限 64KB，绝对上限 128KB） |
+| `command_effects` | 事务性 Outbox；外部 HTTP、通知、Webhook、投递等副作用在命令事务内写入，由 Worker 执行 |
+
+- 三张表均带可空 `tenant_id`、使用 `db/schema/pg-core.ts` 包装的 `pgTable` 声明，自动启用严格 `tenant_isolation` 策略与 `FORCE ROW LEVEL SECURITY`。
+- 命令表按 `rls-table-classification.json` 归入 `strictTenantTables`；普通租户作用域不能读写 `tenant_id IS NULL` 的平台 / tenantless 命令。
+- 唯一索引 `commands_idempotency_uq (scope_key, command_type, idempotency_key_hash)` 仅覆盖有幂等键的命令；调度与清理使用部分索引，终态命令不进入调度索引。
+- 热表不按时间分区；过期清理任务按 `expires_at` 小批量删除子表与主表，活跃命令不清理。
+
+## 契约声明
+
+写操作在 `@zenith/shared/core` 的契约 `op` 上声明 `command`：
 
 ```ts
-defineContractRoute(xxxContract.submit, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
-  handler: async (c) => { /* … */ },
-});
+command: {
+  type: 'payment.order.create',
+  execution: 'sync', // 或 durable
+  idempotency: 'required', // required | derived | natural | protocol
+  maxExecutionMs: 1500,
+}
 ```
 
-常用参数：
+- `required`：客户端必须携带标准 `Idempotency-Key`（16–128 位 URL 安全字符），Web `api()` / `useApiMutation` / `useSaveMutation` 会按提交意图自动生成并在错误重试时复用。
+- `derived`：服务端通过 `deriveKey` 从已校验输入派生（如回调事件 ID）。
+- `natural` / `protocol`：不走命令回放。天然幂等（事件采集、分片上传）与认证协议（登录、刷新令牌、OAuth2/OIDC/SAML、MFA）显式声明。
+- 同步命令只允许纯数据库轻量写入；需要外部调用或长耗时的命令必须声明 `durable`。
 
-| 参数 | 默认值 | 说明 |
+## 同步命令执行
+
+1. 校验标准 `Idempotency-Key`，按 `commandType + 校验后的 params/query/body` 计算版本化 canonical request hash。
+2. 在 PostgreSQL 事务内设置 `lock_timeout = 250ms`、命令预算内的 `statement_timeout` 与 `idle_in_transaction_session_timeout`。
+3. 使用 `pg_try_advisory_xact_lock` 非阻塞抢占同一命令键；无法立即取得返回 `425 Too Early`，不占连接等待唯一索引。
+4. 命中已有成功命令时校验请求指纹：相同则解密结果快照回放，不同返回 `409`。
+5. Handler 通过 `withDbExecutor(tx)` 在同一事务中执行并返回结构化业务结果；结果序列化后检查大小上限并加密保存。
+6. 提交后只做 best-effort 唤醒副作用 Worker，不在事务或 API 线程内执行外部副作用。
+
+错误码：
+
+| 场景 | HTTP | reason |
 | --- | --- | --- |
-| `ttlSeconds` | `10` | 锁与成功响应缓存时间 |
-| `message` | `请勿重复提交` | 重复提交时返回消息 |
-| `autoFingerprint` | `true` | 自动用方法、路径、查询、JSON body 生成指纹 |
-| `fingerprint` | - | 自定义指纹函数 |
+| 缺少或非法 `Idempotency-Key` | 400 | `idempotency_key_required` / `idempotency_key_invalid` |
+| 同 key 不同请求内容 | 409 | `idempotency_key_conflict` |
+| 同 key 正在处理 / 锁等待超时 | 425 + `Retry-After: 1` | `idempotency_in_progress` |
+| 同步命令超出事务预算并回滚 | 503 + `Retry-After: 1` | `command_timeout` |
+| 输入 / 结果 / 副作用超过载荷上限 | 413 | `command_payload_too_large` |
 
-## 判定键
+## Durable 命令与副作用
 
-Redis key 前缀为 `${REDIS_KEY_PREFIX}idempotency:`。Actor 命名空间按以下顺序确定：
+- `createDurableCommand` 在提交事务内写 `commands + command_payloads + command_effects + 领域初始状态`，返回 `commandId` 与 `pending` 状态；HTTP 线程不执行外部调用。
+- 副作用 Worker 通过独立队列 `command-effects` 领取到期 effect：租约 + `lease_owner` fencing、指数退避、最大尝试次数与 `dead` 死信。
+- 每条 effect 在命令所属租户 / 平台 / tenantless 的数据库作用域中运行；外部调用使用 `commandId + effectKey` 或领域业务单号作为确定性渠道幂等键。
+- 同步命令提交的后续副作用同样写入 `command_effects`，由该队列执行；命令状态查询接口为 `GET /api/commands/{id}`，按 `scope_key` 与 RLS 双重隔离。
 
-1. Open Platform client：`clientId`；
-2. 会员：`m:{memberId}`；
-3. 管理员：`u:{tenantId ?? 0}:{userId}`；
-4. `x-forwarded-for` 首个 IP；
-5. `anon`。
+## 结果回放与脱敏
 
-默认 fingerprint 包含 HTTP 方法、路径、查询参数和 JSON 请求体；因此同一用户对同一路径提交不同 payload 不会互相阻塞。
+- 命令账本只保存结构化业务结果，不保存 HTTP 原始响应文本或 Cookie。
+- 首次响应、命令回放和状态查询都会经数据脱敏边界 `applyDataMaskingToData` / `withDataMasking` 按当前查看者权限重新打码；`withDataMasking` 不再劫持 `c.json`。
+- 命令结果是执行瞬间的快照；业务最新状态通过 `resourceRef` 指向资源接口查询。大列表 / 导出结果必须返回资源引用，不能塞入命令结果。
 
-## 响应行为
+## 规范指纹（`request_hash_version = 1`）
 
-- 首次请求占用 `processing` 锁。
-- 首次请求成功且响应为 JSON 2xx 时，响应体会在 TTL 内缓存。
-- TTL 内相同 actor + fingerprint 再次提交：
-  - 若已有成功缓存，直接回放缓存响应；
-  - 若仍在处理中、响应非 JSON 或首次请求失败，返回 `429` 与 `message`。
-- Redis 异常时 fail-open，不阻断业务请求。
+- 仅计算 `commandType` 与 Zod 校验后的 params / query / body，不直接哈希原始 HTTP 报文。
+- 对象键递归排序；值为 `undefined` 的字段省略；`null` 与字段缺失语义不同；数组默认保持顺序，无序业务数组由命令 `canonicalize` 显式排序。
+- 数字拒绝 `NaN / Infinity`，`-0` 归一为 `0`；拒绝 bigint、函数、Symbol、Date 等非 JSON 普通对象。金额与编号使用字符串 schema。
+- 文件流不进入 canonical JSON：上传阶段按 `uploadId + partNumber` 自然幂等，命令只引用 `fileId` / `sha256` / `objectKey`。
 
-## 已接入场景
+## 迁移状态与约束
 
-代码中通过 `idempotencyGuard()` 显式接入，主要覆盖：
-
-- 工作流审批、驳回、批量处理、转办、委派、加签、减签、退回、发起流程；
-- 支付下单、退款、预授权、转账、合同、账户、争议；
-- 会员积分、余额、优惠券、续费、自助资料和 CMS 互动；
-- CMS 静态化、发布任务、内容分发；
-- 公众号群发、二维码；
-- 开放平台 CMS 写入接口；
-- 用户反馈与演示请假接口。
-
-## 设计注意
-
-- 幂等中间件不是事务锁；它只降低重复提交进入业务层的概率。
-- 涉及余额、库存、审批状态流转的接口仍需在 Service 层使用事务与条件更新。
-- TTL 不宜过长，避免正常重试被误判为重复提交。
-- 对第三方回调类接口，应优先使用业务方提供的事件 ID、订单号或幂等键作为自定义 fingerprint。
+- 新的写接口必须声明 `command` 并使用标准 `Idempotency-Key`；历史 Redis `idempotencyGuard`、支付 / 工作流 / 导出 / 任务表上的请求幂等字段按域逐步迁移，最终删除。
+- 领域业务唯一约束、状态机与编号分配仍是长期正确性的权威；命令账本的 TTL 清理不替代领域唯一约束。
+- 相关实现位于 `packages/shared/src/core/command.ts`、`packages/server/src/lib/command-kernel/`、`packages/server/src/db/schema/commands.ts`；验证入口包括 `core/command.test.ts`、`lib/command-kernel/*.test.ts`、`lib/data-mask/boundary.test.ts` 与 RLS 迁移门禁。

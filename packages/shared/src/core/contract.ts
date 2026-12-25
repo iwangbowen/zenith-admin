@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import type { CommandDefinition } from './command';
+import { COMMAND_MAX_SYNC_TIMEOUT_MS, type CommandDefinition } from './command';
 import type { Permission } from './permissions';
 
 /**
@@ -299,6 +299,23 @@ function createOperation<
   const security: SecurityScheme = config.public ? 'none' : (config.security ?? 'bearer');
   if (config.access !== undefined && security !== 'bearer') {
     throw new Error(`access 只能声明在登录令牌（bearer）操作上：${path}（security=${security}）`);
+  }
+  if (config.command) {
+    if (method === 'get') throw new Error(`GET 操作不能声明 Command：${path}`);
+    if (!config.command.type.trim()) throw new Error(`Command type 不能为空：${path}`);
+    if (config.command.execution === 'sync') {
+      const budget = config.command.maxExecutionMs;
+      if (budget !== undefined && (!Number.isInteger(budget) || budget <= 0 || budget > COMMAND_MAX_SYNC_TIMEOUT_MS)) {
+        throw new Error(`同步 Command 执行预算必须在 1..${COMMAND_MAX_SYNC_TIMEOUT_MS}ms：${path}`);
+      }
+    }
+    if (
+      (config.command.idempotency === 'required' || config.command.idempotency === 'derived') &&
+      config.kind !== undefined &&
+      config.kind !== 'json'
+    ) {
+      throw new Error(`幂等 Command 只支持 JSON 响应：${path}`);
+    }
   }
   return {
     method,

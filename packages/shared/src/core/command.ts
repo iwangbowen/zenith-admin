@@ -43,6 +43,12 @@ export const COMMAND_ERROR_REASONS = {
   payloadTooLarge: 'command_payload_too_large',
 } as const;
 
+export const COMMAND_TERMINAL_STATUSES = ['succeeded', 'failed', 'cancelled'] as const;
+
+export function isCommandTerminal(status: CommandStatus): boolean {
+  return (COMMAND_TERMINAL_STATUSES as readonly string[]).includes(status);
+}
+
 export interface CommandResourceRef {
   readonly type: string;
   readonly id: string | number;

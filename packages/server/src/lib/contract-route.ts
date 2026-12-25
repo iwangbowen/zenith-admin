@@ -15,13 +15,13 @@
 import {
   createRoute,
   defineOpenAPIRoute,
+  z,
   type OpenAPIRoute,
   type RouteConfig,
   type RouteHandler,
   type RouteHook,
 } from '@hono/zod-openapi';
 import type { Context, MiddlewareHandler } from 'hono';
-import type { z } from 'zod';
 import {
   accessPermissions,
   accessPlatformOnly,
@@ -174,11 +174,25 @@ type HandlerFor<R> = R extends RouteConfig ? RouteHandler<R> : never;
 type HookFor<R> = R extends RouteConfig ? RouteHook<R> : never;
 type Registered<R> = R extends RouteConfig ? OpenAPIRoute<R> : never;
 
+function commandHeaders(op: AnyOperation): Record<string, z.ZodType> | null {
+  const mode = op.command?.idempotency;
+  if (mode !== 'required' && mode !== 'derived') return null;
+  const existing = op.headers as z.ZodObject<z.ZodRawShape> | undefined;
+  if (existing?.shape['idempotency-key']) return null;
+  const extra = z.string().trim().optional().meta({
+    description: '标准幂等键（16–128 位 URL 安全字符）；同一意图重试复用，服务端按命令类型与规范化请求指纹回放',
+  });
+  if (!existing) return { 'idempotency-key': extra };
+  return { ...existing.shape, 'idempotency-key': extra };
+}
+
 function buildRequest(op: AnyOperation): RouteConfig['request'] {
   const request: NonNullable<RouteConfig['request']> = {};
   if (op.params) request.params = op.params;
   if (op.query) request.query = op.query;
-  if (op.headers) request.headers = op.headers;
+  const headers = commandHeaders(op);
+  if (headers) request.headers = z.object(headers);
+  else if (op.headers) request.headers = op.headers;
   if (op.body) {
     request.body = isMultipart(op.body)
       ? { content: { [MULTIPART_CONTENT_TYPE]: { schema: op.body } }, required: true }
