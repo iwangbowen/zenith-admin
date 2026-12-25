@@ -5,24 +5,18 @@ import {
   auditFieldsSchema,
   entityStatusSchema,
   idParam,
-  idQuery,
   keywordQuery,
   paginated,
   paginationQuery,
-  queryEnum,
-  queryBool,
 } from '../../core/api-schemas';
 import { defineContract, op } from '../../core/contract';
+import { syncCommand } from '../../core/command';
 import {
   WORKFLOW_INSTANCE_PRIORITIES,
-  WORKFLOW_INSTANCE_PRIORITY_OPTIONS,
   WORKFLOW_INSTANCE_STATUSES,
-  WORKFLOW_INSTANCE_STATUS_OPTIONS,
   WORKFLOW_SLA_LEVELS,
   WORKFLOW_TASK_CONSULT_STATUSES,
   WORKFLOW_TASK_STATUSES,
-  WORKFLOW_INSTANCE_STATUS_FILTERS,
-  WORKFLOW_INSTANCE_PRINT_SOURCES,
   WORKFLOW_TASK_DECISION_ACTIONS,
   WORKFLOW_PATH_STATUSES,
 } from '../constants';
@@ -44,6 +38,19 @@ import { workflowDefinitionOptionSchema } from './definitions';
 import { workflowAttachmentSchema } from './attachments';
 import { workflowNodeActivationSchema } from './approval-state';
 import { WORKFLOW_TASK_KINDS, WORKFLOW_TASK_WAIT_REASONS } from '../constants';
+import {
+  workflowAnalyticsQuery,
+  workflowCcMineQuery,
+  workflowCcTaskParam,
+  workflowInstanceMonitorQuery,
+  workflowInstancePrintQuery,
+  workflowKeywordPageQuery,
+  workflowMyInstanceListQuery,
+  workflowOverdueQuery,
+  workflowPendingMineQuery,
+  workflowRelationOptionsQuery,
+} from './instances-queries';
+export * from './instances-queries';
 
 // ─── 任务 ────────────────────────────────────────────────────────────────────
 
@@ -691,112 +698,12 @@ export const workflowInstanceBatchActionResponseSchema = z
 
 export type WorkflowInstanceBatchActionResponse = z.infer<typeof workflowInstanceBatchActionResponseSchema>;
 
-// ─── 契约 ────────────────────────────────────────────────────────────────────
-
-export const workflowMyInstanceListQuery = paginationQuery.extend({
-  sortBy: z.enum(['createdAt']).optional().meta({ description: '排序字段，默认按优先级与提交时间倒序' }),
-  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
-  keyword: keywordQuery('申请标题 / 业务编号 / 流程名称'),
-  status: queryEnum(WORKFLOW_INSTANCE_STATUS_FILTERS, {
-    description: '实例状态',
-    options: WORKFLOW_INSTANCE_STATUS_OPTIONS,
-  }),
-  priority: queryEnum(WORKFLOW_INSTANCE_PRIORITIES, {
-    description: '优先级',
-    options: WORKFLOW_INSTANCE_PRIORITY_OPTIONS,
-  }),
-  definitionId: idQuery(),
-});
-
-export const workflowPendingMineSortFields = ['createdAt', 'priority'] as const;
-
-export const workflowPendingMineQuery = paginationQuery.extend({
-  sortBy: z
-    .enum(workflowPendingMineSortFields)
-    .optional()
-    .meta({ description: '排序字段，默认按优先级与提交时间倒序' }),
-  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
-  priority: queryEnum(WORKFLOW_INSTANCE_PRIORITIES),
-  overdue: queryBool(),
-  keyword: keywordQuery('申请标题 / 业务编号 / 流程名称'),
-  definitionId: idQuery(),
-});
-
-export const workflowCcMineSortFields = ['ccDeliveredAt'] as const;
-
-export const workflowCcMineQuery = paginationQuery.extend({
-  sortBy: z.enum(workflowCcMineSortFields).optional().meta({ description: '排序字段，默认按抄送任务倒序' }),
-  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
-  definitionId: idQuery(),
-  priority: queryEnum(WORKFLOW_INSTANCE_PRIORITIES),
-  keyword: keywordQuery('申请标题 / 业务编号 / 流程名称'),
-});
-
-export const workflowKeywordPageQuery = paginationQuery.extend({
-  sortBy: z.enum(['myActionAt']).optional().meta({ description: '排序字段，默认按处理时间倒序' }),
-  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
-  definitionId: idQuery(),
-  priority: queryEnum(WORKFLOW_INSTANCE_PRIORITIES),
-  keyword: keywordQuery('申请标题 / 业务编号 / 流程名称'),
-});
-
-export const workflowInstanceMonitorQuery = paginationQuery.extend({
-  sortBy: z.enum(['createdAt']).optional().meta({ description: '排序字段，默认按优先级与创建时间倒序' }),
-  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
-  status: queryEnum(WORKFLOW_INSTANCE_STATUS_FILTERS, {
-    description: '实例状态',
-    options: WORKFLOW_INSTANCE_STATUS_OPTIONS,
-  }),
-  keyword: keywordQuery(),
-  categoryId: idQuery(),
-  definitionId: idQuery(),
-  initiatorKeyword: z.string().optional(),
-  priority: queryEnum(WORKFLOW_INSTANCE_PRIORITIES, {
-    description: '优先级',
-    options: WORKFLOW_INSTANCE_PRIORITY_OPTIONS,
-  }),
-});
-
-export const workflowRelationOptionsQuery = z.object({
-  definitionId: idQuery(),
-  keyword: keywordQuery(),
-  limit: z.coerce.number().int().min(1).max(50).optional(),
-});
-
-export const workflowAnalyticsQuery = z.object({
-  days: z.coerce.number().int().min(1).max(90).optional(),
-  timeAxis: queryEnum(['created', 'submitted', 'completed'] as const),
-  definitionId: idQuery(),
-});
-
-export const workflowOverdueQuery = paginationQuery.extend({
-  definitionId: idQuery(),
-});
-
-export const workflowCcTaskParam = z.object({
-  ccTaskId: z.coerce.number().int().positive().meta({ description: '抄送任务 ID', example: 1 }),
-});
-
-/** 审批单打印：可临时指定模板（设计器预览 / 更正版式），缺省用流程绑定模板，再缺省按表单快照自动生成 */
-export const workflowInstancePrintQuery = z.object({
-  templateId: idQuery('临时指定的打印模板 ID（需为 workflow_instance 实体模板）'),
-  source: queryEnum(
-    WORKFLOW_INSTANCE_PRINT_SOURCES,
-    'auto（默认）= 有归档件则返回归档件否则实时渲染；archive = 只要归档件；live = 强制按当前模板重新渲染',
-  ),
-});
-
-/** 批量导出审批单 PDF（导出中心 workflow.approval-sheets 的查询载荷） */
-export const workflowBatchPrintQuerySchema = z.object({
-  instanceIds: z.array(z.int().positive()).min(1, '请选择要导出的审批单').max(200, '单次最多导出 200 份审批单'),
-});
-
-export type WorkflowBatchPrintQueryInput = z.infer<typeof workflowBatchPrintQuerySchema>;
-
 /** 审批单验真页（公开，凭打印件上的二维码令牌） */
 export const workflowPrintVerifyParam = z.object({
   token: z.string().min(1).max(512).meta({ description: '打印件二维码中的签名令牌' }),
 });
+
+// ─── 契约 ────────────────────────────────────────────────────────────────────
 
 /**
  * 流程实例：查询 / 生命周期 / 抄送催办 / 评论 / 实例级批量操作。
@@ -839,7 +746,8 @@ export const workflowInstanceContract = defineContract(
       access: { permission: 'workflow:instance:create' },
       params: idParam,
       audit: '删除本人草稿',
-      summary: '删除本人未提交草稿', command: { type: 'workflows.instances.id.draft.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      summary: '删除本人未提交草稿',
+      command: syncCommand('workflows.instances.id.draft.delete'),
     }),
     selectableUsers: op.get('/selectable-users', {
       access: {
@@ -945,19 +853,22 @@ export const workflowInstanceContract = defineContract(
       audit: { description: '批量撤回流程', module: '工作流管理' },
       body: batchWithdrawWorkflowInstanceSchema,
       response: workflowInstanceBatchActionResponseSchema,
-      summary: '批量撤回', command: { type: 'workflows.instances.batch.withdraw.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      summary: '批量撤回',
+      command: syncCommand('workflows.instances.batch.withdraw.post'),
     }),
     batchUrge: op.post('/instances/batch-urge', {
       access: { permission: 'workflow:instance:collaborate' },
       audit: { description: '批量催办流程', module: '工作流管理' },
       body: batchUrgeWorkflowInstanceSchema,
       response: workflowUrgeBatchResponseSchema,
-      summary: '批量催办', command: { type: 'workflows.instances.batch.urge.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      summary: '批量催办',
+      command: syncCommand('workflows.instances.batch.urge.post'),
     }),
     ccRead: op.post('/instances/cc/{ccTaskId}/read', {
       access: { permission: 'workflow:instance:list' },
       params: workflowCcTaskParam,
-      summary: '标记抄送已读', command: { type: 'workflows.instances.cc.ccTaskId.read.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      summary: '标记抄送已读',
+      command: syncCommand('workflows.instances.cc.ccTaskId.read.post'),
     }),
     detail: op.get('/instances/{id}', {
       access: {
@@ -1007,7 +918,8 @@ export const workflowInstanceContract = defineContract(
       params: idParam,
       body: createWorkflowCommentSchema,
       response: workflowCommentSchema,
-      summary: '发表流程评论', command: { type: 'workflows.instances.id.comments.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      summary: '发表流程评论',
+      command: syncCommand('workflows.instances.id.comments.post'),
     }),
     create: op.post('/instances', {
       access: { permission: 'workflow:instance:create' },
@@ -1021,7 +933,8 @@ export const workflowInstanceContract = defineContract(
       }),
       body: createWorkflowInstanceWithDraftSchema,
       response: workflowInstanceSchema,
-      summary: '发起流程', command: { type: 'workflow.instance.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      summary: '发起流程',
+      command: syncCommand('workflow.instance.create'),
     }),
     updateDraft: op.put('/instances/{id}/draft', {
       access: { permission: 'workflow:instance:create' },
@@ -1029,7 +942,8 @@ export const workflowInstanceContract = defineContract(
       params: idParam,
       body: updateWorkflowInstanceSchema,
       response: workflowInstanceSchema,
-      summary: '编辑草稿', command: { type: 'workflows.instances.id.draft.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      summary: '编辑草稿',
+      command: syncCommand('workflows.instances.id.draft.put'),
     }),
     submitDraft: op.post('/instances/{id}/submit', {
       access: { permission: 'workflow:instance:create' },
@@ -1037,41 +951,47 @@ export const workflowInstanceContract = defineContract(
       params: idParam,
       body: submitWorkflowDraftSchema,
       response: workflowInstanceSchema,
-      summary: '提交草稿', command: { type: 'workflows.instances.id.submit.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      summary: '提交草稿',
+      command: syncCommand('workflows.instances.id.submit.post'),
     }),
     resubmit: op.post('/instances/{id}/resubmit', {
       access: { permission: 'workflow:instance:create' },
       audit: { description: '重新提交流程', module: '工作流管理', recordResponseBody: false },
       params: idParam,
       response: workflowInstanceSchema,
-      summary: '重新提交（克隆为草稿）', command: { type: 'workflows.instances.id.resubmit.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      summary: '重新提交（克隆为草稿）',
+      command: syncCommand('workflows.instances.id.resubmit.post'),
     }),
     withdraw: op.post('/instances/{id}/withdraw', {
       access: { permission: 'workflow:instance:create' },
       audit: { description: '撤回流程申请', module: '工作流管理', recordResponseBody: false },
       params: idParam,
       response: workflowInstanceSchema,
-      summary: '撤回申请', command: { type: 'workflows.instances.id.withdraw.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      summary: '撤回申请',
+      command: syncCommand('workflows.instances.id.withdraw.post'),
     }),
     forward: op.post('/instances/{id}/forward', {
       access: { permission: 'workflow:instance:collaborate' },
       audit: { description: '转发抄送', module: '工作流管理' },
       params: idParam,
       body: forwardInstanceSchema,
-      summary: '主动抄送 / 转发', command: { type: 'workflows.instances.id.forward.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      summary: '主动抄送 / 转发',
+      command: syncCommand('workflows.instances.id.forward.post'),
     }),
     cancel: op.post('/instances/{id}/cancel', {
       access: { permission: 'workflow:instance:cancel' },
       audit: { description: '取消流程', module: '工作流管理', recordResponseBody: false },
       params: idParam,
       response: workflowInstanceSchema,
-      summary: '取消流程（管理员强制终止）', command: { type: 'workflows.instances.id.cancel.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      summary: '取消流程（管理员强制终止）',
+      command: syncCommand('workflows.instances.id.cancel.post'),
     }),
     remove: op.delete('/instances/{id}', {
       access: { permission: 'workflow:instance:delete' },
       audit: { description: '删除流程实例', module: '工作流管理' },
       params: idParam,
-      summary: '删除流程实例', command: { type: 'workflows.instances.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      summary: '删除流程实例',
+      command: syncCommand('workflows.instances.id.delete'),
     }),
     urges: op.get('/instances/{id}/urges', {
       access: { permission: 'workflow:instance:list' },
@@ -1085,7 +1005,8 @@ export const workflowInstanceContract = defineContract(
       params: idParam,
       body: urgeWorkflowTaskSchema,
       response: workflowUrgeResultSchema,
-      summary: '实例批量催办', command: { type: 'workflows.instances.id.urge.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      summary: '实例批量催办',
+      command: syncCommand('workflows.instances.id.urge.post'),
     }),
     addCc: op.post('/instances/{id}/cc/add', {
       access: { permission: 'workflow:instance:create' },
@@ -1093,7 +1014,8 @@ export const workflowInstanceContract = defineContract(
       params: idParam,
       body: addInstanceCcSchema,
       response: z.array(workflowTaskSchema),
-      summary: '运行中动态补加抄送', command: { type: 'workflows.instances.id.cc.add.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      summary: '运行中动态补加抄送',
+      command: syncCommand('workflows.instances.id.cc.add.post'),
     }),
   },
   { tags: ['WorkflowInstances'] },

@@ -69,6 +69,21 @@ export interface CommandDefinition {
   readonly maxExecutionMs?: number;
 }
 
+/** 同步且要求客户端幂等键的写命令（默认使用同步事务预算上限）。 */
+export function syncCommand(type: string, maxExecutionMs: number = COMMAND_MAX_SYNC_TIMEOUT_MS): CommandDefinition {
+  return { type, execution: 'sync', idempotency: 'required', maxExecutionMs };
+}
+
+/** 同步且天然幂等的写命令（只读预览、multipart、协议/只读诊断）。 */
+export function naturalSyncCommand(type: string): CommandDefinition {
+  return { type, execution: 'sync', idempotency: 'natural' };
+}
+
+/** 异步 durable 写命令（外部副作用由 Worker 执行）。 */
+export function durableCommand(type: string): CommandDefinition {
+  return { type, execution: 'durable', idempotency: 'required' };
+}
+
 export interface CommandRequestInput {
   readonly params?: unknown;
   readonly query?: unknown;
