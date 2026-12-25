@@ -644,9 +644,14 @@ export default function SqlMonitorPage() {
         <Card
           title="Top SQL"
           headerExtraContent={
-            <Button size="small" theme="borderless" onClick={handleViewAllQueries}>
-              查看全部
-            </Button>
+            <Space spacing={4}>
+              <Text type="tertiary" size="small">
+                按总耗时 Top 5
+              </Text>
+              <Button size="small" theme="borderless" onClick={handleViewAllQueries}>
+                查看全部
+              </Button>
+            </Space>
           }
         >
           <QueryTable

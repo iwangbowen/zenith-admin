@@ -33,16 +33,31 @@ type RawQueryRow = {
   shared_blks_read: number | string;
   temp_blks_read: number | string;
   temp_blks_written: number | string;
+  /** 满足筛选条件的全部语句数（窗口聚合，不受 LIMIT 影响） */
+  total_query_count: number | string;
+  /** 满足筛选条件的全部调用次数 */
+  total_calls: number | string;
+  /** 满足筛选条件的全部执行耗时（ms） */
+  total_exec_time_ms: number | string;
+};
+
+type QueryStatsTotals = {
+  queryCount: number;
+  calls: number;
+  totalMs: number;
 };
 
 type QueryStatsResult = {
   available: boolean;
   reason: string | null;
   list: SqlMonitorQuery[];
+  totals: QueryStatsTotals;
 };
 
+const emptyTotals: QueryStatsTotals = { queryCount: 0, calls: 0, totalMs: 0 };
+
 function unavailable(reason = '当前数据库未启用 pg_stat_statements'): QueryStatsResult {
-  return { available: false, reason, list: [] };
+  return { available: false, reason, list: [], totals: emptyTotals };
 }
 
 function sortSql(sort: SqlMonitorQuerySort | undefined) {
@@ -101,7 +116,10 @@ async function listLiveQueries(query: SqlQueryListQuery): Promise<QueryStatsResu
              shared_blks_hit::bigint AS shared_blks_hit,
              shared_blks_read::bigint AS shared_blks_read,
              temp_blks_read::bigint AS temp_blks_read,
-             temp_blks_written::bigint AS temp_blks_written
+             temp_blks_written::bigint AS temp_blks_written,
+             (COUNT(*) OVER())::int AS total_query_count,
+             COALESCE(SUM(calls) OVER(), 0)::bigint AS total_calls,
+             COALESCE(SUM(total_exec_time) OVER(), 0)::float8 AS total_exec_time_ms
       FROM pg_stat_statements
       WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
         AND queryid IS NOT NULL
@@ -109,7 +127,17 @@ async function listLiveQueries(query: SqlQueryListQuery): Promise<QueryStatsResu
       ORDER BY ${sortSql(sort)} ${direction} NULLS LAST, queryid, userid, toplevel
       LIMIT ${Math.min(query.limit ?? 50, settings.sampleLimit)}
     `)) as unknown as RawQueryRow[];
-    return { available: true, reason: null, list: rows.map((row) => mapQuery(row, settings.queryTextMaxChars)) };
+    const first = rows[0];
+    return {
+      available: true,
+      reason: null,
+      list: rows.map((row) => mapQuery(row, settings.queryTextMaxChars)),
+      totals: {
+        queryCount: Number(first?.total_query_count ?? 0),
+        calls: Number(first?.total_calls ?? 0),
+        totalMs: Number(first?.total_exec_time_ms ?? 0),
+      },
+    };
   } catch {
     return unavailable();
   }
@@ -227,13 +255,12 @@ export async function getSqlMonitorOverview(): Promise<SqlMonitorOverview> {
   const activeSessions = sessions.filter((session) => session.state === 'active').length;
   const waitingSessions = sessions.filter((session) => session.waitEvent != null).length;
   const blockedSessions = sessions.filter((session) => session.blockedBy.length > 0).length;
-  const calls = queries.list.reduce((sum, row) => sum + row.calls, 0);
-  const totalMs = queries.list.reduce((sum, row) => sum + row.totalMs, 0);
+  const { calls, totalMs, queryCount } = queries.totals;
   return {
     stats: { available: queries.available, reason: queries.reason },
     databaseName: counters.databaseName,
     sampledAt: latestRows[0]?.sampledAt ? formatDateTime(latestRows[0].sampledAt) : null,
-    queryCount: queries.list.length,
+    queryCount,
     calls,
     totalMs,
     meanMs: calls > 0 ? totalMs / calls : null,
