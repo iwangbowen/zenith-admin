@@ -67,12 +67,14 @@ pnpm run db:seed
 
 迁移文件按 `packages/server/drizzle/meta/_journal.json` 的顺序执行。当前迁移链已重建为四个基准文件：
 
-1. `0000_baseline.sql`：当前 Drizzle schema 全量结构（含 `pg_trgm`、分区父表与唯一索引外键顺序修正）
-2. `0001_security-bootstrap.sql`：`app_security` RLS 上下文函数、角色授权、`pgboss` / `mastra` 基础设施 schema、`zenith_readonly`
+1. `0000_security-bootstrap.sql`：`app_security` RLS 上下文函数、角色授权、`pgboss` / `mastra` 基础设施 schema、`zenith_readonly`
+2. `0001_baseline.sql`：Drizzle schema 全量结构与 Drizzle 原生 RLS DSL 生成的全部策略（含 `pg_trgm`、分区父表与唯一索引外键顺序修正）
 3. `0002_integrity-triggers.sql`：条件扩展、初始子分区、缓存失效 NOTIFY、不可变历史与工作流生命周期触发器
-4. `0003_rls-policies.sql`：255 张带 `tenant_id` 的业务表启用并强制 RLS，逐表策略（严格独占 / 平台共享只读 / `tenant_id = 0` 哨兵 / 全局事件字典）与分区子表策略
+4. `0003_rls-enforcement.sql`：custom migration，补齐 `FORCE ROW LEVEL SECURITY`、分区子表策略与 `pg_stat_statements` 授权
 
 不再保留历史迁移数据兼容；升级到该基准需要重建数据库后执行 `db:migrate` 与 `db:seed`。
+
+`drizzle-kit@0.31.11` 不能生成 `FORCE ROW LEVEL SECURITY`，也无法表达触发器、分区子表与动态分区策略。静态 `ENABLE ROW LEVEL SECURITY` 与全部策略由 Drizzle 原生 RLS DSL（`schema/pg-core.ts` 包装 `pgTable` + `schema/rls.ts` 的 `pgPolicy` / `pgRole(...).existing()`）驱动：安全基座必须先于基线执行，`pgRole(...).existing()` 避免 drizzle-kit 生成角色 DDL；`0001_baseline.sql` 的生成结构再补齐 `pg_trgm` 扩展、三张分区父表的 `PARTITION BY RANGE` 与唯一索引先于外键的顺序。`0003_rls-enforcement.sql` 仅保留 Drizzle 无法表达的部分：384 张租户表的 `FORCE ROW LEVEL SECURITY`、分区子表动态启用 / 强制 RLS 并挂载策略、`pg_stat_statements` 授权。
 
 `0002_integrity-triggers.sql` 收口维护 Drizzle schema 无法表达的手写 DDL：
 
@@ -84,18 +86,18 @@ pnpm run db:seed
 - 角色版本不可变保护：`protect_identity_role_version()` 与 `identity_role_versions_immutable` 触发器拒绝改写已发布的角色权限包，变更只能追加新版本。
 - CMS 不可变事实：`cms_immutable_revision()`（修订、审批、复审、模型 / 资源 / 组件 / 页面预设 / 集合版本、发布激活）、`cms_release_configuration_immutable()`（发布单输入）、`cms_feedback_history_immutable()` 与 `cms_editorial_history_immutable()`（只追加历史）及其触发器。
 - 工作流生命周期账本由 `workflow_instance_lifecycle_before` 和 `workflow_instance_lifecycle_after` 在实例创建或状态更新时维护。
-- 只读执行角色 `zenith_readonly`（NOLOGIN，仅 SELECT），供用户手写 SQL 在事务内 `SET LOCAL ROLE` 切换；无 CREATEROLE 权限的部署跳过创建并告警，服务端降级为白名单 + READ ONLY，见[数据平台 · 安全边界](../ops/data-platform.md#安全边界)。
+- 只读执行角色 `zenith_readonly`（NOLOGIN，仅 SELECT，由 `0000_security-bootstrap.sql` 创建），供用户手写 SQL 在事务内 `SET LOCAL ROLE` 切换；无 CREATEROLE 权限的部署跳过创建并告警，服务端降级为白名单 + READ ONLY，见[数据平台 · 安全边界](../ops/data-platform.md#安全边界)。
 - 条件启用 `pg_stat_statements`：扩展可用时创建数据库扩展；PostgreSQL 仍必须在启动配置中预加载 `pg_stat_statements`，否则 SQL 监控保留降级提示。
 
-三张分区父表直接在 `0000_baseline.sql` 中以 `PARTITION BY RANGE` 创建，列、外键与索引只在基线中定义一次。`0002_integrity-triggers.sql` 只预建初始子分区，不删除或重建父表；修改这些表后，按当前 schema 生成结构变更，并保留各自的分区键与 UTC 边界。`drive_activities` 的初始子分区与运行时新建分区都必须启用 RLS 并挂载与父表一致的 `tenant_isolation` 策略。
+三张分区父表直接在 `0001_baseline.sql` 中以 `PARTITION BY RANGE` 创建，列、外键与索引只在基线中定义一次。`0002_integrity-triggers.sql` 只预建初始子分区，不删除或重建父表；修改这些表后，按当前 schema 生成结构变更，并保留各自的分区键与 UTC 边界。`drive_activities` 的初始子分区与运行时新建分区都必须启用 RLS 并挂载与父表一致的 `tenant_isolation` 策略。
 
-`pg_trgm` 扩展在 `0000_baseline.sql` 顶部创建；trigram 索引（含 `async_tasks.payload/result` 的「表达式 + gin_trgm_ops」形态）已全部收进 schema DSL，由 `drizzle-kit generate` 随基线生成。
+`pg_trgm` 扩展在 `0001_baseline.sql` 顶部创建；trigram 索引（含 `async_tasks.payload/result` 的「表达式 + gin_trgm_ops」形态）已全部收进 schema DSL，由 `drizzle-kit generate` 随基线生成。`schema/pg-core.ts` 将 `drizzle-orm/pg-core` 的 `pgTable` 替换为自动 RLS 包装，所有 schema 文件必须从它导入 `pgTable`；租户表新增或调整分类时同步更新 `rls-table-classification.json`。
 
 无法用 schema 表达的 DDL 可用 Server 工作区的 `drizzle-kit generate --custom` 生成独立迁移。先核对生成的 SQL 和 journal，再在隔离数据库执行。
 
 ### 重建基线
 
-常规 schema 变更生成增量迁移。需要重建基线时，在隔离库应用当前完整迁移链，用 `packages/server/scripts/schema-catalog.sql` 保存结构清单。再以当前 schema 生成基线，并补齐扩展、分区父表、初始子分区、触发器、函数、执行角色与外键依赖顺序。
+常规 schema 变更生成增量迁移。需重建基线时，在隔离库应用当前完整迁移链，用 `packages/server/scripts/schema-catalog.sql` 保存结构清单。用 `drizzle-kit generate --custom --name security-bootstrap` 创建空的安全基座迁移并填入 `app_security` 函数 / 角色授权 / 基础设施 schema，再运行 `drizzle-kit generate --name baseline` 生成包含 Drizzle 原生 RLS 策略的 `0001_baseline.sql`。生成后对基线 SQL 做三项结构补齐：顶部 `CREATE EXTENSION IF NOT EXISTS pg_trgm`、三张分区父表 `PARTITION BY RANGE`，以及把所有 `CREATE UNIQUE INDEX` 移到第一条外键之前；随后用 `--custom` 恢复 `0002_integrity-triggers.sql` 与 `0003_rls-enforcement.sql`（后者补齐 `FORCE`、分区策略与 `pg_stat_statements` 授权）。
 
 在第二个空库执行新链，再对比结构清单并运行 seed、`migration-baseline.test.ts` 和 `pnpm run db:generate`。
 
@@ -103,11 +105,11 @@ pnpm run db:seed
 
 ### 分区表：`iot_telemetry`
 
-`0000_baseline.sql` 直接把 IoT 遥测明细建为 PostgreSQL 原生 **RANGE 日分区表**，`0002_integrity-triggers.sql` 预建初始子分区（按 `reported_at`（timestamptz）的 UTC 日边界，分区命名 `iot_telemetry_pYYYYMMDD`）。约定如下：
+`0001_baseline.sql` 直接把 IoT 遥测明细建为 PostgreSQL 原生 **RANGE 日分区表**，`0002_integrity-triggers.sql` 预建初始子分区（按 `reported_at`（timestamptz）的 UTC 日边界，分区命名 `iot_telemetry_pYYYYMMDD`）。约定如下：
 
 - 分区边界一律写带 `+00` 的字面量（初始分区与 `iot-partitions.service.ts` 同口径）；`pg_get_expr(relpartbound)` 按会话时区渲染偏移，解析时按带偏移的时刻处理。
 
-- Drizzle schema 与快照仍描述列 / 索引 / 外键（父表定义自动继承到每个分区）；`PARTITION BY` 保留在 `0000_baseline.sql`，初始子分区保留在 `0002_integrity-triggers.sql`，重建基线时必须一并保留。
+- Drizzle schema 与快照仍描述列 / 索引 / 外键（父表定义自动继承到每个分区）；`PARTITION BY` 保留在 `0001_baseline.sql`，初始子分区保留在 `0002_integrity-triggers.sql`，重建基线时必须一并保留。
 - 表没有代理主键：明细只按 `(device_id, reported_at)` 范围读取，主键索引纯属写放大，且分区键必须进主键的限制让 `id` 失去意义。
 - 分区生命周期由 `services/iot/iot-partitions.service.ts` 负责：启动与每小时任务「IoT 遥测分区维护」滚动预建未来 7 天；写入命中「无分区」错误时按批次内日期补建后重试；保留策略 `iot_telemetry` 走 `custom` 模式，按分区上界整表 `DROP`（秒级、零膨胀），写入侧同时丢弃早于保留窗口的回填点。
 - `drizzle-kit generate` 不会感知子分区（它只对比 schema 与快照），因此新增 / 删除分区无需迁移；但**不要**在 schema 中给该表加回 `id` 或改分区键列，否则生成的 `ALTER` 会作用于分区父表并破坏分区布局。
@@ -116,7 +118,7 @@ pnpm run db:seed
 
 企业网盘的 `drive_activities` 与 `drive_share_access_logs` 同样使用原生 RANGE 分区，
 但按 `created_at`（timestamptz）的 **UTC 月边界**划分，保留 `id` 作为无主键的 identity 展示序号。
-分区父表、外键与索引直接在 `0000_baseline.sql` 创建，初始子分区在 `0002_integrity-triggers.sql`；生命周期由
+分区父表、外键与索引直接在 `0001_baseline.sql` 创建，初始子分区在 `0002_integrity-triggers.sql`；生命周期由
 `services/drive/drive-partitions.service.ts` 维护，保留策略只删除完整过期月份。
 模型与运行规则见[企业网盘](../drive/reference.md)。
 

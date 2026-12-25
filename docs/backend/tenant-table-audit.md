@@ -9,12 +9,12 @@
 | `tenantChildTables`（无 `tenant_id`，经父表可追溯） | 0 | 原 136 张子表已完成收口：129 张租户业务子表补直接 `tenant_id`，7 张 `channel_*` 改判平台全局表 | 已清空；新增无 `tenant_id` 子表必须显式补列或登记为平台全局表 |
 | `platformGlobalTables`（平台级全局表） | 174 | 不属于某一租户的平台配置、目录、运维、监控、审计或明确按平台级设计的模块数据；另含 7 张平台级 `channels` 子表 | 不启用租户 RLS；平台共享配置必须限制为平台管理员写 |
 
-基线表总数：**558 张**（`0000_baseline.sql`）。
+基线表总数：**558 张**（`0001_baseline.sql`）。
 
 ## 一、直接带 `tenant_id` 的表（384）
 
-全部在 `0003_rls-policies.sql` 中启用 `ENABLE + FORCE ROW LEVEL SECURITY`，并具备 `tenant_isolation` 策略。
-完整严格 / 继承分类见 `rls-table-classification.json`。
+全部由 Drizzle 原生 RLS DSL 声明：`0001_baseline.sql`（drizzle-kit 从 schema 元数据生成）为 384 张表启用 `ENABLE ROW LEVEL SECURITY` 并创建静态策略（`tenant_isolation` 及 33 张表的 `tenant_isolation_read`，共 419 条策略），`0003_rls-enforcement.sql` 补齐 `FORCE ROW LEVEL SECURITY` 与分区子表策略。
+完整严格 / 继承分类见 `rls-table-classification.json`，由 `schema/rls.ts` / `schema/pg-core.ts` 与 `rls-baseline.test.ts` 校验一致性。
 
 ### 1. 平台继承只读表（33 张）
 
