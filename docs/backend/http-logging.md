@@ -44,7 +44,7 @@ HTTP 流量日志由 `packages/server/src/lib/http-logger.ts` 和 `packages/serv
 
 `url` 字段记录**路径 + 查询串**（如 `/api/users?page=1&pageSize=20`，上限 2048 字符）。
 这一点对 `GET` 尤其重要：它不携带请求体，查询参数就是它的全部入参。
-排除路径的判断只用路径部分，不受查询串影响。
+敏感查询键（如 `token`、`password`、`code`、`phone`、`email`）的值统一替换为 `***`，普通参数值中的手机号 / 邮箱 / 证件号 / 银行卡号也会打码；排除路径的判断只用路径部分，不受查询串影响。
 
 内置排除路径：
 
@@ -69,14 +69,12 @@ HTTP 流量日志由 `packages/server/src/lib/http-logger.ts` 和 `packages/serv
 
 ## 脱敏
 
-日志会对敏感 header 做脱敏处理，例如：
+入站与出站日志共享同一套脱敏实现（`lib/sanitize.ts`）：
 
-- `authorization`
-- `cookie`
-- `set-cookie`
-- `x-api-key`
-
-body 只做长度采样，不替代业务字段级脱敏；涉及密码、token、密钥的业务接口应避免在响应中返回敏感值。
+- 请求头 / 响应头中的 `authorization`、`cookie`、`set-cookie`、`x-api-key` 及名称含 token / secret / password / api-key 的字段替换为 `***`；
+- URL 查询串中的凭证键（token / password / secret / code / sign / session / phone / email 等）替换为 `***`，普通参数值中的手机号 / 邮箱 / 证件号 / 银行卡号按类型打码；
+- 请求体与响应体在长度上限内递归脱敏：密钥类字段替换为 `***`，手机号 / 邮箱 / 证件号 / 银行卡号字段及普通文本中的对应 PII 均打码；URL 中的用户口令同样隐藏；
+- 应用日志、操作审计、API 访问日志与异常采集请求快照复用同一脱敏原语。
 
 ## 环境变量
 

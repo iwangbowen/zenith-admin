@@ -18,7 +18,7 @@ import type { HttpLogLevel, HttpLogFormat, HttpLogMethod } from '../config';
 import { config } from '../config';
 import appLogger from './logger';
 import { formatDateTime } from './datetime';
-import { redactBody } from './sanitize';
+import { isSensitiveKey, redactBody, redactQueryString, redactText, redactUrl } from './sanitize';
 
 // 惰性加载：pino-roll 依赖 date-fns 模块图（300+ 模块），仅在首次写入独立流量日志时加载
 type PinoRoll = (typeof import('pino-roll'))['default'];
@@ -45,7 +45,11 @@ const REDACT_HEADER_VALUE_KEYS = /(token|secret|password|api[_-]?key)/i;
 export function redactHeaders(headers: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(headers)) {
-    out[k] = REDACT_HEADER_NAMES.test(k) || REDACT_HEADER_VALUE_KEYS.test(k) ? '***' : v;
+    if (REDACT_HEADER_NAMES.test(k) || REDACT_HEADER_VALUE_KEYS.test(k) || isSensitiveKey(k)) {
+      out[k] = '***';
+    } else {
+      out[k] = k.toLowerCase() === 'referer' ? redactUrl(v) : redactText(v);
+    }
   }
   return out;
 }
@@ -241,7 +245,7 @@ export function safeRedactBody(body: unknown): unknown {
     try {
       return redactBody(JSON.parse(body));
     } catch {
-      return body; // 非 JSON 字符串，不脱敏
+      return redactText(body);
     }
   }
   return redactBody(body);
@@ -280,7 +284,7 @@ export function safeRedactBodyForLog(body: unknown, maxBytes: number): unknown {
   }
   // URLSearchParams：安全的键值对，直接记录字符串
   if (body instanceof URLSearchParams) {
-    return body.toString();
+    return redactQueryString(body.toString());
   }
   // 普通 JSON 对象 / 字符串：使用现有脱敏逻辑
   return truncateBody(safeRedactBody(body), maxBytes);

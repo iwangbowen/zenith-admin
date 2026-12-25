@@ -149,6 +149,10 @@ IP 访问控制是平台级 API 接入策略，覆盖登录、OAuth、公开业�
 `PUT / DELETE /fields/{entity}/{field}`（保存 / 恢复默认策略，`system:data-mask:update`，多租户模式仅平台管理员）、
 `POST /reveal`。权限 `system:data-mask:bypass` 是推荐配置到策略 `exemptPermissions` 的通用免脱敏权限码。
 
+## 日志脱敏
+
+应用日志、HTTP 流量日志（入站 / 出站）、操作审计、API 访问日志、异常采集请求快照统一经 `lib/sanitize.ts` 脱敏：密码 / token / secret / apiKey / cookie / authorization 等密钥字段替换为 `***`，手机号、邮箱、证件号、银行卡号按类型打码，URL 查询串中的凭证键同样隐藏；异常堆栈与嵌套 Error 消息也执行同一规则。业务代码新增日志入口时不得绕过统一 logger 直接写 stdout / 独立文件。
+
 ## 安全头、CORS、CSRF
 
 - 安全响应头由 `secureHeaders` 设置，`X-Frame-Options: SAMEORIGIN` 对全部响应生效（本进程直出 CMS 前台、短链 / 退订 / 表单提示页等 HTML）。

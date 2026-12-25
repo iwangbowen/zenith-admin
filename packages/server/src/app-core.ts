@@ -26,6 +26,7 @@ import { config } from './config';
 import logger from './lib/logger';
 import { htmlSecurityHeadersMiddleware } from './lib/html-security-headers';
 import { errBody, internalErrorBody } from './lib/openapi-schemas';
+import { redactUrl } from './lib/sanitize';
 import { captureRequestException } from './lib/error-tracking/reporter';
 import { CONTRACT_SECURITY_SCHEMES } from './lib/contract-route';
 import { OAuth2Error, oauth2ErrorBody } from './lib/oauth2-error';
@@ -211,8 +212,9 @@ export function createAppWithDomains(
       ignore: (req) => ACCESS_LOG_IGNORE_PREFIXES.some((p) => (req.url ?? '').startsWith(p)),
     },
     customLogLevel: (_req, res) => (res.statusCode >= 500 ? 'error' : 'info'),
-    customSuccessMessage: (req, res, responseTime) => `${req.method} ${req.url} ${res.statusCode} ${responseTime}ms`,
-    customErrorMessage: (req, res) => `${req.method} ${req.url} ${res.statusCode}`,
+    customSuccessMessage: (req, res, responseTime) =>
+      `${req.method} ${redactUrl(req.url ?? '')} ${res.statusCode} ${responseTime}ms`,
+    customErrorMessage: (req, res) => `${req.method} ${redactUrl(req.url ?? '')} ${res.statusCode}`,
     // 精简序列化：访问行只留 correlationId（quietReqLogger 绑定）+ 方法/路径/状态码/耗时，
     // 不倾倒 req/res 对象与 headers（敏感且冗长）
     serializers: {

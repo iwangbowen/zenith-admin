@@ -39,6 +39,7 @@ import { config } from '../config';
 import { recordLogLevel } from './log-metrics';
 import { PROCESS_HOSTNAME } from './process-identity';
 import { installConsoleCapture } from './console-capture';
+import { redactBody, redactText } from './sanitize';
 
 // pino-pretty 只在 Windows 终端分支于主线程加载；其余场景由 worker 按 target 名自行解析
 const require = createRequire(import.meta.url);
@@ -119,13 +120,20 @@ function localIsoTime(): string {
  * 3. 将「消息在前」的两参调用翻转为 pino 原生的 `(mergingObject, message)`
  *    （官方文档 hooks.logMethod 示例即参数翻转用法）
  */
+function sanitizeLogArgument(value: unknown): unknown {
+  if (typeof value === 'string') return redactText(value);
+  if (value !== null && typeof value === 'object') return redactBody(value);
+  return value;
+}
+
 function logMethod(this: Logger, args: Parameters<LogFn>, method: LogFn, level: number): void {
   if (level >= ERROR) recordLogLevel('error');
   else if (level >= WARN) recordLogLevel('warn');
 
-  const [first, second, ...rest] = args as unknown[];
+  const rawArgs = args as unknown[];
+  const [rawFirst, rawSecond] = rawArgs;
   if (level >= ERROR && loggedErrorSink) {
-    const picked = pickLoggedError(first, second);
+    const picked = pickLoggedError(rawFirst, rawSecond);
     if (picked) {
       try {
         loggedErrorSink({ err: picked.err, message: picked.message, level: level >= FATAL ? 'fatal' : 'error' });
@@ -134,6 +142,8 @@ function logMethod(this: Logger, args: Parameters<LogFn>, method: LogFn, level: 
       }
     }
   }
+  const sanitizedArgs = rawArgs.map(sanitizeLogArgument);
+  const [first, second, ...rest] = sanitizedArgs;
   if (typeof first === 'string' && second !== undefined && rest.length === 0 && !PRINTF_TOKEN_RE.test(first)) {
     const merge =
       second instanceof Error
@@ -144,7 +154,7 @@ function logMethod(this: Logger, args: Parameters<LogFn>, method: LogFn, level: 
     (method as (obj: object, msg: string) => void).call(this, merge, first);
     return;
   }
-  method.apply(this, args);
+  method.apply(this, sanitizedArgs as Parameters<LogFn>);
 }
 
 const fileTarget: TransportTargetOptions = {

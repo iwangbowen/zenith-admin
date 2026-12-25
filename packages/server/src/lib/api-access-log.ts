@@ -6,7 +6,7 @@ import type { JwtPayload } from '../middleware/auth';
 import type { MemberJwtPayload } from '../middleware/member-auth';
 import type { OpenPrincipal } from '../middleware/open-gateway';
 import { clampAuditJson } from './audit-clamp';
-import { isSensitiveKey, truncateVarchar } from './sanitize';
+import { isSensitiveKey, redactText, truncateVarchar } from './sanitize';
 import { getClientIp, getPlatformVersion, getRequestRoute, resolveRequestClient } from './request-helpers';
 import { lookupIpLocation } from './ip-location';
 import { getEffectiveTenantId } from './tenant';
@@ -63,7 +63,7 @@ function boundedBody(value: unknown): unknown {
   let remaining = MAX_SNAPSHOT_NODES;
   const visit = (node: unknown, depth: number): unknown => {
     if (--remaining < 0 || depth > 6) return '[truncated]';
-    if (typeof node === 'string') return node.slice(0, 1024);
+    if (typeof node === 'string') return redactText(node).slice(0, 1024);
     if (node == null || typeof node === 'number' || typeof node === 'boolean') return node;
     if (Array.isArray(node)) return node.slice(0, 20).map((item) => visit(item, depth + 1));
     if (typeof node !== 'object') return '[omitted]';
@@ -90,7 +90,7 @@ export async function captureApiAccessRequest(c: Context): Promise<{ query: Reco
   for (const [key, value] of Object.entries(c.req.query()).slice(0, MAX_QUERY_KEYS)) {
     if (value === undefined) continue;
     const name = key.slice(0, 128);
-    const safeValue = sensitiveKey(key) ? '***' : value.slice(0, 1024);
+    const safeValue = sensitiveKey(key) ? '***' : redactText(value).slice(0, 1024);
     bytes += Buffer.byteLength(name) + Buffer.byteLength(safeValue);
     if (bytes > MAX_QUERY_BYTES) {
       query._truncated = 'true';
@@ -179,9 +179,15 @@ export function buildApiAccessLogEntry(
     memberId: member?.memberId ?? null,
     deviceId: device?.id ?? null,
     clientId: principal?.app.clientId ?? null,
-    accessorName: truncateVarchar(user?.username ?? member?.identifier ?? principal?.app.name ?? device?.sn, 64),
+    accessorName: truncateVarchar(
+      redactText(user?.username ?? member?.identifier ?? principal?.app.name ?? device?.sn ?? ''),
+      64,
+    ),
     impersonatorId: user?.impersonation?.byUserId ?? null,
-    impersonatorName: truncateVarchar(user?.impersonation?.byUsername, 64),
+    impersonatorName: truncateVarchar(
+      user?.impersonation?.byUsername ? redactText(user.impersonation.byUsername) : null,
+      64,
+    ),
     accessorType: user
       ? 'admin_user'
       : member
@@ -205,7 +211,7 @@ export function buildApiAccessLogEntry(
               ? 'device_signature'
               : 'none',
     method: c.req.method.slice(0, 16),
-    path: loggedPath(c, route).slice(0, 512),
+    path: redactText(loggedPath(c, route)).slice(0, 512),
     routePath: truncateVarchar(route === '/*' ? undefined : route, 512),
     correlationId: truncateVarchar(c.get('requestId'), 64),
     queryParams: snapshot.query,

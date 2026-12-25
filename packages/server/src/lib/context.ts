@@ -14,6 +14,7 @@ import { db } from '../db';
 import { users, departments } from '../db/schema';
 import { getUserPermissions } from './permissions';
 import { clampAuditJson } from './audit-clamp';
+import { redactBody } from './sanitize';
 import { normalizeAuditSubjects, type AuditSubjectRef, type NormalizedAuditSubjectRef } from './audit-subject';
 import { currentUser, currentUserId, currentCmsOpenApiAccess, isSuperAdmin, type AppEnv } from './context/principal';
 
@@ -45,7 +46,8 @@ export function setAuditBefore(data: unknown): void {
   const ctx = tryGetContext<AppEnv>();
   if (!ctx) return;
   // 结构化裁剪：合法 JSON + UTF-8 字节硬上界，防实体快照（flowData、批量数组）无界膨胀
-  ctx.set('auditBeforeData', clampAuditJson(data));
+  // 审计前后快照与日志同样执行敏感字段 / PII 脱敏。
+  ctx.set('auditBeforeData', clampAuditJson(redactBody(data)));
 }
 
 /**
@@ -55,7 +57,7 @@ export function setAuditBefore(data: unknown): void {
 export function setAuditAfter(data: unknown): void {
   const ctx = tryGetContext<AppEnv>();
   if (!ctx) return;
-  ctx.set('auditAfterData', clampAuditJson(data));
+  ctx.set('auditAfterData', clampAuditJson(redactBody(data)));
 }
 
 /**

@@ -9,7 +9,7 @@ import {
   AUDIT_REQUEST_BODY_BUDGET_BYTES,
   AUDIT_SNAPSHOT_BUDGET_BYTES,
 } from '../lib/audit-clamp';
-import { redactBody, truncateVarchar } from '../lib/sanitize';
+import { redactBody, redactText, truncateVarchar } from '../lib/sanitize';
 import { db } from '../db';
 import { operationLogSubjects, operationLogs } from '../db/schema';
 import { errBody } from '../lib/openapi-schemas';
@@ -217,7 +217,7 @@ export function guard(opts: GuardOptions) {
               // JSON 响应结构化裁剪（保证合法）；非 JSON 按 UTF-8 字节安全截断，均 ≤ 16KB
               responseBodyStr = isJson
                 ? clampAuditJson(redactBody(resJson), AUDIT_SNAPSHOT_BUDGET_BYTES)
-                : sliceUtf8Text(rawText, AUDIT_SNAPSHOT_BUDGET_BYTES);
+                : sliceUtf8Text(redactText(rawText), AUDIT_SNAPSHOT_BUDGET_BYTES);
             }
             if (afterData === undefined && isJson && resJson && typeof resJson === 'object') {
               const body = resJson as { code?: number; data?: unknown };

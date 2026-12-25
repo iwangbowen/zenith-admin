@@ -9,11 +9,12 @@ import {
   setBucketAccessInfo,
   uploadObjectByConfig,
 } from './file-storage';
-import { httpPost } from './http-client';
+import { httpPost, httpPut } from './http-client';
 
 vi.mock('./http-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./http-client')>()),
   httpPost: vi.fn(),
+  httpPut: vi.fn(),
 }));
 
 const accountKey = Buffer.alloc(32, 7).toString('base64');
@@ -138,6 +139,20 @@ describe('original filename metadata', () => {
       blobHTTPHeaders: { blobContentType: metadata.mimeType, blobContentDisposition: disposition },
     });
     commit.mockRestore();
+  });
+
+  it('bounds Qiniu multipart upload requests with an explicit timeout', async () => {
+    vi.mocked(httpPut).mockResolvedValue({ ok: true, status: 200, json: async () => ({ etag: 'etag-1' }) } as never);
+    const etag = await getDirectMultipartDriver('kodo')!.uploadPart(
+      config('kodo', {}),
+      'uploads/file.bin',
+      'id',
+      1,
+      Buffer.from('part'),
+    );
+    expect(etag).toBe('etag-1');
+    const [, , options] = vi.mocked(httpPut).mock.lastCall!;
+    expect(options).toMatchObject({ timeout: 120_000 });
   });
 
   it('passes BOS disposition to the SDK as an actual multipart request header', async () => {

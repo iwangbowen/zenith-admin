@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { routePath } from 'hono/route';
-import { redactBody } from '../sanitize';
+import { redactBody, redactText, redactUrl } from '../sanitize';
 import type { RequestSnapshot } from './types';
 
 /** 只保留对定位有用的请求头；凭证类（authorization / cookie / x-api-key…）根本不进快照 */
@@ -29,7 +29,7 @@ export function pickHeaders(headers: Headers | Record<string, string>): Record<s
   for (const [name, value] of entries) {
     const key = name.toLowerCase();
     if (!HEADER_ALLOWLIST.has(key)) continue;
-    out[key] = value.slice(0, HEADER_VALUE_MAX);
+    out[key] = (key === 'referer' ? redactUrl(value) : redactText(value)).slice(0, HEADER_VALUE_MAX);
   }
   return out;
 }
@@ -112,7 +112,7 @@ export async function snapshotRequest(
   options: { status?: number; captureBody: boolean; bodyMaxBytes: number; extraKeys: readonly string[] },
 ): Promise<RequestSnapshot> {
   const method = c.req.method;
-  const url = c.req.url.slice(0, 1024);
+  const url = redactUrl(c.req.url).slice(0, 1024);
   const base: RequestSnapshot = {
     method,
     url,

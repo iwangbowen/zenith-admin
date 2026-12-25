@@ -300,6 +300,8 @@ async function kodoMultipartContext(config: FileStorageConfigRow, objectKey: str
   return { token, base };
 }
 
+const KODO_MULTIPART_TIMEOUT_MS = 2 * 60_000;
+
 async function kodoMultipartRequest<T>(
   url: string,
   token: string,
@@ -312,6 +314,7 @@ async function kodoMultipartRequest<T>(
       'Content-Type': Buffer.isBuffer(body) ? 'application/octet-stream' : 'application/json',
       ...(Buffer.isBuffer(body) ? { 'Content-MD5': createHash('md5').update(body).digest('base64') } : {}),
     },
+    timeout: KODO_MULTIPART_TIMEOUT_MS,
     httpLog: { logRequestBody: false, logResponseBody: false },
   };
   const postBody =

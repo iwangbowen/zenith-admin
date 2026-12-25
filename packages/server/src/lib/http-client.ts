@@ -14,18 +14,23 @@ import {
   headersToRecord,
   truncateBody,
   tryParseJson,
+  safeRedactBody,
   safeRedactBodyForLog,
   writeHttpLogEntry,
   type HttpLogEntry,
 } from './http-logger';
 import type { HttpLogLevel, HttpLogFormat } from '../config';
+import { redactText, redactUrl } from './sanitize';
+
+/** 外呼默认硬超时（含响应体读取）；调用方传 0 才显式关闭，用于有独立取消/流式期限的长传输。 */
+export const DEFAULT_HTTP_TIMEOUT_MS = 30_000;
 
 export interface HttpRequestOptions extends Omit<RequestInit, 'signal' | 'body'> {
   /** Base URL prefix; only applied when `url` is not absolute */
   baseURL?: string;
   /** Request body; objects are JSON-stringified */
   body?: BodyInit | Record<string, unknown> | unknown[] | null;
-  /** Hard timeout in ms. 0 / undefined = no timeout (default) */
+  /** Hard timeout in ms, including response body consumption. Defaults to DEFAULT_HTTP_TIMEOUT_MS; 0 disables it explicitly. */
   timeout?: number;
   /** Retry attempts for 5xx and network errors (excluding aborts). Default 0 */
   retries?: number;
@@ -189,50 +194,12 @@ function redactHeadersInit(h: HeadersInit | undefined): Record<string, string> {
   return redactHeaders(tmp);
 }
 
-function truncate(s: string, max: number): string {
-  if (max <= 0) return '';
-  return s.length > max ? `${s.slice(0, max)}…(+${s.length - max})` : s;
-}
-
 // ── Core ──────────────────────────────────────────────────────────────────────
 
 function resolveUrl(url: string, baseURL?: string): string {
   if (/^https?:\/\//i.test(url)) return url;
   if (!baseURL) return url;
   return `${baseURL.replace(/\/+$/, '')}/${url.replace(/^\/+/, '')}`;
-}
-
-/** 出站日志中需脱敏的敏感 query 参数名（小写比较） */
-const SENSITIVE_QUERY_KEYS = new Set([
-  'access_token',
-  'secret',
-  'appsecret',
-  'app_secret',
-  'client_secret',
-  'password',
-  'refresh_token',
-  'api_key',
-  'apikey',
-  'token',
-  'sign',
-  'signature',
-]);
-
-/** 脱敏 URL 中的敏感 query 值（用于日志），避免 access_token / appSecret 等写入应用日志 */
-function redactUrl(rawUrl: string): string {
-  const qIdx = rawUrl.indexOf('?');
-  if (qIdx === -1) return rawUrl;
-  const base = rawUrl.slice(0, qIdx);
-  const parts = rawUrl
-    .slice(qIdx + 1)
-    .split('&')
-    .map((pair) => {
-      const eq = pair.indexOf('=');
-      if (eq === -1) return pair;
-      const key = pair.slice(0, eq);
-      return SENSITIVE_QUERY_KEYS.has(key.toLowerCase()) ? `${key}=***` : pair;
-    });
-  return `${base}?${parts.join('&')}`;
 }
 
 function normalizeBody(body: HttpRequestOptions['body'], headers: Headers): BodyInit | null | undefined {
@@ -264,7 +231,7 @@ export async function httpRequest(url: string, opts: HttpRequestOptions = {}): P
   const {
     baseURL,
     body,
-    timeout = 0,
+    timeout = DEFAULT_HTTP_TIMEOUT_MS,
     retries = 0,
     retryDelay = 300,
     proxy,
@@ -381,7 +348,7 @@ export async function httpRequest(url: string, opts: HttpRequestOptions = {}): P
       const elapsed = Date.now() - startedAt;
 
       if (resp.status >= 500 && attempt < maxAttempts) {
-        const snippet = truncate(await resp.text().catch(() => ''), logBodyLimit);
+        const snippet = safeRedactBodyForLog(await resp.text().catch(() => ''), logBodyLimit);
         callerSignal?.throwIfAborted();
         logger.warn('[http] retry on 5xx', { ...logCtx, status: resp.status, ms: elapsed, body: snippet });
         if (circuitBreaker) breakerOnFailure(host);
@@ -400,7 +367,7 @@ export async function httpRequest(url: string, opts: HttpRequestOptions = {}): P
             if (ct.includes('application/json') || ct.includes('text/')) {
               try {
                 const text = await resp.clone().text();
-                responseBody = truncateBody(tryParseJson(text), outCfg.maxBodyBytes);
+                responseBody = truncateBody(safeRedactBody(tryParseJson(text)), outCfg.maxBodyBytes);
               } catch {
                 // 读取失败，跳过
               }
@@ -431,7 +398,7 @@ export async function httpRequest(url: string, opts: HttpRequestOptions = {}): P
       const elapsed = Date.now() - startedAt;
       lastErr = err;
       const message = err instanceof Error ? err.message : String(err);
-      logger.warn('[http] error', { ...logCtx, ms: elapsed, err: message });
+      logger.warn('[http] error', { ...logCtx, ms: elapsed, err: redactText(message) });
       // ── 出站日志：错误阶段 ──────────────────────────────────────────────
       if (shouldLogOut) {
         const errEntry: HttpLogEntry = {

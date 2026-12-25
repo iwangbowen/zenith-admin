@@ -6,6 +6,7 @@
 
 import { createMiddleware } from 'hono/factory';
 import { formatDateTime } from '../lib/datetime';
+import { redactUrl } from '../lib/sanitize';
 import { config } from '../config';
 import type { HttpLogLevel } from '../config';
 import {
@@ -75,7 +76,8 @@ export const httpLoggerMiddleware = createMiddleware(async (c, next) => {
   // GET 不携带请求体，查询参数就是它的「请求数据」，只记 path 会让这类请求在日志里
   // 看起来没有任何入参（与异常采集的 `c.req.url` 口径对齐）。
   const searchIndex = c.req.url.indexOf('?');
-  const requestTarget = (searchIndex === -1 ? path : `${path}${c.req.url.slice(searchIndex)}`).slice(0, MAX_URL_LENGTH);
+  const rawRequestTarget = searchIndex === -1 ? path : `${path}${c.req.url.slice(searchIndex)}`;
+  const requestTarget = redactUrl(rawRequestTarget).slice(0, MAX_URL_LENGTH);
 
   const method = c.req.method.toUpperCase();
   const startedAt = Date.now();
@@ -130,7 +132,7 @@ export const httpLoggerMiddleware = createMiddleware(async (c, next) => {
   let responseBody: unknown;
 
   if (level === 'headers' || level === 'full') {
-    responseHeaders = headersToRecord(c.res.headers);
+    responseHeaders = redactHeaders(headersToRecord(c.res.headers));
   }
 
   if (inCfg.logResponseBody && (level === 'body' || level === 'full')) {
@@ -138,7 +140,7 @@ export const httpLoggerMiddleware = createMiddleware(async (c, next) => {
     if (resCt.includes('application/json')) {
       try {
         const text = await c.res.clone().text();
-        responseBody = truncateBody(tryParseJson(text), inCfg.maxBodyBytes);
+        responseBody = truncateBody(safeRedactBody(tryParseJson(text)), inCfg.maxBodyBytes);
       } catch {
         // 读取失败，跳过
       }

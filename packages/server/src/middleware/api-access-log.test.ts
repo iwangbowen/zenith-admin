@@ -201,6 +201,20 @@ describe('API access logging with real Hono requests and a database sink substit
     });
   });
 
+  it('redacts PII in query parameters and free-text body values', async () => {
+    const app = makeApp();
+    app.post('/api/probe', async (c) => c.json(await c.req.json()));
+    const response = await app.request('/api/probe?phone=13812341234&keyword=13812341234', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phone: '13812341234', note: 'call 13900001111', secret: 'hidden' }),
+    });
+    expect(response.status).toBe(200);
+    const log = await onlyRecord();
+    expect(log.queryParams).toEqual({ phone: '***', keyword: '138****1234' });
+    expect(log.requestBody).toEqual({ phone: '***', note: 'call 139****1111', secret: '***' });
+  });
+
   it('omits credential endpoints, scalar JSON, forms, uploads and oversized bodies', async () => {
     const app = makeApp();
     app.post('/api/auth/login', async (c) => {

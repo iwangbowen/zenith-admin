@@ -46,6 +46,7 @@ interface CapturedEntry {
   url: string;
   requestBody?: unknown;
   responseBody?: unknown;
+  responseHeaders?: Record<string, string>;
   statusCode?: number;
 }
 
@@ -149,6 +150,39 @@ describe('body 档：请求体与响应体', () => {
       body: JSON.stringify({ username: 'admin' }),
     });
     expect(requestEntry().requestBody).toBeUndefined();
+  });
+
+  it('脱敏查询串、响应体与响应头中的凭证和 PII', async () => {
+    httpLogConfig.level = 'full';
+    httpLogConfig.logResponseBody = true;
+    const app = new Hono();
+    app.use('*', httpLoggerMiddleware);
+    app.all('/api/probe', (c) => {
+      c.header('set-cookie', 'sid=secret');
+      c.header('x-request-id', 'req-1');
+      return c.json({
+        phone: '13812341234',
+        email: 'alice@example.com',
+        token: 'secret-token',
+        note: 'call 13900001111',
+      });
+    });
+    await app.request('/api/probe?token=abc&phone=13812341234&keyword=alice');
+
+    const expectedUrl = '/api/probe?token=***&phone=***&keyword=alice';
+    expect(requestEntry().url).toBe(expectedUrl);
+    const response = entries().find((entry) => entry.phase === 'response')!;
+    expect(response.url).toBe(expectedUrl);
+    expect(response.responseBody).toEqual({
+      phone: '138****1234',
+      email: 'al***@example.com',
+      token: '***',
+      note: 'call 139****1111',
+    });
+    expect(response.responseHeaders).toMatchObject({
+      'set-cookie': '***',
+      'x-request-id': 'req-1',
+    });
   });
 
   it('方法级覆盖优先于全局档位', async () => {

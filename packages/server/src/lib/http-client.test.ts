@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
-import { httpRequest, resetHttpCircuitBreakers } from './http-client';
+import { DEFAULT_HTTP_TIMEOUT_MS, httpRequest, resetHttpCircuitBreakers } from './http-client';
 
 const servers = new Set<Server>();
 
@@ -42,6 +42,12 @@ afterEach(async () => {
   );
   servers.clear();
   resetHttpCircuitBreakers();
+});
+
+describe('outbound default limits', () => {
+  it('uses a bounded default timeout unless the caller explicitly opts out with 0', () => {
+    expect(DEFAULT_HTTP_TIMEOUT_MS).toBe(30_000);
+  });
 });
 
 describe('outbound retries and circuit breaker', () => {

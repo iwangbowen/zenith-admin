@@ -37,6 +37,9 @@ export interface StoredFileRange {
   end: number;
 }
 
+/** 流式对象下载的显式硬超时（含传输全过程），避免长传输无界挂起。 */
+const OBJECT_DOWNLOAD_TIMEOUT_MS = 5 * 60_000;
+
 /** 读取对象所需的最小文件快照：managed_files 行满足，分片会话行（尚未落库为托管文件）也能构造 */
 export type StoredObjectSource = Pick<
   ManagedFileRow,
@@ -118,7 +121,10 @@ export async function readStoredFile(file: StoredObjectSource, config: FileStora
     const domain = effectiveConfig.kodoEndpoint ?? '';
     const bucketManager = new (loadQiniu().rs.BucketManager)(mac, conf);
     const privateUrl = bucketManager.privateDownloadUrl(domain, file.objectKey, Math.floor(Date.now() / 1000) + 3600);
-    const response = await httpGet(privateUrl, { httpLog: { logResponseBody: false } });
+    const response = await httpGet(privateUrl, {
+      timeout: OBJECT_DOWNLOAD_TIMEOUT_MS,
+      httpLog: { logResponseBody: false },
+    });
     if (!response.ok) throw new Error(`Kodo 下载失败: ${response.status}`);
     const stream = response.raw.body as ReadableStream<Uint8Array>;
     return { stream, contentType, fileName };
@@ -133,7 +139,10 @@ export async function readStoredFile(file: StoredObjectSource, config: FileStora
       Math.floor(Date.now() / 1000),
       3600,
     );
-    const response = await httpGet(presignedUrl, { httpLog: { logResponseBody: false } });
+    const response = await httpGet(presignedUrl, {
+      timeout: OBJECT_DOWNLOAD_TIMEOUT_MS,
+      httpLog: { logResponseBody: false },
+    });
     if (!response.ok) throw new Error(`BOS 下载失败: ${response.status}`);
     const stream = response.raw.body as ReadableStream<Uint8Array>;
     return { stream, contentType, fileName };
