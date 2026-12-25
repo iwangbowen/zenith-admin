@@ -71,6 +71,7 @@ export const marketingPrizes = pgTable(
     weight: integer().notNull().default(1),
     sort: sortColumn(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('idx_marketing_prizes_campaign').on(t.campaignId)],
 );
@@ -96,6 +97,7 @@ export const marketingParticipations = pgTable(
     grantStatus: marketingGrantStatusEnum().notNull().default('none'),
     grantNote: varchar({ length: 256 }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('idx_marketing_participations_campaign_member').on(t.campaignId, t.memberId),

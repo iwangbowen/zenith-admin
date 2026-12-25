@@ -262,6 +262,7 @@ export const userRoles = pgTable(
     roleId: integer()
       .notNull()
       .references(() => roles.id, { onDelete: 'cascade' }),
+    tenantId: tenantIdColumn(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.roleId] }), index('user_roles_role_idx').on(t.roleId)],
 );
@@ -276,6 +277,7 @@ export const userPositions = pgTable(
     positionId: integer()
       .notNull()
       .references(() => positions.id, { onDelete: 'cascade' }),
+    tenantId: tenantIdColumn(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.positionId] }), index('user_positions_position_idx').on(t.positionId)],
 );
@@ -319,6 +321,7 @@ export const userGroupMembers = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     primaryKey({ columns: [t.groupId, t.userId] }),
@@ -339,6 +342,7 @@ export const userGroupRoles = pgTable(
     roleId: integer()
       .notNull()
       .references(() => roles.id, { onDelete: 'cascade' }),
+    tenantId: tenantIdColumn(),
   },
   (t) => [primaryKey({ columns: [t.groupId, t.roleId] }), index('user_group_roles_role_idx').on(t.roleId)],
 );
@@ -353,6 +357,7 @@ export const roleMenus = pgTable(
     menuId: integer()
       .notNull()
       .references(() => menus.id, { onDelete: 'cascade' }),
+    tenantId: tenantIdColumn(),
   },
   (t) => [primaryKey({ columns: [t.roleId, t.menuId] }), index('role_menus_menu_idx').on(t.menuId)],
 );
@@ -369,6 +374,7 @@ export const roleDeptScopes = pgTable(
     deptId: integer()
       .notNull()
       .references((): AnyPgColumn => departments.id, { onDelete: 'cascade' }),
+    tenantId: tenantIdColumn(),
   },
   (t) => [primaryKey({ columns: [t.roleId, t.deptId] }), index('role_dept_scopes_dept_idx').on(t.deptId)],
 );
@@ -384,6 +390,7 @@ export const userMenus = pgTable(
     menuId: integer()
       .notNull()
       .references(() => menus.id, { onDelete: 'cascade' }),
+    tenantId: tenantIdColumn(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.menuId] }), index('user_menus_menu_idx').on(t.menuId)],
 );
@@ -398,6 +405,7 @@ export const userDeptScopes = pgTable(
     deptId: integer()
       .notNull()
       .references((): AnyPgColumn => departments.id, { onDelete: 'cascade' }),
+    tenantId: tenantIdColumn(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.deptId] }), index('user_dept_scopes_dept_idx').on(t.deptId)],
 );

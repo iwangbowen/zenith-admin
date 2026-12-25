@@ -1,4 +1,5 @@
 import { index, integer, jsonb, pgTable, unique, varchar } from 'drizzle-orm/pg-core';
+import { tenantIdColumn } from './core';
 import { workflowJobs } from './workflow';
 import { idColumn, timestamptz } from './common';
 
@@ -14,6 +15,7 @@ export const workflowJobEffects = pgTable(
     effectKey: varchar({ length: 128 }).notNull(),
     result: jsonb().$type<Record<string, unknown>>().notNull(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     unique('workflow_job_effects_operation_effect_unique').on(t.operationKey, t.effectKey),

@@ -41,6 +41,7 @@ export const entityWatchEvents = pgTable(
     nextAttemptAt: timestamptz().notNull().defaultNow(),
     attempts: integer().notNull().default(0),
     lastError: varchar({ length: 500 }),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('entity_watch_events_due_idx').on(t.nextAttemptAt, t.claimedAt),

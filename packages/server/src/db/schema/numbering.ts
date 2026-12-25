@@ -37,6 +37,7 @@ export const numberingVersions = pgTable(
     config: jsonb().$type<NumberingConfig>().notNull(),
     ...auditColumns(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [unique('numbering_versions_rule_version_unique').on(t.ruleId, t.version)],
 );
@@ -74,6 +75,7 @@ export const numberingCounters = pgTable(
     scopeKey: varchar({ length: 256 }).notNull(),
     periodKey: varchar({ length: 16 }).notNull(),
     value: bigint({ mode: 'bigint' }).notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [unique('numbering_counters_rule_scope_period_unique').on(t.ruleId, t.scopeKey, t.periodKey)],
 );

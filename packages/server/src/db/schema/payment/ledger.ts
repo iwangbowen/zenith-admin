@@ -129,6 +129,7 @@ export const paymentJournalLines = pgTable(
       .default(sql`0`),
     memo: varchar({ length: 256 }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     unique('payment_journal_lines_journal_line_unique').on(t.journalId, t.lineNo),

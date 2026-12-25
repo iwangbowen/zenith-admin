@@ -88,6 +88,7 @@ export const shortLinkClicks = pgTable(
     referer: varchar({ length: 512 }),
     isBot: boolean().notNull().default(false),
     clickedAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('idx_short_link_clicks_link_time').on(t.linkId, t.clickedAt)],
 );
@@ -106,6 +107,7 @@ export const shortLinkDailyStats = pgTable(
     statDate: date().notNull(),
     pv: integer().notNull().default(0),
     uv: integer().notNull().default(0),
+    tenantId: tenantIdColumn(),
   },
   (t) => [uniqueIndex('uq_short_link_daily_stats_link_date').on(t.linkId, t.statDate)],
 );

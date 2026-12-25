@@ -697,6 +697,7 @@ export const workflowLaunchReceipts = pgTable(
     requestHash: varchar({ length: 64 }).notNull(),
     instanceId: integer().references(() => workflowInstances.id, { onDelete: 'set null' }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('workflow_launch_receipts_instance_idx').on(t.instanceId)],
 );
@@ -752,6 +753,7 @@ export const workflowTasks = pgTable(
     /** 抄送已读时间（仅 ccNode 任务有意义；null 表示未读） */
     ccReadAt: timestamptz(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     unique('workflow_tasks_id_instance_unique').on(t.id, t.instanceId),
@@ -1016,6 +1018,7 @@ export const workflowTaskUrges = pgTable(
     nodeName: varchar({ length: 64 }),
     message: varchar({ length: 256 }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('workflow_task_urges_task_idx').on(t.taskId),
@@ -1386,11 +1389,8 @@ export const workflowTaskConsults = pgTable(
     index('workflow_task_consults_tenant_idx').on(t.tenantId),
   ],
 );
-
 export type WorkflowTaskConsultRow = typeof workflowTaskConsults.$inferSelect;
-
 export type NewWorkflowTaskConsult = typeof workflowTaskConsults.$inferInsert;
-
 /** Upload provenance: restricted objects created only by the workflow upload boundary. */
 export const workflowAttachmentUploads = pgTable(
   'workflow_attachment_uploads',
@@ -1406,7 +1406,6 @@ export const workflowAttachmentUploads = pgTable(
   },
   (t) => [index('workflow_attachment_uploads_tenant_idx').on(t.tenantId)],
 );
-
 /** Files are retained once per concrete source; the source is never inferred from a URL. */
 export const workflowAttachmentLinks = pgTable(
   'workflow_attachment_links',

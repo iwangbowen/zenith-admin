@@ -135,6 +135,7 @@ export const identityAccessRequestItems = pgTable(
       .default([]),
     snapshot: jsonb().$type<Record<string, unknown>>().notNull().default({}),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('identity_access_request_items_request_idx').on(t.requestId),
@@ -208,6 +209,7 @@ export const identityAccessGrantItems = pgTable(
     revokedAt: timestamptz(),
     revokedBy: integer().references(() => users.id, { onDelete: 'set null' }),
     revokeReason: varchar({ length: 1000 }),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     unique('identity_access_grant_items_target_scope_unique')
@@ -318,6 +320,7 @@ export const identityUserPermissions = pgTable(
     scopeKey: varchar({ length: 2048 }).notNull(),
     ...auditColumns(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [unique('identity_user_permissions_scope_unique').on(t.userId, t.permissionCode, t.scopeKey)],
 );
@@ -338,6 +341,7 @@ export const identityRoleVersions = pgTable(
     deptScopeIds: jsonb().$type<number[]>().notNull().default([]),
     ...auditColumns(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [unique('identity_role_versions_number_unique').on(t.roleId, t.version)],
 );

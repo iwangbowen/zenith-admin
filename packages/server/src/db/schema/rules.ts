@@ -248,6 +248,7 @@ export const ruleListItems = pgTable(
     remark: remarkColumn(255),
     createdBy: integer().references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [unique('rule_list_items_value_uniq').on(t.listId, t.value), index('rule_list_items_list_idx').on(t.listId)],
 );

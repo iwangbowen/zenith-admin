@@ -93,7 +93,7 @@ export function mapReplaySession(row: ReplaySessionRow) {
   });
 }
 
-function mapSegmentMeta(row: Omit<ReplaySegmentRow, 'data'>) {
+function mapSegmentMeta(row: Omit<ReplaySegmentRow, 'data' | 'tenantId'>) {
   return {
     id: row.id,
     replayId: row.replayId,

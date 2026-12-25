@@ -80,6 +80,7 @@ export const systemSettingsRevisions = pgTable(
     actorId: integer(),
     actorName: varchar({ length: 100 }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     unique('system_settings_revisions_settings_version_unique').on(t.settingsId, t.version),
@@ -413,6 +414,7 @@ export const userFeedbacks = pgTable(
     handledBy: integer().references(() => users.id, { onDelete: 'set null' }),
     handledAt: timestamptz(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('user_feedbacks_status_idx').on(t.status),

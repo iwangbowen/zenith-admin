@@ -153,6 +153,7 @@ export const memberVipRenewals = pgTable(
     /** 本次续费后的 VIP 到期时间 */
     vipExpireAfter: timestamptz().notNull(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('member_vip_renewals_member_idx').on(t.memberId)],
 );
@@ -194,6 +195,7 @@ export const memberTagBindings = pgTable(
       .notNull()
       .references(() => memberTags.id, { onDelete: 'cascade' }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     unique('member_tag_bindings_unique').on(t.memberId, t.tagId),
@@ -221,6 +223,7 @@ export const memberPointAccounts = pgTable(
     /** 乐观锁版本号 */
     version: integer().notNull().default(0),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [uniqueIndex('member_point_accounts_member_unique').on(t.memberId)],
 );
@@ -249,6 +252,7 @@ export const memberPointTransactions = pgTable(
     /** 后台操作人（管理员手动调整时记录）*/
     operatorId: integer().references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('member_point_transactions_operator_idx').on(t.operatorId),
@@ -278,6 +282,7 @@ export const memberPointBatches = pgTable(
     remaining: integer().notNull(),
     expiresAt: timestamptz(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     unique('member_point_batches_grant_uq').on(t.grantTransactionId),
@@ -310,6 +315,7 @@ export const memberWallets = pgTable(
     /** 乐观锁版本号 */
     version: integer().notNull().default(0),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [uniqueIndex('member_wallets_member_unique').on(t.memberId)],
 );
@@ -340,6 +346,7 @@ export const memberWalletTransactions = pgTable(
     remark: remarkColumn(),
     operatorId: integer().references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('member_wallet_transactions_operator_idx').on(t.operatorId),
@@ -423,6 +430,7 @@ export const memberCoupons = pgTable(
     bizType: varchar({ length: 64 }),
     bizId: varchar({ length: 128 }),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('member_coupons_member_idx').on(t.memberId),
@@ -456,6 +464,7 @@ export const memberLoginLogs = pgTable(
     status: loginStatusEnum().notNull(),
     message: varchar({ length: 256 }),
     createdAt: timestamptz().notNull().defaultNow(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     // 后台按会员查询登录轨迹 + 清理任务按时间扫描
@@ -502,6 +511,7 @@ export const memberCheckins = pgTable(
     /** 备注（管理端补签时记录补签原因）*/
     remark: remarkColumn(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [unique('member_checkins_member_id_checkin_date_unique').on(t.memberId, t.checkinDate)],
 );
@@ -568,6 +578,7 @@ export const memberCheckinMilestoneAwards = pgTable(
     couponId: integer(),
     memberCouponId: integer(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [unique('member_checkin_milestone_awards_member_id_milestone_id_unique').on(t.memberId, t.milestoneId)],
 );
@@ -592,6 +603,7 @@ export const memberNotifications = pgTable(
     bizId: varchar({ length: 128 }),
     readAt: timestamptz(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('member_notifications_member_idx').on(t.memberId, t.createdAt),

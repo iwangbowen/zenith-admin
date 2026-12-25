@@ -69,6 +69,7 @@ export const eventConsumerDeliveries = pgTable(
     result: jsonb().$type<Record<string, unknown>>(),
     lastError: text(),
     finishedAt: timestamptz(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     uniqueIndex('event_consumer_deliveries_event_consumer_unique').on(t.eventId, t.consumerKey),
@@ -106,6 +107,7 @@ export const eventConsumerAttempts = pgTable(
     startedAt: timestamptz().notNull().defaultNow(),
     finishedAt: timestamptz(),
     error: text(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     uniqueIndex('event_consumer_attempts_delivery_generation_unique').on(t.deliveryId, t.generation),

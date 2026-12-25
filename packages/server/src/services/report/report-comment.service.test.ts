@@ -4,6 +4,7 @@ import type { ReportDashboardCommentRow } from '../../db/schema';
 
 const baseRow: ReportDashboardCommentRow = {
   id: 1,
+  tenantId: null,
   dashboardId: 1,
   widgetId: 'w1',
   parentId: null,

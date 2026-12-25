@@ -28,7 +28,7 @@ import {
   APP_RELEASE_STATUSES,
 } from '@zenith/shared/ops';
 import { pushProviderEnum, timestampColumns, idColumn, statusColumn, timestamptz } from './common';
-import { auditColumns } from './core';
+import { auditColumns, tenantIdColumn } from './core';
 import { managedFiles } from './files';
 
 // ─── 枚举（三端同步：pgEnum / shared constants / Zod enum）──────────────────
@@ -115,6 +115,7 @@ export const appArtifacts = pgTable(
     downloadCount: integer().notNull().default(0),
     ...auditColumns(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     unique('app_artifacts_release_filename_unique').on(t.releaseId, t.fileName),

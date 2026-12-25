@@ -61,6 +61,7 @@ export const wikiSpaceMembers = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     role: wikiSpaceMemberRoleEnum().notNull().default('viewer'),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [primaryKey({ columns: [t.spaceId, t.userId] })],
 );
@@ -141,6 +142,7 @@ export const wikiDocVersions = pgTable(
     changeNote: varchar({ length: 300 }),
     authorId: integer().references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [unique('wiki_doc_versions_doc_version_uk').on(t.docId, t.version)],
 );
@@ -203,6 +205,7 @@ export const wikiDocTags = pgTable(
     tagId: integer()
       .notNull()
       .references(() => wikiTags.id, { onDelete: 'cascade' }),
+    tenantId: tenantIdColumn(),
   },
   (t) => [primaryKey({ columns: [t.docId, t.tagId] })],
 );
@@ -228,6 +231,7 @@ export const wikiComments = pgTable(
     resolvedAt: timestamptz(),
     authorId: integer().references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('wiki_comments_doc_idx').on(t.docId)],
 );
@@ -245,6 +249,7 @@ export const wikiDocFavorites = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [primaryKey({ columns: [t.docId, t.userId] })],
 );
@@ -259,6 +264,7 @@ export const wikiDocViews = pgTable(
       .references(() => wikiDocs.id, { onDelete: 'cascade' }),
     userId: integer().references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('wiki_doc_views_doc_idx').on(t.docId),
@@ -300,6 +306,7 @@ export const wikiDocSubscriptions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [primaryKey({ columns: [t.docId, t.userId] })],
 );
@@ -318,6 +325,7 @@ export const wikiReviewRecords = pgTable(
     actorId: integer().references(() => users.id, { onDelete: 'set null' }),
     reason: varchar({ length: 500 }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('wiki_review_records_doc_idx').on(t.docId), index('wiki_review_records_actor_idx').on(t.actorId)],
 );
@@ -335,6 +343,7 @@ export const wikiDocReadReceipts = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [primaryKey({ columns: [t.docId, t.userId] })],
 );

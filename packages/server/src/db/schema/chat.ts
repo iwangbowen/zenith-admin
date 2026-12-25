@@ -62,6 +62,7 @@ export const chatConversationMembers = pgTable(
     mutedUntil: timestamptz(),
     lastReadAt: timestamptz(),
     joinedAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     primaryKey({ columns: [t.conversationId, t.userId] }),
@@ -100,6 +101,7 @@ export const chatMessages = pgTable(
     isEdited: boolean().notNull().default(false),
     extra: jsonb(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     // 会话消息游标分页（WHERE conversation_id = ? AND id < ? ORDER BY id DESC）及最新消息聚合
@@ -127,6 +129,7 @@ export const chatMessageReactions = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     emoji: varchar({ length: 10 }).notNull(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (table) => [
     index('chat_message_reactions_user_idx').on(table.userId),
@@ -148,6 +151,7 @@ export const chatMessageFavorites = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     // 全局收藏列表按收藏时间倒序分页
@@ -198,6 +202,7 @@ export const chatQuickReplies = pgTable(
     content: varchar({ length: 500 }).notNull(),
     sort: sortColumn(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('chat_quick_replies_user_idx').on(t.userId)],
 );
@@ -226,6 +231,7 @@ export const chatScheduledMessages = pgTable(
     /** 发送成功后关联的正式消息 ID */
     sentMessageId: integer(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('chat_scheduled_messages_conversation_idx').on(t.conversationId),
@@ -252,6 +258,7 @@ export const chatCustomEmojis = pgTable(
     width: integer(),
     height: integer(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('chat_custom_emojis_user_idx').on(t.userId)],
 );
@@ -276,6 +283,7 @@ export const chatGroupInvites = pgTable(
     usedCount: integer().notNull().default(0),
     enabled: boolean().notNull().default(true),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('chat_group_invites_conv_idx').on(t.conversationId)],
 );
@@ -301,6 +309,7 @@ export const chatGroupJoinRequests = pgTable(
     handledBy: integer().references(() => users.id, { onDelete: 'set null' }),
     handledAt: timestamptz(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('chat_group_join_requests_conv_status_idx').on(t.conversationId, t.status),

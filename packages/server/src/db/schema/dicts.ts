@@ -40,6 +40,7 @@ export const dictItems = pgTable(
     metadata: jsonb(),
     ...auditColumns(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (table) => [
     index('dict_items_parent_idx').on(table.parentId),

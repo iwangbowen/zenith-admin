@@ -139,6 +139,7 @@ export const driveSpaceMembers = pgTable(
     subjectId: integer().notNull(),
     role: driveRoleEnum().notNull().default('viewer'),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     primaryKey({ columns: [t.spaceId, t.subjectType, t.subjectId] }),
@@ -260,6 +261,7 @@ export const driveFileVersions = pgTable(
     comment: varchar({ length: 500 }),
     authorId: integer().references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     unique('drive_file_versions_node_version_unique').on(t.nodeId, t.version),
@@ -329,6 +331,7 @@ export const driveCollectSubmissions = pgTable(
     submitterNote: varchar({ length: 200 }),
     clientIp: varchar({ length: 64 }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('drive_collect_submissions_share_idx').on(t.shareId, t.createdAt)],
 );
@@ -501,6 +504,7 @@ export const driveShareAccessLogs = pgTable(
     /** 是否通过校验（false=密码错误 / 已过期 / 超次数） */
     ok: boolean().notNull().default(true),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('drive_share_access_logs_share_idx').on(t.shareId, t.createdAt),
@@ -554,6 +558,7 @@ export const driveNodeStars = pgTable(
       .notNull()
       .references(() => driveNodes.id, { onDelete: 'cascade' }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.nodeId] }), index('drive_node_stars_node_idx').on(t.nodeId)],
 );
@@ -570,6 +575,7 @@ export const driveRecentAccess = pgTable(
       .references(() => driveNodes.id, { onDelete: 'cascade' }),
     action: driveActivityActionEnum().notNull(),
     lastAccessAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.nodeId] }),
@@ -606,6 +612,7 @@ export const driveNodeTags = pgTable(
     tagId: integer()
       .notNull()
       .references(() => driveTags.id, { onDelete: 'cascade' }),
+    tenantId: tenantIdColumn(),
   },
   (t) => [primaryKey({ columns: [t.nodeId, t.tagId] }), index('drive_node_tags_tag_idx').on(t.tagId)],
 );
@@ -638,6 +645,7 @@ export const driveNodeProfiles = pgTable('drive_node_profiles', {
   metadata: jsonb().$type<Record<string, string | number | boolean | null>>().notNull().default({}),
   ...auditColumns(),
   ...timestampColumns(),
+  tenantId: tenantIdColumn(),
 });
 
 export const driveNodeSubscriptions = pgTable(
@@ -651,6 +659,7 @@ export const driveNodeSubscriptions = pgTable(
       .references(() => driveNodes.id, { onDelete: 'cascade' }),
     lastActivityId: integer().notNull().default(0),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.nodeId] }),
@@ -679,6 +688,7 @@ export const driveNodeTexts = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date())
       .notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('drive_node_texts_search_idx').using('gin', t.searchVector),
@@ -708,6 +718,7 @@ export const driveNodeRenditions = pgTable(
     meta: jsonb().$type<Record<string, unknown>>(),
     error: varchar({ length: 500 }),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     unique('drive_node_renditions_node_kind_unique').on(t.nodeId, t.kind),

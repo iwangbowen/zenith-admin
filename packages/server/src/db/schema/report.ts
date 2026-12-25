@@ -410,6 +410,7 @@ export const reportDashboardComments = pgTable(
     deletedAt: timestamptz(),
     deletedBy: integer().references((): AnyPgColumn => users.id, { onDelete: 'set null' }),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('report_dashboard_comments_user_idx').on(t.userId),
@@ -521,6 +522,7 @@ export const reportDashboardVersions = pgTable(
     remark: remarkColumn(),
     ...auditColumns(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [uniqueIndex('report_dashboard_versions_dash_ver_uq').on(t.dashboardId, t.version)],
 );
@@ -552,6 +554,7 @@ export const reportDashboardShares = pgTable('report_dashboard_shares', {
     .default(sql`'[]'::jsonb`),
   ...auditColumns(),
   ...timestampColumns(),
+  tenantId: tenantIdColumn(),
 });
 
 export type ReportDashboardShareRow = typeof reportDashboardShares.$inferSelect;
@@ -581,6 +584,7 @@ export const reportDashboardEmbedTokens = pgTable(
     remark: remarkColumn(),
     ...auditColumns(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('report_dashboard_embed_tokens_dashboard_idx').on(t.dashboardId)],
 );
@@ -605,6 +609,7 @@ export const reportShareAccessLogs = pgTable(
     /** 是否通过校验（false=密码错误/链接过期被拒） */
     ok: boolean().notNull().default(true),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('report_share_access_logs_share_idx').on(t.shareId),
@@ -625,6 +630,7 @@ export const reportDashboardFavorites = pgTable(
       .notNull()
       .references(() => reportDashboards.id, { onDelete: 'cascade' }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.dashboardId] })],
 );

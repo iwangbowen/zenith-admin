@@ -128,6 +128,7 @@ export const oauth2AuthorizationCodes = pgTable(
     expiresAt: timestamptz().notNull(),
     used: boolean().notNull().default(false),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('oauth2_authorization_codes_user_idx').on(t.userId),
@@ -153,6 +154,7 @@ export const oauth2TokenFamilies = pgTable(
     compromised: boolean().notNull().default(false),
     revoked: boolean().notNull().default(false),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('oauth2_token_families_client_idx').on(t.clientId),
@@ -187,6 +189,7 @@ export const oauth2Tokens = pgTable(
     expiresAt: timestamptz().notNull(),
     revoked: boolean().notNull().default(false),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('oauth2_tokens_user_idx').on(t.userId),
@@ -216,6 +219,7 @@ export const oauth2UserGrants = pgTable(
       .references(() => oauth2Clients.clientId, { onDelete: 'cascade' }),
     scopes: text().array().notNull().default([]),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     unique('oauth2_user_grants_user_client_unique').on(t.userId, t.clientId),
@@ -560,6 +564,7 @@ export const appWebhookAttempts = pgTable(
     requestUrl: varchar({ length: 512 }),
     responseStatus: integer(),
     errorMessage: text(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [unique('app_webhook_attempts_delivery_attempt_unique').on(t.deliveryId, t.attempt)],
 );

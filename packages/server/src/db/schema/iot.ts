@@ -154,6 +154,7 @@ export const iotProductProperties = pgTable(
     description: varchar({ length: 256 }),
     ...auditColumns(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [uniqueIndex('uq_iot_product_properties_ident').on(t.productId, t.identifier)],
 );
@@ -179,6 +180,7 @@ export const iotProductServices = pgTable(
     description: varchar({ length: 256 }),
     ...auditColumns(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [uniqueIndex('uq_iot_product_services_ident').on(t.productId, t.identifier)],
 );
@@ -202,6 +204,7 @@ export const iotProductEvents = pgTable(
     description: varchar({ length: 256 }),
     ...auditColumns(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [uniqueIndex('uq_iot_product_events_ident').on(t.productId, t.identifier)],
 );
@@ -276,6 +279,7 @@ export const iotDeviceState = pgTable('iot_device_state', {
     .defaultNow()
     .$onUpdate(() => new Date())
     .notNull(),
+  tenantId: tenantIdColumn(),
 });
 
 export type IotDeviceStateRow = typeof iotDeviceState.$inferSelect;
@@ -300,6 +304,7 @@ export const iotDeviceEvents = pgTable(
     payload: jsonb().$type<Record<string, unknown>>(),
     reportedAt: timestamptz().defaultNow().notNull(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('idx_iot_device_events_device_time').on(t.deviceId, t.reportedAt)],
 );
@@ -329,6 +334,7 @@ export const iotTelemetry = pgTable(
     metrics: jsonb().$type<Record<string, IotMetricValue>>().notNull(),
     /** 业务发生时间（设备侧可传，缺省取服务器时间；同时是分区键） */
     reportedAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('idx_iot_telemetry_device_time').on(t.deviceId, t.reportedAt),
@@ -359,6 +365,7 @@ export const iotCommands = pgTable(
     errorMsg: varchar({ length: 256 }),
     ...auditColumns(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('idx_iot_commands_device_time').on(t.deviceId, t.createdAt),
@@ -439,6 +446,7 @@ export const iotAlarms = pgTable(
     /** 处理备注（手动 resolve 时填写） */
     resolveNote: varchar({ length: 512 }),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('idx_iot_alarms_device_time').on(t.deviceId, t.firedAt),
@@ -481,6 +489,7 @@ export const iotDeviceGroupMembers = pgTable(
     deviceId: integer()
       .notNull()
       .references(() => iotDevices.id, { onDelete: 'cascade' }),
+    tenantId: tenantIdColumn(),
   },
   (t) => [primaryKey({ columns: [t.groupId, t.deviceId] })],
 );
@@ -505,6 +514,7 @@ export const iotTelemetryHourly = pgTable(
     lastValue: doublePrecision().notNull(),
     count: integer().notNull(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     uniqueIndex('uq_iot_telemetry_hourly').on(t.deviceId, t.property, t.bucket),
@@ -627,6 +637,7 @@ export const iotOtaTaskDevices = pgTable(
     notifiedAt: timestamptz(),
     finishedAt: timestamptz(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     uniqueIndex('uq_iot_ota_task_devices').on(t.taskId, t.deviceId),
@@ -691,9 +702,7 @@ export const iotAutomations = pgTable(
 );
 
 export type IotAutomationRow = typeof iotAutomations.$inferSelect;
-
 export type NewIotAutomation = typeof iotAutomations.$inferInsert;
-
 /** 联动执行留痕：追加型日志（触发上下文 + 逐动作结果） */
 export const iotAutomationRuns = pgTable(
   'iot_automation_runs',
@@ -715,15 +724,14 @@ export const iotAutomationRuns = pgTable(
       .default([]),
     success: boolean().notNull().default(true),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('idx_iot_automation_runs_automation').on(t.automationId, t.createdAt),
     index('idx_iot_automation_runs_device').on(t.deviceId, t.createdAt),
   ],
 );
-
 export type IotAutomationRunRow = typeof iotAutomationRuns.$inferSelect;
-
 // ─── 数据流转 ───────────────────────────────────────────────────────────
 export const iotForwardRules = pgTable(
   'iot_forward_rules',
@@ -752,9 +760,7 @@ export const iotForwardRules = pgTable(
   },
   (t) => [index('idx_iot_forward_rules_source').on(t.source), index('idx_iot_forward_rules_tenant').on(t.tenantId)],
 );
-
 export type IotForwardRuleRow = typeof iotForwardRules.$inferSelect;
-
 /** 流转投递日志：追加型（保留策略裁剪） */
 export const iotForwardLogs = pgTable(
   'iot_forward_logs',
@@ -773,12 +779,11 @@ export const iotForwardLogs = pgTable(
     errorMessage: varchar({ length: 512 }),
     durationMs: integer(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('idx_iot_forward_logs_rule').on(t.ruleId, t.createdAt)],
 );
-
 export type IotForwardLogRow = typeof iotForwardLogs.$inferSelect;
-
 // ─── 设备日志通道 ───────────────────────────────────────────────────────
 export const iotDeviceLogs = pgTable(
   'iot_device_logs',
@@ -793,15 +798,14 @@ export const iotDeviceLogs = pgTable(
     content: varchar({ length: 1024 }).notNull(),
     reportedAt: timestamptz().notNull(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('idx_iot_device_logs_device').on(t.deviceId, t.reportedAt),
     index('idx_iot_device_logs_level').on(t.deviceId, t.level),
   ],
 );
-
 export type IotDeviceLogRow = typeof iotDeviceLogs.$inferSelect;
-
 // ─── 维护窗口 ───────────────────────────────────────────────────────────
 /** 计划性维护静默：窗口内命中的告警仍记录但不派发通知/升级 */
 export const iotMaintenanceWindows = pgTable(
@@ -822,9 +826,7 @@ export const iotMaintenanceWindows = pgTable(
   },
   (t) => [index('idx_iot_maintenance_windows_time').on(t.startAt, t.endAt)],
 );
-
 export type IotMaintenanceWindowRow = typeof iotMaintenanceWindows.$inferSelect;
-
 // ─── 设备计划任务 ───────────────────────────────────────────────────────
 /** 时间驱动的自动化（与场景联动的事件驱动互补）：cron/一次性定时下发指令或期望属性 */
 export const iotSchedules = pgTable(
@@ -861,9 +863,7 @@ export const iotSchedules = pgTable(
     index('idx_iot_schedules_product').on(t.productId),
   ],
 );
-
 export type IotScheduleRow = typeof iotSchedules.$inferSelect;
-
 /** 计划执行留痕：追加型（保留策略裁剪） */
 export const iotScheduleRuns = pgTable(
   'iot_schedule_runs',
@@ -879,12 +879,11 @@ export const iotScheduleRuns = pgTable(
     /** 失败明细（截断保留前 20 条）：[{ deviceId, sn, error }] */
     errors: jsonb().$type<Array<{ deviceId: number; sn: string; error: string }>>().notNull().default([]),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('idx_iot_schedule_runs_schedule').on(t.scheduleId, t.createdAt)],
 );
-
 export type IotScheduleRunRow = typeof iotScheduleRuns.$inferSelect;
-
 // ─── 动态注册白名单 ─────────────────────────────────────────────────────
 /** 一型一密预注册：SN 白名单（设备首连以产品注册密钥签名，命中白名单即自动建档换取设备密钥） */
 export const iotDeviceWhitelist = pgTable(
@@ -907,5 +906,4 @@ export const iotDeviceWhitelist = pgTable(
   },
   (t) => [index('idx_iot_device_whitelist_product').on(t.productId, t.used)],
 );
-
 export type IotDeviceWhitelistRow = typeof iotDeviceWhitelist.$inferSelect;

@@ -79,6 +79,7 @@ export const userIdentityAccounts = pgTable(
     rawProfile: jsonb().$type<Record<string, unknown> | null>(),
     lastLoginAt: timestamptz(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     unique('user_identity_accounts_provider_subject_unique').on(t.providerId, t.subject),
@@ -113,6 +114,7 @@ export const identityProviderSyncLogs = pgTable(
     startedAt: timestamptz().notNull(),
     completedAt: timestamptz(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('identity_provider_sync_logs_provider_idx').on(t.providerId),

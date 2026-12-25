@@ -136,6 +136,7 @@ export const directorySyncRuns = pgTable(
     startedAt: timestamptz().notNull(),
     finishedAt: timestamptz(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('directory_sync_runs_source_idx').on(t.sourceId),
@@ -167,6 +168,7 @@ export const directorySyncRunItems = pgTable(
     diff: jsonb().$type<Record<string, { from: unknown; to: unknown }> | null>(),
     message: text(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('directory_sync_run_items_run_idx').on(t.runId),
@@ -202,6 +204,7 @@ export const directorySyncConflicts = pgTable(
     resolvedBy: integer().references(() => users.id, { onDelete: 'set null' }),
     resolvedAt: timestamptz(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('directory_sync_conflicts_source_idx').on(t.sourceId),
@@ -228,6 +231,7 @@ export const directorySyncUserLinks = pgTable(
     externalData: jsonb().$type<Record<string, unknown> | null>(),
     lastSeenAt: timestamptz().defaultNow().notNull(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     unique('directory_sync_user_links_source_external_unique').on(t.sourceId, t.externalId),
@@ -254,6 +258,7 @@ export const directorySyncDeptLinks = pgTable(
       .references(() => departments.id, { onDelete: 'cascade' }),
     lastSeenAt: timestamptz().defaultNow().notNull(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     unique('directory_sync_dept_links_source_external_unique').on(t.sourceId, t.externalId),

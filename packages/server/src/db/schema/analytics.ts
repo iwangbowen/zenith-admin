@@ -489,6 +489,7 @@ export const errorGroupIdentities = pgTable(
       .references((): AnyPgColumn => errorGroups.id, { onDelete: 'cascade' }),
     identity: varchar({ length: 80 }).notNull(),
     firstSeenAt: timestamptz().notNull().defaultNow(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [primaryKey({ columns: [t.groupId, t.identity] })],
 );
@@ -947,6 +948,7 @@ export const replaySegments = pgTable(
     // 含 rrweb 全量快照的分片可作为播放起点（seek 优化）
     hasFullSnapshot: boolean().notNull().default(false),
     createdAt: timestamptz().notNull().defaultNow(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     // (replayId, seq) 唯一：分片重传幂等
@@ -1103,9 +1105,7 @@ export const analyticsSegmentCampaigns = pgTable(
 );
 
 export type AnalyticsSegmentCampaignRow = typeof analyticsSegmentCampaigns.$inferSelect;
-
 export type NewAnalyticsSegmentCampaign = typeof analyticsSegmentCampaigns.$inferInsert;
-
 export const analyticsCampaignDeliveryStatusEnum = pgEnum('analytics_campaign_delivery_status', [
   'pending',
   'queued',
@@ -1113,7 +1113,6 @@ export const analyticsCampaignDeliveryStatusEnum = pgEnum('analytics_campaign_de
   'failed',
   'skipped',
 ]);
-
 /** Frozen recipient identities and provider receipts for one campaign. */
 export const analyticsCampaignDeliveries = pgTable(
   'analytics_campaign_deliveries',
@@ -1132,11 +1131,11 @@ export const analyticsCampaignDeliveries = pgTable(
     attempts: integer().notNull().default(0),
     reason: varchar({ length: 256 }),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     uniqueIndex('analytics_campaign_deliveries_recipient_uq').on(t.campaignId, t.distinctId),
     index('analytics_campaign_deliveries_status_idx').on(t.campaignId, t.status, t.id),
   ],
 );
-
 export type AnalyticsCampaignDeliveryRow = typeof analyticsCampaignDeliveries.$inferSelect;

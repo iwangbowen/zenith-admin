@@ -313,6 +313,7 @@ export const uploadChunks = pgTable(
     size: integer().notNull(),
     etag: varchar({ length: 256 }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [unique('uniq_upload_chunk').on(t.uploadSessionId, t.index)],
 );

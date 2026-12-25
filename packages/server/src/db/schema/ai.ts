@@ -128,6 +128,7 @@ export const aiMessages = pgTable(
     /** 用户消息附带的图片（managed file id 数组，内容经文件中心 `fileContract.content` 访问） */
     images: jsonb().$type<string[]>(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('ai_messages_conversation_idx').on(t.conversationId, t.createdAt),
@@ -166,6 +167,7 @@ export const userAiConfigs = pgTable(
     systemPrompt: text(),
     isEnabled: boolean().notNull().default(true),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('user_ai_configs_user_idx').on(t.userId)],
 );
@@ -193,6 +195,7 @@ export const aiPromptTemplates = pgTable(
     isEnabled: boolean().notNull().default(true),
     ...auditColumns(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('ai_prompt_templates_user_idx').on(t.userId)],
 );
@@ -211,6 +214,7 @@ export const aiUserSettings = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     settings: jsonb().$type<AiUserSettingsPatch>().notNull().default({}),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [uniqueIndex('ai_user_settings_user_id_uq').on(t.userId)],
 );
@@ -231,6 +235,7 @@ export const aiSharedConversations = pgTable(
     /** 过期时间，null = 永久有效 */
     expiresAt: timestamptz(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('ai_shared_conversations_conversation_idx').on(t.conversationId),
@@ -255,6 +260,7 @@ export const aiArenaVotes = pgTable(
     /** a / b / tie */
     winner: varchar({ length: 10 }).notNull(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('ai_arena_votes_user_idx').on(t.userId)],
 );
@@ -271,6 +277,7 @@ export const aiKnowledgeBases = pgTable(
     /** 向量化所用 embedding 模型快照（空 = 未向量化，走关键词检索） */
     embeddingModel: varchar({ length: 100 }),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('ai_knowledge_bases_user_idx').on(t.userId)],
 );
@@ -291,6 +298,7 @@ export const aiKbDocuments = pgTable('ai_kb_documents', {
   charCount: integer().notNull().default(0),
   error: varchar({ length: 500 }),
   createdAt: timestamptz().defaultNow().notNull(),
+  tenantId: tenantIdColumn(),
 });
 
 export type AiKbDocumentRow = typeof aiKbDocuments.$inferSelect;
@@ -307,6 +315,7 @@ export const aiKbChunks = pgTable('ai_kb_chunks', {
   /** 分块文本(关键词兜底检索 + UI 展示);向量归 Mastra PgVector(mastra schema,索引 kb_{kbId}) */
   content: text().notNull(),
   tokenCount: integer().notNull().default(0),
+  tenantId: tenantIdColumn(),
 });
 
 export type AiKbChunkRow = typeof aiKbChunks.$inferSelect;
@@ -343,6 +352,7 @@ export const aiAgents = pgTable(
     usageCount: integer().notNull().default(0),
     isEnabled: boolean().notNull().default(true),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('ai_agents_user_idx').on(t.userId)],
 );
@@ -398,6 +408,7 @@ export const aiPromptTemplateVersions = pgTable('ai_prompt_template_versions', {
   content: text().notNull(),
   createdBy: integer().references(() => users.id, { onDelete: 'set null' }),
   createdAt: timestamptz().defaultNow().notNull(),
+  tenantId: tenantIdColumn(),
 });
 
 export type AiPromptTemplateVersionRow = typeof aiPromptTemplateVersions.$inferSelect;

@@ -37,6 +37,7 @@ export const announcementReads = pgTable(
       .references(() => announcements.id, { onDelete: 'cascade' }),
     userId: integer().notNull(),
     readAt: timestamptz().notNull().defaultNow(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [unique('uniq_announcement_user').on(t.announcementId, t.userId)],
 );
@@ -53,6 +54,7 @@ export const announcementRecipients = pgTable(
       .references(() => announcements.id, { onDelete: 'cascade' }),
     recipientType: varchar({ length: 16 }).notNull(), // 'user' | 'role' | 'dept'
     recipientId: integer().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [unique('uniq_announcement_recipient').on(t.announcementId, t.recipientType, t.recipientId)],
 );

@@ -44,6 +44,7 @@ export const userOauthAccounts = pgTable(
     expiresAt: timestamptz(),
     raw: text(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('user_oauth_accounts_user_idx').on(t.userId), unique('uniq_provider_open_id').on(t.provider, t.openId)],
 );
@@ -90,6 +91,7 @@ export const userApiTokens = pgTable(
     expiresAt: timestamptz(),
     ...auditColumns(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('user_api_tokens_user_idx').on(t.userId)],
 );
@@ -110,6 +112,7 @@ export const passwordResetTokens = pgTable(
     expiresAt: timestamptz().notNull(),
     usedAt: timestamptz(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('password_reset_tokens_user_idx').on(t.userId)],
 );
@@ -134,6 +137,7 @@ export const userMfaFactors = pgTable(
     verifiedAt: timestamptz(),
     lastUsedAt: timestamptz(),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [index('user_mfa_factors_user_idx').on(t.userId), index('user_mfa_factors_status_idx').on(t.status)],
 );
@@ -157,6 +161,7 @@ export const userTrustedDevices = pgTable(
     trustedUntil: timestamptz().notNull(),
     lastSeenAt: timestamptz().notNull().defaultNow(),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     uniqueIndex('user_trusted_devices_user_device_uq').on(t.userId, t.deviceIdHash),

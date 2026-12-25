@@ -248,6 +248,7 @@ export const paymentDisputeReplies = pgTable(
     content: text().notNull(),
     operatorId: integer().references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamptz().defaultNow().notNull(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     index('payment_dispute_replies_operator_idx').on(t.operatorId),

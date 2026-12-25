@@ -246,6 +246,7 @@ export const asyncTaskItems = pgTable(
     /** 在第几次执行中处理 */
     attempt: integer().notNull().default(1),
     ...timestampColumns(),
+    tenantId: tenantIdColumn(),
   },
   (t) => [
     unique('uniq_async_task_item').on(t.taskId, t.itemKey),
