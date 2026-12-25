@@ -34,6 +34,7 @@ import {
 import type { PrettyOptions } from 'pino-pretty';
 import { trace, isSpanContextValid } from '@opentelemetry/api';
 import { currentCorrelationId } from './trace-context';
+import { currentCommandId } from './command-kernel/command-context';
 import { currentLogScopeFields } from '../db/scope';
 import { config } from '../config';
 import { recordLogLevel } from './log-metrics';
@@ -212,9 +213,11 @@ const options = {
   // 请求作用域之外的日志也由此补齐业务关联键。OTel trace_id/span_id 始终独立输出。
   mixin: () => {
     const correlationId = currentCorrelationId();
+    const commandId = currentCommandId();
     const fields: Record<string, string | number> = {
       ...currentLogScopeFields(),
       ...(correlationId ? { correlationId } : {}),
+      ...(commandId ? { commandId } : {}),
     };
     if (config.otel.enabled) {
       const spanContext = trace.getActiveSpan()?.spanContext();

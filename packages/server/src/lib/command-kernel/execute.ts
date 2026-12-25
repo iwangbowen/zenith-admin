@@ -34,6 +34,7 @@ import {
 import { decryptJsonPayload, encryptJsonPayload, hashCommandRequest, hashIdempotencyKey } from './encoding';
 import { ensureCommandEffectHandlersRegistered } from './effects';
 import { runWithCommandId } from './command-context';
+import { recordCommandOutcome, recordCommandRejection } from './metrics';
 import { COMMAND_ERROR_REASONS } from './reasons';
 
 export interface CommandEffectInput {
@@ -168,6 +169,20 @@ function mapTransactionError(error: unknown, timeoutMs: number): never {
   throw error;
 }
 
+function recordCommandFailure(commandType: string, mode: 'sync' | 'durable', error: unknown, startedAt: number): never {
+  if (error instanceof CommandKernelError) {
+    recordCommandRejection(String(error.reason));
+    recordCommandOutcome({
+      commandType,
+      mode,
+      status: 'failed',
+      replayed: false,
+      durationMs: Date.now() - startedAt,
+    });
+  }
+  throw error;
+}
+
 async function lockCommandKey(tx: DbTransaction, lockKey: string): Promise<void> {
   const [lock] = await tx.execute<{ acquired: boolean }>(
     sql`select pg_try_advisory_xact_lock(hashtextextended(${lockKey}, 0)) as acquired`,
@@ -215,6 +230,7 @@ export async function executeSyncCommand<T>(request: SyncCommandRequest<T>): Pro
   const inputPayload = encryptJsonPayload(input, '输入');
   const lockKey = `command:${request.context.scopeKey}:${request.commandType}:${keyHash}`;
   const commandId = randomUUID();
+  const startedAt = Date.now();
 
   let committedTx: DbTransaction | undefined;
   try {
@@ -314,9 +330,20 @@ export async function executeSyncCommand<T>(request: SyncCommandRequest<T>): Pro
       }),
     );
     if (committedTx) await flushTransactionEffects(committedTx);
+    recordCommandOutcome({
+      commandType: request.commandType,
+      mode: 'sync',
+      status: 'succeeded',
+      replayed: outcome.replayed,
+      durationMs: Date.now() - startedAt,
+    });
     return outcome;
   } catch (error) {
-    mapTransactionError(error, timeoutMs);
+    try {
+      mapTransactionError(error, timeoutMs);
+    } catch (mapped) {
+      recordCommandFailure(request.commandType, 'sync', mapped, startedAt);
+    }
   }
 }
 
@@ -333,6 +360,7 @@ export async function createDurableCommand(request: DurableCommandRequest): Prom
   const inputPayload = encryptJsonPayload(input, '输入');
   const lockKey = `command:${request.context.scopeKey}:${request.commandType}:${keyHash}`;
   const commandId = randomUUID();
+  const startedAt = Date.now();
 
   let committedTx: DbTransaction | undefined;
   try {
@@ -404,9 +432,20 @@ export async function createDurableCommand(request: DurableCommandRequest): Prom
       }),
     );
     if (committedTx) await flushTransactionEffects(committedTx);
+    recordCommandOutcome({
+      commandType: request.commandType,
+      mode: 'durable',
+      status: outcome.status,
+      replayed: outcome.replayed,
+      durationMs: Date.now() - startedAt,
+    });
     return outcome;
   } catch (error) {
-    mapTransactionError(error, COMMAND_DEFAULT_SYNC_TIMEOUT_MS);
+    try {
+      mapTransactionError(error, COMMAND_DEFAULT_SYNC_TIMEOUT_MS);
+    } catch (mapped) {
+      recordCommandFailure(request.commandType, 'durable', mapped, startedAt);
+    }
   }
 }
 

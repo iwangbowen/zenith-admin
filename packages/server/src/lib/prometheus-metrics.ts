@@ -14,6 +14,11 @@ import { getWsSnapshot } from './ws-manager';
 import { apiAccessLogStats } from './api-access-log';
 import { getFileUploadCounters } from './file-upload-metrics';
 import type { WorkflowJobRuntimeStatus } from '@zenith/shared/workflow';
+import {
+  getCommandMetricsSnapshot,
+  getCommandRuntimeStatus,
+  type CommandRuntimeStatus,
+} from './command-kernel/metrics';
 
 let workflowMetricsCache: { until: number; value: Promise<WorkflowJobRuntimeStatus> } | null = null;
 function workflowMetrics(): Promise<WorkflowJobRuntimeStatus> {
@@ -26,6 +31,17 @@ function workflowMetrics(): Promise<WorkflowJobRuntimeStatus> {
     };
   }
   return workflowMetricsCache.value;
+}
+
+let commandRuntimeCache: { until: number; value: Promise<CommandRuntimeStatus> } | null = null;
+function commandRuntimeMetrics(): Promise<CommandRuntimeStatus> {
+  if (!commandRuntimeCache || commandRuntimeCache.until < Date.now()) {
+    commandRuntimeCache = {
+      until: Date.now() + 5000,
+      value: getCommandRuntimeStatus(),
+    };
+  }
+  return commandRuntimeCache.value;
 }
 
 export function registerZenithMetrics(registry: Registry): void {
@@ -297,6 +313,132 @@ export function registerZenithMetrics(registry: Registry): void {
         const metrics = await workflowMetrics();
         if (metrics.queueP95Ms != null) this.set({ quantile: '0.95' }, metrics.queueP95Ms);
         if (metrics.queueP99Ms != null) this.set({ quantile: '0.99' }, metrics.queueP99Ms);
+      } catch {
+        /* unavailable: do not retain stale samples */
+      }
+    },
+  });
+
+  // Command Kernel: process-local counters since start + database backlog gauges
+  const commandPreviousTotals = new Map<string, number>();
+  new Counter({
+    name: 'zenith_command_total',
+    help: 'Commands accepted or rejected by process, command type, execution mode and outcome',
+    labelNames: ['type', 'mode', 'status'],
+    registers: [registry],
+    collect() {
+      for (const row of getCommandMetricsSnapshot().totals) {
+        const key = `${row.type}|${row.mode}|${row.status}`;
+        const previous = commandPreviousTotals.get(key) ?? 0;
+        if (row.total > previous) {
+          this.inc({ type: row.type, mode: row.mode, status: row.status }, row.total - previous);
+          commandPreviousTotals.set(key, row.total);
+        }
+      }
+    },
+  });
+  const commandPreviousEffects = new Map<string, number>();
+  new Counter({
+    name: 'zenith_command_effect_total',
+    help: 'Durable command effects settled by process and outcome',
+    labelNames: ['status'],
+    registers: [registry],
+    collect() {
+      for (const row of getCommandMetricsSnapshot().effects) {
+        const previous = commandPreviousEffects.get(row.status) ?? 0;
+        if (row.total > previous) {
+          this.inc({ status: row.status }, row.total - previous);
+          commandPreviousEffects.set(row.status, row.total);
+        }
+      }
+    },
+  });
+  counter(
+    'zenith_command_replayed_total',
+    'Sync or durable command requests served from an existing idempotent result',
+    () => getCommandMetricsSnapshot().replayed,
+  );
+  counter(
+    'zenith_command_conflict_total',
+    'Requests rejected with 409 because the idempotency key was reused with a different request',
+    () => getCommandMetricsSnapshot().conflict,
+  );
+  counter(
+    'zenith_command_in_progress_total',
+    'Requests rejected with 425 because the same command was still executing',
+    () => getCommandMetricsSnapshot().inProgressRejected,
+  );
+  counter(
+    'zenith_command_timeout_total',
+    'Requests rejected with 503 after exceeding the command execution budget',
+    () => getCommandMetricsSnapshot().timeout,
+  );
+  counter(
+    'zenith_command_cleanup_deleted_total',
+    'Expired command records deleted by cleanup',
+    () => getCommandMetricsSnapshot().cleanupDeleted,
+  );
+  new Gauge({
+    name: 'zenith_command_duration_ms',
+    help: 'Command request processing latency in milliseconds (average and max per command type)',
+    labelNames: ['type', 'stat'],
+    registers: [registry],
+    collect() {
+      this.reset();
+      for (const row of getCommandMetricsSnapshot().syncDurations) {
+        this.set({ type: row.type, stat: 'avg' }, row.count > 0 ? row.sum / row.count : 0);
+        this.set({ type: row.type, stat: 'max' }, row.max);
+      }
+    },
+  });
+  new Gauge({
+    name: 'zenith_command_backlog',
+    help: 'Commands currently pending or running in the database',
+    registers: [registry],
+    async collect() {
+      this.reset();
+      try {
+        this.set((await commandRuntimeMetrics()).active);
+      } catch {
+        /* unavailable: do not retain stale samples */
+      }
+    },
+  });
+  new Gauge({
+    name: 'zenith_command_oldest_active_seconds',
+    help: 'Age in seconds of the oldest pending or running command',
+    registers: [registry],
+    async collect() {
+      this.reset();
+      try {
+        const value = (await commandRuntimeMetrics()).oldestActiveSeconds;
+        if (value !== null) this.set(value);
+      } catch {
+        /* unavailable: do not retain stale samples */
+      }
+    },
+  });
+  new Gauge({
+    name: 'zenith_command_effect_pending',
+    help: 'Durable command effects pending or leased for execution',
+    registers: [registry],
+    async collect() {
+      this.reset();
+      try {
+        this.set((await commandRuntimeMetrics()).effectPending);
+      } catch {
+        /* unavailable: do not retain stale samples */
+      }
+    },
+  });
+  new Gauge({
+    name: 'zenith_command_effect_dead',
+    help: 'Durable command effects in dead-letter state',
+    registers: [registry],
+    async collect() {
+      this.reset();
+      try {
+        this.set((await commandRuntimeMetrics()).effectDead);
       } catch {
         /* unavailable: do not retain stale samples */
       }

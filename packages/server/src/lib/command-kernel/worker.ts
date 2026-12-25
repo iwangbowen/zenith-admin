@@ -10,6 +10,8 @@ import { dbScopeForStoredCommand } from './context';
 import { ensureCommandEffectHandlersRegistered } from './effects';
 import { runWithCommandId } from './command-context';
 import { finalizeDurableCommand } from './execute';
+import { recordCommandCleanupDeleted, recordCommandEffectOutcome } from './metrics';
+import { runWithCorrelationId } from '../trace-context';
 
 export type ClaimedCommandEffect = {
   readonly id: string;
@@ -119,6 +121,7 @@ async function loadCommandForEffect(commandId: string): Promise<CommandRow | nul
 async function markEffectFailed(claimed: ClaimedCommandEffect, error: unknown, permanent: boolean): Promise<void> {
   const message = (error instanceof Error ? error.message : String(error)).slice(0, 2048);
   const dead = permanent || claimed.attempts >= claimed.maxAttempts;
+  recordCommandEffectOutcome(dead ? 'dead' : 'retry');
   await withSystemDbScope('command-kernel:settle-effect-failure', async () => {
     await db.transaction(async (tx) => {
       if (dead) {
@@ -196,6 +199,7 @@ async function confirmEffectSuccess(
   outcome: unknown,
 ): Promise<void> {
   const scope = dbScopeForStoredCommand(command.tenantId, command.scopeKey);
+  let confirmed = false;
   await withDbScope(scope, async () => {
     await db.transaction(async (tx) => {
       const updated = await tx
@@ -216,6 +220,7 @@ async function confirmEffectSuccess(
         )
         .returning({ id: commandEffects.id });
       if (updated.length === 0) return;
+      confirmed = true;
       if (isCommandEffectResult(outcome)) {
         const resultPayload = encryptJsonPayload(outcome.data, '结果');
         const [payload] = await tx
@@ -258,6 +263,7 @@ async function confirmEffectSuccess(
       await finalizeDurableCommand(tx, claimed.commandId, current.resourceRef ?? null);
     });
   });
+  if (confirmed) recordCommandEffectOutcome('succeeded');
 }
 
 /** 执行一个已领取的 effect；Handler 在命令所属租户作用域内运行，外部调用不得包在数据库事务里。 */
@@ -276,17 +282,19 @@ export async function executeClaimedCommandEffect(claimed: ClaimedCommandEffect)
   const scope = dbScopeForStoredCommand(command.tenantId, command.scopeKey);
   const payload = decryptJsonPayload(claimed.payloadEncrypted);
   try {
-    const outcome = await runWithCommandId(command.id, () =>
-      withDbScope(scope, () =>
-        handler({
-          commandId: command.id,
-          commandType: command.commandType,
-          effectKey: claimed.effectKey,
-          effectType: claimed.effectType,
-          tenantId: command.tenantId,
-          scopeKey: command.scopeKey,
-          payload,
-        }),
+    const outcome = await runWithCorrelationId(command.correlationId ?? command.id, () =>
+      runWithCommandId(command.id, () =>
+        withDbScope(scope, () =>
+          handler({
+            commandId: command.id,
+            commandType: command.commandType,
+            effectKey: claimed.effectKey,
+            effectType: claimed.effectType,
+            tenantId: command.tenantId,
+            scopeKey: command.scopeKey,
+            payload,
+          }),
+        ),
       ),
     );
     await confirmEffectSuccess(claimed, command, outcome);
@@ -318,7 +326,7 @@ export async function processDueCommandEffects(limit = 16): Promise<{ claimed: n
 export async function cleanupExpiredCommands(batchSize = 1000): Promise<number> {
   const capped = Math.max(1, Math.min(Math.floor(batchSize), 5000));
   return withSystemDbScope('command-kernel:cleanup-expired', async () => {
-    return db.transaction(async (tx) => {
+    const deleted = await db.transaction(async (tx) => {
       const rows = await tx.execute<{ id: string }>(sql`
         select id from commands
         where expires_at is not null and expires_at <= now()
@@ -340,6 +348,8 @@ export async function cleanupExpiredCommands(batchSize = 1000): Promise<number> 
       `);
       return ids.length;
     });
+    recordCommandCleanupDeleted(deleted);
+    return deleted;
   });
 }
 

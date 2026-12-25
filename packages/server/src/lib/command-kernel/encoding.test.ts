@@ -41,6 +41,15 @@ describe('Command Kernel encoding', () => {
     expect(() => serializePayloadForStorage('x'.repeat(128 * 1024 + 1), '结果')).toThrow(CommandKernelError);
   });
 
+  it('enforces the default 64KB payload limit and caps exceptions at 128KB', () => {
+    // JSON string adds two quote characters, so max raw string is 64KB - 2 bytes.
+    expect(() => serializePayloadForStorage('x'.repeat(64 * 1024 - 2), '结果')).not.toThrow();
+    expect(() => serializePayloadForStorage('x'.repeat(64 * 1024 - 1), '结果')).toThrow(CommandKernelError);
+    expect(() => serializePayloadForStorage('x'.repeat(80 * 1024), '结果', 128 * 1024)).not.toThrow();
+    expect(() => serializePayloadForStorage('x'.repeat(100 * 1024), '结果', 1024 * 1024)).not.toThrow();
+    expect(() => serializePayloadForStorage('x'.repeat(129 * 1024), '结果', 1024 * 1024)).toThrow(CommandKernelError);
+  });
+
   it('hashes idempotency keys with SHA-256', () => {
     expect(hashIdempotencyKey('payment-order-0001')).toHaveLength(64);
     expect(hashIdempotencyKey('payment-order-0001')).not.toBe(hashIdempotencyKey('payment-order-0002'));
