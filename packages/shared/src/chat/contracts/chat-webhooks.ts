@@ -41,6 +41,7 @@ export const chatBotContract = defineContract(
       summary: '获取 Webhook 机器人列表',
     }),
     create: op.post('/', {
+      command: { type: 'chat.chat-bots.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'chat:bot:create' },
       audit: { description: '创建聊天 Webhook', recordResponseBody: false },
       body: createChatWebhookSchema,
@@ -48,6 +49,7 @@ export const chatBotContract = defineContract(
       summary: '创建 Webhook 机器人',
     }),
     update: op.patch('/{id}', {
+      command: { type: 'chat.chat-bots.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'chat:bot:update' },
       audit: { description: '更新聊天 Webhook', recordResponseBody: false },
       params: idParam,
@@ -56,6 +58,12 @@ export const chatBotContract = defineContract(
       summary: '更新 Webhook 机器人',
     }),
     regenerateToken: op.post('/{id}/regenerate-token', {
+      command: {
+        type: 'chat.chat-bots.regenerate-token',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'chat:bot:update' },
       audit: { description: '重置聊天 Webhook 令牌', recordResponseBody: false },
       params: idParam,
@@ -63,6 +71,7 @@ export const chatBotContract = defineContract(
       summary: '重置 Webhook 令牌',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'chat.chat-bots.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'chat:bot:delete' },
       audit: '删除聊天 Webhook',
       params: idParam,

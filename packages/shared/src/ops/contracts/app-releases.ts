@@ -290,6 +290,12 @@ export const clientAppContract = defineContract(
       summary: '全部启用应用（应用切换器）',
     }),
     create: op.post('/', {
+      command: {
+        type: 'ops.app-releases.apps.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:app-release:create', platformOnly: 'multi-tenant' },
       audit: '创建应用',
       body: createClientAppSchema,
@@ -297,6 +303,12 @@ export const clientAppContract = defineContract(
       summary: '创建应用',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'ops.app-releases.apps.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:app-release:update', platformOnly: 'multi-tenant' },
       audit: '更新应用',
       params: idParam,
@@ -305,6 +317,12 @@ export const clientAppContract = defineContract(
       summary: '更新应用',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'ops.app-releases.apps.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:app-release:delete', platformOnly: 'multi-tenant' },
       audit: '删除应用',
       params: idParam,
@@ -330,6 +348,12 @@ export const appReleaseContract = defineContract(
       summary: '版本详情（含制品）',
     }),
     create: op.post('/', {
+      command: {
+        type: 'ops.app-releases.releases.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:app-release:create', platformOnly: 'multi-tenant' },
       audit: '创建版本',
       body: createAppReleaseSchema,
@@ -337,6 +361,12 @@ export const appReleaseContract = defineContract(
       summary: '创建版本（草稿）',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'ops.app-releases.releases.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:app-release:update', platformOnly: 'multi-tenant' },
       audit: '更新版本',
       params: idParam,
@@ -345,12 +375,24 @@ export const appReleaseContract = defineContract(
       summary: '更新版本',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'ops.app-releases.releases.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:app-release:delete', platformOnly: 'multi-tenant' },
       audit: '删除版本',
       params: idParam,
       summary: '删除版本（草稿 / 已撤回）',
     }),
     publish: op.post('/{id}/publish', {
+      command: {
+        type: 'ops.app-releases.releases.publish',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:app-release:publish', platformOnly: 'multi-tenant' },
       audit: '发布版本',
       params: idParam,
@@ -358,6 +400,12 @@ export const appReleaseContract = defineContract(
       summary: '发布版本',
     }),
     revoke: op.post('/{id}/revoke', {
+      command: {
+        type: 'ops.app-releases.releases.revoke',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:app-release:publish', platformOnly: 'multi-tenant' },
       audit: '撤回版本',
       params: idParam,
@@ -365,6 +413,12 @@ export const appReleaseContract = defineContract(
       summary: '撤回版本',
     }),
     rollout: op.put('/{id}/rollout', {
+      command: {
+        type: 'ops.app-releases.releases.rollout',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:app-release:update', platformOnly: 'multi-tenant' },
       audit: '调整灰度比例',
       params: idParam,
@@ -381,6 +435,12 @@ export const appReleaseContract = defineContract(
       summary: '上传制品文件（单请求；超过分片阈值用下方分片接口）',
     }),
     addExternalArtifact: op.post('/{id}/artifacts/external', {
+      command: {
+        type: 'ops.app-releases.releases.add-external-artifact',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:app-release:create', platformOnly: 'multi-tenant' },
       audit: '添加外链制品',
       params: idParam,
@@ -431,6 +491,12 @@ export const appArtifactContract = defineContract(
   '/api/app-releases/artifacts',
   {
     remove: op.delete('/{id}', {
+      command: {
+        type: 'ops.app-releases.artifacts.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:app-release:delete', platformOnly: 'multi-tenant' },
       audit: '删除制品',
       params: idParam,
@@ -463,12 +529,24 @@ export const clientDeviceContract = defineContract(
       summary: '设备列表（统一设备中心）',
     }),
     unbind: op.put('/{id}/unbind', {
+      command: {
+        type: 'ops.app-releases.devices.unbind',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:app-release:update', platformOnly: 'multi-tenant' },
       audit: '解绑设备推送',
       params: idParam,
       summary: '解绑设备推送（保留设备档案）',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'ops.app-releases.devices.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:app-release:delete', platformOnly: 'multi-tenant' },
       audit: '删除设备档案',
       params: idParam,

@@ -274,12 +274,24 @@ export const chatContract = defineContract(
       summary: '我的常用语列表',
     }),
     createQuickReply: op.post('/quick-replies', {
+      command: {
+        type: 'chat.chat.create-quick-reply',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       body: createChatQuickReplySchema,
       response: chatQuickReplySchema,
       summary: '新增常用语',
     }),
     updateQuickReply: op.put('/quick-replies/{id}', {
+      command: {
+        type: 'chat.chat.update-quick-reply',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       params: idParam,
       body: updateChatQuickReplySchema,
@@ -287,6 +299,12 @@ export const chatContract = defineContract(
       summary: '更新常用语',
     }),
     removeQuickReply: op.delete('/quick-replies/{id}', {
+      command: {
+        type: 'chat.chat.remove-quick-reply',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       params: idParam,
       summary: '删除常用语',
@@ -319,12 +337,19 @@ export const chatContract = defineContract(
       summary: '我的自定义表情列表',
     }),
     addCustomEmoji: op.post('/custom-emojis', {
+      command: { type: 'chat.chat.add-custom-emoji', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       body: addChatCustomEmojiSchema,
       response: chatCustomEmojiSchema,
       summary: '添加自定义表情',
     }),
     removeCustomEmoji: op.delete('/custom-emojis/{id}', {
+      command: {
+        type: 'chat.chat.remove-custom-emoji',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       params: idParam,
       summary: '删除自定义表情',
