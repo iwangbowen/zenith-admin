@@ -1,7 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { userFeedbackContract } from '@zenith/shared/platform';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import {
@@ -21,7 +20,6 @@ const notFoundResponse = { 404: { content: jsonContent(ErrorResponse), descripti
 
 // 提交反馈：所有登录用户可用，无需权限码
 const submitRoute = defineContractRoute(userFeedbackContract.submit, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10, message: '反馈提交中，请勿重复提交' })],
   handler: async (c) => {
     const data = c.req.valid('json');
     const row = await createUserFeedback(data);

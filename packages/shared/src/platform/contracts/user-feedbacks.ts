@@ -57,6 +57,7 @@ export const userFeedbackContract = defineContract(
       body: createUserFeedbackSchema,
       response: userFeedbackSchema,
       summary: '提交意见反馈',
+      command: { type: 'feedback.submit', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     list: op.get('/', {
       access: { permission: 'system:feedback:list' },

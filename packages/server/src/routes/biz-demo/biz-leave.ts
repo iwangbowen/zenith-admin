@@ -1,6 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { bizLeaveContract } from '@zenith/shared/biz';
-import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
 
@@ -33,7 +32,6 @@ const workflowContextRoute = defineContractRoute(bizLeaveContract.workflowContex
     c.json(okBody(await getBizLeaveWorkflowContext(c.req.valid('param').id, c.req.valid('query').instanceId)), 200),
 });
 const submitRoute = defineContractRoute(bizLeaveContract.submit, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => c.json(okBody(await submitBizLeave(c.req.valid('param').id), '已提交审批'), 200),
 });
 

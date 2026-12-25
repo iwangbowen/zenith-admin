@@ -107,6 +107,7 @@ export const bizLeaveContract = defineContract(
       params: idParam,
       response: bizLeaveSchema,
       summary: '提交审批（发起并关联工作流）',
+      command: { type: 'biz.leave.submit', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     reopen: op.post('/{id}/reopen', {
       access: 'authenticated',

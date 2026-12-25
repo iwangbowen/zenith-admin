@@ -1,7 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { accessGovernanceContract } from '@zenith/shared/identity';
 import { defineContractRoute } from '../../lib/contract-route';
-import { idempotencyGuard } from '../../middleware/idempotency';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { lazyService } from '../../lib/lazy-service';
@@ -57,19 +56,15 @@ const reviewOptionsRoute = defineContractRoute(accessGovernanceContract.reviewOp
   handler: async (c) => c.json(okBody(await getAccessReviewOptions()), 200),
 });
 const requestRetryRoute = defineContractRoute(accessGovernanceContract.requestRetry, {
-  middleware: [idempotencyGuard()],
   handler: async (c) => c.json(okBody(await retryAccessRequestProvision(c.req.valid('param').id)), 200),
 });
 const grantItemRevokeRoute = defineContractRoute(accessGovernanceContract.grantItemRevoke, {
-  middleware: [idempotencyGuard()],
   handler: async (c) => c.json(okBody(await revokeAccessGrantItem(c.req.valid('param').id, c.req.valid('json'))), 200),
 });
 const reviewCampaignRetryRoute = defineContractRoute(accessGovernanceContract.reviewCampaignRetry, {
-  middleware: [idempotencyGuard()],
   handler: async (c) => c.json(okBody(await retryAccessReviewCampaign(c.req.valid('param').id)), 200),
 });
 const reviewCampaignAssignRoute = defineContractRoute(accessGovernanceContract.reviewCampaignAssign, {
-  middleware: [idempotencyGuard()],
   handler: async (c) =>
     c.json(okBody(await assignAccessReviewCampaign(c.req.valid('param').id, c.req.valid('json'))), 200),
 });
@@ -86,28 +81,24 @@ const grantDetailRoute = defineContractRoute(accessGovernanceContract.grantDetai
   handler: async (c) => c.json(okBody(await getAccessGrant(c.req.valid('param').id)), 200),
 });
 const grantRevokeRoute = defineContractRoute(accessGovernanceContract.grantRevoke, {
-  middleware: [idempotencyGuard()],
   handler: async (c) => c.json(okBody(await revokeAccessGrant(c.req.valid('param').id, c.req.valid('json'))), 200),
 });
 const reviewCampaignListRoute = defineContractRoute(accessGovernanceContract.reviewCampaignList, {
   handler: async (c) => c.json(okBody(await listReviewCampaigns(c.req.valid('query'))), 200),
 });
 const reviewCampaignCreateRoute = defineContractRoute(accessGovernanceContract.reviewCampaignCreate, {
-  middleware: [idempotencyGuard()],
   handler: async (c) => c.json(okBody(await createAccessReviewCampaign(c.req.valid('json'))), 200),
 });
 const reviewItemListRoute = defineContractRoute(accessGovernanceContract.reviewItemList, {
   handler: async (c) => c.json(okBody(await listReviewItems(c.req.valid('query'))), 200),
 });
 const reviewItemDecideRoute = defineContractRoute(accessGovernanceContract.reviewItemDecide, {
-  middleware: [idempotencyGuard()],
   handler: async (c) => c.json(okBody(await decideReviewItem(c.req.valid('param').id, c.req.valid('json'))), 200),
 });
 const policyListRoute = defineContractRoute(accessGovernanceContract.policyList, {
   handler: async (c) => c.json(okBody(await listPermissionPolicies(c.req.valid('query'))), 200),
 });
 const policyUpdateRoute = defineContractRoute(accessGovernanceContract.policyUpdate, {
-  middleware: [idempotencyGuard()],
   handler: async (c) =>
     c.json(okBody(await updatePermissionPolicy(c.req.valid('param').permissionCode, c.req.valid('json'))), 200),
 });

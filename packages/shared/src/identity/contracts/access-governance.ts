@@ -326,6 +326,13 @@ const reviewListQuery = paginationQuery.extend({
   userId: idQuery('用户'),
 });
 
+const accessGovernanceCommand = (type: string) => ({
+  type,
+  execution: 'sync' as const,
+  idempotency: 'required' as const,
+  maxExecutionMs: 2000,
+});
+
 export const accessGovernanceContract = defineContract(
   '/api/access-governance',
   {
@@ -370,6 +377,7 @@ export const accessGovernanceContract = defineContract(
       response: accessRequestSchema,
       summary: '重试权限发放',
       audit: '重试权限发放',
+      command: accessGovernanceCommand('access.request.retry'),
     }),
     requestDetail: op.get('/requests/{id}', {
       access: { permission: 'system:access-governance:view' },
@@ -396,6 +404,7 @@ export const accessGovernanceContract = defineContract(
       response: accessGrantSchema,
       summary: '撤销临时授权',
       audit: '撤销临时授权',
+      command: accessGovernanceCommand('access.grant.revoke'),
     }),
     grantItemRevoke: op.post('/grant-items/{id}/revoke', {
       access: { permission: 'system:access-governance:revoke' },
@@ -404,6 +413,7 @@ export const accessGovernanceContract = defineContract(
       response: accessGrantSchema,
       summary: '撤销单项临时授权',
       audit: '撤销单项临时授权',
+      command: accessGovernanceCommand('access.grant-item.revoke'),
     }),
     reviewOptions: op.get('/review-options', {
       access: { permission: 'system:access-governance:review' },
@@ -429,6 +439,7 @@ export const accessGovernanceContract = defineContract(
       response: accessReviewCampaignSchema,
       summary: '调整权限复核负责人',
       audit: '调整权限复核负责人',
+      command: accessGovernanceCommand('access.review-campaign.assign'),
     }),
     reviewCampaignRetry: op.post('/review-campaigns/{id}/retry', {
       access: { permission: 'system:access-governance:review' },
@@ -436,6 +447,7 @@ export const accessGovernanceContract = defineContract(
       response: accessReviewCampaignSchema,
       summary: '重试准备权限复核批次',
       audit: '重试权限复核准备',
+      command: accessGovernanceCommand('access.review-campaign.retry'),
     }),
     reviewCampaignCreate: op.post('/review-campaigns', {
       access: { permission: 'system:access-governance:review' },
@@ -443,6 +455,7 @@ export const accessGovernanceContract = defineContract(
       response: accessReviewCampaignSchema,
       summary: '创建权限复核批次',
       audit: '创建权限复核批次',
+      command: accessGovernanceCommand('access.review-campaign.create'),
     }),
     reviewItemList: op.get('/review-items', {
       access: { permission: 'system:access-governance:review' },
@@ -457,6 +470,7 @@ export const accessGovernanceContract = defineContract(
       response: accessReviewItemSchema,
       summary: '处理权限复核项',
       audit: { description: '处理权限复核项', recordBody: false },
+      command: accessGovernanceCommand('access.review-item.decide'),
     }),
     policyList: op.get('/policies', {
       access: { permission: 'system:access-governance:policy' },
@@ -475,6 +489,7 @@ export const accessGovernanceContract = defineContract(
       response: permissionPolicySchema,
       summary: '更新权限治理策略',
       audit: '更新权限治理策略',
+      command: accessGovernanceCommand('access.permission-policy.update'),
     }),
     userOverview: op.get('/users/{id}/overview', {
       access: { permission: 'system:access-governance:view' },
