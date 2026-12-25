@@ -42,6 +42,7 @@ import { guard, type AuditLogOptions } from '../middleware/guard';
 import { platformAdminOnly } from '../middleware/platform-admin';
 import { withDataMasking } from './data-mask/boundary';
 import { licenseFeatureGate } from './licensing';
+import { tenantFeatureGate } from '../middleware/tenant-feature';
 import { apiResponse, commonErrorResponses, jsonContent, okCsv, okExcel, okFile } from './openapi-schemas';
 import type { ApiAccessOperationContext } from './api-access-log';
 import { readRouteFact, tagMiddleware } from './route-facts';
@@ -241,6 +242,9 @@ export function resolveRouteMiddleware(
     if (options.preAuth?.length)
       throw new Error(`preAuth 只对登录令牌（bearer）操作生效：${op.method.toUpperCase()} ${op.fullPath}`);
     if (op.feature && isLicenseFeatureKey(op.feature)) explicit.push(licenseFeatureGate(op.feature));
+    if (!op.public) {
+      explicit.push(tenantFeatureGate(op.feature && isLicenseFeatureKey(op.feature) ? op.feature : undefined));
+    }
     return explicit;
   }
   if (op.access === undefined) {
@@ -253,6 +257,7 @@ export function resolveRouteMiddleware(
     chain.push(platformAdminOnly(platformOnly === 'multi-tenant' ? { onlyInMultiTenant: true } : undefined));
   const permission = accessPermissions(op.access);
   const audit = op.audit ? toAuditLogOptions(op.audit) : undefined;
+  chain.push(tenantFeatureGate(op.feature && isLicenseFeatureKey(op.feature) ? op.feature : undefined));
   const guardOptions = {
     ...(permission.length > 0 ? { permission } : {}),
     ...(audit ? { audit } : {}),

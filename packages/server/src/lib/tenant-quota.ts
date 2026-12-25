@@ -23,9 +23,12 @@ export function resolveTenantUserLimit(
  *  - `tenantId` 为空（平台级用户）
  *  - 租户与其套餐都未设置上限
  */
-export async function getTenantUserLimit(tenantId: number | null | undefined): Promise<number | null> {
+export async function getTenantUserLimit(
+  tenantId: number | null | undefined,
+  executor: DbExecutor = db,
+): Promise<number | null> {
   if (!config.multiTenantMode || tenantId == null) return null;
-  const [tenant] = await db
+  const [tenant] = await executor
     .select({ maxUsers: tenants.maxUsers, packageId: tenants.packageId })
     .from(tenants)
     .where(eq(tenants.id, tenantId))
@@ -34,7 +37,7 @@ export async function getTenantUserLimit(tenantId: number | null | undefined): P
 
   let packageLimit: number | null = null;
   if (tenant.packageId != null) {
-    const [pkg] = await db
+    const [pkg] = await executor
       .select({ quotas: tenantPackages.quotas })
       .from(tenantPackages)
       .where(eq(tenantPackages.id, tenant.packageId))
@@ -100,7 +103,7 @@ export async function reserveTenantSeats(
 
   // ── 2. 租户级席位 ──
   if (!config.multiTenantMode || tenantId == null) return;
-  const limit = await getTenantUserLimit(tenantId);
+  const limit = await getTenantUserLimit(tenantId, tx);
   if (limit == null) return;
   const rows = await tx
     .select({ count: sql<number>`count(*)::int` })

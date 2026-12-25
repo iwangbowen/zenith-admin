@@ -47,6 +47,7 @@ import { createCsrfMiddleware } from './middleware/csrf';
 import { guard } from './middleware/guard';
 import type { RouteDomain } from './routes/_kit';
 import { licenseFeatureGate } from './lib/licensing';
+import { registerTenantFeatureMount } from './middleware/tenant-feature';
 import { createOpenApiDocCache, type OpenApiDocCache } from './lib/openapi-doc-cache';
 
 declare module 'hono' {
@@ -308,7 +309,10 @@ export function createAppWithDomains(
   for (const domain of routeDomains) {
     for (const [path, router, options] of domain.mounts()) {
       // 声明了 feature 的挂载整体套 License 门控（off 模式零开销直通）
-      if (options?.feature) app.use(`${path}/*`, licenseFeatureGate(options.feature));
+      if (options?.feature) {
+        registerTenantFeatureMount(path, options.feature);
+        app.use(`${path}/*`, licenseFeatureGate(options.feature));
+      }
       app.route(path, router);
     }
   }

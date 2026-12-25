@@ -23,7 +23,7 @@ vi.mock('./licensing', () => ({ getLicenseSnapshot: getLicenseSnapshotMock }));
 vi.mock('./logger', () => ({ default: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 import { db } from '../db';
-import { getTenantUserLimit, reserveTenantSeats } from './tenant-quota';
+import { getTenantUserLimit, reserveTenantSeats, resolveTenantUserLimit } from './tenant-quota';
 
 const dbMock = vi.mocked(db);
 
@@ -45,6 +45,15 @@ function createTxMock(selectResults: unknown[][]) {
     execute: vi.fn(async () => undefined),
     select: vi.fn(() => createChain(selectResults[i++] ?? [])),
   };
+}
+
+/** 模拟 reserveTenantSeats 内事务读取：租户上限（含套餐）+ 当前用户数。 */
+function tenantReserveTx(tenantRow: { maxUsers: number | null; packageId: number | null }, count: number) {
+  const results: unknown[][] = [];
+  results.push([tenantRow]);
+  if (tenantRow.packageId != null) results.push([{ quotas: { maxUsers: tenantRow.maxUsers } }]);
+  results.push([{ count }]);
+  return createTxMock(results);
 }
 
 beforeEach(() => {
@@ -95,6 +104,25 @@ describe('getTenantUserLimit', () => {
   });
 });
 
+describe('resolveTenantUserLimit', () => {
+  it('租户与套餐都未设上限 → null（不限制）', () => {
+    expect(resolveTenantUserLimit(null, null)).toBeNull();
+    expect(resolveTenantUserLimit(undefined, undefined)).toBeNull();
+  });
+
+  it('仅一方设置上限 → 取已设置的一方', () => {
+    expect(resolveTenantUserLimit(50, null)).toBe(50);
+    expect(resolveTenantUserLimit(null, 20)).toBe(20);
+    expect(resolveTenantUserLimit(undefined, 30)).toBe(30);
+  });
+
+  it('双方均设置上限 → 取最小值（套餐可能比租户更严格）', () => {
+    expect(resolveTenantUserLimit(50, 20)).toBe(20);
+    expect(resolveTenantUserLimit(10, 30)).toBe(10);
+    expect(resolveTenantUserLimit(20, 20)).toBe(20);
+  });
+});
+
 describe('reserveTenantSeats', () => {
   it('先取事务级 advisory lock 再校验', async () => {
     const tx = createTxMock([]);
@@ -105,15 +133,13 @@ describe('reserveTenantSeats', () => {
   });
 
   it('租户席位：新增后恰好等于上限 → 通过（边界允许）', async () => {
-    dbMock.select.mockReturnValueOnce(createChain([{ maxUsers: 10, packageId: null }]));
-    const tx = createTxMock([[{ count: 9 }]]);
+    const tx = tenantReserveTx({ maxUsers: 10, packageId: null }, 9);
     // oxlint-disable-next-line typescript/no-explicit-any
     await expect(reserveTenantSeats(tx as any, 1)).resolves.toBeUndefined();
   });
 
   it('租户席位：新增后超过上限 → 400', async () => {
-    dbMock.select.mockReturnValueOnce(createChain([{ maxUsers: 10, packageId: null }]));
-    const tx = createTxMock([[{ count: 10 }]]);
+    const tx = tenantReserveTx({ maxUsers: 10, packageId: null }, 10);
     // oxlint-disable-next-line typescript/no-explicit-any
     await expect(reserveTenantSeats(tx as any, 1)).rejects.toMatchObject({
       status: 400,
@@ -155,5 +181,18 @@ describe('reserveTenantSeats', () => {
     const tx = createTxMock([[{ count: 10 }]]);
     // oxlint-disable-next-line typescript/no-explicit-any
     await expect(reserveTenantSeats(tx as any, null)).resolves.toBeUndefined();
+  });
+
+  it('required license passes while tenant seat limit still rejects', async () => {
+    configMock.licenseMode = 'required';
+    getLicenseSnapshotMock.mockResolvedValueOnce({
+      licenseRowId: 1,
+      payload: { limits: { maxUsers: 100, maxTenants: null, maxNodes: null } },
+    });
+    const tx = createTxMock([[{ count: 1 }], [{ maxUsers: 2, packageId: null }], [{ count: 2 }]]);
+    // oxlint-disable-next-line typescript/no-explicit-any
+    await expect(reserveTenantSeats(tx as any, 1)).rejects.toMatchObject({
+      status: 400,
+    });
   });
 });

@@ -5,6 +5,7 @@ const seen = vi.hoisted(() => ({
   guardCalls: [] as unknown[],
   platformCalls: [] as unknown[],
   featureCalls: [] as string[],
+  tenantFeatureCalls: [] as Array<string | undefined>,
 }));
 vi.mock('../middleware/auth', () => ({ authMiddleware: Object.assign(async () => {}, { __name: 'auth' }) }));
 vi.mock('../middleware/guard', () => ({
@@ -24,6 +25,12 @@ vi.mock('./licensing', () => ({
   licenseFeatureGate: (feature: string) => {
     seen.featureCalls.push(feature);
     return Object.assign(async () => {}, { __name: 'license' });
+  },
+}));
+vi.mock('../middleware/tenant-feature', () => ({
+  tenantFeatureGate: (feature?: string) => {
+    seen.tenantFeatureCalls.push(feature);
+    return Object.assign(async () => {}, { __name: 'tenantFeature' });
   },
 }));
 
@@ -71,18 +78,27 @@ const memberContract = defineContract(
 
 describe('resolveRouteMiddleware（契约 access → 门禁链装配）', () => {
   it('非后台令牌操作未声明 feature：保留凭证中间件；preAuth 无意义即报错', () => {
-    expect(resolveRouteMiddleware(memberContract.me, { middleware: [custom] }).map(named)).toEqual(['custom']);
-    expect(resolveRouteMiddleware(contract.device, { middleware: [custom] }).map(named)).toEqual(['custom']);
+    expect(resolveRouteMiddleware(memberContract.me, { middleware: [custom] }).map(named)).toEqual([
+      'custom',
+      'tenantFeature',
+    ]);
+    expect(resolveRouteMiddleware(contract.device, { middleware: [custom] }).map(named)).toEqual([
+      'custom',
+      'tenantFeature',
+    ]);
     expect(() => resolveRouteMiddleware(memberContract.me, { preAuth: [rate] })).toThrow(/preAuth/);
   });
 
   it('非 bearer 操作声明 feature：在凭证校验之后追加 License 门控，未知功能仍在装配期拒绝', () => {
     seen.featureCalls.length = 0;
+    seen.tenantFeatureCalls.length = 0;
     expect(resolveRouteMiddleware(memberContract.campaign, { middleware: [custom] }).map(named)).toEqual([
       'custom',
       'license',
+      'tenantFeature',
     ]);
     expect(seen.featureCalls).toEqual(['growth']);
+    expect(seen.tenantFeatureCalls).toEqual(['growth']);
     const nonBearerOptions = [
       { public: true },
       { security: 'member-bearer' },
@@ -117,6 +133,7 @@ describe('resolveRouteMiddleware（契约 access → 门禁链装配）', () => 
     expect(resolveRouteMiddleware(contract.me, { preAuth: [rate], middleware: [custom] }).map(named)).toEqual([
       'rate',
       'auth',
+      'tenantFeature',
       'custom',
     ]);
     expect(seen.guardCalls).toEqual([]);
@@ -124,7 +141,7 @@ describe('resolveRouteMiddleware（契约 access → 门禁链装配）', () => 
 
   it('权限码：auth → guard({ permission })', () => {
     seen.guardCalls.length = 0;
-    expect(resolveRouteMiddleware(contract.list, {}).map(named)).toEqual(['auth', 'guard']);
+    expect(resolveRouteMiddleware(contract.list, {}).map(named)).toEqual(['auth', 'tenantFeature', 'guard']);
     expect(seen.guardCalls).toEqual([{ permission: ['system:user:list'] }]);
   });
 
@@ -139,9 +156,19 @@ describe('resolveRouteMiddleware（契约 access → 门禁链装配）', () => 
   it('platformOnly：auth → platformAdminOnly → guard；multi-tenant 形态透传 onlyInMultiTenant', () => {
     seen.guardCalls.length = 0;
     seen.platformCalls.length = 0;
-    expect(resolveRouteMiddleware(contract.tenants, {}).map(named)).toEqual(['auth', 'platform', 'guard']);
+    expect(resolveRouteMiddleware(contract.tenants, {}).map(named)).toEqual([
+      'auth',
+      'platform',
+      'tenantFeature',
+      'guard',
+    ]);
     expect(seen.platformCalls).toEqual([undefined]);
-    expect(resolveRouteMiddleware(contract.menus, {}).map(named)).toEqual(['auth', 'platform', 'guard']);
+    expect(resolveRouteMiddleware(contract.menus, {}).map(named)).toEqual([
+      'auth',
+      'platform',
+      'tenantFeature',
+      'guard',
+    ]);
     expect(seen.platformCalls[1]).toEqual({ onlyInMultiTenant: true });
     // 仅平台限定 + 审计：guard 只带 audit（recordBody: false 透传）
     expect(seen.guardCalls[1]).toEqual({ audit: { description: '改菜单', module: '演示', recordBody: false } });
