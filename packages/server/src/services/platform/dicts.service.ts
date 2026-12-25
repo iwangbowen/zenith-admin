@@ -4,7 +4,7 @@ import { dictContract, dictSchema } from '@zenith/shared/platform';
 import { buildWhere, keywordCondition, dateRangeConditions } from '../../lib/where-helpers';
 import { db } from '../../db';
 import { dicts, dictItems } from '../../db/schema';
-import { tenantCondition } from '../../lib/tenant';
+import { getTenantScopeId, inheritedTenantCondition, tenantCondition } from '../../lib/tenant';
 import { formatTimestamps } from '../../lib/datetime';
 import { currentUser } from '../../lib/context';
 import { HTTPException } from 'hono/http-exception';
@@ -52,13 +52,33 @@ export const {
   remove: deleteDict,
 } = dictService;
 
+type DictLookupRow = { id: number; code: string; tenantId: number | null };
+
+/** 租户读平台字典做默认值、自己的同名租户字典做覆盖；平台视角优先平台字典。 */
+function pickPreferredDict<T extends DictLookupRow>(rows: T[], scopeId: number | null | undefined): T | undefined {
+  if (rows.length === 0) return undefined;
+  if (typeof scopeId === 'number') {
+    return rows.find((row) => row.tenantId === scopeId) ?? rows.find((row) => row.tenantId === null) ?? rows[0];
+  }
+  return rows.find((row) => row.tenantId === null) ?? rows[0];
+}
+
+function readableDictScope(user: ReturnType<typeof currentUser>) {
+  const scopeId = getTenantScopeId(user);
+  return {
+    scopeId,
+    where: scopeId === undefined ? undefined : inheritedTenantCondition(dicts.tenantId, scopeId),
+  };
+}
+
 export async function listDictItems(dictId: number) {
   const user = currentUser();
+  const { where } = readableDictScope(user);
   await requireFirstRow(
     db
       .select({ id: dicts.id })
       .from(dicts)
-      .where(and(eq(dicts.id, dictId), tenantCondition(dicts, user)))
+      .where(and(eq(dicts.id, dictId), where))
       .limit(1),
     '字典不存在',
   );
@@ -72,14 +92,13 @@ export async function listDictItems(dictId: number) {
 
 export async function listDictItemsByCode(code: string) {
   const user = currentUser();
-  const dict = await requireFirstRow(
-    db
-      .select({ id: dicts.id })
-      .from(dicts)
-      .where(and(eq(dicts.code, code), tenantCondition(dicts, user)))
-      .limit(1),
-    '字典不存在',
-  );
+  const { scopeId, where } = readableDictScope(user);
+  const rows = await db
+    .select({ id: dicts.id, code: dicts.code, tenantId: dicts.tenantId })
+    .from(dicts)
+    .where(and(eq(dicts.code, code), where))
+    .orderBy(asc(dicts.id));
+  const dict = requireRow(pickPreferredDict(rows, scopeId), '字典不存在');
   const items = await db.select().from(dictItems).where(eq(dictItems.dictId, dict.id)).orderBy(asc(dictItems.sort));
   return items.map(mapDictItem);
 }
@@ -93,19 +112,29 @@ export async function listDictItemsByCodes(codes: string[]) {
   const uniqueCodes = [...new Set(codes)];
   if (uniqueCodes.length === 0) return result;
   const user = currentUser();
+  const { scopeId, where } = readableDictScope(user);
   const dictRows = await db
-    .select({ id: dicts.id, code: dicts.code })
+    .select({ id: dicts.id, code: dicts.code, tenantId: dicts.tenantId })
     .from(dicts)
-    .where(and(inArray(dicts.code, uniqueCodes), tenantCondition(dicts, user)));
-  if (dictRows.length === 0) return result;
-  const codeById = new Map(dictRows.map((row) => [row.id, row.code]));
+    .where(and(inArray(dicts.code, uniqueCodes), where))
+    .orderBy(asc(dicts.id));
+  const chosen = new Map<string, DictLookupRow>();
+  for (const code of uniqueCodes) {
+    const picked = pickPreferredDict(
+      dictRows.filter((row) => row.code === code),
+      scopeId,
+    );
+    if (picked) chosen.set(code, picked);
+  }
+  if (chosen.size === 0) return result;
+  const idByCode = new Map([...chosen.entries()].map(([code, row]) => [row.id, code]));
   const items = await db
     .select()
     .from(dictItems)
-    .where(inArray(dictItems.dictId, [...codeById.keys()]))
+    .where(inArray(dictItems.dictId, [...idByCode.keys()]))
     .orderBy(asc(dictItems.dictId), asc(dictItems.sort), asc(dictItems.id));
-  for (const row of dictRows) result.set(row.code, []);
-  for (const item of items) result.get(codeById.get(item.dictId)!)?.push(mapDictItem(item));
+  for (const code of chosen.keys()) result.set(code, []);
+  for (const item of items) result.get(idByCode.get(item.dictId)!)?.push(mapDictItem(item));
   return result;
 }
 

@@ -235,6 +235,62 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
     }
   });
 
+  it('字典表：租户可读平台字典与自身覆盖，不可读 / 改他租户或修改平台字典', async () => {
+    if (!sql) return;
+    const platformCode = `${label}-dict-platform`;
+    const ownCode = `${label}-dict-own`;
+    const foreignCode = `${label}-dict-foreign`;
+    let platformId: number;
+    await sql.begin(async (tx) => {
+      await setScope(tx, 'system');
+      const [row] = (await tx.unsafe(`insert into dicts (name, code, tenant_id) values ($1, $2, null) returning id`, [
+        'Platform Dict',
+        platformCode,
+      ])) as Array<{ id: number }>;
+      platformId = row.id;
+      await tx.unsafe(`insert into dicts (name, code, tenant_id) values ($1, $2, $3), ($4, $5, $6)`, [
+        'Own Dict',
+        ownCode,
+        tenantA,
+        'Foreign Dict',
+        foreignCode,
+        tenantB,
+      ]);
+    });
+    try {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantA);
+        const visible = (await tx.unsafe(`select code, tenant_id from dicts where code like $1 order by code`, [
+          `${label}-dict-%`,
+        ])) as Array<{ code: string; tenant_id: number | null }>;
+        expect(visible).toEqual([
+          { code: ownCode, tenant_id: tenantA },
+          { code: platformCode, tenant_id: null },
+        ]);
+        const updated = (await tx.unsafe(`update dicts set name = 'hacked' where id = $1 returning id`, [
+          platformId,
+        ])) as unknown[];
+        expect(updated).toHaveLength(0);
+        const removed = (await tx.unsafe(`delete from dicts where id = $1 returning id`, [platformId])) as unknown[];
+        expect(removed).toHaveLength(0);
+      });
+      await expect(
+        sql.begin(async (tx) => {
+          await setScope(tx, 'tenant', tenantA);
+          await tx.unsafe(`insert into dicts (name, code, tenant_id) values ('Foreign', $1, $2)`, [
+            `${label}-dict-forged`,
+            tenantB,
+          ]);
+        }),
+      ).rejects.toThrow(/row-level security/i);
+    } finally {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        await tx.unsafe(`delete from dicts where code like $1`, [`${label}-dict-%`]);
+      });
+    }
+  });
+
   it('tenant_id=0 哨兵表：tenantless 可读写平台行，tenant 不可越权', async () => {
     if (!sql) return;
     const eventName = `${label}-sentinel`;
