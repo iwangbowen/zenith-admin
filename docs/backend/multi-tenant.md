@@ -92,6 +92,7 @@ Service、导出定义和后台任务应优先复用这些工具，避免手写 
 - 平台共享 / 默认值继承表（`system_settings`、`dicts`、`sms_configs`、`sms_templates`、`workflow_forms`、`workflow_definitions`、`workflow_event_subscriptions`、`workflow_connectors`、`numbering_rules`、`numbering_bindings`、`identity_permission_policies`、`payment_risk_rules`、`coupons`、`notification_event_overrides`、`channels`、`roles`、`users`、`wiki_templates`、`wiki_tags`、`report_print_templates`、`rule_decision_tables`、`rule_decision_table_versions`、`rule_decision_flows`、`rule_scorecards`、`rule_lists`）：额外挂一条 `FOR SELECT` 的 `tenant_isolation_read` 策略允许租户读取 `tenant_id IS NULL` 的平台行，`FOR ALL` 的写入策略仍只允许自身租户；字典按「租户覆盖优先、平台默认回退」解析；`users` 另允许 `tenant` 作用域在 `app.actor_user_id` 与行 `id` 一致时更新自身平台账号行；`user_events` 仅允许租户额外读取 `tenant_id IS NULL AND properties->>'trustedCms' = 'true'` 的可信 CMS 事实；
 - `tenant_id = 0` 作为平台 / 无租户哨兵的聚合表（`analytics_daily_rollup`、`analytics_event_quality_daily`、`analytics_ingest_receipts`、`analytics_ingest_daily`、`analytics_ingest_rejection_daily`）：`tenantless` 访问 `tenant_id = 0` 行，`tenant` 只能访问自身 ID；
 - 全局事件字典 `analytics_event_meta`：任意已认证作用域共享读写，未设置 scope 仍 fail-closed；
+- 无 `tenant_id` 的父表作用域子表（如 `dict_items`）通过父表 `dicts` 的 EXISTS 策略启用 `ENABLE + FORCE ROW LEVEL SECURITY`，租户可读平台/自身字典项但不可读/改他租户项；
 - 全局表（无 `tenant_id` 的 CMS 等）不启用 RLS；`drive_activities` 分区子表同步启用策略；`db-admin` / 备份 / SQL 监控走特权或只读角色。
 
 ## 开发要求

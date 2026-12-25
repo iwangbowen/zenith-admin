@@ -205,6 +205,67 @@ CREATE POLICY tenant_isolation_read ON "public"."dicts"
   FOR SELECT TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("tenant_id" IS NULL OR "tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."dict_items" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."dict_items" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."dict_items"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (
+    app_security.is_exempt()
+    OR EXISTS (
+      SELECT 1 FROM "public"."dicts" d
+      WHERE d.id = "dict_items"."dict_id"
+        AND d."tenant_id" = app_security.tenant_id()
+    )
+    OR (
+      app_security.is_tenantless()
+      AND EXISTS (
+        SELECT 1 FROM "public"."dicts" d
+        WHERE d.id = "dict_items"."dict_id" AND d."tenant_id" IS NULL
+      )
+    )
+  )
+  WITH CHECK (
+    app_security.is_exempt()
+    OR EXISTS (
+      SELECT 1 FROM "public"."dicts" d
+      WHERE d.id = "dict_items"."dict_id"
+        AND d."tenant_id" = app_security.tenant_id()
+    )
+    OR (
+      app_security.is_tenantless()
+      AND EXISTS (
+        SELECT 1 FROM "public"."dicts" d
+        WHERE d.id = "dict_items"."dict_id" AND d."tenant_id" IS NULL
+      )
+    )
+  );
+CREATE POLICY tenant_isolation_read ON "public"."dict_items"
+  FOR SELECT TO zenith_app, zenith_readonly
+  USING (
+    app_security.is_exempt()
+    OR (
+      EXISTS (
+        SELECT 1 FROM "public"."dicts" d
+        WHERE d.id = "dict_items"."dict_id"
+          AND d."tenant_id" = app_security.tenant_id()
+      )
+    )
+    OR (
+      app_security.scope() = 'tenant'
+      AND EXISTS (
+        SELECT 1 FROM "public"."dicts" d
+        WHERE d.id = "dict_items"."dict_id" AND d."tenant_id" IS NULL
+      )
+    )
+    OR (
+      app_security.is_tenantless()
+      AND EXISTS (
+        SELECT 1 FROM "public"."dicts" d
+        WHERE d.id = "dict_items"."dict_id" AND d."tenant_id" IS NULL
+      )
+    )
+  );
+--> statement-breakpoint
 ALTER TABLE "public"."api_access_logs" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."api_access_logs" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."api_access_logs"

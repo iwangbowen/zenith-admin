@@ -241,6 +241,8 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
     const ownCode = `${label}-dict-own`;
     const foreignCode = `${label}-dict-foreign`;
     let platformId: number;
+    let ownId: number;
+    let foreignId: number;
     await sql.begin(async (tx) => {
       await setScope(tx, 'system');
       const [row] = (await tx.unsafe(`insert into dicts (name, code, tenant_id) values ($1, $2, null) returning id`, [
@@ -248,14 +250,16 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
         platformCode,
       ])) as Array<{ id: number }>;
       platformId = row.id;
-      await tx.unsafe(`insert into dicts (name, code, tenant_id) values ($1, $2, $3), ($4, $5, $6)`, [
-        'Own Dict',
-        ownCode,
-        tenantA,
-        'Foreign Dict',
-        foreignCode,
-        tenantB,
-      ]);
+      const others = (await tx.unsafe(
+        `insert into dicts (name, code, tenant_id) values ($1, $2, $3), ($4, $5, $6) returning id`,
+        ['Own Dict', ownCode, tenantA, 'Foreign Dict', foreignCode, tenantB],
+      )) as Array<{ id: number }>;
+      ownId = others[0].id;
+      foreignId = others[1].id;
+      await tx.unsafe(
+        `insert into dict_items (dict_id, label, value) values ($1, $2, '1'), ($3, $4, '2'), ($5, $6, '3')`,
+        [platformId, `${label}-item-platform`, ownId, `${label}-item-own`, foreignId, `${label}-item-foreign`],
+      );
     });
     try {
       await sql.begin(async (tx) => {
@@ -273,6 +277,24 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
         expect(updated).toHaveLength(0);
         const removed = (await tx.unsafe(`delete from dicts where id = $1 returning id`, [platformId])) as unknown[];
         expect(removed).toHaveLength(0);
+
+        // 子表 dict_items 通过父表 dicts 的 RLS 策略限制：可见平台 + 本租户项，不可见他租户 / 修改平台项
+        const visibleItems = (await tx.unsafe(`select label from dict_items where label like $1 order by label`, [
+          `${label}-item-%`,
+        ])) as Array<{ label: string }>;
+        expect(visibleItems.map((item) => item.label)).toEqual([`${label}-item-own`, `${label}-item-platform`]);
+        const platformItemId = (await tx.unsafe(`select id from dict_items where label = $1`, [
+          `${label}-item-platform`,
+        ])) as Array<{ id: number }>;
+        expect(platformItemId).toHaveLength(1);
+        const updatedItem = (await tx.unsafe(`update dict_items set label = 'hacked' where id = $1 returning id`, [
+          platformItemId[0].id,
+        ])) as unknown[];
+        expect(updatedItem).toHaveLength(0);
+        const deletedItem = (await tx.unsafe(`delete from dict_items where id = $1 returning id`, [
+          platformItemId[0].id,
+        ])) as unknown[];
+        expect(deletedItem).toHaveLength(0);
       });
       await expect(
         sql.begin(async (tx) => {
@@ -281,6 +303,12 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
             `${label}-dict-forged`,
             tenantB,
           ]);
+        }),
+      ).rejects.toThrow(/row-level security/i);
+      await expect(
+        sql.begin(async (tx) => {
+          await setScope(tx, 'tenant', tenantA);
+          await tx.unsafe(`insert into dict_items (dict_id, label, value) values ($1, 'forged', '9')`, [foreignId]);
         }),
       ).rejects.toThrow(/row-level security/i);
     } finally {
