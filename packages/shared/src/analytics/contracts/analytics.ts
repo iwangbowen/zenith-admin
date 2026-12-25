@@ -365,12 +365,14 @@ export const analyticsContract = defineContract(
       summary: '会话列表',
     }),
     funnel: op.post('/funnel', {
+      command: { type: 'analytics.analytics.funnel', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'analytics:view' },
       body: funnelQuerySchema,
       response: funnelResultSchema,
       summary: '漏斗分析',
     }),
     retention: op.post('/retention', {
+      command: { type: 'analytics.analytics.retention', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'analytics:view' },
       body: retentionQuerySchema,
       response: retentionResultSchema,
@@ -384,12 +386,14 @@ export const analyticsContract = defineContract(
       summary: '获客渠道与归因报表',
     }),
     drillUsers: op.post('/drill-users', {
+      command: { type: 'analytics.analytics.drill-users', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'analytics:view' },
       body: analyticsDrillUsersSchema,
       response: analyticsDrillUsersResultSchema,
       summary: '图表下钻用户列表',
     }),
     queryEvents: op.post('/events/query', {
+      command: { type: 'analytics.analytics.query-events', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'analytics:view' },
       body: analyticsEventQuerySchema,
       response: analyticsEventQueryResultSchema,
@@ -428,12 +432,24 @@ export const analyticsContract = defineContract(
       summary: '保存的报表列表',
     }),
     createReport: op.post('/reports', {
+      command: {
+        type: 'analytics.analytics.create-report',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:report:manage' },
       body: createAnalyticsSavedReportSchema,
       response: analyticsSavedReportSchema,
       summary: '保存报表配置',
     }),
     updateReport: op.put('/reports/{id}', {
+      command: {
+        type: 'analytics.analytics.update-report',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:report:manage' },
       params: idParam,
       body: updateAnalyticsSavedReportSchema,
@@ -441,6 +457,12 @@ export const analyticsContract = defineContract(
       summary: '更新保存的报表',
     }),
     removeReport: op.delete('/reports/{id}', {
+      command: {
+        type: 'analytics.analytics.remove-report',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:report:manage' },
       params: idParam,
       summary: '删除保存的报表',
@@ -448,6 +470,7 @@ export const analyticsContract = defineContract(
 
     // 自定义指标
     queryMetric: op.post('/metrics/query', {
+      command: { type: 'analytics.analytics.query-metric', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'analytics:view' },
       body: analyticsMetricQuerySchema,
       response: analyticsMetricResultSchema,
@@ -482,12 +505,24 @@ export const analyticsContract = defineContract(
       summary: '事件字典列表',
     }),
     createEventMeta: op.post('/event-meta', {
+      command: {
+        type: 'analytics.analytics.create-event-meta',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       body: createAnalyticsEventMetaSchema,
       response: analyticsEventMetaSchema,
       summary: '新增事件字典',
     }),
     updateEventMeta: op.put('/event-meta/{id}', {
+      command: {
+        type: 'analytics.analytics.update-event-meta',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       params: idParam,
       body: updateAnalyticsEventMetaSchema,
@@ -495,6 +530,12 @@ export const analyticsContract = defineContract(
       summary: '更新事件字典',
     }),
     removeEventMeta: op.delete('/event-meta/{id}', {
+      command: {
+        type: 'analytics.analytics.remove-event-meta',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       params: idParam,
       summary: '删除事件字典',
@@ -514,6 +555,12 @@ export const analyticsContract = defineContract(
       summary: '事件覆盖列表',
     }),
     createEventOverride: op.post('/event-overrides', {
+      command: {
+        type: 'analytics.analytics.create-event-override',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '新增事件覆盖',
       body: createAnalyticsEventOverrideSchema,
@@ -521,6 +568,12 @@ export const analyticsContract = defineContract(
       summary: '新增事件覆盖',
     }),
     updateEventOverride: op.put('/event-overrides/{id}', {
+      command: {
+        type: 'analytics.analytics.update-event-override',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '更新事件覆盖',
       params: idParam,
@@ -529,6 +582,12 @@ export const analyticsContract = defineContract(
       summary: '更新事件覆盖',
     }),
     removeEventOverride: op.delete('/event-overrides/{id}', {
+      command: {
+        type: 'analytics.analytics.remove-event-override',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '删除事件覆盖',
       params: idParam,
@@ -603,6 +662,12 @@ export const analyticsContract = defineContract(
       summary: '从漏斗 / 留存分析结果冻结分群',
     }),
     createSegment: op.post('/segments', {
+      command: {
+        type: 'analytics.analytics.create-segment',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '创建用户分群',
       body: createAnalyticsUserSegmentSchema,
@@ -616,6 +681,12 @@ export const analyticsContract = defineContract(
       summary: '分群详情',
     }),
     updateSegment: op.put('/segments/{id}', {
+      command: {
+        type: 'analytics.analytics.update-segment',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '更新用户分群',
       params: idParam,
@@ -624,6 +695,12 @@ export const analyticsContract = defineContract(
       summary: '更新分群',
     }),
     removeSegment: op.delete('/segments/{id}', {
+      command: {
+        type: 'analytics.analytics.remove-segment',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '删除用户分群',
       params: idParam,

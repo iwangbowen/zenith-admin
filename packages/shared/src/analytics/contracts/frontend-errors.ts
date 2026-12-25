@@ -269,12 +269,24 @@ export const frontendErrorContract = defineContract(
       summary: '错误分组列表',
     }),
     batchUpdateGroupStatus: op.post('/groups/batch-status', {
+      command: {
+        type: 'analytics.frontend-errors.batch-update-group-status',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'monitor:error:manage' },
       query: errorGroupBatchStatusQuery,
       body: batchIdsBody,
       summary: '批量更新分组状态',
     }),
     batchDeleteGroups: op.delete('/groups/batch', {
+      command: {
+        type: 'analytics.frontend-errors.batch-delete-groups',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'monitor:error:manage' },
       body: batchIdsBody,
       summary: '批量删除分组',
@@ -300,6 +312,12 @@ export const frontendErrorContract = defineContract(
       summary: '错误事件列表',
     }),
     clean: op.delete('/clean', {
+      command: {
+        type: 'analytics.frontend-errors.clean',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'monitor:error:manage' },
       query: errorCleanQuery,
       summary: '清除错误数据',
@@ -330,12 +348,24 @@ export const frontendErrorContract = defineContract(
       summary: '告警规则列表',
     }),
     createAlert: op.post('/alerts', {
+      command: {
+        type: 'analytics.frontend-errors.create-alert',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'monitor:alert:manage' },
       body: createErrorAlertRuleSchema,
       response: errorAlertRuleSchema,
       summary: '新增告警规则',
     }),
     updateAlert: op.put('/alerts/{id}', {
+      command: {
+        type: 'analytics.frontend-errors.update-alert',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'monitor:alert:manage' },
       params: idParam,
       body: updateErrorAlertRuleSchema,
@@ -343,6 +373,12 @@ export const frontendErrorContract = defineContract(
       summary: '更新告警规则',
     }),
     removeAlert: op.delete('/alerts/{id}', {
+      command: {
+        type: 'analytics.frontend-errors.remove-alert',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'monitor:alert:manage' },
       params: idParam,
       summary: '删除告警规则',

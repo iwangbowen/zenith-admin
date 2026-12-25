@@ -133,6 +133,12 @@ export const analyticsExperimentContract = defineContract(
       summary: 'A/B 实验详情',
     }),
     createExperiment: op.post('/experiments', {
+      command: {
+        type: 'analytics.analytics.create-experiment',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '创建 A/B 实验',
       body: createAnalyticsExperimentSchema,
@@ -140,6 +146,12 @@ export const analyticsExperimentContract = defineContract(
       summary: '创建 A/B 实验',
     }),
     updateExperiment: op.put('/experiments/{id}', {
+      command: {
+        type: 'analytics.analytics.update-experiment',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '更新 A/B 实验',
       params: idParam,
@@ -148,12 +160,24 @@ export const analyticsExperimentContract = defineContract(
       summary: '更新 A/B 实验',
     }),
     removeExperiment: op.delete('/experiments/{id}', {
+      command: {
+        type: 'analytics.analytics.remove-experiment',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '删除 A/B 实验',
       params: idParam,
       summary: '删除 A/B 实验',
     }),
     startExperiment: op.post('/experiments/{id}/start', {
+      command: {
+        type: 'analytics.analytics.start-experiment',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '启动 A/B 实验',
       params: idParam,
@@ -161,6 +185,12 @@ export const analyticsExperimentContract = defineContract(
       summary: '启动 A/B 实验',
     }),
     pauseExperiment: op.post('/experiments/{id}/pause', {
+      command: {
+        type: 'analytics.analytics.pause-experiment',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '暂停 A/B 实验',
       params: idParam,
@@ -168,6 +198,12 @@ export const analyticsExperimentContract = defineContract(
       summary: '暂停 A/B 实验',
     }),
     completeExperiment: op.post('/experiments/{id}/complete', {
+      command: {
+        type: 'analytics.analytics.complete-experiment',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '完成 A/B 实验',
       params: idParam,

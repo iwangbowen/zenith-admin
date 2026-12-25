@@ -94,6 +94,12 @@ export const analyticsCampaignContract = defineContract(
       summary: '分群触达活动列表',
     }),
     createCampaign: op.post('/campaigns', {
+      command: {
+        type: 'analytics.analytics.create-campaign',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '创建分群触达活动',
       body: createAnalyticsCampaignSchema,
@@ -101,6 +107,12 @@ export const analyticsCampaignContract = defineContract(
       summary: '创建分群触达活动',
     }),
     updateCampaign: op.put('/campaigns/{id}', {
+      command: {
+        type: 'analytics.analytics.update-campaign',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '更新分群触达活动',
       params: idParam,
@@ -109,6 +121,12 @@ export const analyticsCampaignContract = defineContract(
       summary: '更新分群触达活动',
     }),
     removeCampaign: op.delete('/campaigns/{id}', {
+      command: {
+        type: 'analytics.analytics.remove-campaign',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '删除分群触达活动',
       params: idParam,

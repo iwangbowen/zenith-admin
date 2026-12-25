@@ -26,7 +26,10 @@ async function call(method: string, path: string, body?: unknown): Promise<ApiEn
   for (const h of analyticsHandlers) {
     const request = new Request(`${ORIGIN}${path}`, {
       method,
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        ...(method !== 'GET' ? { 'idempotency-key': crypto.randomUUID() } : {}),
+      },
       body: body != null ? JSON.stringify(body) : undefined,
     });
     const res = await (h as unknown as { run: (a: unknown) => Promise<{ response?: Response } | null> }).run({

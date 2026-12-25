@@ -19,7 +19,11 @@ async function call(
   for (const h of analyticsHandlers) {
     const request = new Request(`${ORIGIN}${path}`, {
       method,
-      headers: { 'content-type': 'application/json', ...(headers ?? {}) },
+      headers: {
+        'content-type': 'application/json',
+        ...(method !== 'GET' ? { 'idempotency-key': crypto.randomUUID() } : {}),
+        ...(headers ?? {}),
+      },
       body: body != null ? JSON.stringify(body) : undefined,
     });
     const res = await (h as unknown as { run: (a: unknown) => Promise<{ response?: Response } | null> }).run({

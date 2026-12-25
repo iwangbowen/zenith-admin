@@ -46,6 +46,12 @@ export const analyticsSiteContract = defineContract(
       summary: '站点列表',
     }),
     createSite: op.post('/sites', {
+      command: {
+        type: 'analytics.analytics.create-site',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '创建站点',
       body: createAnalyticsSiteSchema,
@@ -53,6 +59,12 @@ export const analyticsSiteContract = defineContract(
       summary: '创建站点',
     }),
     updateSite: op.put('/sites/{id}', {
+      command: {
+        type: 'analytics.analytics.update-site',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '更新站点',
       params: idParam,
@@ -61,12 +73,24 @@ export const analyticsSiteContract = defineContract(
       summary: '更新站点',
     }),
     removeSite: op.delete('/sites/{id}', {
+      command: {
+        type: 'analytics.analytics.remove-site',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '删除站点',
       params: idParam,
       summary: '删除站点',
     }),
     regenerateSiteKey: op.post('/sites/{id}/regenerate-key', {
+      command: {
+        type: 'analytics.analytics.regenerate-site-key',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'analytics:manage' },
       audit: '重新生成站点 Key',
       params: idParam,
