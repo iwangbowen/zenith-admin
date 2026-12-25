@@ -126,12 +126,14 @@ export async function applyReadonlyTransactionGuards(
   await applyAppTimeZoneSession(run);
   if (options.scope) {
     const tenantId = options.scope.mode === 'tenant' ? String(options.scope.tenantId) : '';
+    const actorUserId =
+      options.scope.mode === 'tenant' && options.scope.actorUserId != null ? String(options.scope.actorUserId) : '';
     const mode = options.scope.mode;
-    if (!/^[a-z_]+$/.test(mode) || !/^\d*$/.test(tenantId)) {
+    if (!/^[a-z_]+$/.test(mode) || !/^\d*$/.test(tenantId) || !/^\d*$/.test(actorUserId)) {
       throw new Error('Invalid database scope for readonly transaction');
     }
     await run(
-      `SELECT set_config('app.tenant_scope', '${mode}', true), set_config('app.tenant_id', '${tenantId}', true)`,
+      `SELECT set_config('app.tenant_scope', '${mode}', true), set_config('app.tenant_id', '${tenantId}', true), set_config('app.actor_user_id', '${actorUserId}', true)`,
     );
   }
   await run('SET LOCAL TRANSACTION READ ONLY');

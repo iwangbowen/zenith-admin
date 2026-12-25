@@ -35,7 +35,10 @@ const baseClient = createPgClient(config.databaseUrl, {
 // Drizzle 依赖 client.begin() 开启事务，事务上下文由 wrapExecutor 在 Drizzle 的
 // SET TRANSACTION 之后注入；原始 pgClient（控制台 / db-admin / LISTEN）使用
 // scopeBegin=true 在 BEGIN 后立即注入 SET LOCAL 上下文。
-const drizzleClient = instrumentPostgresClient(createScopedPgClient(baseClient), config.log.sql ? undefined : runWithTransactionDriver);
+const drizzleClient = instrumentPostgresClient(
+  createScopedPgClient(baseClient),
+  config.log.sql ? undefined : runWithTransactionDriver,
+);
 const rawPgClient = instrumentPostgresClient(
   createScopedPgClient(baseClient, { scopeBegin: true }),
   config.log.sql ? undefined : runWithTransactionDriver,
@@ -134,9 +137,10 @@ function wrapExecutor<T extends object>(executor: T): T {
               const scope = resolveDbScope();
               if (!scope) throw new MissingDbScopeError('transaction');
               const tenantId = scope.mode === 'tenant' ? String(scope.tenantId) : '';
+              const actorUserId = scope.mode === 'tenant' && scope.actorUserId != null ? String(scope.actorUserId) : '';
               const executor = tx as { execute: (query: unknown) => Promise<unknown> };
               await executor.execute(
-                sql`select set_config('app.tenant_scope', ${scope.mode}, true), set_config('app.tenant_id', ${tenantId}, true)`,
+                sql`select set_config('app.tenant_scope', ${scope.mode}, true), set_config('app.tenant_id', ${tenantId}, true), set_config('app.actor_user_id', ${actorUserId}, true)`,
               );
               const wrapped = wrapExecutor(tx);
               bindTransactionDriver(wrapped);

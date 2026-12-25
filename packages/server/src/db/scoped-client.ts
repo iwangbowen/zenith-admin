@@ -29,20 +29,26 @@ type TxLike = {
   unsafe: UnsafeFn;
 };
 
-async function setSessionScope(reserved: ReservedLike, scope: DbScope) {
-  const tenantId = scope.mode === 'tenant' ? String(scope.tenantId) : '';
-  await reserved.unsafe("select set_config('app.tenant_scope', $1, false), set_config('app.tenant_id', $2, false)", [
+function scopeArgs(scope: DbScope) {
+  return [
     scope.mode,
-    tenantId,
-  ]);
+    scope.mode === 'tenant' ? String(scope.tenantId) : '',
+    scope.mode === 'tenant' && scope.actorUserId != null ? String(scope.actorUserId) : '',
+  ] as const;
+}
+
+async function setSessionScope(reserved: ReservedLike, scope: DbScope) {
+  await reserved.unsafe(
+    "select set_config('app.tenant_scope', $1, false), set_config('app.tenant_id', $2, false), set_config('app.actor_user_id', $3, false)",
+    [...scopeArgs(scope)],
+  );
 }
 
 async function setTransactionScope(tx: TxLike, scope: DbScope) {
-  const tenantId = scope.mode === 'tenant' ? String(scope.tenantId) : '';
-  await tx.unsafe("select set_config('app.tenant_scope', $1, true), set_config('app.tenant_id', $2, true)", [
-    scope.mode,
-    tenantId,
-  ]);
+  await tx.unsafe(
+    "select set_config('app.tenant_scope', $1, true), set_config('app.tenant_id', $2, true), set_config('app.actor_user_id', $3, true)",
+    [...scopeArgs(scope)],
+  );
 }
 
 function isCallback(value: unknown): value is (tx: unknown) => unknown {
@@ -62,7 +68,7 @@ export interface ScopedPgClientOptions {
  * - 独立查询：从池中预留独占连接，设置会话级 GUC 后执行查询，结束时重置并归还；
  * - 事务：由 `scopeBegin` 选项决定注入方式，避免在 Drizzle `SET TRANSACTION` 之前执行任何语句。
  *
- * 每次查询/事务开始前都会显式覆盖 app.tenant_scope 与 app.tenant_id 两个 GUC（含空值），
+ * 每次查询/事务开始前都会显式覆盖 app.tenant_scope / app.tenant_id / app.actor_user_id 三个 GUC（含空值），
  * 因此池化连接即使残留上一次会话值，也不会被任何未经作用域包装的查询读到；基础连接池不对外暴露。
  */
 export function createScopedPgClient<T extends object>(client: T, options: ScopedPgClientOptions = {}): T {

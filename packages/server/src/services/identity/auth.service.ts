@@ -857,15 +857,21 @@ export async function getMyProfile() {
     lastLoginLocation: latestLogin?.ip ? lookupIpLocation(latestLogin.ip) : null,
     departmentId: user.departmentId,
     departmentName: department?.name ?? null,
-    positions: user.userPositions.map(({ position: p }) => ({
-      id: p.id,
-      name: p.name,
-      code: p.code,
-      sort: p.sort,
-      status: p.status,
-      remark: p.remark ?? null,
-      ...formatTimestamps(p),
-    })),
+    positions: user.userPositions.flatMap(({ position: p }) =>
+      p
+        ? [
+            {
+              id: p.id,
+              name: p.name,
+              code: p.code,
+              sort: p.sort,
+              status: p.status,
+              remark: p.remark ?? null,
+              ...formatTimestamps(p),
+            },
+          ]
+        : [],
+    ),
     tenantName,
     viewingTenantId: authUser.viewingTenantId ?? null,
     impersonation,

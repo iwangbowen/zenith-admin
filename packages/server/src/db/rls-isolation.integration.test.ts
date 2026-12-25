@@ -19,11 +19,11 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
   let roleB: number;
   let roleP: number;
 
-  const setScope = async (tx: TransactionSql, scope: string, tenant?: number) => {
-    await tx.unsafe("select set_config('app.tenant_scope', $1, true), set_config('app.tenant_id', $2, true)", [
-      scope,
-      tenant == null ? '' : String(tenant),
-    ]);
+  const setScope = async (tx: TransactionSql, scope: string, tenant?: number, actorUserId?: number) => {
+    await tx.unsafe(
+      "select set_config('app.tenant_scope', $1, true), set_config('app.tenant_id', $2, true), set_config('app.actor_user_id', $3, true)",
+      [scope, tenant == null ? '' : String(tenant), actorUserId == null ? '' : String(actorUserId)],
+    );
   };
 
   beforeAll(async () => {
@@ -134,6 +134,51 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
       expect(readonlyVisible.map((row) => row.id)).toEqual([roleA, roleP]);
       expect(readonlyVisible.filter((row) => row.tenant_id === tenantB)).toHaveLength(0);
     });
+  });
+
+  it('tenant scope only allows the platform actor to update its own platform user row', async () => {
+    if (!sql) return;
+    let userId = 0;
+    try {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        const rows = (await tx.unsafe(
+          `insert into users (username, nickname, password, status, tenant_id) values ($1, 'Platform', 'test-only', 'enabled', null) returning id`,
+          [`${label}-platform-user`],
+        )) as Array<{ id: number }>;
+        userId = rows[0].id;
+      });
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantA);
+        const visible = (await tx.unsafe(`select id from users where id = $1`, [userId])) as Array<{ id: number }>;
+        expect(visible.map((row) => row.id)).toEqual([userId]);
+        const denied = (await tx.unsafe(`update users set nickname = 'hacked' where id = $1 returning id`, [
+          userId,
+        ])) as unknown[];
+        expect(denied).toHaveLength(0);
+      });
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantA, userId);
+        const updated = (await tx.unsafe(`update users set nickname = 'self' where id = $1 returning nickname`, [
+          userId,
+        ])) as Array<{ nickname: string }>;
+        expect(updated).toEqual([{ nickname: 'self' }]);
+      });
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantA, 2_147_483_647);
+        const denied = (await tx.unsafe(`update users set nickname = 'other' where id = $1 returning id`, [
+          userId,
+        ])) as unknown[];
+        expect(denied).toHaveLength(0);
+      });
+    } finally {
+      if (userId > 0) {
+        await sql.begin(async (tx) => {
+          await setScope(tx, 'system');
+          await tx.unsafe(`delete from users where id = $1`, [userId]);
+        });
+      }
+    }
   });
 
   it('继承平台默认值的表：tenant 可读平台行但只能写自身租户行', async () => {

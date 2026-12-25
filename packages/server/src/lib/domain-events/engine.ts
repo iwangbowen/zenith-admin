@@ -48,11 +48,13 @@ function owned(delivery: ClaimedDelivery) {
 async function applyEventTenantScope(tx: DbTransaction, tenantId: number | null | undefined) {
   if (tenantId != null) {
     await tx.execute(
-      sql`select set_config('app.tenant_scope', 'tenant', true), set_config('app.tenant_id', ${String(tenantId)}, true)`,
+      sql`select set_config('app.tenant_scope', 'tenant', true), set_config('app.tenant_id', ${String(tenantId)}, true), set_config('app.actor_user_id', '', true)`,
     );
     return;
   }
-  await tx.execute(sql`select set_config('app.tenant_scope', 'system', true), set_config('app.tenant_id', '', true)`);
+  await tx.execute(
+    sql`select set_config('app.tenant_scope', 'system', true), set_config('app.tenant_id', '', true), set_config('app.actor_user_id', '', true)`,
+  );
 }
 
 function eventTenantScopeKey(tenantId: number | null | undefined) {
@@ -224,12 +226,9 @@ async function settleWorkflowBatch(workflow: readonly ClaimedDelivery[]): Promis
             const results = await runInEventConsumer(group.consumerKey, () => handler(tx, group.facts));
             if (results.length !== group.facts.length)
               throw new Error('Consumer batch returned an invalid result count');
-            confirmations.push(
-              ...group.facts.map((fact, index) => ({ ...fact.receipt, result: results[index] })),
-            );
+            confirmations.push(...group.facts.map((fact, index) => ({ ...fact.receipt, result: results[index] })));
           } else {
-            for (const fact of group.facts)
-              confirmations.push({ ...fact.receipt, result: await runHandler(tx, fact) });
+            for (const fact of group.facts) confirmations.push({ ...fact.receipt, result: await runHandler(tx, fact) });
           }
         }
         await confirmConsumerBatch(tx, confirmations);

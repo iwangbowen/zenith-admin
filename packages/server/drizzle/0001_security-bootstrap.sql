@@ -9,6 +9,12 @@ LANGUAGE sql STABLE PARALLEL SAFE AS $$
   SELECT NULLIF(current_setting('app.tenant_id', true), '')::integer
 $$;
 
+-- 已认证账号 ID：仅用于租户视角下平台账号读取/更新自身平台行（如个人资料、偏好、密码）。
+CREATE OR REPLACE FUNCTION app_security.actor_user_id() RETURNS integer
+LANGUAGE sql STABLE PARALLEL SAFE AS $$
+  SELECT NULLIF(current_setting('app.actor_user_id', true), '')::integer
+$$;
+
 CREATE OR REPLACE FUNCTION app_security.scope() RETURNS text
 LANGUAGE sql STABLE PARALLEL SAFE AS $$
   SELECT COALESCE(NULLIF(current_setting('app.tenant_scope', true), ''), 'none')

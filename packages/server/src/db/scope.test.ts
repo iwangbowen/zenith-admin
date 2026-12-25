@@ -14,6 +14,7 @@ describe('DB 租户作用域解析', () => {
     expect(scopeFromUser({ userId: 1, roles: ['super_admin'], tenantId: null, viewingTenantId: 7 })).toEqual({
       mode: 'tenant',
       tenantId: 7,
+      actorUserId: 1,
       reason: 'platform-viewing-tenant',
     });
   });

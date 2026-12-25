@@ -3,7 +3,7 @@ import { tryGetContext } from 'hono/context-storage';
 import { config } from '../config';
 
 export type DbScope =
-  | { mode: 'tenant'; tenantId: number; reason?: string }
+  | { mode: 'tenant'; tenantId: number; actorUserId?: number; reason?: string }
   | { mode: 'platform'; actorUserId?: number; reason?: string }
   | { mode: 'tenantless'; actorUserId?: number; reason?: string }
   | { mode: 'system'; reason: string };
@@ -34,7 +34,12 @@ export function scopeFromUser(user: ScopeUser): DbScope {
   const isPlatformAdmin = (user.roles ?? []).includes('super_admin') && (user.tenantId ?? null) === null;
   if (isPlatformAdmin) {
     if (typeof user.viewingTenantId === 'number') {
-      return { mode: 'tenant', tenantId: user.viewingTenantId, reason: 'platform-viewing-tenant' };
+      return {
+        mode: 'tenant',
+        tenantId: user.viewingTenantId,
+        actorUserId: user.userId,
+        reason: 'platform-viewing-tenant',
+      };
     }
     return { mode: 'platform', actorUserId: user.userId, reason: 'platform-admin' };
   }
