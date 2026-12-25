@@ -232,7 +232,7 @@ export async function insertCmsDeliveryRun(
     title: `CMS 交付验证 #${run.id}`,
     tenantId: null,
     payload: { deliveryRunId: run.id, siteId },
-    idempotencyKey: `cms-delivery:${run.id}`,
+    dedupeKey: `cms-delivery:${run.id}`,
   };
   const task = currentUserOrNull()
     ? await persistAsyncTask(tx, taskInput)

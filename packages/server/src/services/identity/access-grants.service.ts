@@ -220,7 +220,7 @@ export async function retryAccessRequestProvision(id: number) {
   await taskTransaction(async (tx) => {
     const task = await lockSystemTask(tx, {
       taskType: 'identity-access-grant-apply',
-      idempotencyKey: `identity-access-apply:${id}`,
+      dedupeKey: `identity-access-apply:${id}`,
       tenantId: visible.tenantId,
     });
     await lockBusinessApproval(tx, visible.workflowInstanceId!, visible.tenantId);

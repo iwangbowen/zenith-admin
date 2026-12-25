@@ -214,7 +214,7 @@ async function createCampaignRecord(input: CreateAccessReviewCampaignInput, tena
       {
         taskType: 'identity-access-review-build',
         payload: { campaignId: campaign.id },
-        idempotencyKey: `identity-access-review-build:${campaign.id}`,
+        dedupeKey: `identity-access-review-build:${campaign.id}`,
       },
       tenantId,
     );
@@ -458,7 +458,7 @@ export async function retryAccessReviewCampaign(id: number) {
   await taskTransaction(async (tx) => {
     const task = await lockSystemTask(tx, {
       taskType: 'identity-access-review-build',
-      idempotencyKey: `identity-access-review-build:${id}`,
+      dedupeKey: `identity-access-review-build:${id}`,
       tenantId: visible.tenantId,
     });
     const [campaign] = await tx.select().from(identityAccessReviewCampaigns).where(where).for('update').limit(1);

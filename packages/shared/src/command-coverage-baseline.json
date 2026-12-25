@@ -1134,7 +1134,6 @@
     "POST /api/system-scheduler/tasks/{name}/run",
     "POST /api/systemd/{name}/{action}",
     "POST /api/tags",
-    "POST /api/task-demo/submit",
     "POST /api/tenant-packages",
     "POST /api/tenants",
     "POST /api/terminal-files/chmod",

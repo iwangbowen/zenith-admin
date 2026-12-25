@@ -8,6 +8,7 @@ import { commands, commandEffects, commandPayloads, type CommandEffectRow, type 
 import { decryptJsonPayload, encryptJsonPayload } from './encoding';
 import { dbScopeForStoredCommand } from './context';
 import { ensureCommandEffectHandlersRegistered } from './effects';
+import { runWithCommandId } from './command-context';
 import { finalizeDurableCommand } from './execute';
 
 export type ClaimedCommandEffect = {
@@ -275,16 +276,18 @@ export async function executeClaimedCommandEffect(claimed: ClaimedCommandEffect)
   const scope = dbScopeForStoredCommand(command.tenantId, command.scopeKey);
   const payload = decryptJsonPayload(claimed.payloadEncrypted);
   try {
-    const outcome = await withDbScope(scope, () =>
-      handler({
-        commandId: command.id,
-        commandType: command.commandType,
-        effectKey: claimed.effectKey,
-        effectType: claimed.effectType,
-        tenantId: command.tenantId,
-        scopeKey: command.scopeKey,
-        payload,
-      }),
+    const outcome = await runWithCommandId(command.id, () =>
+      withDbScope(scope, () =>
+        handler({
+          commandId: command.id,
+          commandType: command.commandType,
+          effectKey: claimed.effectKey,
+          effectType: claimed.effectType,
+          tenantId: command.tenantId,
+          scopeKey: command.scopeKey,
+          payload,
+        }),
+      ),
     );
     await confirmEffectSuccess(claimed, command, outcome);
   } catch (error) {

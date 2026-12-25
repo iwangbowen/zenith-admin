@@ -439,7 +439,7 @@ export async function buildCmsRelease(
       title: `CMS 发布单：${locked.name}`,
       tenantId: null,
       payload: { siteId: locked.siteId, releaseId: id, deploymentId: deployment.id },
-      idempotencyKey: `cms-release:${id}:deployment:${deployment.id}`,
+      dedupeKey: `cms-release:${id}:deployment:${deployment.id}`,
       nextRunAt: options?.nextRunAt ?? null,
     };
     const task = options?.skipAccessCheck
@@ -876,7 +876,7 @@ export async function activateCmsRelease(
             activationId: activation.id,
             siteId: locked.siteId,
           },
-          idempotencyKey: `cms-publication-effects:${activation.id}:${content.id}`,
+          dedupeKey: `cms-publication-effects:${activation.id}:${content.id}`,
         };
         effects.push(actor ? await persistAsyncTask(tx, effect) : await persistSystemAsyncTask(tx, effect, null));
       }

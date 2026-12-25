@@ -138,7 +138,7 @@ describe('transactional access workflow outcome', () => {
       expect.objectContaining({
         taskType: 'identity-access-grant-apply',
         payload: { requestId: 77, workflowInstanceId: 41, approvedBy: 12 },
-        idempotencyKey: 'identity-access-apply:77',
+        dedupeKey: 'identity-access-apply:77',
       }),
       3,
     );

@@ -368,7 +368,7 @@ export async function submitReportSlaEvaluation(id: number) {
       taskType: 'report-sla-rule-evaluate',
       title: `SLA 评估 · ${rule.name}`,
       payload: { ruleId: id, triggerType: 'manual' },
-      idempotencyKey: `report-sla-rule-evaluate:${id}:manual:${rule.updatedAt.getTime()}:${rule.lastEvaluatedAt?.getTime() ?? 0}`,
+      dedupeKey: `report-sla-rule-evaluate:${id}:manual:${rule.updatedAt.getTime()}:${rule.lastEvaluatedAt?.getTime() ?? 0}`,
     }),
   );
 }
@@ -453,7 +453,7 @@ export async function dispatchDueReportSlaRules(now = new Date()): Promise<{ che
         taskType: 'report-sla-rule-evaluate',
         title: `定时 SLA 评估 · ${rule.name}`,
         payload: { ruleId: rule.id, triggerType: 'scheduled' },
-        idempotencyKey: `report-sla-rule-evaluate:${rule.id}:scheduled:${previous.getTime()}`,
+        dedupeKey: `report-sla-rule-evaluate:${rule.id}:scheduled:${previous.getTime()}`,
       }),
     );
     submitted++;

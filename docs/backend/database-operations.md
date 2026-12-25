@@ -200,7 +200,7 @@ await db.insert(dailyMetrics).values(rows).onConflictDoUpdate({
 PostgreSQL 的常规唯一约束将可空列的各个 `NULL` 视为不同值。复合业务键允许空值时，由 schema 明确表达冲突语义。
 
 - `unique(...).on(...).nullsNotDistinct()` 将空值纳入唯一性判断，例如权限策略按 `permissionCode` 和 `tenantId` 去重。
-- 部分唯一索引可以分别约束平台和租户作用域，例如任务中心的 `async_tasks_idem_tenant_uq` 与 `async_tasks_idem_platform_uq`。
+- 部分唯一索引可以分别约束平台和租户作用域，例如任务中心的 `async_tasks_dedupe_tenant_uq` 与 `async_tasks_dedupe_platform_uq`。
 
 业务查询按完整键和租户归属匹配。并发提交依靠数据库约束或事务锁串行化，同一幂等键对应的业务结果应可复用。 [数据库事务](./database-transactions.md)
 

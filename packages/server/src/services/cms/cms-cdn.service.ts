@@ -83,7 +83,7 @@ export async function insertCmsCdnPurgeOutbox(tx: DbTransaction, siteId: number,
     title: 'CMS CDN 生效',
     tenantId: null,
     payload: { siteId, purgeAll: true, paths: [] },
-    idempotencyKey: `cms-cdn:${eventKey}`,
+    dedupeKey: `cms-cdn:${eventKey}`,
   });
 }
 export function registerCmsCdnTaskHandler(): void {

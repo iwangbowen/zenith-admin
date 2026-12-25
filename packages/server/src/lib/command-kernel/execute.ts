@@ -33,6 +33,7 @@ import {
 } from './errors';
 import { decryptJsonPayload, encryptJsonPayload, hashCommandRequest, hashIdempotencyKey } from './encoding';
 import { ensureCommandEffectHandlersRegistered } from './effects';
+import { runWithCommandId } from './command-context';
 import { COMMAND_ERROR_REASONS } from './reasons';
 
 export interface CommandEffectInput {
@@ -272,8 +273,10 @@ export async function executeSyncCommand<T>(request: SyncCommandRequest<T>): Pro
           inputBytes: inputPayload.bytes,
         });
 
-        const result = await runWithCommandTransaction(tx, () =>
-          withDbExecutor(tx, () => request.run({ tx, commandId, context: request.context })),
+        const result = await runWithCommandId(commandId, () =>
+          runWithCommandTransaction(tx, () =>
+            withDbExecutor(tx, () => request.run({ tx, commandId, context: request.context })),
+          ),
         );
         const resultStatus = result.status ?? 200;
         const message = result.message ?? 'success';
@@ -377,8 +380,10 @@ export async function createDurableCommand(request: DurableCommandRequest): Prom
           inputBytes: inputPayload.bytes,
         });
 
-        const accepted = await runWithCommandTransaction(tx, () =>
-          withDbExecutor(tx, () => request.accept({ tx, commandId, context: request.context })),
+        const accepted = await runWithCommandId(commandId, () =>
+          runWithCommandTransaction(tx, () =>
+            withDbExecutor(tx, () => request.accept({ tx, commandId, context: request.context })),
+          ),
         );
         const effects = accepted.effects ?? [];
         await insertEffects(tx, commandId, request.context.tenantId, effects);
@@ -433,13 +438,15 @@ export async function finalizeDurableCommand(
   let finalResourceRef = resourceRef ?? command.resourceRef ?? null;
   let shouldWriteResult = true;
   if (finalizer) {
-    const result = await withDbExecutor(tx, () =>
-      finalizer({
-        tx,
-        commandId,
-        tenantId: command.tenantId,
-        resourceRef,
-      }),
+    const result = await runWithCommandId(commandId, () =>
+      withDbExecutor(tx, () =>
+        finalizer({
+          tx,
+          commandId,
+          tenantId: command.tenantId,
+          resourceRef,
+        }),
+      ),
     );
     if (result) {
       resultData = result.data ?? null;

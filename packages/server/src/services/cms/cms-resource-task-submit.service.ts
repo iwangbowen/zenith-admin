@@ -56,7 +56,7 @@ export async function submitCmsResourceTask(payload: CmsResourceTaskPayload, tit
     taskType: CMS_RESOURCE_GOVERNANCE_TASK,
     title,
     payload: normalized,
-    idempotencyKey: buildCmsResourceTaskIdempotencyKey(userId, normalized),
+    dedupeKey: buildCmsResourceTaskIdempotencyKey(userId, normalized),
   });
 }
 
@@ -74,6 +74,6 @@ export async function submitCmsResourceRefRebuildTask(siteId: number) {
     taskType: CMS_RESOURCE_REF_REBUILD_TASK,
     title: 'CMS 素材引用索引重建',
     payload: { siteId },
-    idempotencyKey: `cms-resource-refs:${userId}:${bucket}:${siteId}`,
+    dedupeKey: `cms-resource-refs:${userId}:${bucket}:${siteId}`,
   });
 }

@@ -582,7 +582,7 @@ export async function submitCmsPublishTask(
         explicitBuild: !automatic,
         dedupeFingerprint,
       },
-      idempotencyKey: options?.eventKey ? `cms-publish-event:${options.eventKey}` : null,
+      dedupeKey: options?.eventKey ? `cms-publish-event:${options.eventKey}` : null,
     };
     const persist = async (tx: DbTransaction) => {
       await acquireCmsSitePublishLock(tx, input.siteId);
@@ -597,7 +597,7 @@ export async function submitCmsPublishTask(
         automatic && configuration.items.length ? await stageCmsConfigurationDraft(tx, input.siteId, capture) : null;
       return persistAsyncTask(tx, {
         ...taskInput,
-        ...(draft ? { idempotencyKey: `cms-configuration-draft:${draft.id}`, title: `CMS 配置草稿 #${draft.id}` } : {}),
+        ...(draft ? { dedupeKey: `cms-configuration-draft:${draft.id}`, title: `CMS 配置草稿 #${draft.id}` } : {}),
         payload: {
           ...taskInput.payload,
           ...(draft ? { configurationDraftId: draft.id } : { configurationCapture: capture }),

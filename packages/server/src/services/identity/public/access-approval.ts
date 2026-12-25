@@ -154,7 +154,7 @@ export async function recordAccessWorkflowOutcome(
       {
         taskType: 'identity-access-grant-apply',
         payload: { requestId, workflowInstanceId: instance.id, approvedBy: actorId },
-        idempotencyKey: `identity-access-apply:${requestId}`,
+        dedupeKey: `identity-access-apply:${requestId}`,
       },
       instance.tenantId,
     );

@@ -361,7 +361,7 @@ export async function dispatchDueMaterializations(): Promise<{ checked: number; 
                 keyField: m.keyField ?? null,
                 deltaWindowMinutes: m.deltaWindowMinutes ?? null,
               },
-              idempotencyKey: `report-dataset-materialize:${r.id}:scheduled:${prev.getTime()}`,
+              dedupeKey: `report-dataset-materialize:${r.id}:scheduled:${prev.getTime()}`,
             });
           },
         );

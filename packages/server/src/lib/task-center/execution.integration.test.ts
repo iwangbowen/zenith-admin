@@ -141,11 +141,11 @@ integration('task business fences and domain settlement with real PostgreSQL', (
   });
   it('locates a system task by its full business scope and retries with a new execution token', async () => {
     const key = randomUUID();
-    const system = await task({ status: 'failed', idempotencyKey: key });
-    const userTask = await task({ status: 'failed', idempotencyKey: key, createdBy: userId });
+    const system = await task({ status: 'failed', dedupeKey: key });
+    const userTask = await task({ status: 'failed', dedupeKey: key, createdBy: userId });
     const runner = await import('./runner');
     const retried = await database.db.transaction(async (tx) => {
-      const locked = await runner.lockSystemTask(tx, { taskType, idempotencyKey: key, tenantId: null });
+      const locked = await runner.lockSystemTask(tx, { taskType, dedupeKey: key, tenantId: null });
       expect(locked.id).toBe(system.id);
       return runner.retrySystemTaskInTransaction(tx, locked);
     });

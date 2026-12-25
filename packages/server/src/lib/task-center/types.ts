@@ -73,8 +73,10 @@ export interface SubmitAsyncTaskInput {
   /** 任务标题；缺省用注册表中的默认标题 */
   title?: string;
   payload?: Record<string, unknown>;
-  /** 幂等键：相同 key 重复提交时直接返回已存在的任务（不新建） */
-  idempotencyKey?: string | null;
+  /** 业务去重键：内部事件 / 定时任务相同 key 重复提交时复用已存在任务（不用于 HTTP 请求幂等） */
+  dedupeKey?: string | null;
+  /** 显式关联命令 ID；缺省自动取当前命令上下文。 */
+  commandId?: string | null;
   /** Structured business objects that caused this task. */
   subjectRefs?: readonly SubjectRef[];
   /** Internal ownership taken from an already authorized business row. */

@@ -45,7 +45,7 @@ export function registerWorkflowPrintArchiveSubscriber(): void {
           expectedStatus: event.instance.status,
           expectedUpdatedAt: event.instance.updatedAt,
         },
-        idempotencyKey: `workflow-archive:${event.eventId}`,
+        dedupeKey: `workflow-archive:${event.eventId}`,
       },
       event.tenantId,
     );

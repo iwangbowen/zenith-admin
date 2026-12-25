@@ -146,12 +146,12 @@ describe('task-center transaction ownership and policy snapshots', () => {
   it('distinguishes task creation from replay for transactional file reference ownership', async () => {
     const fresh = fixture();
     expect(
-      await persistAsyncTaskWithResult(fresh.tx, { taskType: 'cms-publish-build', idempotencyKey: 'intent' }),
+      await persistAsyncTaskWithResult(fresh.tx, { taskType: 'cms-publish-build', dedupeKey: 'intent' }),
     ).toMatchObject({ created: true, row: { id: 42 } });
     const replay = fixture({ existing: row });
-    expect(
-      await persistAsyncTaskWithResult(replay.tx, { taskType: 'cms-publish-build', idempotencyKey: 'intent' }),
-    ).toEqual({ created: false, row });
+    expect(await persistAsyncTaskWithResult(replay.tx, { taskType: 'cms-publish-build', dedupeKey: 'intent' })).toEqual(
+      { created: false, row },
+    );
     expect(replay.insert).not.toHaveBeenCalled();
   });
 
@@ -199,9 +199,9 @@ describe('task-center transaction ownership and policy snapshots', () => {
   it('replays the existing task without replacing its policy snapshot', async () => {
     const existing = { ...row, maxAttempts: 1, retryDelayMs: 1200 };
     const f = fixture({ existing, policy: { ...policy, enabled: false } });
-    await expect(
-      persistAsyncTask(f.tx, { taskType: 'cms-publish-build', idempotencyKey: 'same-intent' }),
-    ).resolves.toBe(existing);
+    await expect(persistAsyncTask(f.tx, { taskType: 'cms-publish-build', dedupeKey: 'same-intent' })).resolves.toBe(
+      existing,
+    );
     expect(f.events).toEqual(['lock']);
     expect(f.insert).not.toHaveBeenCalled();
   });

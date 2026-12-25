@@ -134,7 +134,7 @@ export async function submitDatasourceHealthCheckTask(ids: number[]) {
       taskType: TASK_TYPE,
       title: rows.length === 1 ? `检测数据源健康 · ${rows[0].name}` : `批量检测数据源健康 · ${rows.length} 个`,
       payload: { ids: taskIds },
-      idempotencyKey: `${TASK_TYPE}:${fingerprint}`,
+      dedupeKey: `${TASK_TYPE}:${fingerprint}`,
     }),
   );
 }

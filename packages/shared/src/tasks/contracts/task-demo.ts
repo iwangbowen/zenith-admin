@@ -12,6 +12,7 @@ export const taskDemoContract = defineContract(
       body: submitTaskDemoSchema,
       response: asyncTaskSchema,
       summary: '提交演示异步任务',
+      command: { type: 'task-demo.submit', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '业务示例', tags: ['TaskDemo'] },

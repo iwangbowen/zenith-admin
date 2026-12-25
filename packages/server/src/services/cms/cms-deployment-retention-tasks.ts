@@ -230,7 +230,7 @@ export async function submitCmsDeploymentMeasurement(siteId: number) {
     taskType: CMS_DEPLOYMENT_MEASURE_TASK,
     title: 'CMS 部署容量测量',
     payload: { siteId },
-    idempotencyKey: `cms-measure:${siteId}:${Math.floor(Date.now() / 30000)}`,
+    dedupeKey: `cms-measure:${siteId}:${Math.floor(Date.now() / 30000)}`,
   });
 }
 export async function submitCmsDeploymentCleanup(
@@ -250,7 +250,7 @@ export async function submitCmsDeploymentCleanup(
       taskType: CMS_DEPLOYMENT_CLEANUP_TASK,
       title: 'CMS 历史部署存储回收',
       payload: { siteId, deploymentIds: ids },
-      idempotencyKey: `cms-cleanup:${siteId}:${createHash('sha256')
+      dedupeKey: `cms-cleanup:${siteId}:${createHash('sha256')
         .update(input.fingerprint + ':' + ids.sort((a, b) => a - b).join(','))
         .digest('hex')
         .slice(0, 48)}`,
@@ -395,7 +395,7 @@ export async function dispatchCmsDeploymentRetention(siteId?: number): Promise<s
           taskType: CMS_DEPLOYMENT_CLEANUP_TASK,
           title: 'CMS 自动部署存储回收',
           payload: { siteId, deploymentIds: preview.candidates.map((row) => row.id), automatic: true },
-          idempotencyKey: `cms-retention:${siteId}:${preview.fingerprint.slice(0, 48)}`,
+          dedupeKey: `cms-retention:${siteId}:${preview.fingerprint.slice(0, 48)}`,
         },
         null,
       );

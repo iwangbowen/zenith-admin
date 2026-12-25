@@ -218,7 +218,7 @@ export async function submitCmsDistributionRun(
       trigger,
       watermark,
     });
-    let idempotencyKey = baseIdempotencyKey;
+    let dedupeKey = baseIdempotencyKey;
     if (trigger === 'manual') {
       const [latest] = await db
         .select()
@@ -235,7 +235,7 @@ export async function submitCmsDistributionRun(
         .orderBy(desc(asyncTasks.id))
         .limit(1);
       if (latest && ['pending', 'running'].includes(latest.status)) return mapAsyncTask(latest);
-      if (latest) idempotencyKey = `${baseIdempotencyKey.slice(0, 104)}:retry:${latest.id}`.slice(0, 128);
+      if (latest) dedupeKey = `${baseIdempotencyKey.slice(0, 104)}:retry:${latest.id}`.slice(0, 128);
     }
     const row = await submitAsyncTask({
       taskType: DISTRIBUTION_TASK_TYPE,
@@ -248,7 +248,7 @@ export async function submitCmsDistributionRun(
         trigger,
         watermark,
       },
-      idempotencyKey,
+      dedupeKey,
     });
     return mapAsyncTask(row);
   });

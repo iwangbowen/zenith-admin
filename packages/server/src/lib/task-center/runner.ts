@@ -65,6 +65,7 @@ import { taskTransaction, runWithTaskExecution, TaskExecutionLostError } from '.
 import { cleanupTaskState, resetTaskState, settleTaskState, transitionAsyncTasks } from './settlement';
 import { rememberTransactionEffect } from '../transaction-effects';
 import { currentPersistedOtelContext, runWithPersistedOtelContext, withAsyncSpan } from '../telemetry-context';
+import { currentCommandId } from '../command-kernel/command-context';
 import { startAsyncTaskHeartbeat } from './heartbeat';
 
 /** 完整提交：业务记录提交后才投递，投递失败由 pending 扫描补投。 */
@@ -113,18 +114,19 @@ async function persistTaskForPrincipalWithResult(
   const handler = getTaskHandler(input.taskType);
   if (!handler) throw new HTTPException(400, { message: `任务类型 "${input.taskType}" 未注册` });
   const { userId, tenantId } = principal;
-  const idempotencyKey = input.idempotencyKey?.slice(0, 128) || null;
+  const dedupeKey = input.dedupeKey?.slice(0, 128) || null;
+  const commandId = input.commandId ?? currentCommandId();
   await lockTaskAdmission(executor, input.taskType, userId, tenantId);
   const scope = and(
     eq(asyncTasks.taskType, input.taskType),
     nullableEq(asyncTasks.createdBy, userId),
     exactTenantCondition(asyncTasks.tenantId, tenantId),
   );
-  if (idempotencyKey) {
+  if (dedupeKey) {
     const [existing] = await executor
       .select()
       .from(asyncTasks)
-      .where(and(scope, eq(asyncTasks.idempotencyKey, idempotencyKey)))
+      .where(and(scope, eq(asyncTasks.dedupeKey, dedupeKey)))
       .limit(1);
     if (existing) {
       rememberTransactionEffect(executor, `task-pickup:${existing.id}`, () => enqueueCommittedTask(existing));
@@ -147,7 +149,8 @@ async function persistTaskForPrincipalWithResult(
     payload: input.payload ?? {},
     maxAttempts: policy.maxAttempts,
     retryDelayMs: policy.retryDelayMs,
-    idempotencyKey,
+    commandId,
+    dedupeKey,
     tenantId,
     nextRunAt: input.nextRunAt ?? null,
     // 链路关联：任务与其提交请求同链，worker 执行时恢复该 trace 作用域
@@ -163,19 +166,18 @@ async function persistTaskForPrincipalWithResult(
     queueLane: handler.lane ?? 'interactive',
   };
   let row: AsyncTaskRow | undefined;
-  if (idempotencyKey) {
-    // 唯一性由 async_tasks_idem_{tenant,platform}_uq 两个部分索引保证（按租户是否为空二选一），
+  if (dedupeKey) {
+    // 唯一性由 async_tasks_dedupe_{tenant,platform}_uq 两个部分索引保证（按租户是否为空二选一），
     // 故这里用不带 target 的 onConflictDoNothing，命中哪个索引都能兜住。
     [row] = await executor.insert(asyncTasks).values(values).onConflictDoNothing().returning();
     if (!row) {
-      // 幂等命中：必须按完整作用域回查。只按 key 查会把别的租户/用户/任务类型的行
-      // 连同 payload、result 一起返回给调用方。
+      // 去重命中：必须按完整作用域回查，避免跨租户 / 用户 / 任务类型串行。
       const [existing] = await executor
         .select()
         .from(asyncTasks)
         .where(
           and(
-            eq(asyncTasks.idempotencyKey, idempotencyKey),
+            eq(asyncTasks.dedupeKey, dedupeKey),
             eq(asyncTasks.taskType, input.taskType),
             nullableEq(asyncTasks.createdBy, userId),
             exactTenantCondition(asyncTasks.tenantId, tenantId),
@@ -951,7 +953,7 @@ export async function startNodeTaskWorker(): Promise<void> {
 
 export interface SystemTaskKey {
   taskType: string;
-  idempotencyKey: string;
+  dedupeKey: string;
   tenantId: number | null;
 }
 /** Always locks the task before callers lock domain rows. */
@@ -962,7 +964,7 @@ export async function lockSystemTask(executor: DbTransaction, key: SystemTaskKey
     .where(
       and(
         eq(asyncTasks.taskType, key.taskType),
-        eq(asyncTasks.idempotencyKey, key.idempotencyKey),
+        eq(asyncTasks.dedupeKey, key.dedupeKey),
         isNull(asyncTasks.createdBy),
         exactTenantCondition(asyncTasks.tenantId, key.tenantId),
       ),

@@ -8,9 +8,9 @@ const taskDemoRoute = new OpenAPIHono({ defaultHook: validationHook });
 
 const submitRoute = defineContractRoute(taskDemoContract.submit, {
   handler: async (c) => {
-    const { taskType, idempotencyKey, ...payload } = c.req.valid('json');
+    const { taskType, ...payload } = c.req.valid('json');
     const title = taskType === 'demo-batch' ? `批量处理演示（${payload.totalItems ?? 100} 条）` : '串行阶段演示';
-    const row = await submitAsyncTask({ taskType, title, payload, idempotencyKey });
+    const row = await submitAsyncTask({ taskType, title, payload });
     return c.json(okBody(mapAsyncTask(row), '任务已提交，可在下方列表查看进度'), 200);
   },
 });

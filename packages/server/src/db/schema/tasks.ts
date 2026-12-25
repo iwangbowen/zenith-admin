@@ -17,6 +17,7 @@ import {
 } from './pg-core';
 import { sql } from 'drizzle-orm';
 import { auditColumns, users, tenantIdColumn } from './core';
+import { commands } from './commands';
 import { managedFiles } from './files';
 import { EXPORT_JOB_FORMATS } from '@zenith/shared/tasks';
 import { entitySubjectRoleEnum } from './entity-relations';
@@ -146,14 +147,13 @@ export const asyncTasks = pgTable(
     nextRunAt: timestamptz(),
     /** One durable queue-message identity per execution round; changed on retry/recovery/restart. */
     dispatchToken: pgUuid().notNull().defaultRandom(),
+    /** 触发本任务的 Command Kernel 命令 ID（HTTP 写命令或 durable effect 内提交）。 */
+    commandId: pgUuid().references(() => commands.id, { onDelete: 'set null' }),
     /**
-     * 幂等键：相同 key 的重复提交返回已存在任务。
-     *
-     * 作用域是 (tenant_id, created_by, task_type, idempotency_key)，见下方唯一索引——
-     * 不用单列全局唯一（否则任意租户的任意用户撞上 key 就能拿回别人的任务行
-     * （含 payload / result））。
+     * 业务去重键：供内部事件消费者 / 定时任务在同一租户、提交人、任务类型内去重。
+     * HTTP 请求幂等由 Command Kernel 承担，不把请求幂等键写入任务表。
      */
-    idempotencyKey: varchar({ length: 128 }),
+    dedupeKey: varchar({ length: 128 }),
     /** 执行心跳（progress 更新时刷新），兜底扫描据此回收卡死任务 */
     heartbeatAt: timestamptz(),
     /** 链路关联 ID（= 提交请求的 correlationId），串起任务与其触发源/后续副作用 */
@@ -183,20 +183,21 @@ export const asyncTasks = pgTable(
     index('async_tasks_created_by_idx').on(t.createdBy),
     index('async_tasks_created_at_idx').on(t.createdAt),
     index('async_tasks_correlation_idx').on(t.correlationId),
+    index('async_tasks_command_idx').on(t.commandId),
     // payload / result 内容检索：jsonb 需先转 text 再挂 gin_trgm_ops
     // （pg_trgm 扩展由迁移基线 0001_baseline.sql 顶部创建）
     index('async_tasks_payload_trgm_idx').using('gin', sql`(${t.payload}::text) gin_trgm_ops`),
     index('async_tasks_result_trgm_idx').using('gin', sql`(${t.result}::text) gin_trgm_ops`),
-    // 幂等键限定在「租户 + 提交人 + 任务类型」内唯一。
+    // 业务去重键限定在「租户 + 提交人 + 任务类型」内唯一。
     // tenant_id 可空（单租户模式恒为 null，多租户下平台级任务也为 null），而 PG 唯一约束
-    // 视 NULL 互不相等，直接建复合约束会让平台级任务的幂等彻底失效；故拆成互补的两个
+    // 视 NULL 互不相等，直接建复合约束会让平台级任务的去重彻底失效；故拆成互补的两个
     // 部分索引（与 analytics_user_segments_{tenant,global}_name_uq 同一手法）。
-    uniqueIndex('async_tasks_idem_tenant_uq')
-      .on(t.tenantId, sql`coalesce(${t.createdBy}, 0)`, t.taskType, t.idempotencyKey)
-      .where(sql`${t.idempotencyKey} is not null and ${t.tenantId} is not null`),
-    uniqueIndex('async_tasks_idem_platform_uq')
-      .on(sql`coalesce(${t.createdBy}, 0)`, t.taskType, t.idempotencyKey)
-      .where(sql`${t.idempotencyKey} is not null and ${t.tenantId} is null`),
+    uniqueIndex('async_tasks_dedupe_tenant_uq')
+      .on(t.tenantId, sql`coalesce(${t.createdBy}, 0)`, t.taskType, t.dedupeKey)
+      .where(sql`${t.dedupeKey} is not null and ${t.tenantId} is not null`),
+    uniqueIndex('async_tasks_dedupe_platform_uq')
+      .on(sql`coalesce(${t.createdBy}, 0)`, t.taskType, t.dedupeKey)
+      .where(sql`${t.dedupeKey} is not null and ${t.tenantId} is null`),
   ],
 );
 

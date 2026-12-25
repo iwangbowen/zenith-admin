@@ -294,7 +294,7 @@ export async function submitCmsContentReviewScan(input: BodyOf<typeof cmsContent
     taskType: CMS_CONTENT_REVIEW_TASK,
     title: 'CMS 内容复核巡检',
     payload: { ...input, scheduled: false },
-    idempotencyKey: `cms-review:${input.siteId}:${input.contentId ?? 'all'}:${Math.floor(Date.now() / 30000)}`,
+    dedupeKey: `cms-review:${input.siteId}:${input.contentId ?? 'all'}:${Math.floor(Date.now() / 30000)}`,
   });
 }
 export function registerCmsContentReviewTaskHandler() {
@@ -373,7 +373,7 @@ export async function dispatchCmsContentReviewScans(): Promise<string> {
           taskType: CMS_CONTENT_REVIEW_TASK,
           title: 'CMS 定期内容复核巡检',
           payload: { siteId: site.siteId, scheduled: true },
-          idempotencyKey: `cms-review-scheduled:${site.siteId}:${Math.floor(now.getTime() / 3600000)}`,
+          dedupeKey: `cms-review-scheduled:${site.siteId}:${Math.floor(now.getTime() / 3600000)}`,
         },
         null,
       ),

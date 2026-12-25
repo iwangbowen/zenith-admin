@@ -1148,7 +1148,7 @@ export async function seedCms(ctx: SeedContext): Promise<void> {
       startedAt: new Date(seedPublishTaskInput.startedAt),
       completedAt: new Date(seedPublishTaskInput.completedAt),
       createdAt: new Date(seedPublishTaskInput.createdAt),
-      idempotencyKey: 'seed:cms-publish-stage3-demo',
+      dedupeKey: 'seed:cms-publish-stage3-demo',
     })
     .onConflictDoNothing()
     .returning({ id: asyncTasks.id });
@@ -1158,7 +1158,7 @@ export async function seedCms(ctx: SeedContext): Promise<void> {
       await db
         .select({ id: asyncTasks.id })
         .from(asyncTasks)
-        .where(eq(asyncTasks.idempotencyKey, 'seed:cms-publish-stage3-demo'))
+        .where(eq(asyncTasks.dedupeKey, 'seed:cms-publish-stage3-demo'))
         .limit(1)
     )[0];
   if (!seedPublishTask) throw new Error('CMS 发布演示任务 seed 失败');
@@ -1201,7 +1201,7 @@ export async function seedCms(ctx: SeedContext): Promise<void> {
       startedAt: new Date(seedDistributionTaskInput.startedAt),
       completedAt: new Date(seedDistributionTaskInput.completedAt),
       createdAt: new Date(seedDistributionTaskInput.createdAt),
-      idempotencyKey: 'seed:cms-distribution-stage5-demo',
+      dedupeKey: 'seed:cms-distribution-stage5-demo',
     })
     .onConflictDoNothing()
     .returning({ id: asyncTasks.id });
@@ -1211,7 +1211,7 @@ export async function seedCms(ctx: SeedContext): Promise<void> {
       await db
         .select({ id: asyncTasks.id })
         .from(asyncTasks)
-        .where(eq(asyncTasks.idempotencyKey, 'seed:cms-distribution-stage5-demo'))
+        .where(eq(asyncTasks.dedupeKey, 'seed:cms-distribution-stage5-demo'))
         .limit(1)
     )[0];
   if (!seedDistributionTask) throw new Error('CMS 分发演示任务 seed 失败');

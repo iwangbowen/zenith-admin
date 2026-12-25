@@ -91,7 +91,7 @@ const row = await submitAsyncTask({
   taskType: 'demo-batch',
   title: '批量处理演示（500 条）',
   payload: { totalItems: 500, itemDelayMs: 100 },
-  idempotencyKey: \`import-\${fileId}\`,   // 幂等：相同 key 重复提交返回同一任务
+  dedupeKey: \`import-\${fileId}\`,   // 业务去重：相同 key 重复提交返回同一任务
 });
 // 前端 · 实时进度（WS 推送 + 轮询兜底）
 const { tasks, refresh } = useMyAsyncTasks({ taskTypes: ['demo-batch'] });`;

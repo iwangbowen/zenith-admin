@@ -62,7 +62,7 @@ async function insertCmsPublishOutboxInExecutor(
   input: CmsPublishSubmitInput,
   eventKey: string,
 ): Promise<AsyncTask> {
-  const idempotencyKey = cmsPublishIdempotencyKey(eventKey);
+  const dedupeKey = cmsPublishIdempotencyKey(eventKey);
   // Production executors are Drizzle instances. The method guards keep the
   // helper usable by lightweight unit-test doubles that only assert payloads.
   if (typeof executor.execute === 'function') await acquireCmsSitePublishLock(executor, input.siteId);
@@ -76,7 +76,7 @@ async function insertCmsPublishOutboxInExecutor(
           eq(asyncTasks.taskType, 'cms-publish-build'),
           eq(asyncTasks.createdBy, actor.userId),
           isNull(asyncTasks.tenantId),
-          eq(asyncTasks.idempotencyKey, idempotencyKey),
+          eq(asyncTasks.dedupeKey, dedupeKey),
         ),
       )
       .limit(1);
@@ -107,7 +107,7 @@ async function insertCmsPublishOutboxInExecutor(
       dedupeFingerprint: `event:${eventKey}`,
       ...(draft ? { configurationDraftId: draft.id } : { configurationCapture: capture }),
     },
-    idempotencyKey: draft ? `cms-configuration-draft:${draft.id}` : idempotencyKey,
+    dedupeKey: draft ? `cms-configuration-draft:${draft.id}` : dedupeKey,
   });
   return mapAsyncTask(row);
 }

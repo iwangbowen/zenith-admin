@@ -284,7 +284,7 @@ export async function getAccessRequest(id: number): Promise<AccessRequest> {
   const task = await db.query.asyncTasks.findFirst({
     where: buildWhere(
       eq(asyncTasks.taskType, 'identity-access-grant-apply'),
-      eq(asyncTasks.idempotencyKey, 'identity-access-apply:' + id),
+      eq(asyncTasks.dedupeKey, 'identity-access-apply:' + id),
       exactTenantCondition(asyncTasks.tenantId, row.tenantId),
     ),
     columns: { id: true, status: true, attempts: true, maxAttempts: true, errorMessage: true },

@@ -64,7 +64,7 @@ describe('CMS standard publish pipeline behavior', () => {
       executor,
       expect.objectContaining({
         taskType: 'cms-publish-build',
-        idempotencyKey: expect.stringMatching(/^cms-publish-event:[0-9a-f]{48}$/),
+        dedupeKey: expect.stringMatching(/^cms-publish-event:[0-9a-f]{48}$/),
         payload: expect.objectContaining({
           contentSnapshots: expect.any(Array),
           deletePaths: ['news/old.html'],

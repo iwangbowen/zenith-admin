@@ -175,7 +175,7 @@ export async function sendBroadcast(id: number) {
     taskType: 'messaging-broadcast',
     title: `运营群发「${existing.title}」`,
     payload: { campaignId: id },
-    idempotencyKey: `broadcast-send-${id}-${Date.now()}`,
+    dedupeKey: `broadcast-send-${id}-${Date.now()}`,
   });
   await db
     .update(broadcastCampaigns)

@@ -81,7 +81,7 @@ export async function submitSubscriptionDeliveryTask(subscriptionId: number) {
       taskType: SUBSCRIPTION_TASK_TYPE,
       title: `立即推送订阅 · #${row.id}`,
       payload: { subscriptionId },
-      idempotencyKey: `${SUBSCRIPTION_TASK_TYPE}:${row.id}:${row.updatedAt.getTime()}:${row.lastRunAt?.getTime() ?? 0}:${row.lastDeliveryAt?.getTime() ?? 0}`,
+      dedupeKey: `${SUBSCRIPTION_TASK_TYPE}:${row.id}:${row.updatedAt.getTime()}:${row.lastRunAt?.getTime() ?? 0}:${row.lastDeliveryAt?.getTime() ?? 0}`,
     }),
   );
 }
@@ -93,7 +93,7 @@ export async function submitAlertEvaluateTask(alertRuleId: number) {
       taskType: ALERT_TASK_TYPE,
       title: `手动评估预警 · ${row.name}`,
       payload: { alertRuleId },
-      idempotencyKey: `${ALERT_TASK_TYPE}:${row.id}:${row.updatedAt.getTime()}:${row.lastCheckedAt?.getTime() ?? 0}:${row.lastDeliveryAt?.getTime() ?? 0}`,
+      dedupeKey: `${ALERT_TASK_TYPE}:${row.id}:${row.updatedAt.getTime()}:${row.lastCheckedAt?.getTime() ?? 0}:${row.lastDeliveryAt?.getTime() ?? 0}`,
     }),
   );
 }

@@ -64,6 +64,20 @@
       "when": 1798200027055,
       "tag": "0008_cms_interaction_request_key_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798200418116,
+      "tag": "0009_async_task_command_link",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798200436533,
+      "tag": "0010_drop_async_task_idempotency_key",
+      "breakpoints": true
     }
   ]
 }

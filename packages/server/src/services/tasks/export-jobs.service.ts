@@ -713,7 +713,7 @@ export async function createExportJob(input: CreateExportJobInput) {
           taskType: EXPORT_TASK_TYPE,
           title: `${definition.moduleName} · ${format.toUpperCase()} 导出`,
           payload: { jobId: job.id },
-          idempotencyKey: `export:${job.id}`,
+          dedupeKey: `export:${job.id}`,
           tenantId: job.tenantId,
         });
         taskId = task.id;

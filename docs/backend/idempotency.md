@@ -84,5 +84,6 @@ command: {
 - 已迁移示例：支付下单 / 退款（申请与审批）/ 转账（发起与审批）/ 分账冲正、签约代扣 / 预授权 / 投诉处理、开放平台支付意图与退款、会员钱包充值 / VIP 购买 / 自动续费签约·解约·扣款、支付链接公开下单、公众号二维码与群发迁移为 `durable` 命令；HTTP accept 只落库并写 `command_effects`，渠道调用由效果 Worker 执行，前端 `api()` 在 202 后自动轮询命令状态获取最终结果。旧 Redis `idempotencyGuard`、`payment_attempt_requests` 以及支付退款 / 转账 / 分账冲正表上的 `idempotency_key`、`request_hash` 字段已由迁移 `0007_payment_idempotency_cleanup.sql` 删除。
 - 公开支付链接命令通过链接 token 解析可信租户并写入租户级 `scope_key`，避免公开路由命令落入默认 system scope。
 - 公开 CMS 互动问卷提交迁移为同步命令并使用标准 `Idempotency-Key`；`cms_interaction_responses.request_key` 列及请求体 `idempotencyKey` 已由迁移 `0008_cms_interaction_request_key_cleanup.sql` 删除，重复参与约束继续由 `repeat_key` 唯一索引和命令回放共同保证。
+- 任务中心迁移为 `async_tasks.command_id` 关联触发命令，并以 `dedupe_key` 仅承载内部事件 / 定时任务的业务去重；`async_tasks.idempotency_key` 与 `async_tasks_idem_*` 索引已由迁移 `0009` / `0010` 删除，`POST /api/task-demo/submit` 也迁移为同步命令。
 - 领域业务唯一约束、状态机与编号分配仍是长期正确性的权威；命令账本的 TTL 清理不替代领域唯一约束。
 - 相关实现位于 `packages/shared/src/core/command.ts`、`packages/server/src/lib/command-kernel/`、`packages/server/src/db/schema/commands.ts`；验证入口包括 `core/command.test.ts`、`lib/command-kernel/*.test.ts`、`lib/data-mask/boundary.test.ts` 与 RLS 迁移门禁。

@@ -728,7 +728,7 @@ export async function submitReportDqRuleRun(id: number, input: RunReportDqRuleIn
       taskType: 'report-dq-rule-run',
       title: `质量检查 · ${rule.name}`,
       payload: { ruleId: id, sampleLimit: input.sampleLimit, triggerType: 'manual' },
-      idempotencyKey: `report-dq-rule-run:${id}:manual:${rule.updatedAt.getTime()}:${rule.lastRunAt?.getTime() ?? 0}`,
+      dedupeKey: `report-dq-rule-run:${id}:manual:${rule.updatedAt.getTime()}:${rule.lastRunAt?.getTime() ?? 0}`,
     }),
   );
 }
@@ -924,7 +924,7 @@ export async function dispatchDueReportDqRules(now = new Date()): Promise<{ chec
         taskType: 'report-dq-rule-run',
         title: `定时质量检查 · ${rule.name}`,
         payload: { ruleId: rule.id, sampleLimit: 20, triggerType: 'scheduled' },
-        idempotencyKey: `report-dq-rule-run:${rule.id}:scheduled:${previous.getTime()}`,
+        dedupeKey: `report-dq-rule-run:${rule.id}:scheduled:${previous.getTime()}`,
       });
     });
     submitted++;

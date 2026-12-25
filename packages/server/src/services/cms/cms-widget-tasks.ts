@@ -91,7 +91,7 @@ async function submitRefreshTask(
   const widgetIds = uniquePositiveInts(input.widgetIds);
   let homeSiteIds = uniquePositiveInts(input.homeSiteIds);
   if (widgetIds.length === 0 && homeSiteIds.length === 0) return null;
-  let idempotencyKey = options?.eventKey ? `cms-widget-refresh:${options.eventKey}` : null;
+  let dedupeKey = options?.eventKey ? `cms-widget-refresh:${options.eventKey}` : null;
   if (options?.debounceBySite) {
     const widgetSites =
       widgetIds.length > 0
@@ -102,7 +102,7 @@ async function submitRefreshTask(
     const bucket = Math.floor(Date.now() / 5_000);
     homeSiteIds = siteIds;
     const siteHash = createHash('sha256').update(siteIds.join(',')).digest('hex').slice(0, 16);
-    idempotencyKey = `cms-widget-refresh:site:${siteHash}:${bucket}`;
+    dedupeKey = `cms-widget-refresh:site:${siteHash}:${bucket}`;
     const notBefore = (bucket + 1) * 5_000;
     const row = await submitAsyncTask({
       taskType: 'cms-widget-refresh',
@@ -113,7 +113,7 @@ async function submitRefreshTask(
         siteIds,
         notBefore,
       },
-      idempotencyKey,
+      dedupeKey,
     });
     return mapAsyncTask(row);
   }
@@ -121,7 +121,7 @@ async function submitRefreshTask(
     taskType: 'cms-widget-refresh',
     title: 'CMS 页面部件引用刷新',
     payload: { widgetIds, homeSiteIds },
-    idempotencyKey,
+    dedupeKey,
   });
   return mapAsyncTask(row);
 }
@@ -174,7 +174,7 @@ export async function submitCmsWidgetBatchTask(input: { ids: number[]; action: '
       ids: [...new Set(input.ids)].sort((a, b) => a - b),
       action: input.action,
     },
-    idempotencyKey: null,
+    dedupeKey: null,
   });
   return mapAsyncTask(row);
 }

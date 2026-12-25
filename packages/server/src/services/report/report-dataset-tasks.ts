@@ -81,7 +81,7 @@ export async function submitDatasetMaterializeTask(
         deltaWindowMinutes: input?.deltaWindowMinutes ?? materialize.deltaWindowMinutes ?? null,
         expiresAt: input?.expiresAt ?? null,
       },
-      idempotencyKey: `${TASK_TYPE}:${datasetId}:${strategy}:${keyField ?? ''}:${row.updatedAt.getTime()}:${materialize.refreshedAtMs ?? 0}`,
+      dedupeKey: `${TASK_TYPE}:${datasetId}:${strategy}:${keyField ?? ''}:${row.updatedAt.getTime()}:${materialize.refreshedAtMs ?? 0}`,
     }),
   );
 }

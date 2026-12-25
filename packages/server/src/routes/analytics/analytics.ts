@@ -320,12 +320,12 @@ const rollupRebuildRoute = defineContractRoute(analyticsContract.rebuildRollup, 
     const { days } = c.req.valid('query');
     const user = currentUser();
     const tenantId = getTenantScopeId(user);
-    const idempotencyKey = `${ANALYTICS_ROLLUP_REBUILD_TASK_TYPE}:${tenantId === undefined ? 'all' : (tenantId ?? 0)}:${user.userId}:${days}:${Math.floor(Date.now() / 60_000)}`;
+    const dedupeKey = `${ANALYTICS_ROLLUP_REBUILD_TASK_TYPE}:${tenantId === undefined ? 'all' : (tenantId ?? 0)}:${user.userId}:${days}:${Math.floor(Date.now() / 60_000)}`;
     const row = await submitAsyncTask({
       taskType: ANALYTICS_ROLLUP_REBUILD_TASK_TYPE,
       title: `重建近 ${days} 天聚合`,
       payload: { days, tenantId: tenantId === undefined ? 'all' : tenantId },
-      idempotencyKey,
+      dedupeKey,
     });
     return c.json(okBody(mapAsyncTask(row), '任务已提交，可在任务中心查看进度'), 200);
   },
@@ -369,12 +369,12 @@ const segmentMaterializeRoute = defineContractRoute(analyticsContract.materializ
     const { id } = c.req.valid('param');
     const segment = await ensureSegmentMaterializable(id); // 校验 tenant + 冻结分群拦截，并用规则版本打破旧任务幂等键
     const minuteBucket = Math.floor(Date.now() / 60_000);
-    const idempotencyKey = `${ANALYTICS_SEGMENT_MATERIALIZE_TASK_TYPE}:${id}:${segment.updatedAt.getTime()}:${minuteBucket}`;
+    const dedupeKey = `${ANALYTICS_SEGMENT_MATERIALIZE_TASK_TYPE}:${id}:${segment.updatedAt.getTime()}:${minuteBucket}`;
     const row = await submitAsyncTask({
       taskType: ANALYTICS_SEGMENT_MATERIALIZE_TASK_TYPE,
       title: `重算分群 #${id} 成员`,
       payload: { segmentId: id },
-      idempotencyKey,
+      dedupeKey,
     });
     return c.json(okBody(mapAsyncTask(row), '任务已提交，可在任务中心查看进度'), 200);
   },

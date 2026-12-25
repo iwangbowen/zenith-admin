@@ -94,7 +94,7 @@ export async function submitImportJob(entity: string, fileId: string, options: S
   }
   const dryRun = options.dryRun ?? false;
   const duplicateMode = options.duplicateMode ?? 'error';
-  const idempotencyKey = dryRun
+  const dedupeKey = dryRun
     ? null
     : importJobIdempotencyKey(entity, fileId, context, { fieldMapping: options.fieldMapping, duplicateMode });
   const input = {
@@ -109,7 +109,7 @@ export async function submitImportJob(entity: string, fileId: string, options: S
       fieldMapping: options.fieldMapping ?? {},
       duplicateMode,
     },
-    idempotencyKey: idempotencyKey ?? undefined,
+    dedupeKey: dedupeKey ?? undefined,
   } as const;
   const row = await db.transaction(async (tx) => {
     const result = await persistAsyncTaskWithResult(tx, input);

@@ -1,3 +1,4 @@
+export * from './command-context';
 export * from './context';
 export * from './encoding';
 export * from './errors';

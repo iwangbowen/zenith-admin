@@ -56,7 +56,7 @@ export async function queueApprovedReportFill(tx: DbTransaction, record: FillRec
       taskType: REPORT_FILL_SYNC_TASK,
       title: `同步填报消费数据 #${record.id}`,
       payload: { recordId: record.id, templateId: record.templateId, version },
-      idempotencyKey: `${REPORT_FILL_SYNC_TASK}:${record.templateId}:${version}`,
+      dedupeKey: `${REPORT_FILL_SYNC_TASK}:${record.templateId}:${version}`,
     },
     record.tenantId,
   );

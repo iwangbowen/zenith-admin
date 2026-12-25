@@ -67,8 +67,6 @@ export const submitTaskDemoSchema = z.object({
   failAtItem: z.number().int().min(1).max(10000).nullable().optional(),
   failEveryN: z.number().int().min(2).max(10000).nullable().optional(),
   stageDelayMs: z.number().int().min(500).max(30000).optional(),
-  /** 幂等键（可选）：相同 key 重复提交返回同一任务 */
-  idempotencyKey: z.string().min(1).max(128).nullable().optional(),
 });
 
 export type SubmitTaskDemoInput = z.infer<typeof submitTaskDemoSchema>;

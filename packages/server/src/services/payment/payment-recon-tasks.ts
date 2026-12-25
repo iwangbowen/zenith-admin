@@ -156,7 +156,7 @@ async function persistPeriodTask(
       generation,
       previousError: locked.lastError,
     },
-    idempotencyKey: `payment-period:${period.id}:${generation}`,
+    dedupeKey: `payment-period:${period.id}:${generation}`,
   };
   const task = system ? await persistSystemAsyncTask(tx, input, period.tenantId) : await persistAsyncTask(tx, input);
   await tx
@@ -251,7 +251,7 @@ export async function persistReconTask(
     title: `核对账单 #${statementId} · 运行 #${run.id}`,
     tenantId,
     payload: { runId: run.id, tenantId, periodId: period.id },
-    idempotencyKey: `payment-recon-run:${run.id}`,
+    dedupeKey: `payment-recon-run:${run.id}`,
   };
   const task = system ? await persistSystemAsyncTask(tx, input, tenantId) : await persistAsyncTask(tx, input);
   await tx.update(paymentReconRuns).set({ taskId: task.id }).where(eq(paymentReconRuns.id, run.id));
@@ -285,7 +285,7 @@ export async function submitCompensation(id: number) {
       ],
       title: `核查差异案件 #${id}`,
       payload: { caseId: id, caseVersion: item.version, tenantId: item.tenantId },
-      idempotencyKey: `payment-compensate:${id}:${item.version}`,
+      dedupeKey: `payment-compensate:${id}:${item.version}`,
     }),
   );
   await enqueueCommitted(task.id);

@@ -115,7 +115,7 @@ export async function submitCmsMediaProcessing(resourceId: number, input: z.outp
       taskType: CMS_MEDIA_PROCESSING_TASK,
       title: `媒体处理 · ${resource.name}`,
       payload: { siteId: resource.siteId, resourceId, processingId: processing.id },
-      idempotencyKey: `cms-media:${processing.id}`,
+      dedupeKey: `cms-media:${processing.id}`,
     });
     await tx.update(cmsMediaProcessing).set({ taskId: created.id }).where(eq(cmsMediaProcessing.id, processing.id));
     return created;

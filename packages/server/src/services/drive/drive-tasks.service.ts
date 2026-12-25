@@ -363,7 +363,7 @@ export async function submitRecalcUsageTask(spaceId?: number) {
     taskType: 'drive-recalc-usage',
     title: spaceId ? `重算空间 #${spaceId} 容量` : '重算全部网盘空间容量',
     payload: { spaceId: spaceId ?? null },
-    idempotencyKey: `drive-recalc:${spaceId ?? 'all'}:${currentUserId()}:${Math.floor(Date.now() / 60_000)}`,
+    dedupeKey: `drive-recalc:${spaceId ?? 'all'}:${currentUserId()}:${Math.floor(Date.now() / 60_000)}`,
   });
 }
 

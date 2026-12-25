@@ -233,7 +233,7 @@ export async function submitCmsAdEventCleanupTask(input: CleanupCmsAdEventsInput
     taskType: 'cms-ad-events-cleanup',
     title: `CMS 广告事件清理（保留 ${retentionDays} 天）`,
     payload: { ...input, retentionDays },
-    idempotencyKey: `cms-ad-cleanup:${input.siteId ?? 'all'}:${retentionDays}:${formatDate(new Date())}`,
+    dedupeKey: `cms-ad-cleanup:${input.siteId ?? 'all'}:${retentionDays}:${formatDate(new Date())}`,
   });
   return mapAsyncTask(row);
 }
@@ -247,7 +247,7 @@ export async function submitCmsInteractionBatchStatusTask(input: BatchCmsInterac
     taskType: 'cms-interactions-batch-status',
     title: `CMS 互动问卷批量${input.status === 'published' ? '发布' : '关闭'}`,
     payload: { ids, status: input.status },
-    idempotencyKey: `cms-interaction-status:${stableHash({ ids, status: input.status })}:${dayjs().format('YYYYMMDDHHmm')}`,
+    dedupeKey: `cms-interaction-status:${stableHash({ ids, status: input.status })}:${dayjs().format('YYYYMMDDHHmm')}`,
   });
   return mapAsyncTask(row);
 }
@@ -280,7 +280,7 @@ export async function insertCmsSubscriptionNotificationOutbox(
           author: content.author,
           subscriberCutoffId,
         },
-        idempotencyKey: `cms-subscription-notify:${content.id}:v${content.version}`,
+        dedupeKey: `cms-subscription-notify:${content.id}:v${content.version}`,
       }),
   );
   return mapAsyncTask(row);
