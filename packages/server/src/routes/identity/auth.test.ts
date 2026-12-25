@@ -132,6 +132,7 @@ import { checkLoginGuard, recordLoginFailure } from '../../lib/session-manager';
 import { verifyToken } from '../../lib/jwt';
 import { resetAdminSubjectCache, authMiddleware } from '../../middleware/auth';
 import { dispatchInvalidation } from '../../lib/invalidation-bus';
+import { isSuperAdmin } from '../../lib/permissions';
 
 const dbMock = vi.mocked(db);
 
@@ -149,6 +150,7 @@ function createChain(result: unknown[]): any {
     'orderBy',
     'groupBy',
     'values',
+    'set',
     'returning',
   ];
   for (const m of methods) {
@@ -446,6 +448,60 @@ describe('GET /api/auth/me - 认证中间件', () => {
 
     expect(res.status).toBe(401);
     expect(body.message).toBe('无效的访问令牌');
+  });
+});
+
+describe('PUT /api/auth/profile - 返回完整登录态快照', () => {
+  it('平台超管切换租户视角下更新资料，响应保留 viewingTenantId 等上下文', async () => {
+    const now = new Date();
+    const token = await makeToken({ roles: ['super_admin'], viewingTenantId: 11 });
+    const updatedUser = {
+      id: 1,
+      username: 'admin',
+      nickname: '管理员',
+      email: 'admin@zenith.dev',
+      password: 'hashed',
+      avatar: null,
+      phone: null,
+      status: 'enabled',
+      departmentId: null,
+      tenantId: null,
+      remark: null,
+      lastLoginAt: null,
+      lastLoginIp: null,
+      passwordUpdatedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    // 鉴权：主体行 + 视角租户活性；随后是邮箱查重、更新、getMyProfile 的角色与最近登录查询
+    vi.mocked(isSuperAdmin).mockReturnValueOnce(true);
+    dbMock.select
+      .mockReturnValueOnce(createChain([activeAdminSubject()]))
+      .mockReturnValueOnce(createChain([{ status: 'enabled', expireAt: null }]))
+      .mockReturnValueOnce(createChain([]))
+      .mockReturnValueOnce(createChain([]));
+    dbMock.update.mockReturnValueOnce(createChain([updatedUser]));
+    (dbMock.query.users.findFirst as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ...updatedUser,
+      userRoles: [],
+      userPositions: [],
+      department: null,
+    });
+
+    const app = buildApp();
+    const res = await app.request('/api/auth/profile', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nickname: '管理员', email: 'admin@zenith.dev' }),
+    });
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.viewingTenantId).toBe(11);
+    expect(body.data.username).toBe('admin');
+    expect(body.data.roles).toEqual([]);
+    expect(body.data).not.toHaveProperty('password');
   });
 });
 

@@ -884,7 +884,7 @@ export async function getMyProfile() {
 }
 
 export async function updateMyProfile(data: UpdateProfileInput) {
-  const { userId, tenantId } = currentUser();
+  const { userId } = currentUser();
   const [emailDup, phoneDup] = await Promise.all([
     data.email
       ? db.select({ id: users.id }).from(users).where(eq(users.email, data.email)).limit(1)
@@ -895,16 +895,15 @@ export async function updateMyProfile(data: UpdateProfileInput) {
   ]);
   if (emailDup[0] && emailDup[0].id !== userId) throw new HTTPException(400, { message: '邮箱已被使用' });
   if (phoneDup[0] && phoneDup[0].id !== userId) throw new HTTPException(400, { message: '手机号已被使用' });
-  const [[updated], userRoleList] = await Promise.all([
-    db
-      .update(users)
-      .set({ ...data })
-      .where(eq(users.id, userId))
-      .returning(),
-    getUserRoles(userId, tenantId),
-  ]);
-  const { password: _pw, ...userInfo } = updated;
-  return { ...userInfo, roles: userRoleList, ...formatTimestamps(updated) };
+  const [updated] = await db
+    .update(users)
+    .set({ ...data })
+    .where(eq(users.id, userId))
+    .returning();
+  requireRow(updated, '用户不存在');
+  // 与 /auth/me 同形状返回完整个人资料（含 viewingTenantId / tenantName / 权限等上下文），
+  // 否则前端用更新结果回填登录态时会丢失租户视角等字段。
+  return getMyProfile();
 }
 
 export async function changeMyPassword(oldPassword: string, newPassword: string) {
@@ -1070,10 +1069,17 @@ export async function switchTenantView(targetTenantId: number | null, ip: string
 export async function listSwitchableTenants() {
   const payload = currentUser();
   if (!isPlatformAdmin(payload)) throw new HTTPException(403, { message: '无权限' });
+  const now = new Date();
   return db
     .select({ id: tenants.id, name: tenants.name, code: tenants.code, status: tenants.status })
     .from(tenants)
-    .where(eq(tenants.status, 'enabled'));
+    .where(
+      and(
+        eq(tenants.status, 'enabled'),
+        // 已过期但尚未被每日巡检停用的租户同样不可切换，避免下拉可选但切换失败
+        or(isNull(tenants.expireAt), gt(tenants.expireAt, now)),
+      ),
+    );
 }
 
 export async function forgotPassword(email: string) {

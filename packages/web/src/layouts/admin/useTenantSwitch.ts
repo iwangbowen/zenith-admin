@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import { REFRESH_TOKEN_KEY, TOKEN_KEY } from '@zenith/shared/core';
-import { useAllTenants, useSwitchTenant } from '@/hooks/queries/tenants';
+import { authContract } from '@zenith/shared/identity';
+import { useApiQuery } from '@/lib/contract-query';
+import { useSwitchTenant } from '@/hooks/queries/tenants';
 
 // ─── 租户切换（仅平台管理员） ─────────────────────────────────────────────
 export function useTenantSwitch(isPlatformAdmin: boolean | undefined, initialViewingTenantId?: number | null) {
   const [viewingTenantId, setViewingTenantId] = useState<number | null>(initialViewingTenantId ?? null);
-  const { data: tenants } = useAllTenants(!!isPlatformAdmin);
+  // 使用认证域的可切换租户列表（仅启用且未过期），避免展示管理端全量租户中不可切换的租户
+  const { data: tenants } = useApiQuery(authContract.tenants, { enabled: !!isPlatformAdmin });
   const switchMutation = useSwitchTenant();
 
   // The access token is the source of truth. Keep the selector aligned after a
