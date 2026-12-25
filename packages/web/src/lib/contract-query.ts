@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import {
   keepPreviousData,
   queryOptions,
@@ -23,6 +24,14 @@ import {
 } from '@zenith/shared/core';
 import { request, type RequestOptions } from '@/utils/request';
 import { LOOKUP_STALE_TIME, toQueryString, unwrap } from '@/lib/query';
+import {
+  clearIntentIdempotencyKey,
+  hasIdempotencyKeyHeader,
+  operationRequiresIdempotencyKey,
+  resolveIntentIdempotencyKey,
+  withIntentIdempotencyKey,
+  type IntentKeyState,
+} from '@/lib/command-idempotency';
 
 /**
  * 契约驱动的数据访问层。
@@ -107,7 +116,10 @@ export async function apiRaw<Op extends AnyOperation>(
     throw new Error(`契约操作「${op.name}」为 ${op.kind} 响应，请使用 request.download(urlOf(op, input)) 等二进制通道`);
   }
   const { client = request, ...baseOptions } = rawOptions ?? {};
-  const requestOptions = withContractHeaders(baseOptions, (rawInput as LooseInput)?.headers);
+  let requestOptions = withContractHeaders(baseOptions, (rawInput as LooseInput)?.headers);
+  if (operationRequiresIdempotencyKey(op) && !hasIdempotencyKeyHeader(requestOptions.headers)) {
+    requestOptions = withIntentIdempotencyKey(requestOptions, crypto.randomUUID()) ?? requestOptions;
+  }
   const url = urlOf(op, ...([rawInput] as unknown as UrlInputArgs<Op>));
   const body = (rawInput as LooseInput)?.body;
   return op.method === 'get'
@@ -232,10 +244,16 @@ export function useApiMutation<Op extends AnyOperation, TVariables extends Input
 ) {
   const qc = useQueryClient();
   const { invalidate, requestOptions, onSuccess, ...rest } = options;
+  const intentKey = useRef<IntentKeyState>({ current: null });
   return useMutation<OutputOf<Op>, Error, TVariables>({
-    mutationFn: (variables) =>
-      api(op, ...([pickContractInput(variables), requestOptions] as unknown as [...InputArgs<Op>, ApiCallOptions?])),
+    mutationFn: (variables) => {
+      const input = pickContractInput(variables);
+      const key = resolveIntentIdempotencyKey(op, input as never, intentKey.current);
+      const effectiveOptions = withIntentIdempotencyKey(requestOptions, key);
+      return api(op, ...([input, effectiveOptions] as unknown as [...InputArgs<Op>, ApiCallOptions?]));
+    },
     onSuccess: (output, variables, onMutateResult, context) => {
+      clearIntentIdempotencyKey(intentKey.current);
       invalidate?.(qc, output, variables);
       return onSuccess?.(output, variables, onMutateResult, context);
     },
@@ -309,22 +327,34 @@ export function useSaveMutation<
 >(createOp: CreateOp, updateOp: UpdateOp, options: SaveMutationOptions<CreateOp, UpdateOp, TValues> = {}) {
   const qc = useQueryClient();
   const { invalidate, requestOptions, onSuccess, ...rest } = options;
+  const intentKey = useRef<IntentKeyState>({ current: null });
   return useMutation<SaveOutput<CreateOp, UpdateOp>, Error, SaveVariables<IdFromParams<UpdateOp>, TValues>>({
     mutationFn: ({ id, values }) => {
       if (id === undefined) {
         if (!createOp) throw new Error(`契约 ${updateOp?.basePath} 未声明 create 操作`);
+        const input = { body: values };
+        const key = resolveIntentIdempotencyKey(createOp, input as never, intentKey.current);
         return api(
           createOp,
-          ...([{ body: values }, requestOptions] as unknown as [...InputArgs<CreateOp>, ApiCallOptions?]),
+          ...([input, withIntentIdempotencyKey(requestOptions, key)] as unknown as [
+            ...InputArgs<CreateOp>,
+            ApiCallOptions?,
+          ]),
         );
       }
       if (!updateOp) throw new Error(`契约 ${createOp?.basePath} 未声明 update 操作`);
+      const input = { params: { id }, body: values };
+      const key = resolveIntentIdempotencyKey(updateOp, input as never, intentKey.current);
       return api(
         updateOp,
-        ...([{ params: { id }, body: values }, requestOptions] as unknown as [...InputArgs<UpdateOp>, ApiCallOptions?]),
+        ...([input, withIntentIdempotencyKey(requestOptions, key)] as unknown as [
+          ...InputArgs<UpdateOp>,
+          ApiCallOptions?,
+        ]),
       );
     },
     onSuccess: (saved, vars, onMutateResult, context) => {
+      clearIntentIdempotencyKey(intentKey.current);
       invalidate?.(qc, saved, vars);
       return onSuccess?.(saved, vars, onMutateResult, context);
     },

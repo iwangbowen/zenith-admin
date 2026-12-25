@@ -41,6 +41,7 @@ import { authMiddleware } from '../middleware/auth';
 import { guard, type AuditLogOptions } from '../middleware/guard';
 import { platformAdminOnly } from '../middleware/platform-admin';
 import { withDataMasking } from './data-mask/boundary';
+import { wrapSyncCommandRoute } from './command-kernel/route';
 import { licenseFeatureGate } from './licensing';
 import { tenantFeatureGate } from '../middleware/tenant-feature';
 import { apiResponse, commonErrorResponses, jsonContent, okCsv, okExcel, okFile } from './openapi-schemas';
@@ -335,7 +336,8 @@ export function defineContractRoute<
 >(op: Op, def: ContractRouteDefinition<Op, M, Extra>): Registered<RouteOf<Op, M, Extra>> {
   const { middleware, preAuth, responses, hide, handler, hook } = def;
   const route = toRoute(op, { middleware, preAuth, responses, hide });
-  const masked = withDataMasking(op, handler as unknown as (c: Context) => Response | Promise<Response>);
+  const commandHandler = wrapSyncCommandRoute(op, handler as unknown as (c: Context) => Response | Promise<Response>);
+  const masked = withDataMasking(op, commandHandler);
   // 同 toRoute：泛型 Op 下 RouteOf 无法静态满足 RouteConfig 约束，具体实例的类型由返回类型给出
   return defineOpenAPIRoute({
     route: route as RouteConfig,

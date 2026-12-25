@@ -13,11 +13,10 @@ import { registerOperationSensitivity } from './registry';
 /**
  * 契约路由的脱敏边界。
  *
- * 响应侧：handler 通过 `c.json(okBody(data))` 出口时，按契约声明的敏感字段路径与当前查看者的
- * 策略决策打码——脱敏因此对所有契约路由默认生效，service 不再逐处手工调用。
- *
+ * 响应侧：在 Response 出口按契约声明的敏感字段路径与当前查看者的策略决策打码——
+ * 脱敏对所有契约路由默认生效，service 与 Command Kernel 都只处理原始业务结果。
  * 请求侧：写操作的请求体若在敏感字段上携带「像脱敏输出」的值（`138****1234`），
- * 一律 400 拒绝——这是非豁免用户把详情回填进表单再原样保存时会发生的事，放行等于把掩码写进数据库。
+ * 一律 400 拒绝。
  */
 
 type Handler = (c: Context) => Response | Promise<Response>;
@@ -63,19 +62,43 @@ async function rejectMaskedEchoes(c: Context, refs: readonly SensitiveFieldRef[]
   }
 }
 
-function interceptJson(c: Context, decisions: readonly FieldMaskDecision[]): void {
-  const original = c.json.bind(c);
-  const masked = (object: unknown, ...rest: unknown[]) => {
-    const body = object as { code?: unknown; data?: unknown } | null;
-    if (body && typeof body === 'object' && body.code === 0 && body.data !== undefined && body.data !== null) {
-      let data = body.data;
-      for (const { ref, decision } of decisions) data = maskAtPath(data, ref.path, decision);
-      if (data !== body.data) object = { ...body, data };
-    }
-    return (original as (...args: unknown[]) => Response)(object, ...rest);
-  };
-  // Hono 5 exposes json as a getter. Shadow it on this request's context only.
-  Object.defineProperty(c, 'json', { configurable: true, writable: true, value: masked });
+function maskData(data: unknown, decisions: readonly FieldMaskDecision[]): unknown {
+  let masked = data;
+  for (const { ref, decision } of decisions) masked = maskAtPath(masked, ref.path, decision);
+  return masked;
+}
+
+/** 按当前查看者权限对业务结果执行响应脱敏；命令首次响应、回放与状态查询共用。 */
+export async function applyDataMaskingToData(op: AnyOperation, data: unknown): Promise<unknown> {
+  if (data === null || data === undefined) return data;
+  const refs = registerOperationSensitivity(op);
+  if (refs.length === 0) return data;
+  const decisions = await resolveMaskDecisions(refs);
+  if (decisions.length === 0) return data;
+  return maskData(data, decisions);
+}
+
+async function applyDecisionsToResponse(res: Response, decisions: readonly FieldMaskDecision[]): Promise<Response> {
+  const contentType = res.headers.get('Content-Type') ?? '';
+  if (!contentType.includes('application/json')) return res;
+  let parsed: unknown;
+  try {
+    parsed = await res.clone().json();
+  } catch {
+    return res;
+  }
+  const body = parsed as { code?: unknown; data?: unknown } | null;
+  if (!body || typeof body !== 'object' || body.code !== 0 || body.data === undefined || body.data === null) return res;
+  const masked = maskData(body.data, decisions);
+  if (masked === body.data) return res;
+  const headers = new Headers(res.headers);
+  headers.delete('Content-Length');
+  headers.set('Content-Type', 'application/json; charset=UTF-8');
+  return new Response(JSON.stringify({ ...body, data: masked }), {
+    status: res.status,
+    statusText: res.statusText,
+    headers,
+  });
 }
 
 /** 为契约路由 handler 施加请求侧回写保护与响应侧脱敏；无敏感字段的操作原样返回 */
@@ -85,8 +108,9 @@ export function withDataMasking<H extends Handler>(op: AnyOperation, handler: H)
   const guarded: Handler = async (c) => {
     if (plan.bodyRefs.length > 0) await rejectMaskedEchoes(c, plan.bodyRefs);
     const decisions = await resolveMaskDecisions(plan.responseRefs);
-    if (decisions.length > 0) interceptJson(c, decisions);
-    return handler(c);
+    const res = await handler(c);
+    if (decisions.length === 0) return res;
+    return applyDecisionsToResponse(res, decisions);
   };
   return guarded as H;
 }
