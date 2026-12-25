@@ -27,7 +27,10 @@ afterEach(() => {
 async function call<T>(method: string, path: string, body?: unknown) {
   const request = new Request(`${MOCK_ORIGIN}${cmsComponentContract.basePath}${path}`, {
     method,
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      ...(method !== 'GET' ? { 'idempotency-key': crypto.randomUUID() } : {}),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   for (const handler of cmsComponentHandlers) {

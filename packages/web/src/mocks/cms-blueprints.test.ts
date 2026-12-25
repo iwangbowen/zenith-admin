@@ -9,7 +9,7 @@ describe('CMS blueprint Demo persistence', () => {
   it('creates independently editable graphs and preserves local widget/model bindings', async () => {
     const request = new Request(`${MOCK_ORIGIN}${cmsSiteContract.basePath}/from-blueprint`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
       body: JSON.stringify({ blueprint: 'culture-portal', name: '蓝图集成测试', code: 'demo-blueprint' }),
     });
     const handler = cmsBlueprintHandlers[1];

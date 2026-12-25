@@ -61,6 +61,7 @@ export const cmsTagContract = defineContract(
       summary: '标签详情',
     }),
     create: op.post('/', {
+      command: { type: 'cms.cms.tags.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: ['cms:tag:create', 'cms:taxonomy:manage'] },
       audit: '创建 CMS 标签',
       body: createCmsTagSchema,
@@ -68,6 +69,7 @@ export const cmsTagContract = defineContract(
       summary: '创建标签',
     }),
     update: op.put('/{id}', {
+      command: { type: 'cms.cms.tags.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: ['cms:tag:update', 'cms:taxonomy:manage'] },
       audit: '更新 CMS 标签',
       params: idParam,
@@ -76,6 +78,7 @@ export const cmsTagContract = defineContract(
       summary: '更新标签',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'cms.cms.tags.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: ['cms:tag:delete', 'cms:taxonomy:manage'] },
       audit: '删除 CMS 标签',
       params: idParam,

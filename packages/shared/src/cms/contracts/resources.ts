@@ -198,6 +198,12 @@ export const cmsResourceContract = defineContract(
       summary: '素材来源与版权',
     }),
     updateRights: op.put('/{id}/rights', {
+      command: {
+        type: 'cms.cms.resources.update-rights',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:resource:update' },
       params: idParam,
       body: updateCmsAssetRightsSchema,
@@ -218,6 +224,12 @@ export const cmsResourceContract = defineContract(
       summary: '素材文件夹树',
     }),
     folderCreate: op.post('/folders', {
+      command: {
+        type: 'cms.cms.resources.folder-create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:resource:update' },
       audit: '创建 CMS 素材文件夹',
       body: createCmsResourceFolderSchema,
@@ -225,6 +237,12 @@ export const cmsResourceContract = defineContract(
       summary: '创建素材文件夹',
     }),
     folderUpdate: op.put('/folders/{id}', {
+      command: {
+        type: 'cms.cms.resources.folder-update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:resource:update' },
       audit: '更新 CMS 素材文件夹',
       params: idParam,
@@ -233,6 +251,12 @@ export const cmsResourceContract = defineContract(
       summary: '移动或重命名素材文件夹',
     }),
     folderRemove: op.delete('/folders/{id}', {
+      command: {
+        type: 'cms.cms.resources.folder-remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:resource:delete' },
       audit: '删除 CMS 素材文件夹',
       params: idParam,
@@ -247,6 +271,7 @@ export const cmsResourceContract = defineContract(
       summary: '上传素材（图片按站点配置压缩/水印/缩略图）',
     }),
     update: op.put('/{id}', {
+      command: { type: 'cms.cms.resources.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:resource:update' },
       audit: 'CMS 编辑素材',
       params: idParam,
@@ -277,6 +302,12 @@ export const cmsResourceContract = defineContract(
       summary: '创建素材新版本（已发布修订固定原文件）',
     }),
     batchDelete: op.post('/delete', {
+      command: {
+        type: 'cms.cms.resources.batch-delete',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:resource:delete' },
       audit: 'CMS 删除素材',
       body: batchIdsBody,
@@ -297,6 +328,7 @@ export const cmsResourceContract = defineContract(
       summary: '提交素材引用索引重建任务（存量回填 / 索引修复）',
     }),
     move: op.post('/move', {
+      command: { type: 'cms.cms.resources.move', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:resource:update' },
       audit: '批量移动 CMS 素材',
       body: submitMoveCmsResourcesSchema,

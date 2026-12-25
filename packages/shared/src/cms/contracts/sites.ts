@@ -375,6 +375,12 @@ export const cmsSiteContract = defineContract(
       summary: '可复用建站蓝图',
     }),
     fromBlueprint: op.post('/from-blueprint', {
+      command: {
+        type: 'cms.cms.sites.from-blueprint',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:site:create' },
       audit: '从蓝图创建 CMS 站点',
       body: cmsSiteBlueprintInputSchema,
@@ -437,6 +443,7 @@ export const cmsSiteContract = defineContract(
       summary: '有效配置及逐项来源（secret 始终掩码）',
     }),
     move: op.put('/{id}/parent', {
+      command: { type: 'cms.cms.sites.move', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:site:hierarchy' },
       audit: '移动 CMS 站点子树',
       params: idParam,
@@ -445,6 +452,12 @@ export const cmsSiteContract = defineContract(
       summary: '安全移动站点子树',
     }),
     updateInheritance: op.put('/{id}/inheritance', {
+      command: {
+        type: 'cms.cms.sites.update-inheritance',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:site:hierarchy' },
       audit: '更新 CMS 站点继承策略',
       params: idParam,
@@ -459,6 +472,7 @@ export const cmsSiteContract = defineContract(
       summary: '站点详情',
     }),
     create: op.post('/', {
+      command: { type: 'cms.cms.sites.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:site:create' },
       audit: '创建 CMS 站点',
       body: createCmsSiteSchema,
@@ -466,6 +480,7 @@ export const cmsSiteContract = defineContract(
       summary: '创建站点',
     }),
     update: op.put('/{id}', {
+      command: { type: 'cms.cms.sites.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:site:update' },
       audit: '更新 CMS 站点',
       params: idParam,
@@ -474,6 +489,7 @@ export const cmsSiteContract = defineContract(
       summary: '更新站点',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'cms.cms.sites.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:site:delete' },
       audit: '删除 CMS 站点',
       params: idParam,
@@ -486,6 +502,7 @@ export const cmsSiteContract = defineContract(
       summary: '站点授权用户',
     }),
     setUsers: op.put('/{id}/users', {
+      command: { type: 'cms.cms.sites.set-users', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:site:update' },
       audit: '设置 CMS 站点授权用户',
       params: idParam,
@@ -493,6 +510,12 @@ export const cmsSiteContract = defineContract(
       summary: '设置站点授权用户（绑定后仅授权用户可管理该站点）',
     }),
     enableAnalytics: op.post('/{id}/enable-analytics', {
+      command: {
+        type: 'cms.cms.sites.enable-analytics',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:site:update' },
       audit: 'CMS 站点开通行为统计',
       params: idParam,
@@ -500,6 +523,7 @@ export const cmsSiteContract = defineContract(
       summary: '开通行为统计（自动创建统计站点，前台注入采集脚本）',
     }),
     import: op.post('/import', {
+      command: { type: 'cms.cms.sites.import', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:site:create' },
       audit: '导入 CMS 站点',
       body: cmsSiteImportPackageSchema,
@@ -520,6 +544,12 @@ export const cmsSiteContract = defineContract(
       summary: '站点的开放应用授权列表',
     }),
     saveOpenGrant: op.put('/{id}/open-grants', {
+      command: {
+        type: 'cms.cms.sites.save-open-grant',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:site:update' },
       audit: '设置 CMS 站点开放授权',
       params: idParam,
@@ -528,6 +558,12 @@ export const cmsSiteContract = defineContract(
       summary: '授权开放应用写入本站点（未授权一律拒绝）',
     }),
     removeOpenGrant: op.delete('/open-grants/{grantId}', {
+      command: {
+        type: 'cms.cms.sites.remove-open-grant',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:site:update' },
       audit: '删除 CMS 站点开放授权',
       params: cmsOpenGrantIdParam,

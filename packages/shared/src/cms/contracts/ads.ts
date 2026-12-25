@@ -140,6 +140,7 @@ export const cmsAdContract = defineContract(
       summary: '广告位列表',
     }),
     slotCreate: op.post('/slots', {
+      command: { type: 'cms.cms.ads.slot-create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:ad:manage' },
       audit: '创建 CMS 广告位',
       body: createCmsAdSlotSchema,
@@ -147,6 +148,7 @@ export const cmsAdContract = defineContract(
       summary: '创建广告位',
     }),
     slotUpdate: op.put('/slots/{id}', {
+      command: { type: 'cms.cms.ads.slot-update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:ad:manage' },
       audit: '更新 CMS 广告位',
       params: idParam,
@@ -155,6 +157,7 @@ export const cmsAdContract = defineContract(
       summary: '更新广告位',
     }),
     slotRemove: op.delete('/slots/{id}', {
+      command: { type: 'cms.cms.ads.slot-remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:ad:manage' },
       audit: '删除 CMS 广告位',
       params: idParam,
@@ -179,6 +182,7 @@ export const cmsAdContract = defineContract(
       summary: '广告事件统计',
     }),
     cleanupEvents: op.post('/events/cleanup', {
+      command: { type: 'cms.cms.ads.cleanup-events', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:ad-event:cleanup' },
       audit: '清理 CMS 广告事件',
       body: cleanupCmsAdEventsSchema,
@@ -186,6 +190,7 @@ export const cmsAdContract = defineContract(
       summary: '按保留策略清理广告事件（任务中心）',
     }),
     create: op.post('/', {
+      command: { type: 'cms.cms.ads.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:ad:manage' },
       audit: '创建 CMS 广告',
       body: createCmsAdSchema,
@@ -193,6 +198,7 @@ export const cmsAdContract = defineContract(
       summary: '创建广告',
     }),
     update: op.put('/{id}', {
+      command: { type: 'cms.cms.ads.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:ad:manage' },
       audit: '更新 CMS 广告',
       params: idParam,
@@ -201,6 +207,7 @@ export const cmsAdContract = defineContract(
       summary: '更新广告',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'cms.cms.ads.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:ad:manage' },
       audit: '删除 CMS 广告',
       params: idParam,

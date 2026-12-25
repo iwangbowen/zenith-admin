@@ -132,6 +132,12 @@ export const cmsDistributionContract = defineContract(
       summary: '分发同步行级结果',
     }),
     create: op.post('/', {
+      command: {
+        type: 'cms.cms.distributions.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:distribution:create' },
       audit: '创建 CMS 内容分发规则',
       body: createCmsDistributionRuleSchema,
@@ -153,6 +159,12 @@ export const cmsDistributionContract = defineContract(
       summary: '分发规则详情',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'cms.cms.distributions.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:distribution:update' },
       audit: '更新 CMS 内容分发规则',
       params: idParam,
@@ -161,6 +173,12 @@ export const cmsDistributionContract = defineContract(
       summary: '编辑或启停分发规则',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'cms.cms.distributions.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:distribution:delete' },
       audit: '删除 CMS 内容分发规则',
       params: idParam,

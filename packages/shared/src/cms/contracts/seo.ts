@@ -102,6 +102,12 @@ export const cmsSeoContract = defineContract(
       summary: '重定向规则列表',
     }),
     redirectCreate: op.post('/redirects', {
+      command: {
+        type: 'cms.cms.seo.redirect-create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:seo:manage' },
       audit: '创建 CMS 重定向',
       body: createCmsRedirectSchema,
@@ -109,6 +115,12 @@ export const cmsSeoContract = defineContract(
       summary: '创建重定向规则',
     }),
     redirectUpdate: op.put('/redirects/{id}', {
+      command: {
+        type: 'cms.cms.seo.redirect-update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:seo:manage' },
       audit: '更新 CMS 重定向',
       params: idParam,
@@ -117,6 +129,12 @@ export const cmsSeoContract = defineContract(
       summary: '更新重定向规则',
     }),
     redirectRemove: op.delete('/redirects/{id}', {
+      command: {
+        type: 'cms.cms.seo.redirect-remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:seo:manage' },
       audit: '删除 CMS 重定向',
       params: idParam,
@@ -129,6 +147,12 @@ export const cmsSeoContract = defineContract(
       summary: '内链词列表',
     }),
     linkWordCreate: op.post('/link-words', {
+      command: {
+        type: 'cms.cms.seo.link-word-create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:seo:manage' },
       audit: '创建 CMS 内链词',
       body: createCmsLinkWordSchema,
@@ -136,6 +160,12 @@ export const cmsSeoContract = defineContract(
       summary: '创建内链词',
     }),
     linkWordUpdate: op.put('/link-words/{id}', {
+      command: {
+        type: 'cms.cms.seo.link-word-update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:seo:manage' },
       audit: '更新 CMS 内链词',
       params: idParam,
@@ -144,6 +174,12 @@ export const cmsSeoContract = defineContract(
       summary: '更新内链词',
     }),
     linkWordRemove: op.delete('/link-words/{id}', {
+      command: {
+        type: 'cms.cms.seo.link-word-remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:seo:manage' },
       audit: '删除 CMS 内链词',
       params: idParam,

@@ -94,6 +94,7 @@ export const cmsComponentContract = defineContract(
       summary: '组件工作稿详情（按归属站点校验权限）',
     }),
     create: op.post('/', {
+      command: { type: 'cms.cms.components.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:component:create' },
       body: createCmsComponentSchema,
       response: cmsComponentSchema,
@@ -101,6 +102,7 @@ export const cmsComponentContract = defineContract(
       summary: '创建组件工作稿',
     }),
     update: op.put('/{id}', {
+      command: { type: 'cms.cms.components.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:component:update' },
       params: idParam,
       body: updateCmsComponentSchema,
@@ -109,12 +111,14 @@ export const cmsComponentContract = defineContract(
       summary: '按版本更新组件工作稿',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'cms.cms.components.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:component:delete' },
       params: idParam,
       audit: '删除 CMS 内容组件',
       summary: '删除尚未发布的组件',
     }),
     publish: op.post('/{id}/publish', {
+      command: { type: 'cms.cms.components.publish', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:component:update' },
       params: idParam,
       query: scope,

@@ -58,6 +58,12 @@ export const cmsContentCollectionContract = defineContract(
       summary: '集合工作配置',
     }),
     create: op.post('/', {
+      command: {
+        type: 'cms.cms.content-collections.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:collection:manage' },
       body: createCmsCollectionSchema,
       response: cmsContentCollectionSchema,
@@ -65,6 +71,12 @@ export const cmsContentCollectionContract = defineContract(
       summary: '创建并留存集合定义版本',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'cms.cms.content-collections.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:collection:manage' },
       params: idParam,
       body: updateCmsCollectionSchema,
@@ -73,6 +85,12 @@ export const cmsContentCollectionContract = defineContract(
       summary: '保存新集合版本并准备配置发布草稿',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'cms.cms.content-collections.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:collection:manage' },
       params: idParam,
       audit: '删除内容集合',

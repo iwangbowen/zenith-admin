@@ -165,6 +165,7 @@ export const cmsSearchContract = defineContract(
       summary: '自定义词典分页列表',
     }),
     wordCreate: op.post('/words', {
+      command: { type: 'cms.cms.search.word-create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:search:manage' },
       audit: '新增 CMS 检索词条',
       body: createCmsSearchWordSchema,
@@ -172,18 +173,31 @@ export const cmsSearchContract = defineContract(
       summary: '新增词条（即时生效，历史内容需重建索引）',
     }),
     wordBatchUpdate: op.put('/words/batch', {
+      command: {
+        type: 'cms.cms.search.word-batch-update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:search:manage' },
       audit: '批量更新 CMS 检索词典',
       body: batchUpdateCmsSearchWordsSchema,
       summary: '批量更新词典分组/状态',
     }),
     wordBatchRemove: op.delete('/words/batch', {
+      command: {
+        type: 'cms.cms.search.word-batch-remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:search:manage' },
       audit: '批量删除 CMS 检索词典',
       body: batchDeleteCmsSearchWordsSchema,
       summary: '批量删除词典',
     }),
     wordUpdate: op.put('/words/{id}', {
+      command: { type: 'cms.cms.search.word-update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:search:manage' },
       audit: '更新 CMS 检索词条',
       params: idParam,
@@ -192,6 +206,7 @@ export const cmsSearchContract = defineContract(
       summary: '更新词条',
     }),
     wordRemove: op.delete('/words/{id}', {
+      command: { type: 'cms.cms.search.word-remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:search:manage' },
       audit: '删除 CMS 检索词条',
       params: idParam,
@@ -204,22 +219,46 @@ export const cmsSearchContract = defineContract(
       summary: '搜索热词榜',
     }),
     hotwordCreate: op.post('/hot-keywords', {
+      command: {
+        type: 'cms.cms.search.hotword-create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:search:manage' },
       body: createCmsHotwordSchema,
       summary: '创建可管理热词',
     }),
     hotwordUpdate: op.put('/hot-keywords/{id}', {
+      command: {
+        type: 'cms.cms.search.hotword-update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:search:manage' },
       params: idParam,
       body: updateCmsHotwordSchema,
       summary: '更新可管理热词',
     }),
     hotwordRemove: op.delete('/hot-keywords/{id}', {
+      command: {
+        type: 'cms.cms.search.hotword-remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:search:manage' },
       params: idParam,
       summary: '删除可管理热词',
     }),
     clearHotKeywords: op.post('/hot-keywords/clear', {
+      command: {
+        type: 'cms.cms.search.clear-hot-keywords',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:search:manage' },
       audit: '清空 CMS 搜索热词',
       body: cmsSiteIdBodySchema,
@@ -232,12 +271,24 @@ export const cmsSearchContract = defineContract(
       summary: '热词分组列表',
     }),
     hotwordGroupCreate: op.post('/hotword-groups', {
+      command: {
+        type: 'cms.cms.search.hotword-group-create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:search:manage' },
       body: createCmsHotwordGroupSchema,
       response: cmsHotwordGroupSchema,
       summary: '创建热词分组',
     }),
     hotwordGroupUpdate: op.put('/hotword-groups/{id}', {
+      command: {
+        type: 'cms.cms.search.hotword-group-update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:search:manage' },
       params: idParam,
       body: updateCmsHotwordGroupSchema,
@@ -245,6 +296,12 @@ export const cmsSearchContract = defineContract(
       summary: '更新热词分组',
     }),
     hotwordGroupRemove: op.delete('/hotword-groups/{id}', {
+      command: {
+        type: 'cms.cms.search.hotword-group-remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:search:manage' },
       params: idParam,
       summary: '删除空热词分组',

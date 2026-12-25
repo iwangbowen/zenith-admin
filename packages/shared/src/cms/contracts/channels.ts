@@ -86,6 +86,7 @@ export const cmsChannelContract = defineContract(
       summary: '栏目详情',
     }),
     create: op.post('/', {
+      command: { type: 'cms.cms.channels.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:channel:create' },
       audit: '创建 CMS 栏目',
       body: createCmsChannelSchema,
@@ -93,6 +94,7 @@ export const cmsChannelContract = defineContract(
       summary: '创建栏目',
     }),
     update: op.put('/{id}', {
+      command: { type: 'cms.cms.channels.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:channel:update' },
       audit: '更新 CMS 栏目',
       params: idParam,
@@ -101,6 +103,7 @@ export const cmsChannelContract = defineContract(
       summary: '更新栏目',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'cms.cms.channels.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:channel:delete' },
       audit: '删除 CMS 栏目',
       params: idParam,
@@ -119,6 +122,12 @@ export const cmsChannelContract = defineContract(
       summary: '清空栏目（栏目下内容全部移入回收站）',
     }),
     batchCreate: op.post('/batch-create', {
+      command: {
+        type: 'cms.cms.channels.batch-create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:channel:create' },
       audit: 'CMS 栏目批量新增',
       body: batchCreateCmsChannelsSchema,
@@ -131,6 +140,7 @@ export const cmsChannelContract = defineContract(
       summary: '栏目授权用户',
     }),
     setUsers: op.put('/{id}/users', {
+      command: { type: 'cms.cms.channels.set-users', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:channel:update' },
       audit: '设置 CMS 栏目授权用户',
       params: idParam,

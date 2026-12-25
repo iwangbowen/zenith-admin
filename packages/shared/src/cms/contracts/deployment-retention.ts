@@ -102,6 +102,12 @@ export const cmsDeploymentRetentionContract = defineContract(
       summary: '站点部署容量与保留策略',
     }),
     savePolicy: op.put('/sites/{id}', {
+      command: {
+        type: 'cms.cms.deployment-retention.save-policy',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:publish:manage' },
       params: idParam,
       body: saveCmsDeploymentRetentionSchema,
@@ -110,6 +116,12 @@ export const cmsDeploymentRetentionContract = defineContract(
       summary: '按版本配置份数、时间、总代次上限和失败部署保留期',
     }),
     pin: op.put('/deployments/{id}/pin', {
+      command: {
+        type: 'cms.cms.deployment-retention.pin',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:publish:manage' },
       params: idParam,
       body: pinCmsDeploymentSchema,

@@ -74,6 +74,7 @@ export const cmsFormContract = defineContract(
       summary: '表单分页列表',
     }),
     create: op.post('/', {
+      command: { type: 'cms.cms.forms.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:form:manage' },
       audit: '创建 CMS 表单',
       body: createCmsFormSchema,
@@ -81,6 +82,7 @@ export const cmsFormContract = defineContract(
       summary: '创建表单',
     }),
     update: op.put('/{id}', {
+      command: { type: 'cms.cms.forms.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:form:manage' },
       audit: '更新 CMS 表单',
       params: idParam,
@@ -89,6 +91,7 @@ export const cmsFormContract = defineContract(
       summary: '更新表单',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'cms.cms.forms.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:form:manage' },
       audit: '删除 CMS 表单',
       params: idParam,
@@ -102,6 +105,12 @@ export const cmsFormContract = defineContract(
       summary: '表单提交数据列表',
     }),
     deleteSubmissions: op.post('/{id}/submissions/delete', {
+      command: {
+        type: 'cms.cms.forms.delete-submissions',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:form:manage' },
       audit: '删除 CMS 表单提交数据',
       params: idParam,

@@ -235,6 +235,7 @@ export const cmsWidgetContract = defineContract(
       summary: '当前站点主题部件插槽',
     }),
     saveSlot: op.put('/slots/{slotKey}', {
+      command: { type: 'cms.cms.widgets.save-slot', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:widget:bind' },
       audit: '更新 CMS 主题页面部件插槽',
       params: cmsWidgetSlotKeyParam,
@@ -243,6 +244,7 @@ export const cmsWidgetContract = defineContract(
       summary: '绑定或清空主题部件插槽',
     }),
     batch: op.post('/batch', {
+      command: { type: 'cms.cms.widgets.batch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: ['cms:widget:publish', 'cms:widget:offline', 'cms:widget:delete'] },
       audit: '提交 CMS 页面部件批量操作',
       body: batchCmsWidgetSchema,
@@ -289,6 +291,7 @@ export const cmsWidgetContract = defineContract(
       summary: '页面部件详情',
     }),
     create: op.post('/', {
+      command: { type: 'cms.cms.widgets.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:widget:create' },
       audit: '创建 CMS 页面部件',
       body: createCmsWidgetSchema,
@@ -296,6 +299,7 @@ export const cmsWidgetContract = defineContract(
       summary: '创建页面部件草稿',
     }),
     update: op.put('/{id}', {
+      command: { type: 'cms.cms.widgets.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:widget:update' },
       audit: '更新 CMS 页面部件草稿',
       params: idParam,
@@ -304,6 +308,7 @@ export const cmsWidgetContract = defineContract(
       summary: '保存页面部件草稿',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'cms.cms.widgets.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:widget:delete' },
       audit: '删除 CMS 页面部件',
       params: idParam,

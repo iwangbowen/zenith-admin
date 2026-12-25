@@ -15,7 +15,11 @@ import { mockCmsPagePresets, mockCmsPagePresetVersions } from './data/cms-page-p
 async function call<T>(method: string, path: string, body?: unknown) {
   const request = new Request(`${MOCK_ORIGIN}${cmsPagePresetContract.basePath}${path}`, {
     method,
-    ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+    headers: {
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...(method !== 'GET' ? { 'idempotency-key': crypto.randomUUID() } : {}),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   for (const handler of cmsPagePresetHandlers) {
     const result = await handler.run({ request: request.clone(), requestId: 'page-preset-test' });

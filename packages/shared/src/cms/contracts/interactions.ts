@@ -311,6 +311,12 @@ export const cmsInteractionContract = defineContract(
       summary: '互动答卷明细（会员信息脱敏）',
     }),
     batchStatus: op.post('/batch/status', {
+      command: {
+        type: 'cms.cms.interactions.batch-status',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:interaction:batch' },
       audit: '批量流转 CMS 互动问卷',
       body: batchCmsInteractionStatusSchema,
@@ -351,6 +357,12 @@ export const cmsInteractionContract = defineContract(
       summary: '统一互动结果统计',
     }),
     create: op.post('/', {
+      command: {
+        type: 'cms.cms.interactions.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:interaction:manage' },
       audit: '创建 CMS 互动问卷',
       body: createCmsInteractionSchema,
@@ -358,6 +370,12 @@ export const cmsInteractionContract = defineContract(
       summary: '创建互动问卷',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'cms.cms.interactions.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:interaction:manage' },
       audit: '更新 CMS 互动问卷',
       params: idParam,
@@ -366,6 +384,12 @@ export const cmsInteractionContract = defineContract(
       summary: '更新互动问卷',
     }),
     setStatus: op.post('/{id}/status', {
+      command: {
+        type: 'cms.cms.interactions.set-status',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:interaction:manage' },
       audit: '流转 CMS 互动问卷状态',
       params: idParam,
@@ -374,6 +398,7 @@ export const cmsInteractionContract = defineContract(
       summary: '流转互动问卷状态',
     }),
     copy: op.post('/{id}/copy', {
+      command: { type: 'cms.cms.interactions.copy', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:interaction:manage' },
       audit: '复制 CMS 互动问卷',
       params: idParam,
@@ -381,6 +406,12 @@ export const cmsInteractionContract = defineContract(
       summary: '复制互动问卷（生成草稿副本）',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'cms.cms.interactions.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:interaction:manage' },
       audit: '删除 CMS 互动问卷',
       params: idParam,

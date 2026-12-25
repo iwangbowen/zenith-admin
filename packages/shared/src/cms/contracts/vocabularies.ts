@@ -51,6 +51,12 @@ export const cmsVocabularyContract = defineContract(
       summary: '词表详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'cms.cms.vocabularies.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:taxonomy:manage' },
       body: createCmsVocabularySchema,
       response: cmsVocabularySchema,
@@ -58,6 +64,12 @@ export const cmsVocabularyContract = defineContract(
       summary: '创建受控词表',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'cms.cms.vocabularies.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:taxonomy:manage' },
       params: idParam,
       body: updateCmsVocabularySchema,
@@ -66,6 +78,12 @@ export const cmsVocabularyContract = defineContract(
       summary: '更新受控词表',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'cms.cms.vocabularies.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:taxonomy:manage' },
       params: idParam,
       audit: '删除受控词表',

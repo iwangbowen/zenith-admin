@@ -65,6 +65,12 @@ export const cmsSensitiveWordContract = defineContract(
       summary: '敏感词分页列表',
     }),
     create: op.post('/', {
+      command: {
+        type: 'cms.cms.sensitive-words.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:sensitive:manage' },
       audit: '创建 CMS 敏感词',
       body: createCmsSensitiveWordSchema,
@@ -72,6 +78,12 @@ export const cmsSensitiveWordContract = defineContract(
       summary: '创建敏感词',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'cms.cms.sensitive-words.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:sensitive:manage' },
       audit: '更新 CMS 敏感词',
       params: idParam,
@@ -80,6 +92,12 @@ export const cmsSensitiveWordContract = defineContract(
       summary: '更新敏感词',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'cms.cms.sensitive-words.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:sensitive:manage' },
       audit: '删除 CMS 敏感词',
       params: idParam,
@@ -99,6 +117,12 @@ export const cmsErrorProneWordContract = defineContract(
       summary: '易错词分页列表',
     }),
     create: op.post('/', {
+      command: {
+        type: 'cms.cms.error-prone-words.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:word:manage' },
       audit: '新增 CMS 易错词',
       body: createCmsErrorProneWordSchema,
@@ -106,6 +130,12 @@ export const cmsErrorProneWordContract = defineContract(
       summary: '新增易错词',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'cms.cms.error-prone-words.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:word:manage' },
       audit: '更新 CMS 易错词',
       params: idParam,
@@ -114,6 +144,12 @@ export const cmsErrorProneWordContract = defineContract(
       summary: '更新易错词',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'cms.cms.error-prone-words.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:word:manage' },
       audit: '删除 CMS 易错词',
       params: idParam,

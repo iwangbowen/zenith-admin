@@ -74,6 +74,12 @@ export const cmsPagePresetContract = defineContract(
       summary: '页面组合最新版本',
     }),
     create: op.post('/', {
+      command: {
+        type: 'cms.cms.page-presets.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:page:update' },
       audit: '保存 CMS 页面区块组合',
       body: createCmsPagePresetSchema,
@@ -93,6 +99,12 @@ export const cmsPagePresetContract = defineContract(
       summary: '组合指定版本',
     }),
     saveVersion: op.post('/{id}/versions', {
+      command: {
+        type: 'cms.cms.page-presets.save-version',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:page:update' },
       audit: '保存 CMS 页面组合新版本',
       params: idParam,
@@ -101,6 +113,7 @@ export const cmsPagePresetContract = defineContract(
       summary: '按预期版本追加组合版本',
     }),
     copy: op.post('/{id}/copy', {
+      command: { type: 'cms.cms.page-presets.copy', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:page:update' },
       audit: '复制 CMS 页面组合',
       params: idParam,
@@ -115,6 +128,12 @@ export const cmsPagePresetContract = defineContract(
       summary: '使用页面、来源版本与更新影响',
     }),
     instantiate: op.post('/{id}/instantiate', {
+      command: {
+        type: 'cms.cms.page-presets.instantiate',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: ['cms:page:update', 'cms:page:create'] },
       params: idParam,
       body: instantiateCmsPagePresetSchema,

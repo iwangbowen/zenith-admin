@@ -89,6 +89,12 @@ export const cmsFriendLinkContract = defineContract(
       summary: '友链分组分页列表',
     }),
     groupCreate: op.post('/groups', {
+      command: {
+        type: 'cms.cms.friend-links.group-create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:link:create' },
       audit: '创建 CMS 友链分组',
       body: createCmsFriendLinkGroupSchema,
@@ -96,6 +102,12 @@ export const cmsFriendLinkContract = defineContract(
       summary: '创建友链分组',
     }),
     groupUpdate: op.put('/groups/{id}', {
+      command: {
+        type: 'cms.cms.friend-links.group-update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:link:update' },
       audit: '更新 CMS 友链分组',
       params: idParam,
@@ -104,6 +116,12 @@ export const cmsFriendLinkContract = defineContract(
       summary: '更新友链分组',
     }),
     groupRemove: op.delete('/groups/{id}', {
+      command: {
+        type: 'cms.cms.friend-links.group-remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:link:delete' },
       audit: '删除 CMS 友链分组',
       params: idParam,
@@ -116,6 +134,12 @@ export const cmsFriendLinkContract = defineContract(
       summary: '友链分页列表',
     }),
     create: op.post('/', {
+      command: {
+        type: 'cms.cms.friend-links.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:link:create' },
       audit: '创建 CMS 友情链接',
       body: createCmsFriendLinkSchema,
@@ -123,6 +147,12 @@ export const cmsFriendLinkContract = defineContract(
       summary: '创建友链',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'cms.cms.friend-links.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:link:update' },
       audit: '更新 CMS 友情链接',
       params: idParam,
@@ -131,6 +161,12 @@ export const cmsFriendLinkContract = defineContract(
       summary: '更新友链',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'cms.cms.friend-links.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'cms:link:delete' },
       audit: '删除 CMS 友情链接',
       params: idParam,

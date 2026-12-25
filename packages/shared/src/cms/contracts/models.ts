@@ -173,6 +173,7 @@ export const cmsModelContract = defineContract(
       summary: '不可变模型版本',
     }),
     publish: op.post('/{id}/publish', {
+      command: { type: 'cms.cms.models.publish', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:model:update' },
       audit: '发布 CMS 模型版本',
       params: idParam,
@@ -188,6 +189,7 @@ export const cmsModelContract = defineContract(
       summary: '预览模型版本差异及受影响内容数量；不修改历史修订',
     }),
     create: op.post('/', {
+      command: { type: 'cms.cms.models.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:model:create' },
       audit: '创建 CMS 内容模型',
       body: createCmsModelSchema,
@@ -195,6 +197,7 @@ export const cmsModelContract = defineContract(
       summary: '创建模型',
     }),
     update: op.put('/{id}', {
+      command: { type: 'cms.cms.models.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:model:update' },
       audit: '更新 CMS 内容模型',
       params: idParam,
@@ -204,6 +207,7 @@ export const cmsModelContract = defineContract(
       summary: '更新模型（fields 提供时整组替换）',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'cms.cms.models.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'cms:model:delete' },
       audit: '删除 CMS 内容模型',
       params: idParam,
