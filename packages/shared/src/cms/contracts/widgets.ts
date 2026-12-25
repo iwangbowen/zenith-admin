@@ -276,6 +276,7 @@ export const cmsWidgetContract = defineContract(
       params: idParam,
       response: cmsWidgetSchema,
       summary: '发布页面部件',
+      command: { type: 'cms.widgets.id.publish.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     offline: op.post('/{id}/offline', {
       access: { permission: 'cms:widget:offline' },
@@ -283,6 +284,7 @@ export const cmsWidgetContract = defineContract(
       params: idParam,
       response: cmsWidgetSchema,
       summary: '下线页面部件',
+      command: { type: 'cms.widgets.id.offline.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     detail: op.get('/{id}', {
       access: { permission: 'cms:widget:list' },

@@ -121,6 +121,7 @@ export const cmsPageContract = defineContract(
       body: setCmsPageBlockAclSchema,
       response: z.array(cmsPageBlockAclSchema),
       summary: '批量设置页面区块 ACL（用户/角色）',
+      command: { type: 'cms.pages.id.block.acls.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     detail: op.get('/{id}', {
       access: { permission: 'cms:page:list' },
@@ -134,6 +135,7 @@ export const cmsPageContract = defineContract(
       body: createCmsPageSchema,
       response: cmsPageSchema,
       summary: '创建页面',
+      command: { type: 'cms.pages.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     update: op.put('/{id}', {
       access: { permission: 'cms:page:update' },
@@ -142,12 +144,14 @@ export const cmsPageContract = defineContract(
       body: updateCmsPageSchema,
       response: cmsPageSchema,
       summary: '更新页面',
+      command: { type: 'cms.pages.id.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     remove: op.delete('/{id}', {
       access: { permission: 'cms:page:delete' },
       audit: '删除 CMS 搭建页面',
       params: idParam,
       summary: '删除页面',
+      command: { type: 'cms.pages.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: 'CMS内容管理', tags: ['CMS-页面搭建'] },

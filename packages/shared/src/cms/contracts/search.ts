@@ -157,6 +157,7 @@ export const cmsSearchContract = defineContract(
       body: reindexCmsSearchSchema,
       response: asyncTaskSchema,
       summary: '提交索引重建任务（任务中心执行）',
+      command: { type: 'cms.search.reindex.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     wordList: op.get('/words', {
       access: { permission: 'cms:search:view' },

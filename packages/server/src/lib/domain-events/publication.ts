@@ -1,13 +1,14 @@
 import { sendSystemJob } from '../pg-boss-scheduler';
 import logger from '../logger';
-import { rememberTransactionEffect } from '../transaction-effects';
+import { deferTransactionEffectIfActive, rememberTransactionEffect } from '../transaction-effects';
 import type { DbExecutor } from '../../db/types';
 import { EVENT_OUTBOX_QUEUE } from '../pg-boss-scheduler/queue-names';
 
 export { EVENT_OUTBOX_QUEUE };
 let publishing: Promise<void> | undefined;
 let scheduledWake: ReturnType<typeof setTimeout> | undefined;
-export function wakeEventConsumers(): Promise<void> {
+let wakeDeferSeq = 0;
+function wakeEventConsumersNow(): Promise<void> {
   return (publishing ??= Promise.all(
     [EVENT_OUTBOX_QUEUE, `${EVENT_OUTBOX_QUEUE}-analytics`].map((name) =>
       sendSystemJob(name, {}, { retryLimit: 0, retentionSeconds: 60 }),
@@ -20,6 +21,12 @@ export function wakeEventConsumers(): Promise<void> {
     .finally(() => {
       publishing = undefined;
     }));
+}
+export function wakeEventConsumers(): Promise<void> {
+  if (deferTransactionEffectIfActive(`domain-events-wake:${++wakeDeferSeq}`, async () => wakeEventConsumersNow())) {
+    return Promise.resolve();
+  }
+  return wakeEventConsumersNow();
 }
 async function scheduleBatchWake(): Promise<void> {
   // The ledger is already committed. One hint covers every publication in this window.

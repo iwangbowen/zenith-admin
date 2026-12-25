@@ -75,6 +75,7 @@ export const cmsContentReviewContract = defineContract(
       response: cmsContentReviewPolicySchema,
       audit: '配置内容定期复核',
       summary: '按版本保存负责人、周期及有效期',
+      command: { type: 'cms.content.reviews.id.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     records: op.get('/{id}/records', {
       access: { permission: 'cms:content:list' },
@@ -89,6 +90,7 @@ export const cmsContentReviewContract = defineContract(
       response: cmsContentReviewPolicySchema,
       audit: '完成内容定期复核',
       summary: '确认当前在线修订并安排下次复核',
+      command: { type: 'cms.content.reviews.id.complete.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     scan: op.post('/scan', {
       access: { permission: 'cms:editorial-task:manage' },
@@ -96,6 +98,7 @@ export const cmsContentReviewContract = defineContract(
       response: asyncTaskSchema,
       audit: '提交内容复核巡检',
       summary: '后台检查在线内容和素材风险并形成编辑事项',
+      command: { type: 'cms.content.reviews.scan.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: 'CMS内容管理', tags: ['CMS-内容复核'] },

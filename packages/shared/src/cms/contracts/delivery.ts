@@ -87,6 +87,7 @@ export const cmsDeliveryContract = defineContract(
       body: saveCmsDeliveryConfigSchema,
       response: cmsDeliveryConfigSchema,
       summary: '设置源站和公开入口',
+      command: { type: 'cms.delivery.config.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     list: op.get('/', {
       access: { permission: 'cms:publish:view' },
@@ -106,6 +107,7 @@ export const cmsDeliveryContract = defineContract(
       body: startCmsDeliverySchema,
       response: cmsDeliveryRunSchema,
       summary: '按当前激活身份验证交付',
+      command: { type: 'cms.delivery.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     retry: op.post('/{id}/retry', {
       access: { permission: 'cms:publish:manage' },
@@ -113,6 +115,7 @@ export const cmsDeliveryContract = defineContract(
       params: idParam,
       response: cmsDeliveryRunSchema,
       summary: '仅允许对当前激活身份重试',
+      command: { type: 'cms.delivery.id.retry.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: 'CMS内容管理', tags: ['CMS-交付验证'] },

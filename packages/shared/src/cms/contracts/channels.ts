@@ -114,12 +114,14 @@ export const cmsChannelContract = defineContract(
       audit: 'CMS 栏目合并',
       body: mergeCmsChannelsSchema,
       summary: '栏目合并（来源栏目内容并入目标栏目后删除来源栏目）',
+      command: { type: 'cms.channels.merge.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     clear: op.post('/{id}/clear', {
       access: { permission: 'cms:channel:update' },
       audit: 'CMS 栏目清空',
       params: idParam,
       summary: '清空栏目（栏目下内容全部移入回收站）',
+      command: { type: 'cms.channels.id.clear.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     batchCreate: op.post('/batch-create', {
       command: {

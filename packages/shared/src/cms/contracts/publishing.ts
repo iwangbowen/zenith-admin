@@ -151,6 +151,7 @@ export const cmsPublishingContract = defineContract(
       body: batchCmsPublishActionSchema,
       response: cmsPublishBatchActionResultSchema,
       summary: '批量取消/恢复/重试/重建发布任务',
+      command: { type: 'cms.publishing.batch.action.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     detail: op.get('/{id}', {
       access: { permission: 'cms:publish:view' },
@@ -164,6 +165,7 @@ export const cmsPublishingContract = defineContract(
       params: cmsPublishActionParam,
       response: asyncTaskSchema,
       summary: '取消/恢复/重试/重建发布任务',
+      command: { type: 'cms.publishing.id.action.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     groupSubmit: op.post('/group-submit', {
       access: { permission: 'cms:publish:group' },

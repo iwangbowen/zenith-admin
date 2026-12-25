@@ -502,6 +502,7 @@ export const cmsContentContract = defineContract(
       body: previewCmsContentWorkflowSchema,
       response: workflowBusinessPreviewSchema,
       summary: '内容审核链路预览（不保存）',
+      command: { type: 'cms.contents.workflow.preview.post', execution: 'sync', idempotency: 'natural' },
     }),
     workflowContext: op.get('/{id}/workflow', {
       access: { permission: 'cms:content:list' },
@@ -529,6 +530,7 @@ export const cmsContentContract = defineContract(
       body: createCmsContentSchema,
       response: cmsContentSchema,
       summary: '创建内容（默认草稿）',
+      command: { type: 'cms.contents.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     update: op.put('/{id}', {
       access: { permission: 'cms:content:update' },
@@ -537,6 +539,7 @@ export const cmsContentContract = defineContract(
       body: updateCmsContentSchema,
       response: cmsContentSchema,
       summary: '更新内容',
+      command: { type: 'cms.contents.id.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     submit: op.post('/{id}/submit', {
       access: { permission: 'cms:content:update' },
@@ -545,6 +548,7 @@ export const cmsContentContract = defineContract(
       body: cmsContentCasSchema,
       response: cmsContentSchema,
       summary: '提交审核',
+      command: { type: 'cms.contents.id.submit.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     publish: op.post('/{id}/publish', {
       access: { permission: 'cms:content:publish' },
@@ -553,6 +557,7 @@ export const cmsContentContract = defineContract(
       body: cmsContentCasSchema,
       response: cmsContentSchema,
       summary: '发布（直接发布或审核通过）',
+      command: { type: 'cms.contents.id.publish.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     preparePublication: op.post('/{id}/prepare-publication', {
       access: { permission: 'cms:content:publish' },
@@ -561,6 +566,7 @@ export const cmsContentContract = defineContract(
       body: cmsContentCasSchema,
       response: cmsContentSchema,
       summary: '冻结并批准修订，供组合发布单选择',
+      command: { type: 'cms.contents.id.prepare.publication.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     reject: op.post('/{id}/reject', {
       access: { permission: 'cms:content:audit' },
@@ -569,6 +575,7 @@ export const cmsContentContract = defineContract(
       body: rejectCmsContentSchema,
       response: cmsContentSchema,
       summary: '驳回',
+      command: { type: 'cms.contents.id.reject.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     offline: op.post('/{id}/offline', {
       access: { permission: 'cms:content:publish' },
@@ -577,24 +584,28 @@ export const cmsContentContract = defineContract(
       body: cmsContentCasSchema,
       response: cmsContentSchema,
       summary: '下线',
+      command: { type: 'cms.contents.id.offline.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     recycle: op.post('/recycle', {
       access: { permission: 'cms:content:delete' },
       audit: 'CMS 内容移入回收站',
       body: cmsContentBatchCasSchema,
       summary: '移入回收站（批量）',
+      command: { type: 'cms.contents.recycle.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     restore: op.post('/restore', {
       access: { permission: 'cms:content:delete' },
       audit: 'CMS 内容从回收站恢复',
       body: cmsContentBatchCasSchema,
       summary: '从回收站恢复（批量，恢复为草稿）',
+      command: { type: 'cms.contents.restore.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     purge: op.post('/purge', {
       access: { permission: 'cms:content:delete' },
       audit: 'CMS 内容彻底删除',
       body: cmsContentBatchCasSchema,
       summary: '彻底删除（批量，仅限回收站内容）',
+      command: { type: 'cms.contents.purge.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     versions: op.get('/{id}/versions', {
       access: { permission: 'cms:content:list' },
@@ -616,6 +627,7 @@ export const cmsContentContract = defineContract(
       body: cmsContentCasSchema,
       response: cmsContentSchema,
       summary: '回滚到指定版本（回滚前自动留档当前状态）',
+      command: { type: 'cms.contents.id.versions.versionId.restore.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     versionDiff: op.get('/{id}/versions/{versionId}/diff', {
       access: { permission: 'cms:content:list' },
@@ -628,40 +640,47 @@ export const cmsContentContract = defineContract(
       params: idParam,
       response: cmsEditLockSchema,
       summary: '抢占/续期内容编辑锁（软锁，防多人同编相互覆盖）',
+      command: { type: 'cms.contents.id.edit.lock.post', execution: 'sync', idempotency: 'natural' },
     }),
     releaseEditLock: op.delete('/{id}/edit-lock', {
       access: { permission: 'cms:content:update' },
       params: idParam,
       summary: '释放内容编辑锁（仅持有人生效）',
+      command: { type: 'cms.contents.id.edit.lock.delete', execution: 'sync', idempotency: 'natural' },
     }),
     previewLink: op.post('/{id}/preview-link', {
       access: { permission: 'cms:content:list' },
       params: idParam,
       response: cmsPreviewLinkSchema,
       summary: '生成草稿预览链接（签名临时链接，默认 2 小时有效）',
+      command: { type: 'cms.contents.id.preview.link.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     revokePreview: op.post('/{id}/preview-links/{grantId}/revoke', {
       access: { permission: 'cms:content:update' },
       params: idParam.extend({ grantId: z.uuid() }),
       summary: '撤销固定修订预览链接',
+      command: { type: 'cms.contents.id.preview.links.grantId.revoke.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     batchMove: op.post('/batch-move', {
       access: { permission: 'cms:content:update' },
       audit: 'CMS 内容批量移动',
       body: batchMoveCmsContentsSchema,
       summary: '批量移动栏目',
+      command: { type: 'cms.contents.batch.move.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     batchFlags: op.post('/batch-flags', {
       access: { permission: 'cms:content:update' },
       audit: 'CMS 内容批量设置属性',
       body: batchCmsContentFlagsSchema,
       summary: '批量设置属性（置顶/推荐/热门/原创）',
+      command: { type: 'cms.contents.batch.flags.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     batchTag: op.post('/batch-tag', {
       access: { permission: 'cms:content:update' },
       audit: 'CMS 内容批量打标',
       body: batchTagCmsContentsSchema,
       summary: '批量追加标签',
+      command: { type: 'cms.contents.batch.tag.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     batchStatus: op.post('/batch-status', {
       access: { permission: ['cms:content:update', 'cms:content:publish', 'cms:content:audit'] },
@@ -669,6 +688,7 @@ export const cmsContentContract = defineContract(
       body: batchCmsContentStatusSchema,
       response: cmsContentBatchStatusResultSchema,
       summary: '批量状态流转（提审/发布/驳回/下线），逐条独立校验并返回部分成功明细',
+      command: { type: 'cms.contents.batch.status.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     duplicate: op.post('/{id}/duplicate', {
       access: { permission: 'cms:content:create' },
@@ -677,24 +697,28 @@ export const cmsContentContract = defineContract(
       body: duplicateCmsContentSchema,
       response: cmsContentSchema,
       summary: '复制为草稿（可指定本站其他栏目）',
+      command: { type: 'cms.contents.id.duplicate.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     distribute: op.post('/distribute', {
       access: { permission: 'cms:distribution:run' },
       audit: 'CMS 内容站群分发',
       body: distributeCmsContentsSchema,
       summary: '站群分发（创建可独立编辑的完整快照）',
+      command: { type: 'cms.contents.distribute.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     archive: op.post('/archive', {
       access: { permission: 'cms:content:update' },
       audit: 'CMS 内容归档',
       body: cmsContentBatchCasSchema,
       summary: '归档（批量，仅已发布/已下线内容；前台详情保留，不参与列表聚合）',
+      command: { type: 'cms.contents.archive.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     unarchive: op.post('/unarchive', {
       access: { permission: 'cms:content:update' },
       audit: 'CMS 内容取消归档',
       body: cmsContentBatchCasSchema,
       summary: '取消归档（批量）',
+      command: { type: 'cms.contents.unarchive.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     opLogs: op.get('/{id}/op-logs', {
       access: { permission: 'cms:content:list' },
@@ -707,6 +731,7 @@ export const cmsContentContract = defineContract(
       body: checkCmsTextSchema,
       response: cmsTextCheckResultSchema,
       summary: '内容词库检查（敏感词 + 易错词命中清单，编辑辅助）',
+      command: { type: 'cms.contents.check.text.post', execution: 'sync', idempotency: 'natural' },
     }),
     lock: op.post('/{id}/lock', {
       access: { permission: 'cms:content:lock' },
@@ -715,6 +740,7 @@ export const cmsContentContract = defineContract(
       body: lockCmsContentSchema,
       response: cmsContentLockStateSchema,
       summary: '持久锁定内容（取消待执行计划发布时间）',
+      command: { type: 'cms.contents.id.lock.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     unlock: op.post('/{id}/unlock', {
       access: { permission: 'cms:content:lock' },
@@ -722,6 +748,7 @@ export const cmsContentContract = defineContract(
       params: idParam,
       body: cmsContentCasSchema,
       summary: '解除内容持久锁',
+      command: { type: 'cms.contents.id.unlock.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: 'CMS内容管理', tags: ['CMS-内容管理'] },

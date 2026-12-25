@@ -1,8 +1,11 @@
 import { config } from '../../config';
 import redis from '../../lib/redis';
 import logger from '../../lib/logger';
+import { deferTransactionEffectIfActive } from '../../lib/transaction-effects';
 import { cmsDeliverySnapshot, cmsGenerationContext } from './cms-generation-context';
 import { CMS_PAGE_CACHE_VERSION } from './cms-delivery-markers';
+
+let cmsCacheDeferSeq = 0;
 
 const PAGE_CACHE_PREFIX = `${config.redis.keyPrefix}cms:page:${CMS_PAGE_CACHE_VERSION}:`;
 const META_CACHE_PREFIX = `${config.redis.keyPrefix}cms:sitemap:`;
@@ -41,6 +44,17 @@ async function scanKeys(pattern: string): Promise<string[]> {
 export async function invalidateCmsSiteCaches(siteId: number, paths: readonly string[] = []): Promise<void> {
   if (cmsGenerationContext()?.candidate) return;
   if (!Number.isInteger(siteId) || siteId <= 0) return;
+  if (
+    deferTransactionEffectIfActive(
+      `cms-cache:${siteId}:${++cmsCacheDeferSeq}`,
+      async () => invalidateCmsSiteCachesNow(siteId, paths),
+    )
+  )
+    return;
+  await invalidateCmsSiteCachesNow(siteId, paths);
+}
+
+async function invalidateCmsSiteCachesNow(siteId: number, paths: readonly string[]): Promise<void> {
   try {
     await redis.incr(`${CACHE_EPOCH_PREFIX}${siteId}`);
     const exact = paths.map((path) => pageKey(siteId, path));
