@@ -568,6 +568,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -613,6 +619,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "role_dept_scopes_tenant_id_tenants_id_fk": {
+          "name": "role_dept_scopes_tenant_id_tenants_id_fk",
+          "tableFrom": "role_dept_scopes",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -644,6 +663,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -683,6 +708,19 @@
           "tableTo": "menus",
           "columnsFrom": [
             "menu_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "role_menus_tenant_id_tenants_id_fk": {
+          "name": "role_menus_tenant_id_tenants_id_fk",
+          "tableFrom": "role_menus",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -1209,6 +1247,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1254,6 +1298,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "user_dept_scopes_tenant_id_tenants_id_fk": {
+          "name": "user_dept_scopes_tenant_id_tenants_id_fk",
+          "tableFrom": "user_dept_scopes",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1292,6 +1349,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1337,6 +1400,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "user_group_members_tenant_id_tenants_id_fk": {
+          "name": "user_group_members_tenant_id_tenants_id_fk",
+          "tableFrom": "user_group_members",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1368,6 +1444,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1407,6 +1489,19 @@
           "tableTo": "roles",
           "columnsFrom": [
             "role_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "user_group_roles_tenant_id_tenants_id_fk": {
+          "name": "user_group_roles_tenant_id_tenants_id_fk",
+          "tableFrom": "user_group_roles",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -1626,6 +1721,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1671,6 +1772,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "user_menus_tenant_id_tenants_id_fk": {
+          "name": "user_menus_tenant_id_tenants_id_fk",
+          "tableFrom": "user_menus",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1702,6 +1816,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1747,6 +1867,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "user_positions_tenant_id_tenants_id_fk": {
+          "name": "user_positions_tenant_id_tenants_id_fk",
+          "tableFrom": "user_positions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1785,6 +1918,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1824,6 +1963,19 @@
           "tableTo": "roles",
           "columnsFrom": [
             "role_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "user_roles_tenant_id_tenants_id_fk": {
+          "name": "user_roles_tenant_id_tenants_id_fk",
+          "tableFrom": "user_roles",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -3550,6 +3702,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -3560,6 +3718,19 @@
           "tableTo": "upload_sessions",
           "columnsFrom": [
             "upload_session_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "upload_chunks_tenant_id_tenants_id_fk": {
+          "name": "upload_chunks_tenant_id_tenants_id_fk",
+          "tableFrom": "upload_chunks",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -4284,6 +4455,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -4331,6 +4508,19 @@
           "tableTo": "async_tasks",
           "columnsFrom": [
             "task_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "async_task_items_tenant_id_tenants_id_fk": {
+          "name": "async_task_items_tenant_id_tenants_id_fk",
+          "tableFrom": "async_task_items",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -7793,6 +7983,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -7803,6 +7999,19 @@
           "tableTo": "system_settings",
           "columnsFrom": [
             "settings_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "system_settings_revisions_tenant_id_tenants_id_fk": {
+          "name": "system_settings_revisions_tenant_id_tenants_id_fk",
+          "tableFrom": "system_settings_revisions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -7937,6 +8146,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -8011,6 +8226,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "user_feedbacks_tenant_id_tenants_id_fk": {
+          "name": "user_feedbacks_tenant_id_tenants_id_fk",
+          "tableFrom": "user_feedbacks",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -8671,6 +8899,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -8697,6 +8931,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "password_reset_tokens_tenant_id_tenants_id_fk": {
+          "name": "password_reset_tokens_tenant_id_tenants_id_fk",
+          "tableFrom": "password_reset_tokens",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -8987,6 +9234,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -9044,6 +9297,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "user_api_tokens_tenant_id_tenants_id_fk": {
+          "name": "user_api_tokens_tenant_id_tenants_id_fk",
+          "tableFrom": "user_api_tokens",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -9146,6 +9412,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -9187,6 +9459,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "user_mfa_factors_tenant_id_tenants_id_fk": {
+          "name": "user_mfa_factors_tenant_id_tenants_id_fk",
+          "tableFrom": "user_mfa_factors",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -9296,6 +9581,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -9322,6 +9613,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "user_oauth_accounts_tenant_id_tenants_id_fk": {
+          "name": "user_oauth_accounts_tenant_id_tenants_id_fk",
+          "tableFrom": "user_oauth_accounts",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -9571,6 +9875,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -9633,6 +9943,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "user_trusted_devices_tenant_id_tenants_id_fk": {
+          "name": "user_trusted_devices_tenant_id_tenants_id_fk",
+          "tableFrom": "user_trusted_devices",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -9766,6 +10089,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -9807,6 +10136,19 @@
           "tableTo": "tenant_identity_providers",
           "columnsFrom": [
             "provider_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "identity_provider_sync_logs_tenant_id_tenants_id_fk": {
+          "name": "identity_provider_sync_logs_tenant_id_tenants_id_fk",
+          "tableFrom": "identity_provider_sync_logs",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -10248,6 +10590,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -10302,6 +10650,19 @@
           "tableTo": "tenant_identity_providers",
           "columnsFrom": [
             "provider_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "user_identity_accounts_tenant_id_tenants_id_fk": {
+          "name": "user_identity_accounts_tenant_id_tenants_id_fk",
+          "tableFrom": "user_identity_accounts",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -10467,6 +10828,12 @@
           "type": "varchar(1000)",
           "primaryKey": false,
           "notNull": false
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -10532,6 +10899,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "identity_access_grant_items_tenant_id_tenants_id_fk": {
+          "name": "identity_access_grant_items_tenant_id_tenants_id_fk",
+          "tableFrom": "identity_access_grant_items",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -11003,6 +11383,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -11062,6 +11448,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "identity_access_request_items_tenant_id_tenants_id_fk": {
+          "name": "identity_access_request_items_tenant_id_tenants_id_fk",
+          "tableFrom": "identity_access_request_items",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -12365,6 +12764,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -12406,6 +12811,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "identity_role_versions_tenant_id_tenants_id_fk": {
+          "name": "identity_role_versions_tenant_id_tenants_id_fk",
+          "tableFrom": "identity_role_versions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -12503,6 +12921,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -12544,6 +12968,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "identity_user_permissions_tenant_id_tenants_id_fk": {
+          "name": "identity_user_permissions_tenant_id_tenants_id_fk",
+          "tableFrom": "identity_user_permissions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -12678,6 +13115,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -12751,6 +13194,19 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
+        },
+        "directory_sync_conflicts_tenant_id_tenants_id_fk": {
+          "name": "directory_sync_conflicts_tenant_id_tenants_id_fk",
+          "tableFrom": "directory_sync_conflicts",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -12818,6 +13274,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -12857,6 +13319,19 @@
           "tableTo": "departments",
           "columnsFrom": [
             "department_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "directory_sync_dept_links_tenant_id_tenants_id_fk": {
+          "name": "directory_sync_dept_links_tenant_id_tenants_id_fk",
+          "tableFrom": "directory_sync_dept_links",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -12956,6 +13431,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -12997,6 +13478,19 @@
           "tableTo": "directory_sync_runs",
           "columnsFrom": [
             "run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "directory_sync_run_items_tenant_id_tenants_id_fk": {
+          "name": "directory_sync_run_items_tenant_id_tenants_id_fk",
+          "tableFrom": "directory_sync_run_items",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -13166,6 +13660,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -13267,6 +13767,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "directory_sync_runs_tenant_id_tenants_id_fk": {
+          "name": "directory_sync_runs_tenant_id_tenants_id_fk",
+          "tableFrom": "directory_sync_runs",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -13654,6 +14167,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -13693,6 +14212,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "directory_sync_user_links_tenant_id_tenants_id_fk": {
+          "name": "directory_sync_user_links_tenant_id_tenants_id_fk",
+          "tableFrom": "directory_sync_user_links",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -13827,6 +14359,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -13918,6 +14456,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "dict_items_tenant_id_tenants_id_fk": {
+          "name": "dict_items_tenant_id_tenants_id_fk",
+          "tableFrom": "dict_items",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -16087,6 +16638,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -16146,6 +16703,19 @@
           "tableTo": "analytics_segment_campaigns",
           "columnsFrom": [
             "campaign_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "analytics_campaign_deliveries_tenant_id_tenants_id_fk": {
+          "name": "analytics_campaign_deliveries_tenant_id_tenants_id_fk",
+          "tableFrom": "analytics_campaign_deliveries",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -20196,6 +20766,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -20206,6 +20782,19 @@
           "tableTo": "error_groups",
           "columnsFrom": [
             "group_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "error_group_identities_tenant_id_tenants_id_fk": {
+          "name": "error_group_identities_tenant_id_tenants_id_fk",
+          "tableFrom": "error_group_identities",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -20924,6 +21513,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -20956,6 +21551,19 @@
           "tableTo": "replay_sessions",
           "columnsFrom": [
             "replay_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "replay_segments_tenant_id_tenants_id_fk": {
+          "name": "replay_segments_tenant_id_tenants_id_fk",
+          "tableFrom": "replay_segments",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -22348,6 +22956,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -22358,6 +22972,19 @@
           "tableTo": "announcements",
           "columnsFrom": [
             "announcement_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "announcement_reads_tenant_id_tenants_id_fk": {
+          "name": "announcement_reads_tenant_id_tenants_id_fk",
+          "tableFrom": "announcement_reads",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -22419,6 +23046,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -22429,6 +23062,19 @@
           "tableTo": "announcements",
           "columnsFrom": [
             "announcement_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "announcement_recipients_tenant_id_tenants_id_fk": {
+          "name": "announcement_recipients_tenant_id_tenants_id_fk",
+          "tableFrom": "announcement_recipients",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -27784,6 +28430,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -27815,6 +28467,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "workflow_launch_receipts_tenant_id_tenants_id_fk": {
+          "name": "workflow_launch_receipts_tenant_id_tenants_id_fk",
+          "tableFrom": "workflow_launch_receipts",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -29478,6 +30143,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -29563,6 +30234,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "workflow_task_urges_tenant_id_tenants_id_fk": {
+          "name": "workflow_task_urges_tenant_id_tenants_id_fk",
+          "tableFrom": "workflow_task_urges",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -29787,6 +30471,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -29939,6 +30629,19 @@
           "tableTo": "workflow_node_activations",
           "columnsFrom": [
             "activation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "workflow_tasks_tenant_id_tenants_id_fk": {
+          "name": "workflow_tasks_tenant_id_tenants_id_fk",
+          "tableFrom": "workflow_tasks",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -30430,6 +31133,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -30456,6 +31165,19 @@
           "tableTo": "workflow_jobs",
           "columnsFrom": [
             "job_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "workflow_job_effects_tenant_id_tenants_id_fk": {
+          "name": "workflow_job_effects_tenant_id_tenants_id_fk",
+          "tableFrom": "workflow_job_effects",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -35479,6 +36201,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -35523,6 +36251,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "rule_list_items_tenant_id_tenants_id_fk": {
+          "name": "rule_list_items_tenant_id_tenants_id_fk",
+          "tableFrom": "rule_list_items",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -36463,6 +37204,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -36502,6 +37249,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "chat_conversation_members_tenant_id_tenants_id_fk": {
+          "name": "chat_conversation_members_tenant_id_tenants_id_fk",
+          "tableFrom": "chat_conversation_members",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -36739,6 +37499,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -36765,6 +37531,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "chat_custom_emojis_tenant_id_tenants_id_fk": {
+          "name": "chat_custom_emojis_tenant_id_tenants_id_fk",
+          "tableFrom": "chat_custom_emojis",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -36857,6 +37636,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -36901,6 +37686,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "chat_group_invites_tenant_id_tenants_id_fk": {
+          "name": "chat_group_invites_tenant_id_tenants_id_fk",
+          "tableFrom": "chat_group_invites",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -36996,6 +37794,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -37088,6 +37892,19 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
+        },
+        "chat_group_join_requests_tenant_id_tenants_id_fk": {
+          "name": "chat_group_join_requests_tenant_id_tenants_id_fk",
+          "tableFrom": "chat_group_join_requests",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -37135,6 +37952,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -37180,6 +38003,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "chat_message_favorites_tenant_id_tenants_id_fk": {
+          "name": "chat_message_favorites_tenant_id_tenants_id_fk",
+          "tableFrom": "chat_message_favorites",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -37248,6 +38084,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -37287,6 +38129,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "chat_message_reactions_tenant_id_tenants_id_fk": {
+          "name": "chat_message_reactions_tenant_id_tenants_id_fk",
+          "tableFrom": "chat_message_reactions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -37397,6 +38252,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -37484,6 +38345,19 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
+        },
+        "chat_messages_tenant_id_tenants_id_fk": {
+          "name": "chat_messages_tenant_id_tenants_id_fk",
+          "tableFrom": "chat_messages",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -37545,6 +38419,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -37571,6 +38451,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "chat_quick_replies_tenant_id_tenants_id_fk": {
+          "name": "chat_quick_replies_tenant_id_tenants_id_fk",
+          "tableFrom": "chat_quick_replies",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -37677,6 +38570,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -37752,6 +38651,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "sender_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "chat_scheduled_messages_tenant_id_tenants_id_fk": {
+          "name": "chat_scheduled_messages_tenant_id_tenants_id_fk",
+          "tableFrom": "chat_scheduled_messages",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -41310,6 +42222,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -41369,6 +42287,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "payment_dispute_replies_tenant_id_tenants_id_fk": {
+          "name": "payment_dispute_replies_tenant_id_tenants_id_fk",
+          "tableFrom": "payment_dispute_replies",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -43000,6 +43931,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -43044,6 +43981,19 @@
             "id"
           ],
           "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "payment_journal_lines_tenant_id_tenants_id_fk": {
+          "name": "payment_journal_lines_tenant_id_tenants_id_fk",
+          "tableFrom": "payment_journal_lines",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -51177,6 +52127,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -51203,6 +52159,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_agents_tenant_id_tenants_id_fk": {
+          "name": "ai_agents_tenant_id_tenants_id_fk",
+          "tableFrom": "ai_agents",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -51274,6 +52243,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -51300,6 +52275,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_arena_votes_tenant_id_tenants_id_fk": {
+          "name": "ai_arena_votes_tenant_id_tenants_id_fk",
+          "tableFrom": "ai_arena_votes",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -51673,6 +52661,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -51696,6 +52690,19 @@
           "tableTo": "ai_kb_documents",
           "columnsFrom": [
             "doc_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_kb_chunks_tenant_id_tenants_id_fk": {
+          "name": "ai_kb_chunks_tenant_id_tenants_id_fk",
+          "tableFrom": "ai_kb_chunks",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -51782,6 +52789,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -51792,6 +52805,19 @@
           "tableTo": "ai_knowledge_bases",
           "columnsFrom": [
             "kb_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_kb_documents_tenant_id_tenants_id_fk": {
+          "name": "ai_kb_documents_tenant_id_tenants_id_fk",
+          "tableFrom": "ai_kb_documents",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -51864,6 +52890,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -51890,6 +52922,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_knowledge_bases_tenant_id_tenants_id_fk": {
+          "name": "ai_knowledge_bases_tenant_id_tenants_id_fk",
+          "tableFrom": "ai_knowledge_bases",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -52049,6 +53094,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -52096,6 +53147,19 @@
           "tableTo": "ai_conversations",
           "columnsFrom": [
             "conversation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_messages_tenant_id_tenants_id_fk": {
+          "name": "ai_messages_tenant_id_tenants_id_fk",
+          "tableFrom": "ai_messages",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -52167,6 +53231,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -52195,6 +53265,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "ai_prompt_template_versions_tenant_id_tenants_id_fk": {
+          "name": "ai_prompt_template_versions_tenant_id_tenants_id_fk",
+          "tableFrom": "ai_prompt_template_versions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -52316,6 +53399,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -52373,6 +53462,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "ai_prompt_templates_tenant_id_tenants_id_fk": {
+          "name": "ai_prompt_templates_tenant_id_tenants_id_fk",
+          "tableFrom": "ai_prompt_templates",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -52614,6 +53716,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -52689,6 +53797,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "ai_shared_conversations_tenant_id_tenants_id_fk": {
+          "name": "ai_shared_conversations_tenant_id_tenants_id_fk",
+          "tableFrom": "ai_shared_conversations",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -52744,6 +53865,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -52770,6 +53897,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_user_settings_tenant_id_tenants_id_fk": {
+          "name": "ai_user_settings_tenant_id_tenants_id_fk",
+          "tableFrom": "ai_user_settings",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -52899,6 +54039,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -52925,6 +54071,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "user_ai_configs_tenant_id_tenants_id_fk": {
+          "name": "user_ai_configs_tenant_id_tenants_id_fk",
+          "tableFrom": "user_ai_configs",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -53139,6 +54298,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -53149,6 +54314,19 @@
           "tableTo": "app_webhook_deliveries",
           "columnsFrom": [
             "delivery_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "app_webhook_attempts_tenant_id_tenants_id_fk": {
+          "name": "app_webhook_attempts_tenant_id_tenants_id_fk",
+          "tableFrom": "app_webhook_attempts",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -53865,6 +55043,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -53919,6 +55103,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "oauth2_authorization_codes_tenant_id_tenants_id_fk": {
+          "name": "oauth2_authorization_codes_tenant_id_tenants_id_fk",
+          "tableFrom": "oauth2_authorization_codes",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -54348,6 +55545,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -54423,6 +55626,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "oauth2_token_families_tenant_id_tenants_id_fk": {
+          "name": "oauth2_token_families_tenant_id_tenants_id_fk",
+          "tableFrom": "oauth2_token_families",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -54520,6 +55736,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -54629,6 +55851,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "oauth2_tokens_tenant_id_tenants_id_fk": {
+          "name": "oauth2_tokens_tenant_id_tenants_id_fk",
+          "tableFrom": "oauth2_tokens",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -54698,6 +55933,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -54740,6 +55981,19 @@
           ],
           "columnsTo": [
             "client_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "oauth2_user_grants_tenant_id_tenants_id_fk": {
+          "name": "oauth2_user_grants_tenant_id_tenants_id_fk",
+          "tableFrom": "oauth2_user_grants",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -57295,6 +58549,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -57318,6 +58578,19 @@
           "tableTo": "checkin_milestones",
           "columnsFrom": [
             "milestone_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "member_checkin_milestone_awards_tenant_id_tenants_id_fk": {
+          "name": "member_checkin_milestone_awards_tenant_id_tenants_id_fk",
+          "tableFrom": "member_checkin_milestone_awards",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -57414,6 +58687,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -57424,6 +58703,19 @@
           "tableTo": "members",
           "columnsFrom": [
             "member_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "member_checkins_tenant_id_tenants_id_fk": {
+          "name": "member_checkins_tenant_id_tenants_id_fk",
+          "tableFrom": "member_checkins",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -57568,6 +58860,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -57681,6 +58979,19 @@
           "tableTo": "members",
           "columnsFrom": [
             "member_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "member_coupons_tenant_id_tenants_id_fk": {
+          "name": "member_coupons_tenant_id_tenants_id_fk",
+          "tableFrom": "member_coupons",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -57936,6 +59247,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -57968,6 +59285,19 @@
           "tableTo": "members",
           "columnsFrom": [
             "member_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "member_login_logs_tenant_id_tenants_id_fk": {
+          "name": "member_login_logs_tenant_id_tenants_id_fk",
+          "tableFrom": "member_login_logs",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -58045,6 +59375,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -58148,6 +59484,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "member_notifications_tenant_id_tenants_id_fk": {
+          "name": "member_notifications_tenant_id_tenants_id_fk",
+          "tableFrom": "member_notifications",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -58231,6 +59580,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -58257,6 +59612,19 @@
           "tableTo": "members",
           "columnsFrom": [
             "member_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "member_point_accounts_tenant_id_tenants_id_fk": {
+          "name": "member_point_accounts_tenant_id_tenants_id_fk",
+          "tableFrom": "member_point_accounts",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -58322,6 +59690,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -58396,6 +59770,19 @@
           "tableTo": "member_point_transactions",
           "columnsFrom": [
             "grant_transaction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "member_point_batches_tenant_id_tenants_id_fk": {
+          "name": "member_point_batches_tenant_id_tenants_id_fk",
+          "tableFrom": "member_point_batches",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -58506,6 +59893,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -58621,6 +60014,19 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
+        },
+        "member_point_transactions_tenant_id_tenants_id_fk": {
+          "name": "member_point_transactions_tenant_id_tenants_id_fk",
+          "tableFrom": "member_point_transactions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -58668,6 +60074,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -58707,6 +60119,19 @@
           "tableTo": "member_tags",
           "columnsFrom": [
             "tag_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "member_tag_bindings_tenant_id_tenants_id_fk": {
+          "name": "member_tag_bindings_tenant_id_tenants_id_fk",
+          "tableFrom": "member_tag_bindings",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -58935,6 +60360,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -58961,6 +60392,19 @@
           "tableTo": "members",
           "columnsFrom": [
             "member_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "member_vip_renewals_tenant_id_tenants_id_fk": {
+          "name": "member_vip_renewals_tenant_id_tenants_id_fk",
+          "tableFrom": "member_vip_renewals",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -59077,6 +60521,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -59174,6 +60624,19 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
+        },
+        "member_wallet_transactions_tenant_id_tenants_id_fk": {
+          "name": "member_wallet_transactions_tenant_id_tenants_id_fk",
+          "tableFrom": "member_wallet_transactions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -59257,6 +60720,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -59283,6 +60752,19 @@
           "tableTo": "members",
           "columnsFrom": [
             "member_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "member_wallets_tenant_id_tenants_id_fk": {
+          "name": "member_wallets_tenant_id_tenants_id_fk",
+          "tableFrom": "member_wallets",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -60952,6 +62434,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -61022,6 +62510,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "app_artifacts_tenant_id_tenants_id_fk": {
+          "name": "app_artifacts_tenant_id_tenants_id_fk",
+          "tableFrom": "app_artifacts",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -67301,6 +68802,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -67415,6 +68922,19 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
+        },
+        "report_dashboard_comments_tenant_id_tenants_id_fk": {
+          "name": "report_dashboard_comments_tenant_id_tenants_id_fk",
+          "tableFrom": "report_dashboard_comments",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -67519,6 +69039,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -67577,6 +69103,19 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
+        },
+        "report_dashboard_embed_tokens_tenant_id_tenants_id_fk": {
+          "name": "report_dashboard_embed_tokens_tenant_id_tenants_id_fk",
+          "tableFrom": "report_dashboard_embed_tokens",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -67615,6 +69154,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -67638,6 +69183,19 @@
           "tableTo": "report_dashboards",
           "columnsFrom": [
             "dashboard_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "report_dashboard_favorites_tenant_id_tenants_id_fk": {
+          "name": "report_dashboard_favorites_tenant_id_tenants_id_fk",
+          "tableFrom": "report_dashboard_favorites",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -67777,6 +69335,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -67818,6 +69382,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "report_dashboard_shares_tenant_id_tenants_id_fk": {
+          "name": "report_dashboard_shares_tenant_id_tenants_id_fk",
+          "tableFrom": "report_dashboard_shares",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -68187,6 +69764,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -68250,6 +69833,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "report_dashboard_versions_tenant_id_tenants_id_fk": {
+          "name": "report_dashboard_versions_tenant_id_tenants_id_fk",
+          "tableFrom": "report_dashboard_versions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -70976,6 +72572,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -71017,6 +72619,19 @@
           "tableTo": "report_dashboard_shares",
           "columnsFrom": [
             "share_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "report_share_access_logs_tenant_id_tenants_id_fk": {
+          "name": "report_share_access_logs_tenant_id_tenants_id_fk",
+          "tableFrom": "report_share_access_logs",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -93410,6 +95025,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -93468,6 +95089,19 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
+        },
+        "wiki_comments_tenant_id_tenants_id_fk": {
+          "name": "wiki_comments_tenant_id_tenants_id_fk",
+          "tableFrom": "wiki_comments",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -93498,6 +95132,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -93521,6 +95161,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "wiki_doc_favorites_tenant_id_tenants_id_fk": {
+          "name": "wiki_doc_favorites_tenant_id_tenants_id_fk",
+          "tableFrom": "wiki_doc_favorites",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -93565,6 +95218,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -93588,6 +95247,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "wiki_doc_read_receipts_tenant_id_tenants_id_fk": {
+          "name": "wiki_doc_read_receipts_tenant_id_tenants_id_fk",
+          "tableFrom": "wiki_doc_read_receipts",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -93632,6 +95304,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -93655,6 +95333,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "wiki_doc_subscriptions_tenant_id_tenants_id_fk": {
+          "name": "wiki_doc_subscriptions_tenant_id_tenants_id_fk",
+          "tableFrom": "wiki_doc_subscriptions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -93692,6 +95383,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -93715,6 +95412,19 @@
           "tableTo": "wiki_tags",
           "columnsFrom": [
             "tag_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "wiki_doc_tags_tenant_id_tenants_id_fk": {
+          "name": "wiki_doc_tags_tenant_id_tenants_id_fk",
+          "tableFrom": "wiki_doc_tags",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -93801,6 +95511,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -93829,6 +95545,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "wiki_doc_versions_tenant_id_tenants_id_fk": {
+          "name": "wiki_doc_versions_tenant_id_tenants_id_fk",
+          "tableFrom": "wiki_doc_versions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -93886,6 +95615,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -93972,6 +95707,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "wiki_doc_views_tenant_id_tenants_id_fk": {
+          "name": "wiki_doc_views_tenant_id_tenants_id_fk",
+          "tableFrom": "wiki_doc_views",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -94394,6 +96142,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -94453,6 +96207,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "wiki_review_records_tenant_id_tenants_id_fk": {
+          "name": "wiki_review_records_tenant_id_tenants_id_fk",
+          "tableFrom": "wiki_review_records",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -94631,6 +96398,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -94654,6 +96427,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "wiki_space_members_tenant_id_tenants_id_fk": {
+          "name": "wiki_space_members_tenant_id_tenants_id_fk",
+          "tableFrom": "wiki_space_members",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -95227,6 +97013,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -95259,6 +97051,19 @@
           "tableTo": "short_links",
           "columnsFrom": [
             "link_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "short_link_clicks_tenant_id_tenants_id_fk": {
+          "name": "short_link_clicks_tenant_id_tenants_id_fk",
+          "tableFrom": "short_link_clicks",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -95319,6 +97124,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -95351,6 +97162,19 @@
           "tableTo": "short_links",
           "columnsFrom": [
             "link_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "short_link_daily_stats_tenant_id_tenants_id_fk": {
+          "name": "short_link_daily_stats_tenant_id_tenants_id_fk",
+          "tableFrom": "short_link_daily_stats",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -95923,6 +97747,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -95994,6 +97824,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "marketing_participations_tenant_id_tenants_id_fk": {
+          "name": "marketing_participations_tenant_id_tenants_id_fk",
+          "tableFrom": "marketing_participations",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -96096,6 +97939,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -96140,6 +97989,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "marketing_prizes_tenant_id_tenants_id_fk": {
+          "name": "marketing_prizes_tenant_id_tenants_id_fk",
+          "tableFrom": "marketing_prizes",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -96521,6 +98383,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -96609,6 +98477,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "iot_alarms_tenant_id_tenants_id_fk": {
+          "name": "iot_alarms_tenant_id_tenants_id_fk",
+          "tableFrom": "iot_alarms",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -96682,6 +98563,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -96748,6 +98635,19 @@
           "tableTo": "iot_devices",
           "columnsFrom": [
             "device_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "iot_automation_runs_tenant_id_tenants_id_fk": {
+          "name": "iot_automation_runs_tenant_id_tenants_id_fk",
+          "tableFrom": "iot_automation_runs",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -97086,6 +98986,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -97164,6 +99070,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "iot_commands_tenant_id_tenants_id_fk": {
+          "name": "iot_commands_tenant_id_tenants_id_fk",
+          "tableFrom": "iot_commands",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -97246,6 +99165,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -97284,6 +99209,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "iot_device_events_tenant_id_tenants_id_fk": {
+          "name": "iot_device_events_tenant_id_tenants_id_fk",
+          "tableFrom": "iot_device_events",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -97307,6 +99245,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -97330,6 +99274,19 @@
           "tableTo": "iot_devices",
           "columnsFrom": [
             "device_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "iot_device_group_members_tenant_id_tenants_id_fk": {
+          "name": "iot_device_group_members_tenant_id_tenants_id_fk",
+          "tableFrom": "iot_device_group_members",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -97541,6 +99498,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -97594,6 +99557,19 @@
           "tableTo": "iot_devices",
           "columnsFrom": [
             "device_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "iot_device_logs_tenant_id_tenants_id_fk": {
+          "name": "iot_device_logs_tenant_id_tenants_id_fk",
+          "tableFrom": "iot_device_logs",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -97664,6 +99640,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -97674,6 +99656,19 @@
           "tableTo": "iot_devices",
           "columnsFrom": [
             "device_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "iot_device_state_tenant_id_tenants_id_fk": {
+          "name": "iot_device_state_tenant_id_tenants_id_fk",
+          "tableFrom": "iot_device_state",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -98437,6 +100432,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -98469,6 +100470,19 @@
           "tableTo": "iot_forward_rules",
           "columnsFrom": [
             "rule_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "iot_forward_logs_tenant_id_tenants_id_fk": {
+          "name": "iot_forward_logs_tenant_id_tenants_id_fk",
+          "tableFrom": "iot_forward_logs",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -99068,6 +101082,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -99134,6 +101154,19 @@
           "tableTo": "iot_devices",
           "columnsFrom": [
             "device_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "iot_ota_task_devices_tenant_id_tenants_id_fk": {
+          "name": "iot_ota_task_devices_tenant_id_tenants_id_fk",
+          "tableFrom": "iot_ota_task_devices",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -99478,6 +101511,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -99541,6 +101580,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "iot_product_events_tenant_id_tenants_id_fk": {
+          "name": "iot_product_events_tenant_id_tenants_id_fk",
+          "tableFrom": "iot_product_events",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -99680,6 +101732,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -99743,6 +101801,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "iot_product_properties_tenant_id_tenants_id_fk": {
+          "name": "iot_product_properties_tenant_id_tenants_id_fk",
+          "tableFrom": "iot_product_properties",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -99843,6 +101914,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -99906,6 +101983,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "iot_product_services_tenant_id_tenants_id_fk": {
+          "name": "iot_product_services_tenant_id_tenants_id_fk",
+          "tableFrom": "iot_product_services",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -100134,6 +102224,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -100166,6 +102262,19 @@
           "tableTo": "iot_schedules",
           "columnsFrom": [
             "schedule_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "iot_schedule_runs_tenant_id_tenants_id_fk": {
+          "name": "iot_schedule_runs_tenant_id_tenants_id_fk",
+          "tableFrom": "iot_schedule_runs",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -100468,6 +102577,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -100515,6 +102630,19 @@
           "tableTo": "iot_devices",
           "columnsFrom": [
             "device_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "iot_telemetry_tenant_id_tenants_id_fk": {
+          "name": "iot_telemetry_tenant_id_tenants_id_fk",
+          "tableFrom": "iot_telemetry",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -100604,6 +102732,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -100657,6 +102791,19 @@
           "tableTo": "iot_devices",
           "columnsFrom": [
             "device_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "iot_telemetry_hourly_tenant_id_tenants_id_fk": {
+          "name": "iot_telemetry_hourly_tenant_id_tenants_id_fk",
+          "tableFrom": "iot_telemetry_hourly",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -101225,6 +103372,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -101275,6 +103428,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "drive_collect_submissions_tenant_id_tenants_id_fk": {
+          "name": "drive_collect_submissions_tenant_id_tenants_id_fk",
+          "tableFrom": "drive_collect_submissions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -101354,6 +103520,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -101411,6 +103583,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "drive_file_versions_tenant_id_tenants_id_fk": {
+          "name": "drive_file_versions_tenant_id_tenants_id_fk",
+          "tableFrom": "drive_file_versions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -102028,6 +104213,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -102069,6 +104260,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "drive_node_profiles_tenant_id_tenants_id_fk": {
+          "name": "drive_node_profiles_tenant_id_tenants_id_fk",
+          "tableFrom": "drive_node_profiles",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -102157,6 +104361,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -102244,6 +104454,19 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
+        },
+        "drive_node_renditions_tenant_id_tenants_id_fk": {
+          "name": "drive_node_renditions_tenant_id_tenants_id_fk",
+          "tableFrom": "drive_node_renditions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -102283,6 +104506,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -102322,6 +104551,19 @@
           "tableTo": "drive_nodes",
           "columnsFrom": [
             "node_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "drive_node_stars_tenant_id_tenants_id_fk": {
+          "name": "drive_node_stars_tenant_id_tenants_id_fk",
+          "tableFrom": "drive_node_stars",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -102373,6 +104615,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -102418,6 +104666,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "drive_node_subscriptions_tenant_id_tenants_id_fk": {
+          "name": "drive_node_subscriptions_tenant_id_tenants_id_fk",
+          "tableFrom": "drive_node_subscriptions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -102449,6 +104710,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -102488,6 +104755,19 @@
           "tableTo": "drive_tags",
           "columnsFrom": [
             "tag_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "drive_node_tags_tenant_id_tenants_id_fk": {
+          "name": "drive_node_tags_tenant_id_tenants_id_fk",
+          "tableFrom": "drive_node_tags",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -102545,6 +104825,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -102587,6 +104873,19 @@
           "tableTo": "drive_nodes",
           "columnsFrom": [
             "node_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "drive_node_texts_tenant_id_tenants_id_fk": {
+          "name": "drive_node_texts_tenant_id_tenants_id_fk",
+          "tableFrom": "drive_node_texts",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -103499,6 +105798,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -103544,6 +105849,19 @@
           "tableTo": "drive_nodes",
           "columnsFrom": [
             "node_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "drive_recent_access_tenant_id_tenants_id_fk": {
+          "name": "drive_recent_access_tenant_id_tenants_id_fk",
+          "tableFrom": "drive_recent_access",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -103624,6 +105942,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -103671,6 +105995,19 @@
           "tableTo": "drive_share_links",
           "columnsFrom": [
             "share_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "drive_share_access_logs_tenant_id_tenants_id_fk": {
+          "name": "drive_share_access_logs_tenant_id_tenants_id_fk",
+          "tableFrom": "drive_share_access_logs",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -104001,6 +106338,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -104033,6 +106376,19 @@
           "tableTo": "drive_spaces",
           "columnsFrom": [
             "space_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "drive_space_members_tenant_id_tenants_id_fk": {
+          "name": "drive_space_members_tenant_id_tenants_id_fk",
+          "tableFrom": "drive_space_members",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -104513,6 +106869,12 @@
           "type": "varchar(500)",
           "primaryKey": false,
           "notNull": false
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -104560,6 +106922,19 @@
           "tableTo": "domain_events",
           "columnsFrom": [
             "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "entity_watch_events_tenant_id_tenants_id_fk": {
+          "name": "entity_watch_events_tenant_id_tenants_id_fk",
+          "tableFrom": "entity_watch_events",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -106687,6 +109062,12 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -106702,6 +109083,19 @@
             "id"
           ],
           "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "numbering_counters_tenant_id_tenants_id_fk": {
+          "name": "numbering_counters_tenant_id_tenants_id_fk",
+          "tableFrom": "numbering_counters",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -106964,6 +109358,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -107005,6 +109405,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "numbering_versions_tenant_id_tenants_id_fk": {
+          "name": "numbering_versions_tenant_id_tenants_id_fk",
+          "tableFrom": "numbering_versions",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -107093,6 +109506,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -107140,6 +109559,19 @@
           "tableTo": "event_consumer_deliveries",
           "columnsFrom": [
             "delivery_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "event_consumer_attempts_tenant_id_tenants_id_fk": {
+          "name": "event_consumer_attempts_tenant_id_tenants_id_fk",
+          "tableFrom": "event_consumer_attempts",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"
@@ -107276,6 +109708,12 @@
         "finished_at": {
           "name": "finished_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         }
@@ -107449,6 +109887,19 @@
           "tableTo": "event_outbox",
           "columnsFrom": [
             "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "event_consumer_deliveries_tenant_id_tenants_id_fk": {
+          "name": "event_consumer_deliveries_tenant_id_tenants_id_fk",
+          "tableFrom": "event_consumer_deliveries",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
           ],
           "columnsTo": [
             "id"

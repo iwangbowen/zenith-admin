@@ -109,10 +109,20 @@ async function createPartition(executor: DbExecutor, day: Date, recheck: boolean
     `);
     const exists = (res as unknown as unknown[]).length > 0;
     if (!exists) {
+      const strictExpr =
+        'app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL)';
+      // 建分区与 RLS 放在同一条 DO 语句中，避免并发建表或中途失败留下可绕过父表的未保护分区。
       await executor.execute(
         sql.raw(
-          `CREATE TABLE IF NOT EXISTS "${name}" PARTITION OF "${IOT_TELEMETRY_TABLE}" ` +
-            `FOR VALUES FROM ('${boundLiteral(from)}') TO ('${boundLiteral(to)}')`,
+          `DO $\nBEGIN\n` +
+            `  EXECUTE $ddl$CREATE TABLE IF NOT EXISTS "${name}" PARTITION OF "${IOT_TELEMETRY_TABLE}" ` +
+            `FOR VALUES FROM ('${boundLiteral(from)}') TO ('${boundLiteral(to)}')$ddl$;\n` +
+            `  EXECUTE $ddl$ALTER TABLE "${name}" ENABLE ROW LEVEL SECURITY$ddl$;\n` +
+            `  EXECUTE $ddl$ALTER TABLE "${name}" FORCE ROW LEVEL SECURITY$ddl$;\n` +
+            `  EXECUTE $ddl$DROP POLICY IF EXISTS tenant_isolation ON "${name}"$ddl$;\n` +
+            `  EXECUTE $ddl$CREATE POLICY tenant_isolation ON "${name}" FOR ALL TO zenith_app, zenith_readonly ` +
+            `USING (${strictExpr}) WITH CHECK (${strictExpr})$ddl$;\n` +
+            `END $;`,
         ),
       );
     }

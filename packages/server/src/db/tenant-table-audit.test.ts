@@ -90,8 +90,20 @@ describe('全量表租户归属审计', () => {
     expect(new Set([...childTables, ...globalTables]).size).toBe(childTables.length + globalTables.length);
     expect(new Set([...directTenantTables, ...childTables, ...globalTables])).toEqual(new Set(baselineTables.keys()));
     expect(new Set([...childTables, ...globalTables])).toEqual(noTenantTables);
-    expect(directTenantTables.size).toBe(255);
+    expect(childTables).toEqual([]);
+    expect(directTenantTables.size).toBe(384);
     expect(new Set(rls.noTenantColumnTables)).toEqual(noTenantTables);
+    expect(globalTables).toEqual(
+      expect.arrayContaining([
+        'channel_auto_replies',
+        'channel_conversations',
+        'channel_menus',
+        'channel_message_targets',
+        'channel_messages',
+        'channel_quick_replies',
+        'channel_subscriptions',
+      ]),
+    );
   });
 
   it('tenantChild 均提供有效 FK 边并可追溯到带 tenant_id 的根表', () => {

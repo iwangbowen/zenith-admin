@@ -32,19 +32,17 @@ export async function ensureDriveLogPartitions(date = new Date(), executor: DbEx
         ),
       );
       await tx.execute(sql.raw(`GRANT SELECT ON "${partition}" TO zenith_readonly`));
-      if (table === 'drive_activities') {
-        // 新分区由运行时角色创建，必须同步启用 RLS 并挂上与父表一致的租户策略。
-        await tx.execute(sql.raw(`ALTER TABLE "${partition}" ENABLE ROW LEVEL SECURITY`));
-        await tx.execute(sql.raw(`ALTER TABLE "${partition}" FORCE ROW LEVEL SECURITY`));
-        await tx.execute(sql.raw(`DROP POLICY IF EXISTS tenant_isolation ON "${partition}"`));
-        await tx.execute(
-          sql.raw(
-            `CREATE POLICY tenant_isolation ON "${partition}" FOR ALL TO zenith_app, zenith_readonly ` +
-              `USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL)) ` +
-              `WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))`,
-          ),
-        );
-      }
+      // 新分区由运行时角色创建，必须同步启用 RLS 并挂上与父表一致的租户策略。
+      await tx.execute(sql.raw(`ALTER TABLE "${partition}" ENABLE ROW LEVEL SECURITY`));
+      await tx.execute(sql.raw(`ALTER TABLE "${partition}" FORCE ROW LEVEL SECURITY`));
+      await tx.execute(sql.raw(`DROP POLICY IF EXISTS tenant_isolation ON "${partition}"`));
+      await tx.execute(
+        sql.raw(
+          `CREATE POLICY tenant_isolation ON "${partition}" FOR ALL TO zenith_app, zenith_readonly ` +
+            `USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL)) ` +
+            `WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))`,
+        ),
+      );
     }
   };
   if (executor === db) {

@@ -305,3 +305,688 @@ CREATE TRIGGER workflow_instance_lifecycle_after AFTER INSERT OR UPDATE OF statu
 CREATE TRIGGER "workflow_definitions_cache_invalidation"
   AFTER INSERT OR UPDATE OR DELETE ON "workflow_definitions"
   FOR EACH ROW EXECUTE FUNCTION notify_cache_invalidate('id');
+
+--> statement-breakpoint
+-- Tenant consistency for child tables: derive tenant_id from the owning parent row and reject cross-tenant references.
+CREATE OR REPLACE FUNCTION app_security.lookup_tenant_id(parent_table text, parent_key text, key_value text, key_type text)
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  tenant_result integer;
+  affected integer := 0;
+BEGIN
+  IF parent_table !~ '^[a-z_][a-z0-9_]*$' OR parent_key !~ '^[a-z_][a-z0-9_]*$' THEN
+    RAISE EXCEPTION 'invalid tenant parent identifier';
+  END IF;
+  IF key_type = 'int' THEN
+    EXECUTE format('SELECT tenant_id FROM public.%I WHERE %I = $1', parent_table, parent_key) INTO tenant_result USING key_value::integer;
+    GET DIAGNOSTICS affected = ROW_COUNT;
+  ELSIF key_type = 'uuid' THEN
+    EXECUTE format('SELECT tenant_id FROM public.%I WHERE %I = $1', parent_table, parent_key) INTO tenant_result USING key_value::uuid;
+    GET DIAGNOSTICS affected = ROW_COUNT;
+  ELSIF key_type = 'text' THEN
+    EXECUTE format('SELECT tenant_id FROM public.%I WHERE %I::text = $1', parent_table, parent_key) INTO tenant_result USING key_value;
+    GET DIAGNOSTICS affected = ROW_COUNT;
+  ELSE
+    RAISE EXCEPTION 'unknown tenant parent key type % for %', key_type, parent_table;
+  END IF;
+  IF affected = 0 THEN
+    RAISE EXCEPTION 'tenant parent % not found for key %', parent_table, key_value USING ERRCODE = '23503';
+  END IF;
+  RETURN tenant_result;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app_security.lookup_tenant_id(text, text, text, text) FROM PUBLIC;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION app_security.enforce_child_tenant()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  parent_table text := TG_ARGV[0];
+  parent_key text := TG_ARGV[1];
+  child_key text := TG_ARGV[2];
+  parent_type text := TG_ARGV[3];
+  key_text text;
+  derived integer;
+  ref_tenant integer;
+  i integer := 4;
+  ref_table text;
+  ref_key text;
+  ref_child_key text;
+  ref_mode text;
+  ref_type text;
+BEGIN
+  key_text := to_jsonb(NEW) ->> child_key;
+  IF key_text IS NULL THEN
+    -- Nullable parent references are platform/global rows, or tenant rows created without a parent in tenant scope.
+    IF app_security.scope() = 'tenant' THEN
+      derived := app_security.tenant_id();
+    ELSE
+      derived := NEW.tenant_id;
+    END IF;
+  ELSE
+    derived := app_security.lookup_tenant_id(parent_table, parent_key, key_text, parent_type);
+  END IF;
+  IF NEW.tenant_id IS NOT NULL AND NEW.tenant_id IS DISTINCT FROM derived THEN
+    RAISE EXCEPTION 'tenant consistency violation on %.%: expected tenant %, got %', TG_TABLE_NAME, child_key, derived, NEW.tenant_id USING ERRCODE = '23514';
+  END IF;
+  WHILE i + 4 < TG_NARGS LOOP
+    ref_table := TG_ARGV[i];
+    ref_key := TG_ARGV[i + 1];
+    ref_child_key := TG_ARGV[i + 2];
+    ref_mode := TG_ARGV[i + 3];
+    ref_type := TG_ARGV[i + 4];
+    key_text := to_jsonb(NEW) ->> ref_child_key;
+    IF key_text IS NOT NULL THEN
+      ref_tenant := app_security.lookup_tenant_id(ref_table, ref_key, key_text, ref_type);
+      IF ref_mode = 'exact' THEN
+        IF ref_tenant IS DISTINCT FROM derived THEN
+          RAISE EXCEPTION 'tenant consistency violation on %.% (reference %): expected tenant %, got %', TG_TABLE_NAME, ref_child_key, ref_table, derived, ref_tenant USING ERRCODE = '23514';
+        END IF;
+      ELSIF ref_mode = 'inherited' THEN
+        IF ref_tenant IS NOT NULL AND ref_tenant IS DISTINCT FROM derived THEN
+          RAISE EXCEPTION 'tenant consistency violation on %.% (reference %): expected platform or tenant %, got %', TG_TABLE_NAME, ref_child_key, ref_table, derived, ref_tenant USING ERRCODE = '23514';
+        END IF;
+      ELSE
+        RAISE EXCEPTION 'unknown tenant consistency mode %', ref_mode;
+      END IF;
+    END IF;
+    i := i + 5;
+  END LOOP;
+  NEW.tenant_id := derived;
+  RETURN NEW;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app_security.enforce_child_tenant() FROM PUBLIC;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION app_security.resolve_numbering_counter_tenant()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  rule_tenant integer;
+  rule_scope text;
+  derived integer;
+BEGIN
+  SELECT r.tenant_id, COALESCE(v.config ->> 'scope', '')
+    INTO rule_tenant, rule_scope
+  FROM public.numbering_rules r
+  LEFT JOIN public.numbering_versions v ON v.rule_id = r.id AND v.version = r.current_version
+  WHERE r.id = NEW.rule_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'tenant parent numbering_rules not found for numbering_counters.rule_id' USING ERRCODE = '23503';
+  END IF;
+  IF rule_tenant IS NOT NULL THEN
+    derived := rule_tenant;
+  ELSIF rule_scope = 'global' THEN
+    derived := NULL;
+  ELSIF app_security.scope() = 'tenant' THEN
+    derived := app_security.tenant_id();
+  ELSIF app_security.scope() = 'tenantless' THEN
+    derived := NULL;
+  ELSE
+    derived := NEW.tenant_id;
+  END IF;
+  IF NEW.tenant_id IS NOT NULL AND NEW.tenant_id IS DISTINCT FROM derived THEN
+    RAISE EXCEPTION 'tenant consistency violation on numbering_counters.rule_id: expected tenant %, got %', derived, NEW.tenant_id USING ERRCODE = '23514';
+  END IF;
+  NEW.tenant_id := derived;
+  RETURN NEW;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app_security.resolve_numbering_counter_tenant() FROM PUBLIC;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION app_security.enforce_oauth2_tenant()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  rec jsonb := to_jsonb(NEW);
+  client_tenant integer;
+  user_tenant integer;
+  family_tenant integer;
+  derived integer;
+  user_key text := rec ->> 'user_id';
+  family_key text;
+BEGIN
+  client_tenant := app_security.lookup_tenant_id('oauth2_clients', 'client_id', rec ->> 'client_id', 'text');
+  IF user_key IS NOT NULL THEN
+    user_tenant := app_security.lookup_tenant_id('users', 'id', user_key, 'int');
+    derived := user_tenant;
+    IF client_tenant IS NOT NULL AND client_tenant IS DISTINCT FROM derived THEN
+      RAISE EXCEPTION 'tenant consistency violation on %.client_id: client tenant %, user tenant %', TG_TABLE_NAME, client_tenant, derived USING ERRCODE = '23514';
+    END IF;
+  ELSE
+    derived := client_tenant;
+  END IF;
+  IF rec ? 'family_id' THEN
+    family_key := rec ->> 'family_id';
+    IF family_key IS NOT NULL THEN
+      family_tenant := app_security.lookup_tenant_id('oauth2_token_families', 'id', family_key, 'text');
+      IF family_tenant IS DISTINCT FROM derived THEN
+        RAISE EXCEPTION 'tenant consistency violation on %.family_id: expected tenant %, got %', TG_TABLE_NAME, derived, family_tenant USING ERRCODE = '23514';
+      END IF;
+    END IF;
+  END IF;
+  IF NEW.tenant_id IS NOT NULL AND NEW.tenant_id IS DISTINCT FROM derived THEN
+    RAISE EXCEPTION 'tenant consistency violation on %.tenant_id: expected tenant %, got %', TG_TABLE_NAME, derived, NEW.tenant_id USING ERRCODE = '23514';
+  END IF;
+  NEW.tenant_id := derived;
+  RETURN NEW;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app_security.enforce_oauth2_tenant() FROM PUBLIC;
+--> statement-breakpoint
+
+-- Tenant filters on child tables must stay index-backed under forced RLS.
+CREATE INDEX "ai_agents_tenant_idx" ON "public"."ai_agents" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "ai_arena_votes_tenant_idx" ON "public"."ai_arena_votes" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "ai_kb_chunks_tenant_idx" ON "public"."ai_kb_chunks" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "ai_kb_documents_tenant_idx" ON "public"."ai_kb_documents" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "ai_knowledge_bases_tenant_idx" ON "public"."ai_knowledge_bases" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "ai_messages_tenant_idx" ON "public"."ai_messages" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "ai_prompt_template_versions_tenant_idx" ON "public"."ai_prompt_template_versions" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "ai_prompt_templates_tenant_idx" ON "public"."ai_prompt_templates" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "ai_shared_conversations_tenant_idx" ON "public"."ai_shared_conversations" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "ai_user_settings_tenant_idx" ON "public"."ai_user_settings" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "analytics_campaign_deliveries_tenant_idx" ON "public"."analytics_campaign_deliveries" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "announcement_reads_tenant_idx" ON "public"."announcement_reads" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "announcement_recipients_tenant_idx" ON "public"."announcement_recipients" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "app_artifacts_tenant_idx" ON "public"."app_artifacts" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "app_webhook_attempts_tenant_idx" ON "public"."app_webhook_attempts" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "async_task_items_tenant_idx" ON "public"."async_task_items" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "chat_conversation_members_tenant_idx" ON "public"."chat_conversation_members" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "chat_custom_emojis_tenant_idx" ON "public"."chat_custom_emojis" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "chat_group_invites_tenant_idx" ON "public"."chat_group_invites" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "chat_group_join_requests_tenant_idx" ON "public"."chat_group_join_requests" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "chat_message_favorites_tenant_idx" ON "public"."chat_message_favorites" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "chat_message_reactions_tenant_idx" ON "public"."chat_message_reactions" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "chat_messages_tenant_idx" ON "public"."chat_messages" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "chat_quick_replies_tenant_idx" ON "public"."chat_quick_replies" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "chat_scheduled_messages_tenant_idx" ON "public"."chat_scheduled_messages" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "dict_items_tenant_idx" ON "public"."dict_items" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "directory_sync_conflicts_tenant_idx" ON "public"."directory_sync_conflicts" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "directory_sync_dept_links_tenant_idx" ON "public"."directory_sync_dept_links" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "directory_sync_run_items_tenant_idx" ON "public"."directory_sync_run_items" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "directory_sync_runs_tenant_idx" ON "public"."directory_sync_runs" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "directory_sync_user_links_tenant_idx" ON "public"."directory_sync_user_links" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "drive_collect_submissions_tenant_idx" ON "public"."drive_collect_submissions" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "drive_file_versions_tenant_idx" ON "public"."drive_file_versions" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "drive_node_profiles_tenant_idx" ON "public"."drive_node_profiles" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "drive_node_renditions_tenant_idx" ON "public"."drive_node_renditions" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "drive_node_stars_tenant_idx" ON "public"."drive_node_stars" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "drive_node_subscriptions_tenant_idx" ON "public"."drive_node_subscriptions" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "drive_node_tags_tenant_idx" ON "public"."drive_node_tags" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "drive_node_texts_tenant_idx" ON "public"."drive_node_texts" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "drive_recent_access_tenant_idx" ON "public"."drive_recent_access" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "drive_share_access_logs_tenant_idx" ON "public"."drive_share_access_logs" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "drive_space_members_tenant_idx" ON "public"."drive_space_members" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "entity_watch_events_tenant_idx" ON "public"."entity_watch_events" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "error_group_identities_tenant_idx" ON "public"."error_group_identities" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "event_consumer_attempts_tenant_idx" ON "public"."event_consumer_attempts" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "event_consumer_deliveries_tenant_idx" ON "public"."event_consumer_deliveries" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "identity_access_grant_items_tenant_idx" ON "public"."identity_access_grant_items" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "identity_access_request_items_tenant_idx" ON "public"."identity_access_request_items" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "identity_provider_sync_logs_tenant_idx" ON "public"."identity_provider_sync_logs" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "identity_role_versions_tenant_idx" ON "public"."identity_role_versions" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "identity_user_permissions_tenant_idx" ON "public"."identity_user_permissions" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "iot_alarms_tenant_idx" ON "public"."iot_alarms" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "iot_automation_runs_tenant_idx" ON "public"."iot_automation_runs" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "iot_commands_tenant_idx" ON "public"."iot_commands" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "iot_device_events_tenant_idx" ON "public"."iot_device_events" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "iot_device_group_members_tenant_idx" ON "public"."iot_device_group_members" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "iot_device_logs_tenant_idx" ON "public"."iot_device_logs" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "iot_device_state_tenant_idx" ON "public"."iot_device_state" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "iot_forward_logs_tenant_idx" ON "public"."iot_forward_logs" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "iot_ota_task_devices_tenant_idx" ON "public"."iot_ota_task_devices" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "iot_product_events_tenant_idx" ON "public"."iot_product_events" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "iot_product_properties_tenant_idx" ON "public"."iot_product_properties" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "iot_product_services_tenant_idx" ON "public"."iot_product_services" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "iot_schedule_runs_tenant_idx" ON "public"."iot_schedule_runs" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "iot_telemetry_tenant_idx" ON "public"."iot_telemetry" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "iot_telemetry_hourly_tenant_idx" ON "public"."iot_telemetry_hourly" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "marketing_participations_tenant_idx" ON "public"."marketing_participations" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "marketing_prizes_tenant_idx" ON "public"."marketing_prizes" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "member_checkin_milestone_awards_tenant_idx" ON "public"."member_checkin_milestone_awards" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "member_checkins_tenant_idx" ON "public"."member_checkins" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "member_coupons_tenant_idx" ON "public"."member_coupons" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "member_login_logs_tenant_idx" ON "public"."member_login_logs" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "member_notifications_tenant_idx" ON "public"."member_notifications" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "member_point_accounts_tenant_idx" ON "public"."member_point_accounts" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "member_point_batches_tenant_idx" ON "public"."member_point_batches" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "member_point_transactions_tenant_idx" ON "public"."member_point_transactions" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "member_tag_bindings_tenant_idx" ON "public"."member_tag_bindings" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "member_vip_renewals_tenant_idx" ON "public"."member_vip_renewals" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "member_wallet_transactions_tenant_idx" ON "public"."member_wallet_transactions" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "member_wallets_tenant_idx" ON "public"."member_wallets" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "numbering_counters_tenant_idx" ON "public"."numbering_counters" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "numbering_versions_tenant_idx" ON "public"."numbering_versions" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "oauth2_authorization_codes_tenant_idx" ON "public"."oauth2_authorization_codes" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "oauth2_token_families_tenant_idx" ON "public"."oauth2_token_families" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "oauth2_tokens_tenant_idx" ON "public"."oauth2_tokens" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "oauth2_user_grants_tenant_idx" ON "public"."oauth2_user_grants" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "password_reset_tokens_tenant_idx" ON "public"."password_reset_tokens" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "payment_dispute_replies_tenant_idx" ON "public"."payment_dispute_replies" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "payment_journal_lines_tenant_idx" ON "public"."payment_journal_lines" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "replay_segments_tenant_idx" ON "public"."replay_segments" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "report_dashboard_comments_tenant_idx" ON "public"."report_dashboard_comments" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "report_dashboard_embed_tokens_tenant_idx" ON "public"."report_dashboard_embed_tokens" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "report_dashboard_favorites_tenant_idx" ON "public"."report_dashboard_favorites" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "report_dashboard_shares_tenant_idx" ON "public"."report_dashboard_shares" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "report_dashboard_versions_tenant_idx" ON "public"."report_dashboard_versions" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "report_share_access_logs_tenant_idx" ON "public"."report_share_access_logs" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "role_dept_scopes_tenant_idx" ON "public"."role_dept_scopes" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "role_menus_tenant_idx" ON "public"."role_menus" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "rule_list_items_tenant_idx" ON "public"."rule_list_items" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "short_link_clicks_tenant_idx" ON "public"."short_link_clicks" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "short_link_daily_stats_tenant_idx" ON "public"."short_link_daily_stats" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "system_settings_revisions_tenant_idx" ON "public"."system_settings_revisions" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "upload_chunks_tenant_idx" ON "public"."upload_chunks" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "user_ai_configs_tenant_idx" ON "public"."user_ai_configs" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "user_api_tokens_tenant_idx" ON "public"."user_api_tokens" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "user_dept_scopes_tenant_idx" ON "public"."user_dept_scopes" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "user_feedbacks_tenant_idx" ON "public"."user_feedbacks" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "user_group_members_tenant_idx" ON "public"."user_group_members" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "user_group_roles_tenant_idx" ON "public"."user_group_roles" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "user_identity_accounts_tenant_idx" ON "public"."user_identity_accounts" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "user_menus_tenant_idx" ON "public"."user_menus" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "user_mfa_factors_tenant_idx" ON "public"."user_mfa_factors" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "user_oauth_accounts_tenant_idx" ON "public"."user_oauth_accounts" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "user_positions_tenant_idx" ON "public"."user_positions" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "user_roles_tenant_idx" ON "public"."user_roles" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "user_trusted_devices_tenant_idx" ON "public"."user_trusted_devices" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "wiki_comments_tenant_idx" ON "public"."wiki_comments" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "wiki_doc_favorites_tenant_idx" ON "public"."wiki_doc_favorites" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "wiki_doc_read_receipts_tenant_idx" ON "public"."wiki_doc_read_receipts" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "wiki_doc_subscriptions_tenant_idx" ON "public"."wiki_doc_subscriptions" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "wiki_doc_tags_tenant_idx" ON "public"."wiki_doc_tags" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "wiki_doc_versions_tenant_idx" ON "public"."wiki_doc_versions" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "wiki_doc_views_tenant_idx" ON "public"."wiki_doc_views" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "wiki_review_records_tenant_idx" ON "public"."wiki_review_records" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "wiki_space_members_tenant_idx" ON "public"."wiki_space_members" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "workflow_job_effects_tenant_idx" ON "public"."workflow_job_effects" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "workflow_launch_receipts_tenant_idx" ON "public"."workflow_launch_receipts" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "workflow_task_urges_tenant_idx" ON "public"."workflow_task_urges" USING btree ("tenant_id");
+--> statement-breakpoint
+CREATE INDEX "workflow_tasks_tenant_idx" ON "public"."workflow_tasks" USING btree ("tenant_id");
+--> statement-breakpoint
+
+-- Child tenant triggers cover every former tenantChild table except platform-global channel_* children.
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."ai_agents" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."ai_arena_votes" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."ai_kb_chunks" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('ai_knowledge_bases', 'id', 'kb_id', 'int', 'ai_kb_documents', 'id', 'doc_id', 'exact', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."ai_kb_documents" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('ai_knowledge_bases', 'id', 'kb_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."ai_knowledge_bases" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."ai_messages" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('ai_conversations', 'id', 'conversation_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."ai_prompt_template_versions" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('ai_prompt_templates', 'id', 'template_id', 'int', 'users', 'id', 'created_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."ai_prompt_templates" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int', 'users', 'id', 'created_by', 'inherited', 'int', 'users', 'id', 'updated_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."ai_shared_conversations" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('ai_conversations', 'id', 'conversation_id', 'int', 'users', 'id', 'user_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."ai_user_settings" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."analytics_campaign_deliveries" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('analytics_segment_campaigns', 'id', 'campaign_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."announcement_reads" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('announcements', 'id', 'announcement_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."announcement_recipients" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('announcements', 'id', 'announcement_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."app_artifacts" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('managed_files', 'id', 'file_id', 'uuid', 'users', 'id', 'created_by', 'inherited', 'int', 'users', 'id', 'updated_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."app_webhook_attempts" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('app_webhook_deliveries', 'id', 'delivery_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."async_task_items" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('async_tasks', 'id', 'task_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."chat_conversation_members" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('chat_conversations', 'id', 'conversation_id', 'int', 'users', 'id', 'user_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."chat_custom_emojis" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."chat_group_invites" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('chat_conversations', 'id', 'conversation_id', 'int', 'users', 'id', 'created_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."chat_group_join_requests" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('chat_conversations', 'id', 'conversation_id', 'int', 'users', 'id', 'user_id', 'inherited', 'int', 'chat_group_invites', 'id', 'invite_id', 'exact', 'int', 'users', 'id', 'handled_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."chat_message_favorites" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('chat_messages', 'id', 'message_id', 'int', 'users', 'id', 'user_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."chat_message_reactions" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('chat_messages', 'id', 'message_id', 'int', 'users', 'id', 'user_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."chat_messages" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('chat_conversations', 'id', 'conversation_id', 'int', 'users', 'id', 'sender_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."chat_quick_replies" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."chat_scheduled_messages" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('chat_conversations', 'id', 'conversation_id', 'int', 'users', 'id', 'sender_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."dict_items" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('dicts', 'id', 'dict_id', 'int', 'dict_items', 'id', 'parent_id', 'exact', 'int', 'users', 'id', 'created_by', 'inherited', 'int', 'users', 'id', 'updated_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."directory_sync_conflicts" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('directory_sync_sources', 'id', 'source_id', 'int', 'directory_sync_runs', 'id', 'run_id', 'exact', 'int', 'users', 'id', 'resolved_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."directory_sync_dept_links" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('directory_sync_sources', 'id', 'source_id', 'int', 'departments', 'id', 'department_id', 'exact', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."directory_sync_run_items" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('directory_sync_runs', 'id', 'run_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."directory_sync_runs" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('directory_sync_sources', 'id', 'source_id', 'int', 'users', 'id', 'triggered_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."directory_sync_user_links" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('directory_sync_sources', 'id', 'source_id', 'int', 'users', 'id', 'user_id', 'exact', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."drive_collect_submissions" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('drive_share_links', 'id', 'share_id', 'int', 'drive_nodes', 'id', 'node_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."drive_file_versions" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('drive_nodes', 'id', 'node_id', 'int', 'managed_files', 'id', 'file_id', 'inherited', 'uuid', 'users', 'id', 'author_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."drive_node_profiles" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('drive_nodes', 'id', 'node_id', 'int', 'users', 'id', 'created_by', 'inherited', 'int', 'users', 'id', 'updated_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."drive_node_renditions" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('drive_nodes', 'id', 'node_id', 'int', 'managed_files', 'id', 'file_id', 'inherited', 'uuid');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."drive_node_stars" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('drive_nodes', 'id', 'node_id', 'int', 'users', 'id', 'user_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."drive_node_subscriptions" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('drive_nodes', 'id', 'node_id', 'int', 'users', 'id', 'user_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."drive_node_tags" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('drive_nodes', 'id', 'node_id', 'int', 'drive_tags', 'id', 'tag_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."drive_node_texts" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('drive_nodes', 'id', 'node_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."drive_recent_access" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('drive_nodes', 'id', 'node_id', 'int', 'users', 'id', 'user_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."drive_share_access_logs" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('drive_share_links', 'id', 'share_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."drive_space_members" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('drive_spaces', 'id', 'space_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."entity_watch_events" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('domain_events', 'id', 'event_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."error_group_identities" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('error_groups', 'id', 'group_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."event_consumer_attempts" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('event_consumer_deliveries', 'id', 'delivery_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."event_consumer_deliveries" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('event_outbox', 'id', 'event_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."identity_access_grant_items" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('identity_access_grants', 'id', 'grant_id', 'int', 'users', 'id', 'revoked_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."identity_access_request_items" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('identity_access_requests', 'id', 'request_id', 'int', 'roles', 'id', 'role_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."identity_provider_sync_logs" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('tenant_identity_providers', 'id', 'provider_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."identity_role_versions" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('roles', 'id', 'role_id', 'int', 'users', 'id', 'created_by', 'inherited', 'int', 'users', 'id', 'updated_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."identity_user_permissions" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int', 'users', 'id', 'created_by', 'inherited', 'int', 'users', 'id', 'updated_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."iot_alarms" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('iot_devices', 'id', 'device_id', 'int', 'iot_alarm_rules', 'id', 'rule_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."iot_automation_runs" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('iot_automations', 'id', 'automation_id', 'int', 'iot_devices', 'id', 'device_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."iot_commands" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('iot_devices', 'id', 'device_id', 'int', 'users', 'id', 'created_by', 'inherited', 'int', 'users', 'id', 'updated_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."iot_device_events" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('iot_devices', 'id', 'device_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."iot_device_group_members" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('iot_device_groups', 'id', 'group_id', 'int', 'iot_devices', 'id', 'device_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."iot_device_logs" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('iot_devices', 'id', 'device_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."iot_device_state" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('iot_devices', 'id', 'device_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."iot_forward_logs" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('iot_forward_rules', 'id', 'rule_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."iot_ota_task_devices" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('iot_devices', 'id', 'device_id', 'int', 'iot_ota_tasks', 'id', 'task_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."iot_product_events" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('iot_products', 'id', 'product_id', 'int', 'users', 'id', 'created_by', 'inherited', 'int', 'users', 'id', 'updated_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."iot_product_properties" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('iot_products', 'id', 'product_id', 'int', 'users', 'id', 'created_by', 'inherited', 'int', 'users', 'id', 'updated_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."iot_product_services" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('iot_products', 'id', 'product_id', 'int', 'users', 'id', 'created_by', 'inherited', 'int', 'users', 'id', 'updated_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."iot_schedule_runs" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('iot_schedules', 'id', 'schedule_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."iot_telemetry" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('iot_devices', 'id', 'device_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."iot_telemetry_hourly" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('iot_devices', 'id', 'device_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."marketing_participations" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('marketing_campaigns', 'id', 'campaign_id', 'int', 'marketing_prizes', 'id', 'prize_id', 'exact', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."marketing_prizes" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('marketing_campaigns', 'id', 'campaign_id', 'int', 'coupons', 'id', 'coupon_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_checkin_milestone_awards" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_checkins" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_coupons" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int', 'coupons', 'id', 'coupon_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_login_logs" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_notifications" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_point_accounts" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_point_batches" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int', 'member_point_transactions', 'id', 'grant_transaction_id', 'exact', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_point_transactions" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int', 'users', 'id', 'operator_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_tag_bindings" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_vip_renewals" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_wallet_transactions" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int', 'users', 'id', 'operator_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_wallets" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."numbering_counters" FOR EACH ROW EXECUTE FUNCTION app_security.resolve_numbering_counter_tenant();
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."numbering_versions" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('numbering_rules', 'id', 'rule_id', 'int', 'users', 'id', 'created_by', 'inherited', 'int', 'users', 'id', 'updated_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."oauth2_authorization_codes" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_oauth2_tenant();
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."oauth2_token_families" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_oauth2_tenant();
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."oauth2_tokens" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_oauth2_tenant();
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."oauth2_user_grants" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_oauth2_tenant();
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."password_reset_tokens" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."payment_dispute_replies" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('payment_disputes', 'id', 'dispute_id', 'int', 'users', 'id', 'operator_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."payment_journal_lines" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('payment_journals', 'id', 'journal_id', 'int', 'payment_ledger_accounts', 'id', 'account_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."replay_segments" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('replay_sessions', 'id', 'replay_id', 'text');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."report_dashboard_comments" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('report_dashboards', 'id', 'dashboard_id', 'int', 'report_dashboard_comments', 'id', 'parent_id', 'exact', 'int', 'users', 'id', 'user_id', 'inherited', 'int', 'users', 'id', 'resolved_by', 'inherited', 'int', 'users', 'id', 'deleted_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."report_dashboard_embed_tokens" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('report_dashboards', 'id', 'dashboard_id', 'int', 'users', 'id', 'created_by', 'inherited', 'int', 'users', 'id', 'updated_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."report_dashboard_favorites" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('report_dashboards', 'id', 'dashboard_id', 'int', 'users', 'id', 'user_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."report_dashboard_shares" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('report_dashboards', 'id', 'dashboard_id', 'int', 'users', 'id', 'created_by', 'inherited', 'int', 'users', 'id', 'updated_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."report_dashboard_versions" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('report_dashboards', 'id', 'dashboard_id', 'int', 'users', 'id', 'created_by', 'inherited', 'int', 'users', 'id', 'updated_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."report_share_access_logs" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('report_dashboard_shares', 'id', 'share_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."role_dept_scopes" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('roles', 'id', 'role_id', 'int', 'departments', 'id', 'dept_id', 'exact', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."role_menus" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('roles', 'id', 'role_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."rule_list_items" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('rule_lists', 'id', 'list_id', 'int', 'users', 'id', 'created_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."short_link_clicks" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('short_links', 'id', 'link_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."short_link_daily_stats" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('short_links', 'id', 'link_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."system_settings_revisions" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('system_settings', 'id', 'settings_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."upload_chunks" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('upload_sessions', 'id', 'upload_session_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."user_ai_configs" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."user_api_tokens" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int', 'users', 'id', 'created_by', 'inherited', 'int', 'users', 'id', 'updated_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."user_dept_scopes" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int', 'departments', 'id', 'dept_id', 'exact', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."user_feedbacks" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int', 'users', 'id', 'handled_by', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."user_group_members" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('user_groups', 'id', 'group_id', 'int', 'users', 'id', 'user_id', 'exact', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."user_group_roles" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('user_groups', 'id', 'group_id', 'int', 'roles', 'id', 'role_id', 'exact', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."user_identity_accounts" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('tenant_identity_providers', 'id', 'provider_id', 'int', 'users', 'id', 'user_id', 'exact', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."user_menus" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."user_mfa_factors" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."user_oauth_accounts" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."user_positions" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int', 'positions', 'id', 'position_id', 'exact', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."user_roles" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int', 'roles', 'id', 'role_id', 'exact', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."user_trusted_devices" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('users', 'id', 'user_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."wiki_comments" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('wiki_docs', 'id', 'doc_id', 'int', 'wiki_comments', 'id', 'parent_id', 'exact', 'int', 'users', 'id', 'author_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."wiki_doc_favorites" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('wiki_docs', 'id', 'doc_id', 'int', 'users', 'id', 'user_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."wiki_doc_read_receipts" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('wiki_docs', 'id', 'doc_id', 'int', 'users', 'id', 'user_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."wiki_doc_subscriptions" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('wiki_docs', 'id', 'doc_id', 'int', 'users', 'id', 'user_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."wiki_doc_tags" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('wiki_docs', 'id', 'doc_id', 'int', 'wiki_tags', 'id', 'tag_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."wiki_doc_versions" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('wiki_docs', 'id', 'doc_id', 'int', 'users', 'id', 'author_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."wiki_doc_views" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('wiki_docs', 'id', 'doc_id', 'int', 'users', 'id', 'user_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."wiki_review_records" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('wiki_docs', 'id', 'doc_id', 'int', 'users', 'id', 'actor_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."wiki_space_members" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('wiki_spaces', 'id', 'space_id', 'int', 'users', 'id', 'user_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."workflow_job_effects" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('workflow_jobs', 'id', 'job_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."workflow_launch_receipts" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('workflow_instances', 'id', 'instance_id', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."workflow_task_urges" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('workflow_instances', 'id', 'instance_id', 'int', 'workflow_tasks', 'id', 'task_id', 'exact', 'int', 'users', 'id', 'urger_id', 'inherited', 'int', 'users', 'id', 'assignee_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."workflow_tasks" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('workflow_instances', 'id', 'instance_id', 'int', 'users', 'id', 'assignee_id', 'inherited', 'int', 'workflow_approval_slots', 'id', 'slot_id', 'exact', 'int', 'users', 'id', 'original_assignee_id', 'inherited', 'int', 'users', 'id', 'delegated_from_id', 'inherited', 'int', 'workflow_node_activations', 'id', 'activation_id', 'exact', 'text');

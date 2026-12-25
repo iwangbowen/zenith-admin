@@ -16,8 +16,6 @@ interface RlsClassification {
   noTenantColumnTables: string[];
 }
 
-const PARENT_SCOPED_TABLES = new Set(['dict_items']);
-
 function readBaseline(sqlFile: string): Map<string, string> {
   const sql = readFileSync(fileURLToPath(new URL(`../../drizzle/${sqlFile}`, import.meta.url)), 'utf8');
   const tables = new Map<string, string>();
@@ -63,7 +61,7 @@ describe('RLS 迁移基线门禁', () => {
   });
 
   it('所有带 tenant_id 的表均启用 ENABLE + FORCE RLS 且具备 tenant_isolation 策略', () => {
-    expect(tenantTables.length).toBe(255);
+    expect(tenantTables.length).toBe(384);
     expect(tenantTables.filter((name) => !enabledTables.has(name))).toEqual([]);
     expect(tenantTables.filter((name) => !forcedTables.has(name))).toEqual([]);
     expect(tenantTables.filter((name) => !isolationPolicies.has(name))).toEqual([]);
@@ -75,13 +73,23 @@ describe('RLS 迁移基线门禁', () => {
     const strict = tenantTables.filter((name) => !readPolicies.has(name)).sort();
     expect(classification.inheritedTenantTables).toEqual(inherited);
     expect(classification.strictTenantTables).toEqual(strict);
+    expect(inherited).toEqual(
+      expect.arrayContaining([
+        'dict_items',
+        'role_menus',
+        'user_roles',
+        'identity_role_versions',
+        'numbering_versions',
+        'rule_list_items',
+        'system_settings_revisions',
+      ]),
+    );
+    expect(readPolicies.size).toBe(33);
   });
 
-  it('无 tenant_id 的表仅在显式登记的父表策略白名单中启用 RLS', () => {
+  it('不存在依赖父表 EXISTS 兜底的无 tenant_id 子表', () => {
     const rlsTargets = [...enabledTables].filter((name) => !tenantTables.includes(name));
-    expect(new Set(rlsTargets)).toEqual(PARENT_SCOPED_TABLES);
-    expect([...rlsTargets].filter((name) => !isolationPolicies.has(name))).toEqual([]);
-    // 父表作用域表必须区分 FOR ALL 写策略与 FOR SELECT 读策略，避免 FOR ALL USING 放行平台行删除
-    expect([...rlsTargets].filter((name) => !readPolicies.has(name))).toEqual([]);
+    expect(rlsTargets).toEqual([]);
+    expect([...readPolicies].filter((name) => !tenantTables.includes(name))).toEqual([]);
   });
 });

@@ -105,7 +105,7 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
     }>;
     const tenantTables = rows.filter((row) => row.has_tenant_id && !row.is_partition);
     const partitionTables = rows.filter((row) => row.has_tenant_id && row.is_partition);
-    expect(tenantTables.length).toBe(255);
+    expect(tenantTables.length).toBe(384);
     expect(partitionTables.length).toBeGreaterThan(0);
     expect(
       rows
@@ -120,14 +120,21 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
       expect.arrayContaining([
         'channels',
         'coupons',
+        'dict_items',
         'dicts',
+        'identity_role_versions',
+        'numbering_versions',
+        'role_menus',
         'roles',
+        'rule_list_items',
         'system_settings',
+        'system_settings_revisions',
+        'user_roles',
         'users',
         'workflow_definitions',
       ]),
     );
-    expect(inherited).toHaveLength(26);
+    expect(inherited).toHaveLength(33);
     const dictItems = rows.find((row) => row.relname === 'dict_items');
     expect(dictItems).toMatchObject({
       rls_enabled: true,
@@ -552,6 +559,291 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
       await sql.begin(async (tx) => {
         await setScope(tx, 'system');
         await tx.unsafe(`delete from user_events where event_id = $1 or event_id = $2`, [trustedId, untrustedId]);
+      });
+    }
+  });
+
+  it('子表 tenant_id 自动继承用户租户并受强制 RLS 隔离', async () => {
+    if (!sql) return;
+    const userA = `${label}-qr-a`;
+    const userB = `${label}-qr-b`;
+    let userAId = 0;
+    let userBId = 0;
+    let replyId = 0;
+    try {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        const users = (await tx.unsafe(
+          `insert into users (username, nickname, password, status, tenant_id)
+           values ($1, 'A', 'test-only', 'enabled', $3), ($2, 'B', 'test-only', 'enabled', $4) returning id`,
+          [userA, userB, tenantA, tenantB],
+        )) as Array<{ id: number }>;
+        expect(users).toHaveLength(2);
+        userAId = users[0].id;
+        userBId = users[1].id;
+      });
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantA);
+        const rows = (await tx.unsafe(
+          `insert into chat_quick_replies (user_id, content) values ($1, 'hello') returning id, tenant_id`,
+          [userAId],
+        )) as Array<{ id: number; tenant_id: number | null }>;
+        expect(rows).toEqual([{ id: expect.any(Number), tenant_id: tenantA }]);
+        replyId = rows[0].id;
+      });
+      await expect(
+        sql.begin(async (tx) => {
+          await setScope(tx, 'tenant', tenantA);
+          await tx.unsafe(`insert into chat_quick_replies (user_id, content) values ($1, 'foreign')`, [userBId]);
+        }),
+      ).rejects.toThrow(/row-level security|tenant consistency violation/i);
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantB);
+        const visible = (await tx.unsafe(`select id from chat_quick_replies where id = $1`, [replyId])) as unknown[];
+        expect(visible).toHaveLength(0);
+        const updated = (await tx.unsafe(
+          `update chat_quick_replies set content = 'hacked' where id = $1 returning id`,
+          [replyId],
+        )) as unknown[];
+        expect(updated).toHaveLength(0);
+        const removed = (await tx.unsafe(`delete from chat_quick_replies where id = $1 returning id`, [
+          replyId,
+        ])) as unknown[];
+        expect(removed).toHaveLength(0);
+      });
+    } finally {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        await tx.unsafe(`delete from users where username = $1 or username = $2`, [userA, userB]);
+      });
+    }
+  });
+
+  it('user_roles 按用户租户继承并校验角色租户一致', async () => {
+    if (!sql) return;
+    const userA = `${label}-ur-a`;
+    const userP = `${label}-ur-p`;
+    try {
+      let userAId = 0;
+      let userPId = 0;
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        const rows = (await tx.unsafe(
+          `insert into users (username, nickname, password, status, tenant_id)
+           values ($1, 'A', 'test-only', 'enabled', $3), ($2, 'P', 'test-only', 'enabled', null) returning id`,
+          [userA, userP, tenantA],
+        )) as Array<{ id: number }>;
+        userAId = rows[0].id;
+        userPId = rows[1].id;
+        const bindings = (await tx.unsafe(
+          `insert into user_roles (user_id, role_id) values ($1, $2), ($3, $4) returning user_id, tenant_id`,
+          [userAId, roleA, userPId, roleP],
+        )) as Array<{ user_id: number; tenant_id: number | null }>;
+        expect(bindings).toEqual(
+          expect.arrayContaining([
+            { user_id: userAId, tenant_id: tenantA },
+            { user_id: userPId, tenant_id: null },
+          ]),
+        );
+      });
+      await expect(
+        sql.begin(async (tx) => {
+          await setScope(tx, 'system');
+          await tx.unsafe(`insert into user_roles (user_id, role_id) values ($1, $2)`, [userAId, roleB]);
+        }),
+      ).rejects.toThrow(/tenant consistency violation/i);
+      await expect(
+        sql.begin(async (tx) => {
+          await setScope(tx, 'system');
+          await tx.unsafe(`insert into user_roles (user_id, role_id) values ($1, $2)`, [userPId, roleA]);
+        }),
+      ).rejects.toThrow(/tenant consistency violation/i);
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantA);
+        const visible = (await tx.unsafe(`select tenant_id from user_roles where user_id = $1`, [userAId])) as Array<{
+          tenant_id: number | null;
+        }>;
+        expect(visible).toEqual([{ tenant_id: tenantA }]);
+        // user_roles 为平台共享只读：租户可见平台用户角色绑定但不可写
+        const platform = (await tx.unsafe(`select tenant_id from user_roles where user_id = $1`, [userPId])) as Array<{
+          tenant_id: number | null;
+        }>;
+        expect(platform).toEqual([{ tenant_id: null }]);
+        const updatedPlatform = (await tx.unsafe(
+          `update user_roles set tenant_id = $1 where user_id = $2 returning user_id`,
+          [tenantA, userPId],
+        )) as unknown[];
+        expect(updatedPlatform).toHaveLength(0);
+        const removedPlatform = (await tx.unsafe(`delete from user_roles where user_id = $1 returning user_id`, [
+          userPId,
+        ])) as unknown[];
+        expect(removedPlatform).toHaveLength(0);
+      });
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantB);
+        const visible = (await tx.unsafe(`select user_id from user_roles where user_id = $1`, [userAId])) as unknown[];
+        expect(visible).toHaveLength(0);
+      });
+    } finally {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        await tx.unsafe(`delete from users where username = $1 or username = $2`, [userA, userP]);
+      });
+    }
+  });
+
+  it('member_coupons 按会员租户继承并允许平台券但拒绝跨租户券', async () => {
+    if (!sql) return;
+    const memberA = `${label}-mc-a`;
+    const memberB = `${label}-mc-b`;
+    const couponP = `${label}-mc-cp`;
+    const couponA = `${label}-mc-ca`;
+    const couponB = `${label}-mc-cb`;
+    const terms = JSON.stringify({ name: 't', type: 'amount', faceValue: 100, threshold: 0, maxDiscount: null });
+    try {
+      let memberAId = 0;
+      let couponPId = 0;
+      let couponAId = 0;
+      let couponBId = 0;
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        const members = (await tx.unsafe(
+          `insert into members (nickname, tenant_id) values ($1, $2), ($3, $4) returning id`,
+          [memberA, tenantA, memberB, tenantB],
+        )) as Array<{ id: number }>;
+        memberAId = members[0].id;
+        const coupons = (await tx.unsafe(
+          `insert into coupons (name, type, face_value, tenant_id)
+           values ($1, 'amount', 100, null), ($2, 'amount', 100, $4), ($3, 'amount', 100, $5) returning id`,
+          [couponP, couponA, couponB, tenantA, tenantB],
+        )) as Array<{ id: number }>;
+        couponPId = coupons[0].id;
+        couponAId = coupons[1].id;
+        couponBId = coupons[2].id;
+      });
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        const rows = (await tx.unsafe(
+          `insert into member_coupons (coupon_id, member_id, code, terms)
+           values ($1, $2, $3, $5::text::jsonb), ($4, $2, $6, $5::text::jsonb) returning tenant_id`,
+          [couponPId, memberAId, `${label}-code-p`, couponAId, terms, `${label}-code-a`],
+        )) as Array<{ tenant_id: number | null }>;
+        expect(rows).toEqual([{ tenant_id: tenantA }, { tenant_id: tenantA }]);
+      });
+      await expect(
+        sql.begin(async (tx) => {
+          await setScope(tx, 'system');
+          await tx.unsafe(
+            `insert into member_coupons (coupon_id, member_id, code, terms) values ($1, $2, $3, $4::text::jsonb)`,
+            [couponBId, memberAId, `${label}-code-b`, terms],
+          );
+        }),
+      ).rejects.toThrow(/tenant consistency violation/i);
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantB);
+        const visible = (await tx.unsafe(`select id from member_coupons where member_id = $1`, [
+          memberAId,
+        ])) as unknown[];
+        expect(visible).toHaveLength(0);
+      });
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantA);
+        const visible = (await tx.unsafe(`select member_id from member_coupons where member_id = $1`, [
+          memberAId,
+        ])) as unknown[];
+        expect(visible).toHaveLength(2);
+      });
+    } finally {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        await tx.unsafe(`delete from members where nickname = $1 or nickname = $2`, [memberA, memberB]);
+        await tx.unsafe(`delete from coupons where name = any($1::text[])`, [[couponP, couponA, couponB]]);
+      });
+    }
+  });
+
+  it('numbering_counters 按实际使用租户归属，平台全局计数保持跨租户共享', async () => {
+    if (!sql) return;
+    const codeTenant = `${label}-num-tenant`;
+    const codeGlobal = `${label}-num-global`;
+    let tenantRuleId = 0;
+    let globalRuleId = 0;
+    const tenantConfig = JSON.stringify({
+      template: 'T{SEQ:4}',
+      start: '1',
+      step: '1',
+      width: 4,
+      resetPeriod: 'never',
+      timezone: 'UTC',
+      scope: 'tenant',
+    });
+    const globalConfig = JSON.stringify({
+      template: 'P{SEQ:4}',
+      start: '1',
+      step: '1',
+      width: 4,
+      resetPeriod: 'never',
+      timezone: 'UTC',
+      scope: 'global',
+    });
+    try {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        const rules = (await tx.unsafe(
+          `insert into numbering_rules (code, name, scene, draft, current_version)
+           values ($1, 'Tenant counter rule', 'workflow.instance', $2::text::jsonb, 1),
+                  ($3, 'Global counter rule', 'payment.order', $4::text::jsonb, 1)
+           returning id`,
+          [codeTenant, tenantConfig, codeGlobal, globalConfig],
+        )) as Array<{ id: number }>;
+        tenantRuleId = rules[0].id;
+        globalRuleId = rules[1].id;
+        await tx.unsafe(
+          `insert into numbering_versions (rule_id, version, config)
+           values ($1, 1, $2::text::jsonb), ($3, 1, $4::text::jsonb)`,
+          [tenantRuleId, tenantConfig, globalRuleId, globalConfig],
+        );
+      });
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantA);
+        const counters = (await tx.unsafe(
+          `insert into numbering_counters (rule_id, scope_key, period_key, value)
+           values ($1, $2, 'P', 1), ($3, 'global', 'P', 1)
+           returning rule_id, tenant_id`,
+          [tenantRuleId, `tenant:${tenantA}`, globalRuleId],
+        )) as Array<{ rule_id: number; tenant_id: number | null }>;
+        expect(counters.find((row) => row.rule_id === tenantRuleId)?.tenant_id).toBe(tenantA);
+        expect(counters.find((row) => row.rule_id === globalRuleId)?.tenant_id).toBeNull();
+        const updated = (await tx.unsafe(
+          `update numbering_counters set value = value + 1 where rule_id = $1 returning rule_id`,
+          [globalRuleId],
+        )) as Array<{ rule_id: number }>;
+        expect(updated).toEqual([{ rule_id: globalRuleId }]);
+      });
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantB);
+        const ownVisible = (await tx.unsafe(`select rule_id from numbering_counters where rule_id = $1`, [
+          tenantRuleId,
+        ])) as unknown[];
+        expect(ownVisible).toHaveLength(0);
+        const shared = (await tx.unsafe(
+          `update numbering_counters set value = value + 1 where rule_id = $1 returning tenant_id`,
+          [globalRuleId],
+        )) as Array<{ tenant_id: number | null }>;
+        expect(shared).toEqual([{ tenant_id: null }]);
+      });
+    } finally {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        await tx.unsafe(`delete from numbering_counters where rule_id = $1 or rule_id = $2`, [
+          tenantRuleId,
+          globalRuleId,
+        ]);
+        await tx.unsafe(`delete from numbering_versions where rule_id = $1 or rule_id = $2`, [
+          tenantRuleId,
+          globalRuleId,
+        ]);
+        await tx.unsafe(`delete from numbering_rules where id = $1 or id = $2`, [tenantRuleId, globalRuleId]);
       });
     }
   });

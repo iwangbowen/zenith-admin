@@ -18,6 +18,23 @@ CREATE POLICY tenant_isolation ON "public"."positions"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."role_dept_scopes" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."role_dept_scopes" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."role_dept_scopes"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."role_menus" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."role_menus" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."role_menus"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+CREATE POLICY tenant_isolation_read ON "public"."role_menus"
+  FOR SELECT TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("tenant_id" IS NULL OR "tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."roles" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."roles" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."roles"
@@ -28,12 +45,57 @@ CREATE POLICY tenant_isolation_read ON "public"."roles"
   FOR SELECT TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("tenant_id" IS NULL OR "tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."user_dept_scopes" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."user_dept_scopes" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."user_dept_scopes"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."user_group_members" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."user_group_members" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."user_group_members"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."user_group_roles" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."user_group_roles" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."user_group_roles"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."user_groups" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."user_groups" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."user_groups"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."user_menus" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."user_menus" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."user_menus"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."user_positions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."user_positions" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."user_positions"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."user_roles" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."user_roles" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."user_roles"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+CREATE POLICY tenant_isolation_read ON "public"."user_roles"
+  FOR SELECT TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("tenant_id" IS NULL OR "tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
 ALTER TABLE "public"."users" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."users" FORCE ROW LEVEL SECURITY;
@@ -63,6 +125,13 @@ CREATE POLICY tenant_isolation ON "public"."managed_files"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."upload_chunks" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."upload_chunks" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."upload_chunks"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."upload_session_bindings" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."upload_session_bindings" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."upload_session_bindings"
@@ -73,6 +142,13 @@ CREATE POLICY tenant_isolation ON "public"."upload_session_bindings"
 ALTER TABLE "public"."upload_sessions" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."upload_sessions" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."upload_sessions"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."async_task_items" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."async_task_items" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."async_task_items"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -122,6 +198,23 @@ CREATE POLICY tenant_isolation_read ON "public"."system_settings"
   FOR SELECT TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("tenant_id" IS NULL OR "tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."system_settings_revisions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."system_settings_revisions" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."system_settings_revisions"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+CREATE POLICY tenant_isolation_read ON "public"."system_settings_revisions"
+  FOR SELECT TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("tenant_id" IS NULL OR "tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."user_feedbacks" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."user_feedbacks" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."user_feedbacks"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."impersonation_sessions" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."impersonation_sessions" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."impersonation_sessions"
@@ -136,9 +229,51 @@ CREATE POLICY tenant_isolation ON "public"."login_risk_events"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."password_reset_tokens" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."password_reset_tokens" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."password_reset_tokens"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."user_api_tokens" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."user_api_tokens" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."user_api_tokens"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."user_mfa_factors" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."user_mfa_factors" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."user_mfa_factors"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."user_oauth_accounts" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."user_oauth_accounts" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."user_oauth_accounts"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."user_signatures" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."user_signatures" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."user_signatures"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."user_trusted_devices" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."user_trusted_devices" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."user_trusted_devices"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."identity_provider_sync_logs" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."identity_provider_sync_logs" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."identity_provider_sync_logs"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -150,9 +285,30 @@ CREATE POLICY tenant_isolation ON "public"."tenant_identity_providers"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."user_identity_accounts" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."user_identity_accounts" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."user_identity_accounts"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."identity_access_grant_items" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."identity_access_grant_items" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."identity_access_grant_items"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."identity_access_grants" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."identity_access_grants" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."identity_access_grants"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."identity_access_request_items" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."identity_access_request_items" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."identity_access_request_items"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -188,12 +344,74 @@ CREATE POLICY tenant_isolation_read ON "public"."identity_permission_policies"
   FOR SELECT TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("tenant_id" IS NULL OR "tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."identity_role_versions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."identity_role_versions" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."identity_role_versions"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+CREATE POLICY tenant_isolation_read ON "public"."identity_role_versions"
+  FOR SELECT TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("tenant_id" IS NULL OR "tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."identity_user_permissions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."identity_user_permissions" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."identity_user_permissions"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."directory_sync_conflicts" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."directory_sync_conflicts" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."directory_sync_conflicts"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."directory_sync_dept_links" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."directory_sync_dept_links" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."directory_sync_dept_links"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."directory_sync_run_items" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."directory_sync_run_items" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."directory_sync_run_items"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."directory_sync_runs" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."directory_sync_runs" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."directory_sync_runs"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."directory_sync_sources" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."directory_sync_sources" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."directory_sync_sources"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."directory_sync_user_links" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."directory_sync_user_links" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."directory_sync_user_links"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."dict_items" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."dict_items" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."dict_items"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+CREATE POLICY tenant_isolation_read ON "public"."dict_items"
+  FOR SELECT TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("tenant_id" IS NULL OR "tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
 ALTER TABLE "public"."dicts" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."dicts" FORCE ROW LEVEL SECURITY;
@@ -204,67 +422,6 @@ CREATE POLICY tenant_isolation ON "public"."dicts"
 CREATE POLICY tenant_isolation_read ON "public"."dicts"
   FOR SELECT TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("tenant_id" IS NULL OR "tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
---> statement-breakpoint
-ALTER TABLE "public"."dict_items" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "public"."dict_items" FORCE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation ON "public"."dict_items"
-  FOR ALL TO zenith_app, zenith_readonly
-  USING (
-    app_security.is_exempt()
-    OR EXISTS (
-      SELECT 1 FROM "public"."dicts" d
-      WHERE d.id = "dict_items"."dict_id"
-        AND d."tenant_id" = app_security.tenant_id()
-    )
-    OR (
-      app_security.is_tenantless()
-      AND EXISTS (
-        SELECT 1 FROM "public"."dicts" d
-        WHERE d.id = "dict_items"."dict_id" AND d."tenant_id" IS NULL
-      )
-    )
-  )
-  WITH CHECK (
-    app_security.is_exempt()
-    OR EXISTS (
-      SELECT 1 FROM "public"."dicts" d
-      WHERE d.id = "dict_items"."dict_id"
-        AND d."tenant_id" = app_security.tenant_id()
-    )
-    OR (
-      app_security.is_tenantless()
-      AND EXISTS (
-        SELECT 1 FROM "public"."dicts" d
-        WHERE d.id = "dict_items"."dict_id" AND d."tenant_id" IS NULL
-      )
-    )
-  );
-CREATE POLICY tenant_isolation_read ON "public"."dict_items"
-  FOR SELECT TO zenith_app, zenith_readonly
-  USING (
-    app_security.is_exempt()
-    OR (
-      EXISTS (
-        SELECT 1 FROM "public"."dicts" d
-        WHERE d.id = "dict_items"."dict_id"
-          AND d."tenant_id" = app_security.tenant_id()
-      )
-    )
-    OR (
-      app_security.scope() = 'tenant'
-      AND EXISTS (
-        SELECT 1 FROM "public"."dicts" d
-        WHERE d.id = "dict_items"."dict_id" AND d."tenant_id" IS NULL
-      )
-    )
-    OR (
-      app_security.is_tenantless()
-      AND EXISTS (
-        SELECT 1 FROM "public"."dicts" d
-        WHERE d.id = "dict_items"."dict_id" AND d."tenant_id" IS NULL
-      )
-    )
-  );
 --> statement-breakpoint
 ALTER TABLE "public"."api_access_logs" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."api_access_logs" FORCE ROW LEVEL SECURITY;
@@ -311,6 +468,13 @@ CREATE POLICY tenant_isolation ON "public"."domain_events"
 ALTER TABLE "public"."entity_relation_edges" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."entity_relation_edges" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."entity_relation_edges"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."analytics_campaign_deliveries" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."analytics_campaign_deliveries" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."analytics_campaign_deliveries"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -448,6 +612,13 @@ CREATE POLICY tenant_isolation ON "public"."error_events"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."error_group_identities" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."error_group_identities" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."error_group_identities"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."error_groups" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."error_groups" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."error_groups"
@@ -465,6 +636,13 @@ CREATE POLICY tenant_isolation ON "public"."replay_access_logs"
 ALTER TABLE "public"."replay_click_points" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."replay_click_points" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."replay_click_points"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."replay_segments" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."replay_segments" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."replay_segments"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -492,6 +670,20 @@ CREATE POLICY tenant_isolation ON "public"."user_events"
 CREATE POLICY tenant_isolation_read ON "public"."user_events"
   FOR SELECT TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("tenant_id" = app_security.tenant_id() OR ("tenant_id" IS NULL AND properties->>'trustedCms' = 'true'))) OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."announcement_reads" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."announcement_reads" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."announcement_reads"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."announcement_recipients" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."announcement_recipients" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."announcement_recipients"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
 ALTER TABLE "public"."announcements" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."announcements" FORCE ROW LEVEL SECURITY;
@@ -666,6 +858,13 @@ CREATE POLICY tenant_isolation ON "public"."workflow_jobs"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."workflow_launch_receipts" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."workflow_launch_receipts" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."workflow_launch_receipts"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."workflow_node_activations" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."workflow_node_activations" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."workflow_node_activations"
@@ -722,6 +921,20 @@ CREATE POLICY tenant_isolation ON "public"."workflow_task_transfers"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."workflow_task_urges" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."workflow_task_urges" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."workflow_task_urges"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."workflow_tasks" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."workflow_tasks" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."workflow_tasks"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."workflow_templates" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."workflow_templates" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."workflow_templates"
@@ -732,6 +945,13 @@ CREATE POLICY tenant_isolation ON "public"."workflow_templates"
 ALTER TABLE "public"."workflow_tokens" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."workflow_tokens" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."workflow_tokens"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."workflow_job_effects" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."workflow_job_effects" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."workflow_job_effects"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -880,6 +1100,16 @@ CREATE POLICY tenant_isolation ON "public"."rule_executions"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."rule_list_items" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."rule_list_items" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."rule_list_items"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+CREATE POLICY tenant_isolation_read ON "public"."rule_list_items"
+  FOR SELECT TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("tenant_id" IS NULL OR "tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."rule_lists" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."rule_lists" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."rule_lists"
@@ -921,9 +1151,72 @@ CREATE POLICY tenant_isolation ON "public"."biz_pay_demos"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."chat_conversation_members" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."chat_conversation_members" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."chat_conversation_members"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."chat_conversations" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."chat_conversations" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."chat_conversations"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."chat_custom_emojis" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."chat_custom_emojis" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."chat_custom_emojis"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."chat_group_invites" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."chat_group_invites" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."chat_group_invites"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."chat_group_join_requests" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."chat_group_join_requests" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."chat_group_join_requests"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."chat_message_favorites" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."chat_message_favorites" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."chat_message_favorites"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."chat_message_reactions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."chat_message_reactions" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."chat_message_reactions"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."chat_messages" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."chat_messages" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."chat_messages"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."chat_quick_replies" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."chat_quick_replies" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."chat_quick_replies"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."chat_scheduled_messages" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."chat_scheduled_messages" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."chat_scheduled_messages"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -1001,6 +1294,13 @@ CREATE POLICY tenant_isolation ON "public"."payment_deduct_plans"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."payment_dispute_replies" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."payment_dispute_replies" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."payment_dispute_replies"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."payment_disputes" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."payment_disputes" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."payment_disputes"
@@ -1039,6 +1339,13 @@ CREATE POLICY tenant_isolation ON "public"."payment_fund_reservations"
 ALTER TABLE "public"."payment_intents" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."payment_intents" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."payment_intents"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."payment_journal_lines" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."payment_journal_lines" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."payment_journal_lines"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -1242,9 +1549,93 @@ CREATE POLICY tenant_isolation ON "public"."payment_statements"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."ai_agents" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."ai_agents" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."ai_agents"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."ai_arena_votes" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."ai_arena_votes" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."ai_arena_votes"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."ai_conversations" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."ai_conversations" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."ai_conversations"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."ai_kb_chunks" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."ai_kb_chunks" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."ai_kb_chunks"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."ai_kb_documents" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."ai_kb_documents" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."ai_kb_documents"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."ai_knowledge_bases" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."ai_knowledge_bases" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."ai_knowledge_bases"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."ai_messages" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."ai_messages" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."ai_messages"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."ai_prompt_template_versions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."ai_prompt_template_versions" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."ai_prompt_template_versions"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."ai_prompt_templates" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."ai_prompt_templates" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."ai_prompt_templates"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."ai_shared_conversations" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."ai_shared_conversations" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."ai_shared_conversations"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."ai_user_settings" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."ai_user_settings" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."ai_user_settings"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."user_ai_configs" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."user_ai_configs" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."user_ai_configs"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."app_webhook_attempts" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."app_webhook_attempts" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."app_webhook_attempts"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -1263,9 +1654,37 @@ CREATE POLICY tenant_isolation ON "public"."app_webhook_subscriptions"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."oauth2_authorization_codes" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."oauth2_authorization_codes" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."oauth2_authorization_codes"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."oauth2_clients" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."oauth2_clients" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."oauth2_clients"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."oauth2_token_families" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."oauth2_token_families" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."oauth2_token_families"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."oauth2_tokens" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."oauth2_tokens" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."oauth2_tokens"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."oauth2_user_grants" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."oauth2_user_grants" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."oauth2_user_grants"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -1301,6 +1720,90 @@ CREATE POLICY tenant_isolation_read ON "public"."coupons"
   FOR SELECT TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("tenant_id" IS NULL OR "tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."member_checkin_milestone_awards" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."member_checkin_milestone_awards" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."member_checkin_milestone_awards"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."member_checkins" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."member_checkins" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."member_checkins"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."member_coupons" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."member_coupons" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."member_coupons"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."member_login_logs" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."member_login_logs" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."member_login_logs"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."member_notifications" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."member_notifications" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."member_notifications"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."member_point_accounts" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."member_point_accounts" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."member_point_accounts"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."member_point_batches" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."member_point_batches" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."member_point_batches"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."member_point_transactions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."member_point_transactions" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."member_point_transactions"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."member_tag_bindings" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."member_tag_bindings" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."member_tag_bindings"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."member_vip_renewals" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."member_vip_renewals" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."member_vip_renewals"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."member_wallet_transactions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."member_wallet_transactions" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."member_wallet_transactions"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."member_wallets" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."member_wallets" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."member_wallets"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."members" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."members" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."members"
@@ -1318,6 +1821,13 @@ CREATE POLICY tenant_isolation ON "public"."monitor_alert_events"
 ALTER TABLE "public"."monitor_alert_rules" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."monitor_alert_rules" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."monitor_alert_rules"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."app_artifacts" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."app_artifacts" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."app_artifacts"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -1462,9 +1972,44 @@ CREATE POLICY tenant_isolation ON "public"."report_dashboard_categories"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."report_dashboard_comments" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."report_dashboard_comments" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."report_dashboard_comments"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."report_dashboard_embed_tokens" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."report_dashboard_embed_tokens" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."report_dashboard_embed_tokens"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."report_dashboard_favorites" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."report_dashboard_favorites" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."report_dashboard_favorites"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."report_dashboard_shares" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."report_dashboard_shares" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."report_dashboard_shares"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."report_dashboard_subscriptions" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."report_dashboard_subscriptions" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."report_dashboard_subscriptions"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."report_dashboard_versions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."report_dashboard_versions" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."report_dashboard_versions"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -1527,6 +2072,13 @@ CREATE POLICY tenant_isolation ON "public"."report_print_templates"
 CREATE POLICY tenant_isolation_read ON "public"."report_print_templates"
   FOR SELECT TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("tenant_id" IS NULL OR "tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."report_share_access_logs" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."report_share_access_logs" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."report_share_access_logs"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
 ALTER TABLE "public"."report_asset_templates" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."report_asset_templates" FORCE ROW LEVEL SECURITY;
@@ -1682,6 +2234,55 @@ CREATE POLICY tenant_isolation ON "public"."report_sla_violations"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."wiki_comments" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."wiki_comments" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."wiki_comments"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."wiki_doc_favorites" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."wiki_doc_favorites" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."wiki_doc_favorites"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."wiki_doc_read_receipts" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."wiki_doc_read_receipts" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."wiki_doc_read_receipts"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."wiki_doc_subscriptions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."wiki_doc_subscriptions" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."wiki_doc_subscriptions"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."wiki_doc_tags" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."wiki_doc_tags" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."wiki_doc_tags"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."wiki_doc_versions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."wiki_doc_versions" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."wiki_doc_versions"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."wiki_doc_views" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."wiki_doc_views" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."wiki_doc_views"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."wiki_docs" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."wiki_docs" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."wiki_docs"
@@ -1689,9 +2290,23 @@ CREATE POLICY tenant_isolation ON "public"."wiki_docs"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."wiki_review_records" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."wiki_review_records" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."wiki_review_records"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."wiki_search_logs" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."wiki_search_logs" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."wiki_search_logs"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."wiki_space_members" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."wiki_space_members" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."wiki_space_members"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -1723,6 +2338,20 @@ CREATE POLICY tenant_isolation_read ON "public"."wiki_templates"
   FOR SELECT TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("tenant_id" IS NULL OR "tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."short_link_clicks" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."short_link_clicks" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."short_link_clicks"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."short_link_daily_stats" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."short_link_daily_stats" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."short_link_daily_stats"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."short_links" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."short_links" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."short_links"
@@ -1737,9 +2366,37 @@ CREATE POLICY tenant_isolation ON "public"."marketing_campaigns"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."marketing_participations" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."marketing_participations" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."marketing_participations"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."marketing_prizes" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."marketing_prizes" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."marketing_prizes"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."iot_alarm_rules" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."iot_alarm_rules" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."iot_alarm_rules"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."iot_alarms" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."iot_alarms" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."iot_alarms"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."iot_automation_runs" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."iot_automation_runs" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."iot_automation_runs"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -1751,9 +2408,44 @@ CREATE POLICY tenant_isolation ON "public"."iot_automations"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."iot_commands" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."iot_commands" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."iot_commands"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."iot_device_events" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."iot_device_events" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."iot_device_events"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."iot_device_group_members" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."iot_device_group_members" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."iot_device_group_members"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."iot_device_groups" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."iot_device_groups" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."iot_device_groups"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."iot_device_logs" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."iot_device_logs" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."iot_device_logs"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."iot_device_state" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."iot_device_state" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."iot_device_state"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -1779,6 +2471,13 @@ CREATE POLICY tenant_isolation ON "public"."iot_firmwares"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."iot_forward_logs" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."iot_forward_logs" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."iot_forward_logs"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."iot_forward_rules" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."iot_forward_rules" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."iot_forward_rules"
@@ -1793,9 +2492,37 @@ CREATE POLICY tenant_isolation ON "public"."iot_maintenance_windows"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."iot_ota_task_devices" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."iot_ota_task_devices" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."iot_ota_task_devices"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."iot_ota_tasks" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."iot_ota_tasks" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."iot_ota_tasks"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."iot_product_events" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."iot_product_events" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."iot_product_events"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."iot_product_properties" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."iot_product_properties" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."iot_product_properties"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."iot_product_services" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."iot_product_services" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."iot_product_services"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -1807,9 +2534,30 @@ CREATE POLICY tenant_isolation ON "public"."iot_products"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."iot_schedule_runs" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."iot_schedule_runs" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."iot_schedule_runs"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."iot_schedules" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."iot_schedules" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."iot_schedules"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."iot_telemetry" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."iot_telemetry" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."iot_telemetry"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."iot_telemetry_hourly" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."iot_telemetry_hourly" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."iot_telemetry_hourly"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -1824,6 +2572,20 @@ CREATE POLICY tenant_isolation ON "public"."drive_access_requests"
 ALTER TABLE "public"."drive_activities" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."drive_activities" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."drive_activities"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."drive_collect_submissions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."drive_collect_submissions" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."drive_collect_submissions"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."drive_file_versions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."drive_file_versions" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."drive_file_versions"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -1849,6 +2611,48 @@ CREATE POLICY tenant_isolation ON "public"."drive_node_permissions"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."drive_node_profiles" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."drive_node_profiles" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."drive_node_profiles"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."drive_node_renditions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."drive_node_renditions" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."drive_node_renditions"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."drive_node_stars" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."drive_node_stars" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."drive_node_stars"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."drive_node_subscriptions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."drive_node_subscriptions" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."drive_node_subscriptions"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."drive_node_tags" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."drive_node_tags" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."drive_node_tags"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."drive_node_texts" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."drive_node_texts" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."drive_node_texts"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."drive_nodes" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."drive_nodes" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."drive_nodes"
@@ -1870,9 +2674,30 @@ CREATE POLICY tenant_isolation ON "public"."drive_quota_requests"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."drive_recent_access" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."drive_recent_access" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."drive_recent_access"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."drive_share_access_logs" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."drive_share_access_logs" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."drive_share_access_logs"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."drive_share_links" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."drive_share_links" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."drive_share_links"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."drive_space_members" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."drive_space_members" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."drive_space_members"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -1887,6 +2712,13 @@ CREATE POLICY tenant_isolation ON "public"."drive_spaces"
 ALTER TABLE "public"."drive_tags" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."drive_tags" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."drive_tags"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."entity_watch_events" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."entity_watch_events" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."entity_watch_events"
   FOR ALL TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
@@ -1915,6 +2747,17 @@ CREATE POLICY tenant_isolation_read ON "public"."numbering_bindings"
   FOR SELECT TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("tenant_id" IS NULL OR "tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."numbering_counters" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."numbering_counters" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."numbering_counters"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+CREATE POLICY tenant_platform_global_counter ON "public"."numbering_counters"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR ("tenant_id" IS NULL AND EXISTS (SELECT 1 FROM "public"."numbering_rules" r JOIN "public"."numbering_versions" v ON v.rule_id = r.id AND v.version = r.current_version WHERE r.id = "numbering_counters"."rule_id" AND r.tenant_id IS NULL AND v.config ->> 'scope' = 'global')))
+  WITH CHECK (app_security.is_exempt() OR ("tenant_id" IS NULL AND EXISTS (SELECT 1 FROM "public"."numbering_rules" r JOIN "public"."numbering_versions" v ON v.rule_id = r.id AND v.version = r.current_version WHERE r.id = "numbering_counters"."rule_id" AND r.tenant_id IS NULL AND v.config ->> 'scope' = 'global')));
+--> statement-breakpoint
 ALTER TABLE "public"."numbering_rules" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."numbering_rules" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."numbering_rules"
@@ -1925,6 +2768,30 @@ CREATE POLICY tenant_isolation_read ON "public"."numbering_rules"
   FOR SELECT TO zenith_app, zenith_readonly
   USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("tenant_id" IS NULL OR "tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
+ALTER TABLE "public"."numbering_versions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."numbering_versions" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."numbering_versions"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+CREATE POLICY tenant_isolation_read ON "public"."numbering_versions"
+  FOR SELECT TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("tenant_id" IS NULL OR "tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."event_consumer_attempts" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."event_consumer_attempts" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."event_consumer_attempts"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
+ALTER TABLE "public"."event_consumer_deliveries" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."event_consumer_deliveries" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "public"."event_consumer_deliveries"
+  FOR ALL TO zenith_app, zenith_readonly
+  USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
+  WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
+--> statement-breakpoint
 ALTER TABLE "public"."event_outbox" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."event_outbox" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON "public"."event_outbox"
@@ -1932,7 +2799,7 @@ CREATE POLICY tenant_isolation ON "public"."event_outbox"
   USING (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL))
   WITH CHECK (app_security.is_exempt() OR "tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_id" IS NULL));
 --> statement-breakpoint
--- 分区表（drive_activities）的初始子分区同样启用 RLS，避免绕过父表直接访问子分区。
+-- 分区表（drive_activities / drive_share_access_logs / iot_telemetry）的初始子分区同样启用 RLS，避免绕过父表直接访问子分区。
 DO $$
 DECLARE
   p record;
@@ -1943,7 +2810,7 @@ BEGIN
     FROM pg_inherits i
     JOIN pg_class c ON c.oid = i.inhrelid
     JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
-    WHERE i.inhparent = 'public.drive_activities'::regclass
+    WHERE i.inhparent IN ('public.drive_activities'::regclass, 'public.drive_share_access_logs'::regclass, 'public.iot_telemetry'::regclass)
   LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', p.relname);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', p.relname);
@@ -1955,7 +2822,6 @@ BEGIN
   END LOOP;
 END $$;
 --> statement-breakpoint
-
 -- SQL 监控扩展视图与重置函数的运行时授权（扩展在 0002 条件创建）
 DO $$
 BEGIN

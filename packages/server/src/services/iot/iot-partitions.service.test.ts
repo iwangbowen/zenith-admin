@@ -104,6 +104,9 @@ describe('ensureIotTelemetryPartitionsFor', () => {
     const ddl = sqlText(execute.mock.calls[1]);
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS "iot_telemetry_p20260903" PARTITION OF "iot_telemetry"');
     expect(ddl).toContain("FROM ('2026-09-03 00:00:00+00') TO ('2026-09-04 00:00:00+00')");
+    expect(ddl).toContain('ALTER TABLE "iot_telemetry_p20260903" ENABLE ROW LEVEL SECURITY');
+    expect(ddl).toContain('ALTER TABLE "iot_telemetry_p20260903" FORCE ROW LEVEL SECURITY');
+    expect(ddl).toContain('CREATE POLICY tenant_isolation ON "iot_telemetry_p20260903"');
 
     // 已确认的分区不再发 DDL
     execute.mockClear();

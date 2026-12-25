@@ -79,11 +79,32 @@ describe('空库迁移基准', () => {
       expect(match[1]).toBe(match[3]);
       enabled.add(match[1]);
     }
-    // 无 tenant_id 的父表作用域子表由显式白名单管理（策略必须在 0003 中登记）
-    const parentScopedTables = new Set(['dict_items']);
     expect([...tenantTables].filter((table) => !enabled.has(table))).toEqual([]);
-    expect([...enabled].filter((table) => !tenantTables.has(table) && !parentScopedTables.has(table))).toEqual([]);
+    expect([...enabled].filter((table) => !tenantTables.has(table))).toEqual([]);
     expect(rlsPolicies).toContain('app_security.is_tenantless()');
-    expect(rlsPolicies).toContain("i.inhparent = 'public.drive_activities'::regclass");
+    expect(rlsPolicies).toContain(
+      "i.inhparent IN ('public.drive_activities'::regclass, 'public.drive_share_access_logs'::regclass, 'public.iot_telemetry'::regclass)",
+    );
+    expect(rlsPolicies).toContain('CREATE POLICY tenant_platform_global_counter');
+  });
+
+  it('为全部原租户子表创建租户一致性触发器与 tenant_id 索引', () => {
+    expect(triggers).toContain('CREATE OR REPLACE FUNCTION app_security.enforce_child_tenant()');
+    expect(triggers).toContain('CREATE OR REPLACE FUNCTION app_security.resolve_numbering_counter_tenant()');
+    expect(triggers).toContain('CREATE OR REPLACE FUNCTION app_security.enforce_oauth2_tenant()');
+    expect(triggers).toContain('CREATE OR REPLACE FUNCTION app_security.lookup_tenant_id(');
+    expect(triggers).toContain('SECURITY DEFINER');
+    expect(triggers).toContain('REVOKE ALL ON FUNCTION app_security.enforce_child_tenant() FROM PUBLIC');
+    const tenantTriggers = [
+      ...triggers.matchAll(/CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"\."([^"]+)"/g),
+    ].map((match) => match[1]);
+    expect(tenantTriggers).toHaveLength(129);
+    expect(new Set(tenantTriggers).size).toBe(129);
+    expect(
+      triggers.match(/CREATE INDEX "[a-z0-9_]+_tenant_idx" ON "public"\."[a-z0-9_]+" USING btree \("tenant_id"\);/g),
+    ).toHaveLength(129);
+    expect(tenantTriggers).toEqual(
+      expect.arrayContaining(['dict_items', 'user_roles', 'member_coupons', 'numbering_counters']),
+    );
   });
 });
