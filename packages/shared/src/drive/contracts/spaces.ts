@@ -138,6 +138,7 @@ export const driveSpaceContract = defineContract(
       summary: '空间详情（含 myRole 与用量）',
     }),
     create: op.post('/', {
+      command: { type: 'drive.drive.spaces.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'drive:space:create' },
       audit: '创建协作空间',
       body: createDriveSpaceSchema,
@@ -145,6 +146,7 @@ export const driveSpaceContract = defineContract(
       summary: '创建协作空间',
     }),
     update: op.put('/{id}', {
+      command: { type: 'drive.drive.spaces.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'drive:space:edit' },
       audit: '更新网盘空间',
       params: idParam,
@@ -153,6 +155,7 @@ export const driveSpaceContract = defineContract(
       summary: '更新空间（需空间 manager）',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'drive.drive.spaces.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'drive:space:delete' },
       audit: '删除网盘空间',
       params: idParam,
@@ -165,6 +168,12 @@ export const driveSpaceContract = defineContract(
       summary: '空间成员',
     }),
     saveMembers: op.put('/{id}/members', {
+      command: {
+        type: 'drive.drive.spaces.save-members',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'drive:space:grant' },
       audit: '保存网盘空间成员',
       params: idParam,
@@ -172,6 +181,12 @@ export const driveSpaceContract = defineContract(
       summary: '全量保存空间成员（需空间 manager）',
     }),
     transfer: op.post('/{id}/transfer', {
+      command: {
+        type: 'drive.drive.spaces.transfer',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'drive:space:edit' },
       audit: '转让网盘空间',
       params: idParam,
@@ -180,6 +195,7 @@ export const driveSpaceContract = defineContract(
       summary: '转让协作空间',
     }),
     archive: op.post('/{id}/archive', {
+      command: { type: 'drive.drive.spaces.archive', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'drive:space:edit' },
       audit: '归档网盘空间',
       params: idParam,
@@ -187,6 +203,12 @@ export const driveSpaceContract = defineContract(
       summary: '归档空间：只读，不可上传 / 修改 / 分享（需空间 manager）',
     }),
     unarchive: op.post('/{id}/unarchive', {
+      command: {
+        type: 'drive.drive.spaces.unarchive',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'drive:space:edit' },
       audit: '恢复归档网盘空间',
       params: idParam,

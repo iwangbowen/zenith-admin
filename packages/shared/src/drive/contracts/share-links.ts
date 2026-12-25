@@ -115,6 +115,12 @@ export const driveShareLinkContract = defineContract(
       summary: '我创建的外链',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'drive.drive.share-links.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'drive:link:create' },
       audit: { description: '修改网盘外链', recordBody: false },
       params: idParam,
@@ -123,12 +129,24 @@ export const driveShareLinkContract = defineContract(
       summary: '修改外链（创建者或节点 manager）',
     }),
     revoke: op.post('/{id}/revoke', {
+      command: {
+        type: 'drive.drive.share-links.revoke',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'drive:link:create' },
       audit: '撤销网盘外链',
       params: idParam,
       summary: '撤销外链（保留记录）',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'drive.drive.share-links.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'drive:link:create' },
       audit: '删除网盘外链',
       params: idParam,
@@ -149,6 +167,12 @@ export const driveShareLinkContract = defineContract(
       summary: '文件收集的提交记录',
     }),
     shortLink: op.post('/{id}/short-link', {
+      command: {
+        type: 'drive.drive.share-links.short-link',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'drive:link:create' },
       audit: '生成网盘外链短链',
       params: idParam,

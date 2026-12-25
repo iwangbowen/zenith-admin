@@ -82,6 +82,12 @@ export const driveAccessRequestContract = defineContract(
       summary: '无权访问节点的最小信息（用于发起申请）',
     }),
     create: op.post('/', {
+      command: {
+        type: 'drive.drive.access-requests.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'drive:node:list' },
       audit: '申请访问网盘文件',
       body: createDriveAccessRequestSchema,
@@ -89,6 +95,12 @@ export const driveAccessRequestContract = defineContract(
       summary: '申请访问文件或文件夹',
     }),
     decide: op.post('/{id}/decide', {
+      command: {
+        type: 'drive.drive.access-requests.decide',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'drive:node:grant' },
       audit: '审批网盘访问申请',
       params: idParam,
@@ -97,6 +109,12 @@ export const driveAccessRequestContract = defineContract(
       summary: '审批通过 / 拒绝（节点 manager）',
     }),
     cancel: op.post('/{id}/cancel', {
+      command: {
+        type: 'drive.drive.access-requests.cancel',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'drive:node:list' },
       params: idParam,
       response: driveAccessRequestSchema,
