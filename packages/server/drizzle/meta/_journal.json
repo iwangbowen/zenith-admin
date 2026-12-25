@@ -5,29 +5,29 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1798147359835,
-      "tag": "0000_baseline",
+      "when": 1798177307901,
+      "tag": "0000_security-bootstrap",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1798147403809,
-      "tag": "0001_security-bootstrap",
+      "when": 1798177317112,
+      "tag": "0001_baseline",
       "breakpoints": true
     },
     {
       "idx": 2,
       "version": "7",
-      "when": 1798147406950,
+      "when": 1798177339357,
       "tag": "0002_integrity-triggers",
       "breakpoints": true
     },
     {
       "idx": 3,
       "version": "7",
-      "when": 1798147410659,
-      "tag": "0003_rls-policies",
+      "when": 1798177344711,
+      "tag": "0003_rls-enforcement",
       "breakpoints": true
     }
   ]

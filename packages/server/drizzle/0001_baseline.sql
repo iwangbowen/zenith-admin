@@ -377,6 +377,7 @@ CREATE TABLE "departments" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "departments_tenant_code_unique" UNIQUE("tenant_id","code")
 );--> statement-breakpoint
+ALTER TABLE "departments" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "menus" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "menus_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"parent_id" integer DEFAULT 0 NOT NULL,
@@ -414,18 +415,21 @@ CREATE TABLE "positions" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "positions_tenant_code_unique" UNIQUE("tenant_id","code")
 );--> statement-breakpoint
+ALTER TABLE "positions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "role_dept_scopes" (
 	"role_id" integer NOT NULL,
 	"dept_id" integer NOT NULL,
 	"tenant_id" integer,
 	CONSTRAINT "role_dept_scopes_role_id_dept_id_pk" PRIMARY KEY("role_id","dept_id")
 );--> statement-breakpoint
+ALTER TABLE "role_dept_scopes" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "role_menus" (
 	"role_id" integer NOT NULL,
 	"menu_id" integer NOT NULL,
 	"tenant_id" integer,
 	CONSTRAINT "role_menus_role_id_menu_id_pk" PRIMARY KEY("role_id","menu_id")
 );--> statement-breakpoint
+ALTER TABLE "role_menus" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "roles" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "roles_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -442,6 +446,7 @@ CREATE TABLE "roles" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "roles_tenant_code_unique" UNIQUE("tenant_id","code")
 );--> statement-breakpoint
+ALTER TABLE "roles" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "tenant_package_features" (
 	"package_id" integer NOT NULL,
 	"feature_key" varchar(50) NOT NULL,
@@ -483,6 +488,7 @@ CREATE TABLE "user_dept_scopes" (
 	"tenant_id" integer,
 	CONSTRAINT "user_dept_scopes_user_id_dept_id_pk" PRIMARY KEY("user_id","dept_id")
 );--> statement-breakpoint
+ALTER TABLE "user_dept_scopes" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "user_group_members" (
 	"group_id" integer NOT NULL,
 	"user_id" integer NOT NULL,
@@ -490,12 +496,14 @@ CREATE TABLE "user_group_members" (
 	"tenant_id" integer,
 	CONSTRAINT "user_group_members_group_id_user_id_pk" PRIMARY KEY("group_id","user_id")
 );--> statement-breakpoint
+ALTER TABLE "user_group_members" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "user_group_roles" (
 	"group_id" integer NOT NULL,
 	"role_id" integer NOT NULL,
 	"tenant_id" integer,
 	CONSTRAINT "user_group_roles_group_id_role_id_pk" PRIMARY KEY("group_id","role_id")
 );--> statement-breakpoint
+ALTER TABLE "user_group_roles" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "user_groups" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "user_groups_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -513,6 +521,7 @@ CREATE TABLE "user_groups" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "user_groups_tenant_code_unique" UNIQUE("tenant_id","code")
 );--> statement-breakpoint
+ALTER TABLE "user_groups" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "user_menus" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"user_id" integer NOT NULL,
@@ -520,12 +529,14 @@ CREATE TABLE "user_menus" (
 	"tenant_id" integer,
 	CONSTRAINT "user_menus_user_id_menu_id_pk" PRIMARY KEY("user_id","menu_id")
 );--> statement-breakpoint
+ALTER TABLE "user_menus" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "user_positions" (
 	"user_id" integer NOT NULL,
 	"position_id" integer NOT NULL,
 	"tenant_id" integer,
 	CONSTRAINT "user_positions_user_id_position_id_pk" PRIMARY KEY("user_id","position_id")
 );--> statement-breakpoint
+ALTER TABLE "user_positions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "user_roles" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"user_id" integer NOT NULL,
@@ -533,6 +544,7 @@ CREATE TABLE "user_roles" (
 	"tenant_id" integer,
 	CONSTRAINT "user_roles_user_id_role_id_pk" PRIMARY KEY("user_id","role_id")
 );--> statement-breakpoint
+ALTER TABLE "user_roles" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "users" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "users_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"username" varchar(32) NOT NULL,
@@ -558,6 +570,7 @@ CREATE TABLE "users" (
 	CONSTRAINT "users_tenant_username_unique" UNIQUE NULLS NOT DISTINCT("tenant_id","username"),
 	CONSTRAINT "users_tenant_phone_unique" UNIQUE("tenant_id","phone")
 );--> statement-breakpoint
+ALTER TABLE "users" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "license_events" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "license_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"license_id" integer,
@@ -603,6 +616,7 @@ CREATE TABLE "business_files" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "uniq_business_file" UNIQUE("business_type","business_id","file_id")
 );--> statement-breakpoint
+ALTER TABLE "business_files" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "file_storage_configs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "file_storage_configs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -716,6 +730,7 @@ CREATE TABLE "managed_files" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "managed_files" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "upload_chunks" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "upload_chunks_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"upload_session_id" integer NOT NULL,
@@ -726,6 +741,7 @@ CREATE TABLE "upload_chunks" (
 	"tenant_id" integer,
 	CONSTRAINT "uniq_upload_chunk" UNIQUE("upload_session_id","index")
 );--> statement-breakpoint
+ALTER TABLE "upload_chunks" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "upload_session_bindings" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "upload_session_bindings_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"upload_id" varchar(64) NOT NULL,
@@ -738,6 +754,7 @@ CREATE TABLE "upload_session_bindings" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "upload_session_bindings_upload_id_unique" UNIQUE("upload_id")
 );--> statement-breakpoint
+ALTER TABLE "upload_session_bindings" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "upload_sessions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "upload_sessions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"upload_id" varchar(64) NOT NULL,
@@ -768,6 +785,7 @@ CREATE TABLE "upload_sessions" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "upload_sessions_upload_id_unique" UNIQUE("upload_id")
 );--> statement-breakpoint
+ALTER TABLE "upload_sessions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "data_mask_policies" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "data_mask_policies_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"entity" varchar(64) NOT NULL,
@@ -797,6 +815,7 @@ CREATE TABLE "async_task_items" (
 	"tenant_id" integer,
 	CONSTRAINT "uniq_async_task_item" UNIQUE("task_id","item_key")
 );--> statement-breakpoint
+ALTER TABLE "async_task_items" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "async_task_subjects" (
 	"task_id" integer NOT NULL,
 	"tenant_id" integer,
@@ -807,6 +826,7 @@ CREATE TABLE "async_task_subjects" (
 	CONSTRAINT "async_task_subjects_entity_type_check" CHECK (length("async_task_subjects"."entity_type") > 0),
 	CONSTRAINT "async_task_subjects_entity_key_check" CHECK (length("async_task_subjects"."entity_key") > 0)
 );--> statement-breakpoint
+ALTER TABLE "async_task_subjects" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "async_task_type_configs" (
 	"task_type" varchar(64) PRIMARY KEY NOT NULL,
 	"enabled" boolean DEFAULT true NOT NULL,
@@ -852,6 +872,7 @@ CREATE TABLE "async_tasks" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "async_tasks" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "export_daily_usage" (
 	"key" varchar(128) PRIMARY KEY NOT NULL,
 	"period" varchar(10) NOT NULL,
@@ -868,6 +889,7 @@ CREATE TABLE "export_job_downloads" (
 	"user_agent" varchar(512),
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "export_job_downloads" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "export_jobs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "export_jobs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"entity" varchar(64) NOT NULL,
@@ -912,6 +934,7 @@ CREATE TABLE "export_jobs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "export_jobs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "export_presets" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "export_presets_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -931,6 +954,7 @@ CREATE TABLE "export_presets" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "export_presets" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "cron_job_logs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cron_job_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"job_id" integer NOT NULL,
@@ -1103,6 +1127,7 @@ CREATE TABLE "system_settings" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "system_settings_module_tenant_unique" UNIQUE NULLS NOT DISTINCT("module","tenant_id")
 );--> statement-breakpoint
+ALTER TABLE "system_settings" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "system_settings_revisions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "system_settings_revisions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"settings_id" integer NOT NULL,
@@ -1125,6 +1150,7 @@ CREATE TABLE "system_settings_revisions" (
 	CONSTRAINT "system_settings_revisions_settings_id_unique" UNIQUE("settings_id","id"),
 	CONSTRAINT "system_settings_revisions_positive_version" CHECK ("system_settings_revisions"."version" > 0)
 );--> statement-breakpoint
+ALTER TABLE "system_settings_revisions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "user_feedbacks" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "user_feedbacks_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -1141,6 +1167,7 @@ CREATE TABLE "user_feedbacks" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "user_feedbacks" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "impersonation_sessions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "impersonation_sessions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"impersonator_id" integer NOT NULL,
@@ -1161,6 +1188,7 @@ CREATE TABLE "impersonation_sessions" (
 	"end_reason" "impersonation_end_reason",
 	"ended_by" integer
 );--> statement-breakpoint
+ALTER TABLE "impersonation_sessions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "login_risk_events" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "login_risk_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer,
@@ -1175,6 +1203,7 @@ CREATE TABLE "login_risk_events" (
 	"device_id_hash" varchar(128),
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "login_risk_events" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "oauth_configs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "oauth_configs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"provider" "oauth_provider" NOT NULL,
@@ -1200,6 +1229,7 @@ CREATE TABLE "password_reset_tokens" (
 	"tenant_id" integer,
 	CONSTRAINT "password_reset_tokens_token_unique" UNIQUE("token")
 );--> statement-breakpoint
+ALTER TABLE "password_reset_tokens" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "rate_limit_rules" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "rate_limit_rules_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -1237,6 +1267,7 @@ CREATE TABLE "user_api_tokens" (
 	"tenant_id" integer,
 	CONSTRAINT "user_api_tokens_token_hash_unique" UNIQUE("token_hash")
 );--> statement-breakpoint
+ALTER TABLE "user_api_tokens" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "user_mfa_factors" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "user_mfa_factors_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -1251,6 +1282,7 @@ CREATE TABLE "user_mfa_factors" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "user_mfa_factors" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "user_oauth_accounts" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "user_oauth_accounts_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -1268,6 +1300,7 @@ CREATE TABLE "user_oauth_accounts" (
 	"tenant_id" integer,
 	CONSTRAINT "uniq_provider_open_id" UNIQUE("provider","open_id")
 );--> statement-breakpoint
+ALTER TABLE "user_oauth_accounts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "user_signatures" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "user_signatures_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -1280,6 +1313,7 @@ CREATE TABLE "user_signatures" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "user_signatures_user_tenant_unique" UNIQUE NULLS NOT DISTINCT("user_id","tenant_id")
 );--> statement-breakpoint
+ALTER TABLE "user_signatures" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "user_trusted_devices" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "user_trusted_devices_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -1292,6 +1326,7 @@ CREATE TABLE "user_trusted_devices" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "user_trusted_devices" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "identity_provider_sync_logs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "identity_provider_sync_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"provider_id" integer NOT NULL,
@@ -1311,6 +1346,7 @@ CREATE TABLE "identity_provider_sync_logs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "identity_provider_sync_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "tenant_identity_providers" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "tenant_identity_providers_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -1352,6 +1388,7 @@ CREATE TABLE "tenant_identity_providers" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "tenant_identity_providers_tenant_code_unique" UNIQUE NULLS NOT DISTINCT("tenant_id","code")
 );--> statement-breakpoint
+ALTER TABLE "tenant_identity_providers" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "user_identity_accounts" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "user_identity_accounts_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -1368,6 +1405,7 @@ CREATE TABLE "user_identity_accounts" (
 	CONSTRAINT "user_identity_accounts_provider_subject_unique" UNIQUE("provider_id","subject"),
 	CONSTRAINT "user_identity_accounts_user_provider_unique" UNIQUE("user_id","provider_id")
 );--> statement-breakpoint
+ALTER TABLE "user_identity_accounts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "identity_access_grant_items" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "identity_access_grant_items_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"grant_id" integer NOT NULL,
@@ -1391,6 +1429,7 @@ CREATE TABLE "identity_access_grant_items" (
 	"tenant_id" integer,
 	CONSTRAINT "identity_access_grant_items_target_scope_unique" UNIQUE NULLS NOT DISTINCT("grant_id","menu_id","permission_code","scope_key")
 );--> statement-breakpoint
+ALTER TABLE "identity_access_grant_items" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "identity_access_grants" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "identity_access_grants_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -1415,6 +1454,7 @@ CREATE TABLE "identity_access_grants" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "identity_access_grants_request_unique" UNIQUE("request_id")
 );--> statement-breakpoint
+ALTER TABLE "identity_access_grants" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "identity_access_request_items" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "identity_access_request_items_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"request_id" integer NOT NULL,
@@ -1433,6 +1473,7 @@ CREATE TABLE "identity_access_request_items" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "identity_access_request_items" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "identity_access_requests" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "identity_access_requests_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -1459,6 +1500,7 @@ CREATE TABLE "identity_access_requests" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "identity_access_requests_workflow_unique" UNIQUE("workflow_instance_id")
 );--> statement-breakpoint
+ALTER TABLE "identity_access_requests" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "identity_access_review_campaigns" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "identity_access_review_campaigns_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -1478,6 +1520,7 @@ CREATE TABLE "identity_access_review_campaigns" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "identity_access_review_campaigns" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "identity_access_review_items" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "identity_access_review_items_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"campaign_id" integer NOT NULL,
@@ -1504,6 +1547,7 @@ CREATE TABLE "identity_access_review_items" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "identity_access_review_items_source_unique" UNIQUE NULLS NOT DISTINCT("campaign_id","user_id","source_type","source_id")
 );--> statement-breakpoint
+ALTER TABLE "identity_access_review_items" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "identity_permission_policies" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "identity_permission_policies_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"permission_code" varchar(128) NOT NULL,
@@ -1524,6 +1568,7 @@ CREATE TABLE "identity_permission_policies" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "identity_permission_policies_code_tenant_unique" UNIQUE NULLS NOT DISTINCT("permission_code","tenant_id")
 );--> statement-breakpoint
+ALTER TABLE "identity_permission_policies" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "identity_role_versions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "identity_role_versions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"role_id" integer NOT NULL,
@@ -1538,6 +1583,7 @@ CREATE TABLE "identity_role_versions" (
 	"tenant_id" integer,
 	CONSTRAINT "identity_role_versions_number_unique" UNIQUE("role_id","version")
 );--> statement-breakpoint
+ALTER TABLE "identity_role_versions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "identity_user_permissions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "identity_user_permissions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -1552,6 +1598,7 @@ CREATE TABLE "identity_user_permissions" (
 	"tenant_id" integer,
 	CONSTRAINT "identity_user_permissions_scope_unique" UNIQUE("user_id","permission_code","scope_key")
 );--> statement-breakpoint
+ALTER TABLE "identity_user_permissions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "directory_sync_conflicts" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "directory_sync_conflicts_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"source_id" integer NOT NULL,
@@ -1571,6 +1618,7 @@ CREATE TABLE "directory_sync_conflicts" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "directory_sync_conflicts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "directory_sync_dept_links" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "directory_sync_dept_links_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"source_id" integer NOT NULL,
@@ -1582,6 +1630,7 @@ CREATE TABLE "directory_sync_dept_links" (
 	"tenant_id" integer,
 	CONSTRAINT "directory_sync_dept_links_source_external_unique" UNIQUE("source_id","external_id")
 );--> statement-breakpoint
+ALTER TABLE "directory_sync_dept_links" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "directory_sync_run_items" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "directory_sync_run_items_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"run_id" integer NOT NULL,
@@ -1595,6 +1644,7 @@ CREATE TABLE "directory_sync_run_items" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "directory_sync_run_items" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "directory_sync_runs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "directory_sync_runs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"source_id" integer NOT NULL,
@@ -1619,6 +1669,7 @@ CREATE TABLE "directory_sync_runs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "directory_sync_runs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "directory_sync_sources" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "directory_sync_sources_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(100) NOT NULL,
@@ -1652,6 +1703,7 @@ CREATE TABLE "directory_sync_sources" (
 	CONSTRAINT "directory_sync_sources_tenant_name_unique" UNIQUE("tenant_id","name"),
 	CONSTRAINT "directory_sync_sources_callback_key_unique" UNIQUE("callback_url_key")
 );--> statement-breakpoint
+ALTER TABLE "directory_sync_sources" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "directory_sync_user_links" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "directory_sync_user_links_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"source_id" integer NOT NULL,
@@ -1665,6 +1717,7 @@ CREATE TABLE "directory_sync_user_links" (
 	CONSTRAINT "directory_sync_user_links_source_external_unique" UNIQUE("source_id","external_id"),
 	CONSTRAINT "directory_sync_user_links_source_user_unique" UNIQUE("source_id","user_id")
 );--> statement-breakpoint
+ALTER TABLE "directory_sync_user_links" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "dict_items" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "dict_items_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"dict_id" integer NOT NULL,
@@ -1682,6 +1735,7 @@ CREATE TABLE "dict_items" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "dict_items" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "dicts" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "dicts_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -1695,6 +1749,7 @@ CREATE TABLE "dicts" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "dicts_tenant_code_unique" UNIQUE("tenant_id","code")
 );--> statement-breakpoint
+ALTER TABLE "dicts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "api_access_logs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "api_access_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -1733,6 +1788,7 @@ CREATE TABLE "api_access_logs" (
 	"browser" varchar(64),
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "api_access_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "ip_access_logs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ip_access_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"ip" varchar(64) NOT NULL,
@@ -1771,6 +1827,7 @@ CREATE TABLE "login_logs" (
 	"memory_gb" varchar(8),
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "login_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "operation_log_subjects" (
 	"operation_log_id" integer NOT NULL,
 	"tenant_id" integer,
@@ -1781,6 +1838,7 @@ CREATE TABLE "operation_log_subjects" (
 	CONSTRAINT "operation_log_subjects_entity_type_check" CHECK (length("operation_log_subjects"."entity_type") > 0),
 	CONSTRAINT "operation_log_subjects_entity_key_check" CHECK (length("operation_log_subjects"."entity_key") > 0)
 );--> statement-breakpoint
+ALTER TABLE "operation_log_subjects" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "operation_logs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "operation_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer,
@@ -1806,6 +1864,7 @@ CREATE TABLE "operation_logs" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "operation_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "domain_event_subjects" (
 	"event_id" integer NOT NULL,
 	"tenant_id" integer,
@@ -1816,6 +1875,7 @@ CREATE TABLE "domain_event_subjects" (
 	CONSTRAINT "domain_event_subjects_entity_type_check" CHECK (length("domain_event_subjects"."entity_type") > 0),
 	CONSTRAINT "domain_event_subjects_entity_key_check" CHECK (length("domain_event_subjects"."entity_key") > 0)
 );--> statement-breakpoint
+ALTER TABLE "domain_event_subjects" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "domain_events" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "domain_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -1835,6 +1895,7 @@ CREATE TABLE "domain_events" (
 	CONSTRAINT "domain_events_actor_ref_pair_check" CHECK (("domain_events"."actor_type" is null) = ("domain_events"."actor_key" is null)),
 	CONSTRAINT "domain_events_source_ref_pair_check" CHECK (("domain_events"."source_type" is null) = ("domain_events"."source_key" is null))
 );--> statement-breakpoint
+ALTER TABLE "domain_events" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "entity_relation_edges" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "entity_relation_edges_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -1852,6 +1913,7 @@ CREATE TABLE "entity_relation_edges" (
 	CONSTRAINT "entity_relation_edges_target_type_check" CHECK (length("entity_relation_edges"."target_type") > 0),
 	CONSTRAINT "entity_relation_edges_target_key_check" CHECK (length("entity_relation_edges"."target_key") > 0)
 );--> statement-breakpoint
+ALTER TABLE "entity_relation_edges" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "analytics_campaign_deliveries" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "analytics_campaign_deliveries_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"campaign_id" integer NOT NULL,
@@ -1868,6 +1930,7 @@ CREATE TABLE "analytics_campaign_deliveries" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "analytics_campaign_deliveries" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "analytics_daily_rollup" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "analytics_daily_rollup_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer DEFAULT 0 NOT NULL,
@@ -1879,6 +1942,7 @@ CREATE TABLE "analytics_daily_rollup" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "analytics_daily_rollup" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "analytics_event_meta" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "analytics_event_meta_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -1900,6 +1964,7 @@ CREATE TABLE "analytics_event_meta" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "analytics_event_meta" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "analytics_event_overrides" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "analytics_event_overrides_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer NOT NULL,
@@ -1911,6 +1976,7 @@ CREATE TABLE "analytics_event_overrides" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "analytics_event_overrides" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "analytics_event_quality_daily" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "analytics_event_quality_daily_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer DEFAULT 0 NOT NULL,
@@ -1923,6 +1989,7 @@ CREATE TABLE "analytics_event_quality_daily" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "analytics_event_quality_daily" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "analytics_experiments" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "analytics_experiments_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -1942,6 +2009,7 @@ CREATE TABLE "analytics_experiments" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "analytics_experiments" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "analytics_identity_map" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "analytics_identity_map_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -1952,6 +2020,7 @@ CREATE TABLE "analytics_identity_map" (
 	"member_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "analytics_identity_map" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "analytics_ingest_daily" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "analytics_ingest_daily_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer DEFAULT 0 NOT NULL,
@@ -1973,6 +2042,7 @@ CREATE TABLE "analytics_ingest_daily" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "analytics_ingest_daily_uq" UNIQUE NULLS NOT DISTINCT("tenant_id","stat_date","site_id","app_id","environment","source","is_test")
 );--> statement-breakpoint
+ALTER TABLE "analytics_ingest_daily" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "analytics_ingest_receipts" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "analytics_ingest_receipts_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer DEFAULT 0 NOT NULL,
@@ -1995,6 +2065,7 @@ CREATE TABLE "analytics_ingest_receipts" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "analytics_ingest_receipts_event_uq" UNIQUE("tenant_id","event_id")
 );--> statement-breakpoint
+ALTER TABLE "analytics_ingest_receipts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "analytics_ingest_rejection_daily" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "analytics_ingest_rejection_daily_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer DEFAULT 0 NOT NULL,
@@ -2011,6 +2082,7 @@ CREATE TABLE "analytics_ingest_rejection_daily" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "analytics_ingest_rejection_daily_uq" UNIQUE NULLS NOT DISTINCT("tenant_id","stat_date","site_id","app_id","environment","source","is_test","reason")
 );--> statement-breakpoint
+ALTER TABLE "analytics_ingest_rejection_daily" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "analytics_saved_reports" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "analytics_saved_reports_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -2024,6 +2096,7 @@ CREATE TABLE "analytics_saved_reports" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "analytics_saved_reports" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "analytics_segment_campaigns" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "analytics_segment_campaigns_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -2049,6 +2122,7 @@ CREATE TABLE "analytics_segment_campaigns" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "analytics_segment_campaigns" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "analytics_segment_members" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "analytics_segment_members_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"segment_id" integer NOT NULL,
@@ -2059,6 +2133,7 @@ CREATE TABLE "analytics_segment_members" (
 	"member_id" integer,
 	"snapshot_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "analytics_segment_members" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "analytics_sessions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "analytics_sessions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -2093,6 +2168,7 @@ CREATE TABLE "analytics_sessions" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "analytics_sessions_tenant_sid_unique" UNIQUE NULLS NOT DISTINCT("tenant_id","session_id")
 );--> statement-breakpoint
+ALTER TABLE "analytics_sessions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "analytics_sites" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "analytics_sites_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -2108,6 +2184,7 @@ CREATE TABLE "analytics_sites" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "analytics_sites" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "analytics_user_profiles" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "analytics_user_profiles_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -2123,6 +2200,7 @@ CREATE TABLE "analytics_user_profiles" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "analytics_user_profiles" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "analytics_user_segments" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "analytics_user_segments_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -2143,6 +2221,7 @@ CREATE TABLE "analytics_user_segments" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "analytics_user_segments" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "error_alert_logs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "error_alert_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -2157,6 +2236,7 @@ CREATE TABLE "error_alert_logs" (
 	"dispatch_error" varchar(500),
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "error_alert_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "error_alert_rules" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "error_alert_rules_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -2177,6 +2257,7 @@ CREATE TABLE "error_alert_rules" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "error_alert_rules" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "error_events" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "error_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -2221,6 +2302,7 @@ CREATE TABLE "error_events" (
 	"affected_tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "error_events" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "error_group_identities" (
 	"group_id" integer NOT NULL,
 	"identity" varchar(80) NOT NULL,
@@ -2228,6 +2310,7 @@ CREATE TABLE "error_group_identities" (
 	"tenant_id" integer,
 	CONSTRAINT "error_group_identities_group_id_identity_pk" PRIMARY KEY("group_id","identity")
 );--> statement-breakpoint
+ALTER TABLE "error_group_identities" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "error_groups" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "error_groups_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -2252,6 +2335,7 @@ CREATE TABLE "error_groups" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "error_groups" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "replay_access_logs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "replay_access_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -2263,6 +2347,7 @@ CREATE TABLE "replay_access_logs" (
 	"ip" varchar(64),
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "replay_access_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "replay_click_points" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "replay_click_points_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -2272,6 +2357,7 @@ CREATE TABLE "replay_click_points" (
 	"source" "analytics_event_source" DEFAULT 'web_admin' NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "replay_click_points" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "replay_segments" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "replay_segments_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"replay_id" varchar(36) NOT NULL,
@@ -2285,6 +2371,7 @@ CREATE TABLE "replay_segments" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "replay_segments" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "replay_sessions" (
 	"id" varchar(36) PRIMARY KEY NOT NULL,
 	"tenant_id" integer,
@@ -2318,6 +2405,7 @@ CREATE TABLE "replay_sessions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "replay_sessions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "source_maps" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "source_maps_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -2330,6 +2418,7 @@ CREATE TABLE "source_maps" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "source_maps" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "user_events" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "user_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"event_id" uuid,
@@ -2382,6 +2471,7 @@ CREATE TABLE "user_events" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"received_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "user_events" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "announcement_reads" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "announcement_reads_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"announcement_id" integer NOT NULL,
@@ -2390,6 +2480,7 @@ CREATE TABLE "announcement_reads" (
 	"tenant_id" integer,
 	CONSTRAINT "uniq_announcement_user" UNIQUE("announcement_id","user_id")
 );--> statement-breakpoint
+ALTER TABLE "announcement_reads" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "announcement_recipients" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "announcement_recipients_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"announcement_id" integer NOT NULL,
@@ -2398,6 +2489,7 @@ CREATE TABLE "announcement_recipients" (
 	"tenant_id" integer,
 	CONSTRAINT "uniq_announcement_recipient" UNIQUE("announcement_id","recipient_type","recipient_id")
 );--> statement-breakpoint
+ALTER TABLE "announcement_recipients" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "announcements" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "announcements_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"title" varchar(128) NOT NULL,
@@ -2415,6 +2507,7 @@ CREATE TABLE "announcements" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "announcements" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_approval_slots" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_approval_slots_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"activation_id" varchar(36) NOT NULL,
@@ -2434,6 +2527,7 @@ CREATE TABLE "workflow_approval_slots" (
 	CONSTRAINT "workflow_approval_slots_id_activation_unique" UNIQUE("id","activation_id"),
 	CONSTRAINT "workflow_approval_slots_origin_group_check" CHECK (("workflow_approval_slots"."origin" = 'base' and "workflow_approval_slots"."group_id" is null) or ("workflow_approval_slots"."origin" = 'addSign' and "workflow_approval_slots"."group_id" is not null))
 );--> statement-breakpoint
+ALTER TABLE "workflow_approval_slots" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_attachment_links" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_attachment_links_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"instance_id" integer NOT NULL,
@@ -2448,12 +2542,14 @@ CREATE TABLE "workflow_attachment_links" (
 	CONSTRAINT "workflow_attachment_links_source_file_unique" UNIQUE("instance_id","source","source_key","file_id"),
 	CONSTRAINT "workflow_attachment_links_source_check" CHECK (("workflow_attachment_links"."source" = 'form' and "workflow_attachment_links"."task_id" is null and "workflow_attachment_links"."comment_id" is null and cardinality("workflow_attachment_links"."field_keys") > 0) or ("workflow_attachment_links"."source" = 'task' and "workflow_attachment_links"."task_id" is not null and "workflow_attachment_links"."comment_id" is null and "workflow_attachment_links"."source_key" = "workflow_attachment_links"."task_id"::text and cardinality("workflow_attachment_links"."field_keys") = 0) or ("workflow_attachment_links"."source" = 'comment' and "workflow_attachment_links"."comment_id" is not null and "workflow_attachment_links"."task_id" is null and "workflow_attachment_links"."source_key" = "workflow_attachment_links"."comment_id"::text and cardinality("workflow_attachment_links"."field_keys") = 0) or ("workflow_attachment_links"."source" = 'compensation' and "workflow_attachment_links"."task_id" is null and "workflow_attachment_links"."comment_id" is null and cardinality("workflow_attachment_links"."field_keys") = 0))
 );--> statement-breakpoint
+ALTER TABLE "workflow_attachment_links" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_attachment_uploads" (
 	"file_id" uuid PRIMARY KEY NOT NULL,
 	"user_id" integer NOT NULL,
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "workflow_attachment_uploads" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_automations" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_automations_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"definition_id" integer NOT NULL,
@@ -2468,6 +2564,7 @@ CREATE TABLE "workflow_automations" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "workflow_automations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_categories" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_categories_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -2483,6 +2580,7 @@ CREATE TABLE "workflow_categories" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "workflow_categories_code_uniq" UNIQUE("tenant_id","code")
 );--> statement-breakpoint
+ALTER TABLE "workflow_categories" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_comments" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_comments_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"instance_id" integer NOT NULL,
@@ -2496,6 +2594,7 @@ CREATE TABLE "workflow_comments" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "workflow_comments_id_instance_unique" UNIQUE("id","instance_id")
 );--> statement-breakpoint
+ALTER TABLE "workflow_comments" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_compensation_logs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_compensation_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"compensation_id" integer NOT NULL,
@@ -2506,6 +2605,7 @@ CREATE TABLE "workflow_compensation_logs" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "workflow_compensation_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_compensations" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_compensations_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"instance_id" integer NOT NULL,
@@ -2525,6 +2625,7 @@ CREATE TABLE "workflow_compensations" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "workflow_compensations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_connector_invocations" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_connector_invocations_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"connector_id" integer NOT NULL,
@@ -2537,6 +2638,7 @@ CREATE TABLE "workflow_connector_invocations" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "workflow_connector_invocations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_connectors" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_connectors_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -2561,6 +2663,7 @@ CREATE TABLE "workflow_connectors" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "workflow_connectors_code_uniq" UNIQUE("tenant_id","code")
 );--> statement-breakpoint
+ALTER TABLE "workflow_connectors" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_data_sources" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_data_sources_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -2601,6 +2704,7 @@ CREATE TABLE "workflow_decision_executions" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "workflow_decision_executions_decision_id_unique" UNIQUE("decision_id")
 );--> statement-breakpoint
+ALTER TABLE "workflow_decision_executions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_definition_versions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_definition_versions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"definition_id" integer NOT NULL,
@@ -2617,6 +2721,7 @@ CREATE TABLE "workflow_definition_versions" (
 	"tenant_id" integer,
 	CONSTRAINT "workflow_def_versions_def_ver_uniq" UNIQUE("definition_id","version")
 );--> statement-breakpoint
+ALTER TABLE "workflow_definition_versions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_definitions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_definitions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -2637,6 +2742,7 @@ CREATE TABLE "workflow_definitions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "workflow_definitions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_delegations" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_delegations_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"principal_id" integer NOT NULL,
@@ -2653,6 +2759,7 @@ CREATE TABLE "workflow_delegations" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "workflow_delegations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_engine_health_snapshots" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_engine_health_snapshots_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"health_score" smallint NOT NULL,
@@ -2682,6 +2789,7 @@ CREATE TABLE "workflow_event_subscriptions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "workflow_event_subscriptions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_forms" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_forms_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -2698,6 +2806,7 @@ CREATE TABLE "workflow_forms" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "workflow_forms_code_uniq" UNIQUE("tenant_id","code")
 );--> statement-breakpoint
+ALTER TABLE "workflow_forms" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_instance_cycles" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_instance_cycles_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"instance_id" integer NOT NULL,
@@ -2709,6 +2818,7 @@ CREATE TABLE "workflow_instance_cycles" (
 	"tenant_id" integer,
 	CONSTRAINT "workflow_instance_cycles_unique" UNIQUE("instance_id","cycle")
 );--> statement-breakpoint
+ALTER TABLE "workflow_instance_cycles" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_instance_migrations" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_instance_migrations_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"instance_id" integer NOT NULL,
@@ -2722,6 +2832,7 @@ CREATE TABLE "workflow_instance_migrations" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "workflow_instance_migrations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_instance_transitions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_instance_transitions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"instance_id" integer NOT NULL,
@@ -2732,6 +2843,7 @@ CREATE TABLE "workflow_instance_transitions" (
 	"actor_id" integer,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "workflow_instance_transitions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_instances" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_instances_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"definition_id" integer NOT NULL,
@@ -2769,6 +2881,7 @@ CREATE TABLE "workflow_instances" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "workflow_instances" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_job_executions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_job_executions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"job_id" integer NOT NULL,
@@ -2791,6 +2904,7 @@ CREATE TABLE "workflow_job_executions" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "workflow_job_executions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_jobs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_jobs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"job_type" "workflow_job_type" NOT NULL,
@@ -2828,6 +2942,7 @@ CREATE TABLE "workflow_jobs" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "workflow_jobs_idempotency_key_unique" UNIQUE("idempotency_key")
 );--> statement-breakpoint
+ALTER TABLE "workflow_jobs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_launch_receipts" (
 	"key" varchar(64) PRIMARY KEY NOT NULL,
 	"request_hash" varchar(64) NOT NULL,
@@ -2835,6 +2950,7 @@ CREATE TABLE "workflow_launch_receipts" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "workflow_launch_receipts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_node_activations" (
 	"id" varchar(36) PRIMARY KEY NOT NULL,
 	"instance_id" integer NOT NULL,
@@ -2858,6 +2974,7 @@ CREATE TABLE "workflow_node_activations" (
 	CONSTRAINT "workflow_node_activations_token_id_unique" UNIQUE("token_id"),
 	CONSTRAINT "workflow_node_activations_base_votes_check" CHECK ("workflow_node_activations"."base_required" >= 0 and "workflow_node_activations"."base_required" <= "workflow_node_activations"."base_total")
 );--> statement-breakpoint
+ALTER TABLE "workflow_node_activations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_quick_phrases" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_quick_phrases_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer,
@@ -2867,6 +2984,7 @@ CREATE TABLE "workflow_quick_phrases" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "workflow_quick_phrases" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_saved_views" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_saved_views_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -2879,6 +2997,7 @@ CREATE TABLE "workflow_saved_views" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "workflow_saved_views" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_schedules" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_schedules_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"definition_id" integer NOT NULL,
@@ -2899,6 +3018,7 @@ CREATE TABLE "workflow_schedules" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "workflow_schedules" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_sign_groups" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_sign_groups_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"activation_id" varchar(36) NOT NULL,
@@ -2912,6 +3032,7 @@ CREATE TABLE "workflow_sign_groups" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "workflow_sign_groups" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_simulation_cases" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_simulation_cases_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"definition_id" integer NOT NULL,
@@ -2927,6 +3048,7 @@ CREATE TABLE "workflow_simulation_cases" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "workflow_simulation_cases_name_uniq" UNIQUE("definition_id","name")
 );--> statement-breakpoint
+ALTER TABLE "workflow_simulation_cases" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_task_consults" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_task_consults_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"task_id" integer NOT NULL,
@@ -2940,6 +3062,7 @@ CREATE TABLE "workflow_task_consults" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "workflow_task_consults" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_task_transfers" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_task_transfers_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"task_id" integer NOT NULL,
@@ -2952,6 +3075,7 @@ CREATE TABLE "workflow_task_transfers" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "workflow_task_transfers" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_task_urges" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_task_urges_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"task_id" integer NOT NULL,
@@ -2966,6 +3090,7 @@ CREATE TABLE "workflow_task_urges" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "workflow_task_urges" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_tasks" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_tasks_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"instance_id" integer NOT NULL,
@@ -3004,6 +3129,7 @@ CREATE TABLE "workflow_tasks" (
 	CONSTRAINT "workflow_tasks_id_instance_unique" UNIQUE("id","instance_id"),
 	CONSTRAINT "workflow_tasks_formal_slot_check" CHECK ("workflow_tasks"."task_kind" not in ('approval', 'suggestion') or ("workflow_tasks"."slot_id" is not null and "workflow_tasks"."activation_id" is not null))
 );--> statement-breakpoint
+ALTER TABLE "workflow_tasks" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_templates" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_templates_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -3023,6 +3149,7 @@ CREATE TABLE "workflow_templates" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "workflow_templates_code_uniq" UNIQUE("code")
 );--> statement-breakpoint
+ALTER TABLE "workflow_templates" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_tokens" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_tokens_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"instance_id" integer NOT NULL,
@@ -3036,6 +3163,7 @@ CREATE TABLE "workflow_tokens" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"consumed_at" timestamp with time zone
 );--> statement-breakpoint
+ALTER TABLE "workflow_tokens" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "workflow_job_effects" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "workflow_job_effects_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"job_id" integer NOT NULL,
@@ -3046,6 +3174,7 @@ CREATE TABLE "workflow_job_effects" (
 	"tenant_id" integer,
 	CONSTRAINT "workflow_job_effects_operation_effect_unique" UNIQUE("operation_key","effect_key")
 );--> statement-breakpoint
+ALTER TABLE "workflow_job_effects" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "broadcast_campaigns" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "broadcast_campaigns_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"title" varchar(200) NOT NULL,
@@ -3066,6 +3195,7 @@ CREATE TABLE "broadcast_campaigns" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "broadcast_campaigns" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "email_configs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "email_configs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"smtp_host" varchar(128) DEFAULT '' NOT NULL,
@@ -3096,6 +3226,7 @@ CREATE TABLE "email_send_logs" (
 	"sent_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "email_send_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "email_templates" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "email_templates_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(100) NOT NULL,
@@ -3112,6 +3243,7 @@ CREATE TABLE "email_templates" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "email_templates_code_unique" UNIQUE("code")
 );--> statement-breakpoint
+ALTER TABLE "email_templates" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "in_app_messages" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "in_app_messages_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"template_id" integer,
@@ -3130,6 +3262,7 @@ CREATE TABLE "in_app_messages" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "in_app_messages_dedupe_key_unique" UNIQUE("dedupe_key")
 );--> statement-breakpoint
+ALTER TABLE "in_app_messages" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "in_app_templates" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "in_app_templates_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(100) NOT NULL,
@@ -3147,6 +3280,7 @@ CREATE TABLE "in_app_templates" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "in_app_templates_code_unique" UNIQUE("code")
 );--> statement-breakpoint
+ALTER TABLE "in_app_templates" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "notification_dispatches" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "notification_dispatches_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"outbox_id" integer,
@@ -3163,6 +3297,7 @@ CREATE TABLE "notification_dispatches" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "notification_dispatches" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "notification_event_overrides" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "notification_event_overrides_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -3175,6 +3310,7 @@ CREATE TABLE "notification_event_overrides" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "notification_event_overrides" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "notification_outbox" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "notification_outbox_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"event_key" varchar(100) NOT NULL,
@@ -3198,6 +3334,7 @@ CREATE TABLE "notification_outbox" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "notification_outbox" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "notification_outbox_subjects" (
 	"outbox_id" integer NOT NULL,
 	"tenant_id" integer,
@@ -3208,6 +3345,7 @@ CREATE TABLE "notification_outbox_subjects" (
 	CONSTRAINT "notification_outbox_subjects_entity_type_check" CHECK (length("notification_outbox_subjects"."entity_type") > 0),
 	CONSTRAINT "notification_outbox_subjects_entity_key_check" CHECK (length("notification_outbox_subjects"."entity_key") > 0)
 );--> statement-breakpoint
+ALTER TABLE "notification_outbox_subjects" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "notification_preferences" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "notification_preferences_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"recipient_type" "notification_recipient_type" NOT NULL,
@@ -3270,6 +3408,7 @@ CREATE TABLE "push_send_logs" (
 	"sent_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "push_send_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "sms_configs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "sms_configs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(100) NOT NULL,
@@ -3287,6 +3426,7 @@ CREATE TABLE "sms_configs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "sms_configs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "sms_send_logs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "sms_send_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"config_id" integer,
@@ -3306,6 +3446,7 @@ CREATE TABLE "sms_send_logs" (
 	"sent_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "sms_send_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "sms_templates" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "sms_templates_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(100) NOT NULL,
@@ -3324,6 +3465,7 @@ CREATE TABLE "sms_templates" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "sms_templates_code_unique" UNIQUE("code")
 );--> statement-breakpoint
+ALTER TABLE "sms_templates" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "db_admin_query_history" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "db_admin_query_history_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -3386,6 +3528,7 @@ CREATE TABLE "rule_asset_versions" (
 	"tenant_id" integer,
 	CONSTRAINT "rule_asset_versions_uniq" UNIQUE("ref_kind","ref_id","version")
 );--> statement-breakpoint
+ALTER TABLE "rule_asset_versions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "rule_decision_flows" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "rule_decision_flows_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"key" varchar(64) NOT NULL,
@@ -3403,6 +3546,7 @@ CREATE TABLE "rule_decision_flows" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "rule_decision_flows_key_uniq" UNIQUE("tenant_id","key")
 );--> statement-breakpoint
+ALTER TABLE "rule_decision_flows" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "rule_decision_table_versions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "rule_decision_table_versions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"table_id" integer NOT NULL,
@@ -3419,6 +3563,7 @@ CREATE TABLE "rule_decision_table_versions" (
 	"tenant_id" integer,
 	CONSTRAINT "rule_decision_table_versions_uniq" UNIQUE("table_id","version")
 );--> statement-breakpoint
+ALTER TABLE "rule_decision_table_versions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "rule_decision_tables" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "rule_decision_tables_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"key" varchar(64) NOT NULL,
@@ -3447,6 +3592,7 @@ CREATE TABLE "rule_decision_tables" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "rule_decision_tables_key_uniq" UNIQUE("tenant_id","key")
 );--> statement-breakpoint
+ALTER TABLE "rule_decision_tables" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "rule_executions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "rule_executions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"ref_kind" varchar(16) NOT NULL,
@@ -3465,6 +3611,7 @@ CREATE TABLE "rule_executions" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "rule_executions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "rule_list_items" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "rule_list_items_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"list_id" integer NOT NULL,
@@ -3478,6 +3625,7 @@ CREATE TABLE "rule_list_items" (
 	"tenant_id" integer,
 	CONSTRAINT "rule_list_items_value_uniq" UNIQUE("list_id","value")
 );--> statement-breakpoint
+ALTER TABLE "rule_list_items" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "rule_lists" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "rule_lists_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"key" varchar(64) NOT NULL,
@@ -3492,6 +3640,7 @@ CREATE TABLE "rule_lists" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "rule_lists_key_uniq" UNIQUE("tenant_id","key")
 );--> statement-breakpoint
+ALTER TABLE "rule_lists" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "rule_scorecards" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "rule_scorecards_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"key" varchar(64) NOT NULL,
@@ -3511,6 +3660,7 @@ CREATE TABLE "rule_scorecards" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "rule_scorecards_key_uniq" UNIQUE("tenant_id","key")
 );--> statement-breakpoint
+ALTER TABLE "rule_scorecards" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "rule_test_cases" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "rule_test_cases_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"table_id" integer NOT NULL,
@@ -3524,6 +3674,7 @@ CREATE TABLE "rule_test_cases" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "rule_test_cases_name_uniq" UNIQUE("table_id","name")
 );--> statement-breakpoint
+ALTER TABLE "rule_test_cases" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "biz_leaves" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "biz_leaves_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"leave_no" varchar(64),
@@ -3541,6 +3692,7 @@ CREATE TABLE "biz_leaves" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "biz_leaves" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "biz_pay_demos" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "biz_pay_demos_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"subject" varchar(128) NOT NULL,
@@ -3556,6 +3708,7 @@ CREATE TABLE "biz_pay_demos" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "biz_pay_demos" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "chat_conversation_members" (
 	"conversation_id" integer NOT NULL,
 	"user_id" integer NOT NULL,
@@ -3571,6 +3724,7 @@ CREATE TABLE "chat_conversation_members" (
 	"tenant_id" integer,
 	CONSTRAINT "chat_conversation_members_conversation_id_user_id_pk" PRIMARY KEY("conversation_id","user_id")
 );--> statement-breakpoint
+ALTER TABLE "chat_conversation_members" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "chat_conversations" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "chat_conversations_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"type" "chat_conversation_type" DEFAULT 'direct' NOT NULL,
@@ -3584,6 +3738,7 @@ CREATE TABLE "chat_conversations" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "chat_conversations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "chat_custom_emojis" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "chat_custom_emojis_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -3595,6 +3750,7 @@ CREATE TABLE "chat_custom_emojis" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "chat_custom_emojis" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "chat_group_invites" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "chat_group_invites_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"conversation_id" integer NOT NULL,
@@ -3609,6 +3765,7 @@ CREATE TABLE "chat_group_invites" (
 	"tenant_id" integer,
 	CONSTRAINT "chat_group_invites_token_unique" UNIQUE("token")
 );--> statement-breakpoint
+ALTER TABLE "chat_group_invites" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "chat_group_join_requests" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "chat_group_join_requests_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"conversation_id" integer NOT NULL,
@@ -3622,6 +3779,7 @@ CREATE TABLE "chat_group_join_requests" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "chat_group_join_requests" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "chat_message_favorites" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "chat_message_favorites_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"message_id" integer NOT NULL,
@@ -3630,6 +3788,7 @@ CREATE TABLE "chat_message_favorites" (
 	"tenant_id" integer,
 	CONSTRAINT "chat_message_favorites_message_id_user_id_unique" UNIQUE("message_id","user_id")
 );--> statement-breakpoint
+ALTER TABLE "chat_message_favorites" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "chat_message_reactions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "chat_message_reactions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"message_id" integer NOT NULL,
@@ -3639,6 +3798,7 @@ CREATE TABLE "chat_message_reactions" (
 	"tenant_id" integer,
 	CONSTRAINT "chat_message_reactions_message_id_user_id_emoji_unique" UNIQUE("message_id","user_id","emoji")
 );--> statement-breakpoint
+ALTER TABLE "chat_message_reactions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "chat_messages" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "chat_messages_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"conversation_id" integer NOT NULL,
@@ -3653,6 +3813,7 @@ CREATE TABLE "chat_messages" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "chat_messages" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "chat_quick_replies" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "chat_quick_replies_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -3662,6 +3823,7 @@ CREATE TABLE "chat_quick_replies" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "chat_quick_replies" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "chat_scheduled_messages" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "chat_scheduled_messages_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"conversation_id" integer NOT NULL,
@@ -3677,6 +3839,7 @@ CREATE TABLE "chat_scheduled_messages" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "chat_scheduled_messages" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "chat_webhooks" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "chat_webhooks_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -3693,6 +3856,7 @@ CREATE TABLE "chat_webhooks" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "chat_webhooks_token_unique" UNIQUE("token")
 );--> statement-breakpoint
+ALTER TABLE "chat_webhooks" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "channel_auto_replies" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "channel_auto_replies_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"channel_id" integer NOT NULL,
@@ -3806,6 +3970,7 @@ CREATE TABLE "channels" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "channels_code_unique" UNIQUE("code")
 );--> statement-breakpoint
+ALTER TABLE "channels" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_apps" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_apps_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -3822,6 +3987,7 @@ CREATE TABLE "payment_apps" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "payment_apps_open_client_unique" UNIQUE("open_client_id")
 );--> statement-breakpoint
+ALTER TABLE "payment_apps" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_attempt_requests" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_attempt_requests_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"app_id" integer NOT NULL,
@@ -3831,6 +3997,7 @@ CREATE TABLE "payment_attempt_requests" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "payment_attempt_requests" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_cashier_sessions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_cashier_sessions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"session_token" varchar(64) NOT NULL,
@@ -3851,6 +4018,7 @@ CREATE TABLE "payment_cashier_sessions" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "payment_cashier_sessions_session_token_unique" UNIQUE("session_token")
 );--> statement-breakpoint
+ALTER TABLE "payment_cashier_sessions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_channel_accounts" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_channel_accounts_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(128) NOT NULL,
@@ -3866,6 +4034,7 @@ CREATE TABLE "payment_channel_accounts" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "payment_channel_accounts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_channel_configs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_channel_configs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"channel_account_id" integer NOT NULL,
@@ -3906,6 +4075,7 @@ CREATE TABLE "payment_channel_configs" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "payment_channel_configs_callback_token_unique" UNIQUE("callback_token")
 );--> statement-breakpoint
+ALTER TABLE "payment_channel_configs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_channel_credential_versions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_channel_credential_versions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"channel_config_id" integer NOT NULL,
@@ -3917,6 +4087,7 @@ CREATE TABLE "payment_channel_credential_versions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "payment_channel_credential_versions_config_version_uq" UNIQUE("channel_config_id","version")
 );--> statement-breakpoint
+ALTER TABLE "payment_channel_credential_versions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_contracts" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_contracts_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"credential_version" integer DEFAULT 1 NOT NULL,
@@ -3955,6 +4126,7 @@ CREATE TABLE "payment_contracts" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "payment_contracts_contract_no_unique" UNIQUE("contract_no")
 );--> statement-breakpoint
+ALTER TABLE "payment_contracts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_deduct_plans" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_deduct_plans_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -3970,6 +4142,7 @@ CREATE TABLE "payment_deduct_plans" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "payment_deduct_plans" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_dispute_replies" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_dispute_replies_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"dispute_id" integer NOT NULL,
@@ -3979,6 +4152,7 @@ CREATE TABLE "payment_dispute_replies" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "payment_dispute_replies" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_disputes" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_disputes_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"dispute_no" varchar(64) NOT NULL,
@@ -4008,6 +4182,7 @@ CREATE TABLE "payment_disputes" (
 	CONSTRAINT "payment_disputes_dispute_no_unique" UNIQUE("dispute_no"),
 	CONSTRAINT "payment_disputes_account_provider_id_uq" UNIQUE("channel_account_id","channel_dispute_no")
 );--> statement-breakpoint
+ALTER TABLE "payment_disputes" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_exception_actions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_exception_actions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"exception_id" integer NOT NULL,
@@ -4018,6 +4193,7 @@ CREATE TABLE "payment_exception_actions" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "payment_exception_actions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_exceptions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_exceptions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"type" varchar(64) NOT NULL,
@@ -4040,6 +4216,7 @@ CREATE TABLE "payment_exceptions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "payment_exceptions_dedupe_key_unique" UNIQUE("dedupe_key")
 );--> statement-breakpoint
+ALTER TABLE "payment_exceptions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_fee_rules" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_fee_rules_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -4058,6 +4235,7 @@ CREATE TABLE "payment_fee_rules" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "payment_fee_rules" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_fund_reservations" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_fund_reservations_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"channel_account_id" integer NOT NULL,
@@ -4083,6 +4261,7 @@ CREATE TABLE "payment_fund_reservations" (
 	CONSTRAINT "payment_fund_reservations_reservation_no_unique" UNIQUE("reservation_no"),
 	CONSTRAINT "payment_fund_reservations_amount_positive_check" CHECK ("payment_fund_reservations"."amount" > 0)
 );--> statement-breakpoint
+ALTER TABLE "payment_fund_reservations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_intents" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_intents_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"payment_no" uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -4103,6 +4282,7 @@ CREATE TABLE "payment_intents" (
 	CONSTRAINT "payment_intents_payment_no_uq" UNIQUE("payment_no"),
 	CONSTRAINT "payment_intents_positive_amount" CHECK ("payment_intents"."amount" > 0)
 );--> statement-breakpoint
+ALTER TABLE "payment_intents" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_journal_lines" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_journal_lines_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"journal_id" integer NOT NULL,
@@ -4116,6 +4296,7 @@ CREATE TABLE "payment_journal_lines" (
 	CONSTRAINT "payment_journal_lines_journal_line_unique" UNIQUE("journal_id","line_no"),
 	CONSTRAINT "payment_journal_lines_single_side_check" CHECK ((("payment_journal_lines"."debit_amount" > 0 and "payment_journal_lines"."credit_amount" = 0) or ("payment_journal_lines"."credit_amount" > 0 and "payment_journal_lines"."debit_amount" = 0)))
 );--> statement-breakpoint
+ALTER TABLE "payment_journal_lines" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_journals" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_journals_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"credential_version" integer DEFAULT 1 NOT NULL,
@@ -4135,6 +4316,7 @@ CREATE TABLE "payment_journals" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "payment_journals_journal_no_unique" UNIQUE("journal_no")
 );--> statement-breakpoint
+ALTER TABLE "payment_journals" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_ledger_accounts" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_ledger_accounts_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"channel_account_id" integer NOT NULL,
@@ -4153,6 +4335,7 @@ CREATE TABLE "payment_ledger_accounts" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "payment_ledger_accounts_account_no_unique" UNIQUE("account_no")
 );--> statement-breakpoint
+ALTER TABLE "payment_ledger_accounts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_link_redemptions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_link_redemptions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"link_id" integer NOT NULL,
@@ -4161,6 +4344,7 @@ CREATE TABLE "payment_link_redemptions" (
 	"redeemed_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "payment_link_redemptions_order_no_unique" UNIQUE("order_no")
 );--> statement-breakpoint
+ALTER TABLE "payment_link_redemptions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_links" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_links_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"link_no" varchar(64) NOT NULL,
@@ -4184,6 +4368,7 @@ CREATE TABLE "payment_links" (
 	CONSTRAINT "payment_links_link_no_unique" UNIQUE("link_no"),
 	CONSTRAINT "payment_links_token_unique" UNIQUE("token")
 );--> statement-breakpoint
+ALTER TABLE "payment_links" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_method_configs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_method_configs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"method" "payment_method" NOT NULL,
@@ -4198,6 +4383,7 @@ CREATE TABLE "payment_method_configs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "payment_method_configs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_notify_logs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_notify_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"channel" "payment_channel" NOT NULL,
@@ -4219,6 +4405,7 @@ CREATE TABLE "payment_notify_logs" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "payment_notify_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_orders" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_orders_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"intent_id" integer NOT NULL,
@@ -4269,6 +4456,7 @@ CREATE TABLE "payment_orders" (
 	CONSTRAINT "payment_orders_order_no_unique" UNIQUE("order_no"),
 	CONSTRAINT "payment_orders_account_out_trade_no_uq" UNIQUE("channel_account_id","out_trade_no")
 );--> statement-breakpoint
+ALTER TABLE "payment_orders" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_preauths" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_preauths_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"credential_version" integer DEFAULT 1 NOT NULL,
@@ -4301,6 +4489,7 @@ CREATE TABLE "payment_preauths" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "payment_preauths_preauth_no_unique" UNIQUE("preauth_no")
 );--> statement-breakpoint
+ALTER TABLE "payment_preauths" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_refunds" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_refunds_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"credential_version" integer DEFAULT 1 NOT NULL,
@@ -4338,6 +4527,7 @@ CREATE TABLE "payment_refunds" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "payment_refunds_refund_no_unique" UNIQUE("refund_no")
 );--> statement-breakpoint
+ALTER TABLE "payment_refunds" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_risk_hits" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_risk_hits_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"rule_id" integer,
@@ -4356,6 +4546,7 @@ CREATE TABLE "payment_risk_hits" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "payment_risk_hits" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_risk_reviews" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_risk_reviews_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"review_no" varchar(64) NOT NULL,
@@ -4379,6 +4570,7 @@ CREATE TABLE "payment_risk_reviews" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "payment_risk_reviews_review_no_unique" UNIQUE("review_no")
 );--> statement-breakpoint
+ALTER TABLE "payment_risk_reviews" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_risk_rules" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_risk_rules_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -4399,6 +4591,7 @@ CREATE TABLE "payment_risk_rules" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "payment_risk_rules" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_settlement_batches" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_settlement_batches_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"credential_version" integer DEFAULT 1 NOT NULL,
@@ -4432,6 +4625,7 @@ CREATE TABLE "payment_settlement_batches" (
 	CONSTRAINT "payment_settlement_batches_batch_no_unique" UNIQUE("batch_no"),
 	CONSTRAINT "payment_settlement_batches_received_amount" CHECK ("payment_settlement_batches"."received_amount" between 0 and "payment_settlement_batches"."net_amount")
 );--> statement-breakpoint
+ALTER TABLE "payment_settlement_batches" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_settlement_items" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_settlement_items_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"channel_account_id" integer NOT NULL,
@@ -4447,6 +4641,7 @@ CREATE TABLE "payment_settlement_items" (
 	CONSTRAINT "payment_settlement_items_batch_line_unique" UNIQUE("batch_id","journal_line_id"),
 	CONSTRAINT "payment_settlement_items_amount_nonzero_check" CHECK ("payment_settlement_items"."amount" <> 0)
 );--> statement-breakpoint
+ALTER TABLE "payment_settlement_items" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_sharing_orders" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_sharing_orders_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"sharing_no" varchar(64) NOT NULL,
@@ -4466,6 +4661,7 @@ CREATE TABLE "payment_sharing_orders" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "payment_sharing_orders_sharing_no_unique" UNIQUE("sharing_no")
 );--> statement-breakpoint
+ALTER TABLE "payment_sharing_orders" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_sharing_receivers" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_sharing_receivers_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -4481,6 +4677,7 @@ CREATE TABLE "payment_sharing_receivers" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "payment_sharing_receivers" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_sharing_reversals" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_sharing_reversals_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"reversal_no" varchar(64) NOT NULL,
@@ -4504,6 +4701,7 @@ CREATE TABLE "payment_sharing_reversals" (
 	CONSTRAINT "payment_sharing_reversals_reversal_no_unique" UNIQUE("reversal_no"),
 	CONSTRAINT "payment_sharing_reversals_sharing_order_unique" UNIQUE("sharing_order_id")
 );--> statement-breakpoint
+ALTER TABLE "payment_sharing_reversals" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_transfers" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_transfers_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"credential_version" integer DEFAULT 1 NOT NULL,
@@ -4543,6 +4741,7 @@ CREATE TABLE "payment_transfers" (
 	CONSTRAINT "payment_transfers_transfer_no_unique" UNIQUE("transfer_no"),
 	CONSTRAINT "payment_transfers_config_out_no_uq" UNIQUE("channel_config_id","out_transfer_no")
 );--> statement-breakpoint
+ALTER TABLE "payment_transfers" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_bank_matches" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_bank_matches_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -4558,6 +4757,7 @@ CREATE TABLE "payment_bank_matches" (
 	CONSTRAINT "payment_bank_matches_positive_amount" CHECK ("payment_bank_matches"."amount" > 0),
 	CONSTRAINT "payment_bank_matches_distinct_entries" CHECK ("payment_bank_matches"."bank_entry_id" <> "payment_bank_matches"."settlement_entry_id")
 );--> statement-breakpoint
+ALTER TABLE "payment_bank_matches" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_recon_adjustments" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_recon_adjustments_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"case_id" integer NOT NULL,
@@ -4586,6 +4786,7 @@ CREATE TABLE "payment_recon_adjustments" (
 	CONSTRAINT "payment_recon_adjustments_four_eyes" CHECK ("payment_recon_adjustments"."approver_id" is null or "payment_recon_adjustments"."approver_id" <> "payment_recon_adjustments"."applicant_id"),
 	CONSTRAINT "payment_recon_adjustments_execution_journal" CHECK ("payment_recon_adjustments"."status" not in ('executed', 'reversed') or ("payment_recon_adjustments"."journal_id" is not null and "payment_recon_adjustments"."executed_at" is not null))
 );--> statement-breakpoint
+ALTER TABLE "payment_recon_adjustments" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_recon_case_events" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_recon_case_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"case_id" integer NOT NULL,
@@ -4597,6 +4798,7 @@ CREATE TABLE "payment_recon_case_events" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "payment_recon_case_events" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_recon_cases" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_recon_cases_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -4626,6 +4828,7 @@ CREATE TABLE "payment_recon_cases" (
 	CONSTRAINT "payment_recon_cases_period_key_unique" UNIQUE("period_id","case_key"),
 	CONSTRAINT "payment_recon_cases_positive_version" CHECK ("payment_recon_cases"."version" > 0)
 );--> statement-breakpoint
+ALTER TABLE "payment_recon_cases" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_recon_runs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_recon_runs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"statement_id" integer NOT NULL,
@@ -4646,6 +4849,7 @@ CREATE TABLE "payment_recon_runs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "payment_recon_runs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_settlement_payouts" (
 	"batch_id" integer PRIMARY KEY NOT NULL,
 	"entry_id" integer NOT NULL,
@@ -4654,6 +4858,7 @@ CREATE TABLE "payment_settlement_payouts" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "payment_settlement_payouts_entry_uq" UNIQUE("entry_id")
 );--> statement-breakpoint
+ALTER TABLE "payment_settlement_payouts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_statement_entries" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_statement_entries_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"statement_id" integer NOT NULL,
@@ -4681,6 +4886,7 @@ CREATE TABLE "payment_statement_entries" (
 	CONSTRAINT "payment_statement_entries_nonnegative_amount" CHECK ("payment_statement_entries"."amount" >= 0),
 	CONSTRAINT "payment_statement_entries_positive_line" CHECK ("payment_statement_entries"."line_no" > 0)
 );--> statement-breakpoint
+ALTER TABLE "payment_statement_entries" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_statement_files" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_statement_files_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"statement_id" integer NOT NULL,
@@ -4698,6 +4904,7 @@ CREATE TABLE "payment_statement_files" (
 	CONSTRAINT "payment_statement_files_identity_unique" UNIQUE("statement_id","sha256","filename"),
 	CONSTRAINT "payment_statement_files_nonnegative_length" CHECK ("payment_statement_files"."byte_length" >= 0)
 );--> statement-breakpoint
+ALTER TABLE "payment_statement_files" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_statement_periods" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_statement_periods_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -4719,6 +4926,7 @@ CREATE TABLE "payment_statement_periods" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "payment_statement_periods_scope_unique" UNIQUE("account_id","bill_date","type","currency")
 );--> statement-breakpoint
+ALTER TABLE "payment_statement_periods" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "payment_statements" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "payment_statements_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"period_id" integer NOT NULL,
@@ -4738,6 +4946,7 @@ CREATE TABLE "payment_statements" (
 	CONSTRAINT "payment_statements_period_version_unique" UNIQUE("period_id","version"),
 	CONSTRAINT "payment_statements_positive_version" CHECK ("payment_statements"."version" > 0)
 );--> statement-breakpoint
+ALTER TABLE "payment_statements" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "ai_agents" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ai_agents_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -4759,6 +4968,7 @@ CREATE TABLE "ai_agents" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "ai_agents" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "ai_arena_votes" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ai_arena_votes_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -4769,6 +4979,7 @@ CREATE TABLE "ai_arena_votes" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "ai_arena_votes" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "ai_conversations" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ai_conversations_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -4785,6 +4996,7 @@ CREATE TABLE "ai_conversations" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "ai_conversations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "ai_http_tools" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ai_http_tools_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(60) NOT NULL,
@@ -4807,6 +5019,7 @@ CREATE TABLE "ai_kb_chunks" (
 	"token_count" integer DEFAULT 0 NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "ai_kb_chunks" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "ai_kb_documents" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ai_kb_documents_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"kb_id" integer NOT NULL,
@@ -4819,6 +5032,7 @@ CREATE TABLE "ai_kb_documents" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "ai_kb_documents" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "ai_knowledge_bases" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ai_knowledge_bases_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(100) NOT NULL,
@@ -4829,6 +5043,7 @@ CREATE TABLE "ai_knowledge_bases" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "ai_knowledge_bases" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "ai_messages" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ai_messages_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"conversation_id" integer NOT NULL,
@@ -4853,6 +5068,7 @@ CREATE TABLE "ai_messages" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "ai_messages" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "ai_prompt_template_versions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ai_prompt_template_versions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"template_id" integer NOT NULL,
@@ -4863,6 +5079,7 @@ CREATE TABLE "ai_prompt_template_versions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "ai_prompt_template_versions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "ai_prompt_templates" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ai_prompt_templates_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(100) NOT NULL,
@@ -4881,6 +5098,7 @@ CREATE TABLE "ai_prompt_templates" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "ai_prompt_templates" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "ai_provider_configs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ai_provider_configs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(100) NOT NULL,
@@ -4913,6 +5131,7 @@ CREATE TABLE "ai_shared_conversations" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "ai_shared_conversations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "ai_user_settings" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ai_user_settings_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -4921,6 +5140,7 @@ CREATE TABLE "ai_user_settings" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "ai_user_settings" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "user_ai_configs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "user_ai_configs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -4940,6 +5160,7 @@ CREATE TABLE "user_ai_configs" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "user_ai_configs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "api_scopes" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "api_scopes_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"code" varchar(64) NOT NULL,
@@ -4967,6 +5188,7 @@ CREATE TABLE "app_webhook_attempts" (
 	"tenant_id" integer,
 	CONSTRAINT "app_webhook_attempts_delivery_attempt_unique" UNIQUE("delivery_id","attempt")
 );--> statement-breakpoint
+ALTER TABLE "app_webhook_attempts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "app_webhook_deliveries" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "app_webhook_deliveries_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"subscription_id" integer NOT NULL,
@@ -4990,6 +5212,7 @@ CREATE TABLE "app_webhook_deliveries" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "app_webhook_deliveries_subscription_event_unique" UNIQUE("subscription_id","event_id")
 );--> statement-breakpoint
+ALTER TABLE "app_webhook_deliveries" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "app_webhook_subscriptions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "app_webhook_subscriptions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"client_id" varchar(64),
@@ -5012,6 +5235,7 @@ CREATE TABLE "app_webhook_subscriptions" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "app_webhook_subscriptions_identity_check" CHECK ((("app_webhook_subscriptions"."internal" = true and "app_webhook_subscriptions"."client_id" is null) or ("app_webhook_subscriptions"."internal" = false and "app_webhook_subscriptions"."client_id" is not null)))
 );--> statement-breakpoint
+ALTER TABLE "app_webhook_subscriptions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "oauth2_authorization_codes" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "oauth2_authorization_codes_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"code_hash" varchar(64),
@@ -5031,6 +5255,7 @@ CREATE TABLE "oauth2_authorization_codes" (
 	"tenant_id" integer,
 	CONSTRAINT "oauth2_authorization_codes_code_hash_unique" UNIQUE("code_hash")
 );--> statement-breakpoint
+ALTER TABLE "oauth2_authorization_codes" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "oauth2_clients" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "oauth2_clients_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"client_id" varchar(64) NOT NULL,
@@ -5072,6 +5297,7 @@ CREATE TABLE "oauth2_clients" (
     AND ("previous_client_secret_hash" IS NULL) = ("previous_secret_expires_at" IS NULL)
     AND (NOT "is_public" OR ("client_secret_hash" IS NULL AND "client_secret_encrypted" IS NULL)))
 );--> statement-breakpoint
+ALTER TABLE "oauth2_clients" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "oauth2_token_families" (
 	"id" varchar(64) PRIMARY KEY NOT NULL,
 	"client_id" varchar(64) NOT NULL,
@@ -5083,6 +5309,7 @@ CREATE TABLE "oauth2_token_families" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "oauth2_token_families" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "oauth2_tokens" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "oauth2_tokens_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"token_type" varchar(20) NOT NULL,
@@ -5098,6 +5325,7 @@ CREATE TABLE "oauth2_tokens" (
 	"tenant_id" integer,
 	CONSTRAINT "oauth2_tokens_token_hash_unique" UNIQUE("token_hash")
 );--> statement-breakpoint
+ALTER TABLE "oauth2_tokens" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "oauth2_user_grants" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "oauth2_user_grants_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -5108,6 +5336,7 @@ CREATE TABLE "oauth2_user_grants" (
 	"tenant_id" integer,
 	CONSTRAINT "oauth2_user_grants_user_client_unique" UNIQUE("user_id","client_id")
 );--> statement-breakpoint
+ALTER TABLE "oauth2_user_grants" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "oidc_backchannel_logout_deliveries" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "oidc_backchannel_logout_deliveries_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"client_id" varchar(64) NOT NULL,
@@ -5221,6 +5450,7 @@ CREATE TABLE "saml_service_providers" (
 	CONSTRAINT "saml_service_providers_code_unique" UNIQUE("code"),
 	CONSTRAINT "saml_service_providers_entity_id_unique" UNIQUE("entity_id")
 );--> statement-breakpoint
+ALTER TABLE "saml_service_providers" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "ssh_profiles" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ssh_profiles_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -5253,6 +5483,7 @@ CREATE TABLE "terminal_recordings" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "terminal_recordings" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "terminal_sessions" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"user_id" integer NOT NULL,
@@ -5272,6 +5503,7 @@ CREATE TABLE "terminal_sessions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "terminal_sessions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "ops_hosts" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ops_hosts_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -5355,6 +5587,7 @@ CREATE TABLE "coupons" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "coupons" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "member_checkin_milestone_awards" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "member_checkin_milestone_awards_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"member_id" integer NOT NULL,
@@ -5368,6 +5601,7 @@ CREATE TABLE "member_checkin_milestone_awards" (
 	"tenant_id" integer,
 	CONSTRAINT "member_checkin_milestone_awards_member_id_milestone_id_unique" UNIQUE("member_id","milestone_id")
 );--> statement-breakpoint
+ALTER TABLE "member_checkin_milestone_awards" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "member_checkins" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "member_checkins_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"member_id" integer NOT NULL,
@@ -5381,6 +5615,7 @@ CREATE TABLE "member_checkins" (
 	"tenant_id" integer,
 	CONSTRAINT "member_checkins_member_id_checkin_date_unique" UNIQUE("member_id","checkin_date")
 );--> statement-breakpoint
+ALTER TABLE "member_checkins" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "member_coupons" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "member_coupons_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"coupon_id" integer NOT NULL,
@@ -5403,6 +5638,7 @@ CREATE TABLE "member_coupons" (
 	CONSTRAINT "member_coupons_code_unique" UNIQUE("code"),
 	CONSTRAINT "member_coupons_reservation_check" CHECK (("member_coupons"."status" = 'reserved') = ("member_coupons"."reserved_order_no" is not null))
 );--> statement-breakpoint
+ALTER TABLE "member_coupons" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "member_levels" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "member_levels_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(32) NOT NULL,
@@ -5433,6 +5669,7 @@ CREATE TABLE "member_login_logs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "member_login_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "member_notifications" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "member_notifications_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"member_id" integer NOT NULL,
@@ -5444,6 +5681,7 @@ CREATE TABLE "member_notifications" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "member_notifications" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "member_point_accounts" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "member_point_accounts_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"member_id" integer NOT NULL,
@@ -5456,6 +5694,7 @@ CREATE TABLE "member_point_accounts" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "member_point_accounts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "member_point_batches" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "member_point_batches_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"member_id" integer NOT NULL,
@@ -5467,6 +5706,7 @@ CREATE TABLE "member_point_batches" (
 	CONSTRAINT "member_point_batches_grant_uq" UNIQUE("grant_transaction_id"),
 	CONSTRAINT "member_point_batches_remaining_check" CHECK ("member_point_batches"."remaining" >= 0)
 );--> statement-breakpoint
+ALTER TABLE "member_point_batches" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "member_point_transactions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "member_point_transactions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"member_id" integer NOT NULL,
@@ -5481,6 +5721,7 @@ CREATE TABLE "member_point_transactions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "member_point_transactions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "member_tag_bindings" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "member_tag_bindings_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"member_id" integer NOT NULL,
@@ -5489,6 +5730,7 @@ CREATE TABLE "member_tag_bindings" (
 	"tenant_id" integer,
 	CONSTRAINT "member_tag_bindings_unique" UNIQUE("member_id","tag_id")
 );--> statement-breakpoint
+ALTER TABLE "member_tag_bindings" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "member_tags" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "member_tags_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(32) NOT NULL,
@@ -5517,6 +5759,7 @@ CREATE TABLE "member_vip_renewals" (
 	"tenant_id" integer,
 	CONSTRAINT "member_vip_renewals_order_no_unique" UNIQUE("order_no")
 );--> statement-breakpoint
+ALTER TABLE "member_vip_renewals" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "member_wallet_transactions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "member_wallet_transactions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"member_id" integer NOT NULL,
@@ -5533,6 +5776,7 @@ CREATE TABLE "member_wallet_transactions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "member_wallet_transactions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "member_wallets" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "member_wallets_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"member_id" integer NOT NULL,
@@ -5545,6 +5789,7 @@ CREATE TABLE "member_wallets" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "member_wallets" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "members" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "members_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"username" varchar(32),
@@ -5575,6 +5820,7 @@ CREATE TABLE "members" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "members" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "monitor_alert_events" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "monitor_alert_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -5599,6 +5845,7 @@ CREATE TABLE "monitor_alert_events" (
 	"triggered_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"resolved_at" timestamp with time zone
 );--> statement-breakpoint
+ALTER TABLE "monitor_alert_events" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "monitor_alert_rules" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "monitor_alert_rules_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -5623,6 +5870,7 @@ CREATE TABLE "monitor_alert_rules" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "monitor_alert_rules" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "sql_query_samples" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "sql_query_samples_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"sampled_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -5713,6 +5961,7 @@ CREATE TABLE "app_artifacts" (
 	"tenant_id" integer,
 	CONSTRAINT "app_artifacts_release_filename_unique" UNIQUE("release_id","file_name")
 );--> statement-breakpoint
+ALTER TABLE "app_artifacts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "app_release_events" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "app_release_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"app_id" integer NOT NULL,
@@ -5892,6 +6141,7 @@ CREATE TABLE "mp_accounts" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "mp_accounts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "mp_auto_replies" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mp_auto_replies_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -5911,6 +6161,7 @@ CREATE TABLE "mp_auto_replies" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "mp_auto_replies" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "mp_broadcasts" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mp_broadcasts_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -5930,6 +6181,7 @@ CREATE TABLE "mp_broadcasts" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "mp_broadcasts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "mp_conditional_menus" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mp_conditional_menus_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -5945,6 +6197,7 @@ CREATE TABLE "mp_conditional_menus" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "mp_conditional_menus" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "mp_drafts" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mp_drafts_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -5958,6 +6211,7 @@ CREATE TABLE "mp_drafts" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "mp_drafts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "mp_fans" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mp_fans_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -5982,6 +6236,7 @@ CREATE TABLE "mp_fans" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "mp_fans" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "mp_kf_accounts" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mp_kf_accounts_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -5998,6 +6253,7 @@ CREATE TABLE "mp_kf_accounts" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "mp_kf_accounts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "mp_kf_routing_configs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mp_kf_routing_configs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -6014,6 +6270,7 @@ CREATE TABLE "mp_kf_routing_configs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "mp_kf_routing_configs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "mp_kf_session_events" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mp_kf_session_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"session_id" integer NOT NULL,
@@ -6026,6 +6283,7 @@ CREATE TABLE "mp_kf_session_events" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "mp_kf_session_events" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "mp_kf_sessions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mp_kf_sessions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -6051,6 +6309,7 @@ CREATE TABLE "mp_kf_sessions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "mp_kf_sessions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "mp_materials" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mp_materials_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -6065,6 +6324,7 @@ CREATE TABLE "mp_materials" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "mp_materials" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "mp_menus" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mp_menus_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -6078,6 +6338,7 @@ CREATE TABLE "mp_menus" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "mp_menus_account_id_unique" UNIQUE("account_id")
 );--> statement-breakpoint
+ALTER TABLE "mp_menus" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "mp_message_templates" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mp_message_templates_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -6091,6 +6352,7 @@ CREATE TABLE "mp_message_templates" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "mp_message_templates" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "mp_messages" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mp_messages_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -6107,6 +6369,7 @@ CREATE TABLE "mp_messages" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "mp_messages" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "mp_qrcodes" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mp_qrcodes_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -6124,6 +6387,7 @@ CREATE TABLE "mp_qrcodes" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "mp_qrcodes" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "mp_tags" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mp_tags_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -6136,6 +6400,7 @@ CREATE TABLE "mp_tags" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "mp_tags" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "mp_template_send_logs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mp_template_send_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -6149,6 +6414,7 @@ CREATE TABLE "mp_template_send_logs" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "mp_template_send_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "mp_unmatched_keywords" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mp_unmatched_keywords_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"account_id" integer NOT NULL,
@@ -6158,6 +6424,7 @@ CREATE TABLE "mp_unmatched_keywords" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "mp_unmatched_keywords" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_alert_rules" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_alert_rules_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6193,6 +6460,7 @@ CREATE TABLE "report_alert_rules" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "report_alert_rules_source_check" CHECK (("report_alert_rules"."dataset_id" IS NOT NULL) <> ("report_alert_rules"."metric_id" IS NOT NULL))
 );--> statement-breakpoint
+ALTER TABLE "report_alert_rules" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_dashboard_categories" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_dashboard_categories_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6205,6 +6473,7 @@ CREATE TABLE "report_dashboard_categories" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "report_dashboard_categories_name_unique" UNIQUE("name")
 );--> statement-breakpoint
+ALTER TABLE "report_dashboard_categories" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_dashboard_comments" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_dashboard_comments_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"dashboard_id" integer NOT NULL,
@@ -6220,6 +6489,7 @@ CREATE TABLE "report_dashboard_comments" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "report_dashboard_comments" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_dashboard_embed_tokens" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_dashboard_embed_tokens_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"dashboard_id" integer NOT NULL,
@@ -6237,6 +6507,7 @@ CREATE TABLE "report_dashboard_embed_tokens" (
 	"tenant_id" integer,
 	CONSTRAINT "report_dashboard_embed_tokens_token_unique" UNIQUE("token")
 );--> statement-breakpoint
+ALTER TABLE "report_dashboard_embed_tokens" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_dashboard_favorites" (
 	"user_id" integer NOT NULL,
 	"dashboard_id" integer NOT NULL,
@@ -6244,6 +6515,7 @@ CREATE TABLE "report_dashboard_favorites" (
 	"tenant_id" integer,
 	CONSTRAINT "report_dashboard_favorites_user_id_dashboard_id_pk" PRIMARY KEY("user_id","dashboard_id")
 );--> statement-breakpoint
+ALTER TABLE "report_dashboard_favorites" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_dashboard_shares" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_dashboard_shares_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"dashboard_id" integer NOT NULL,
@@ -6264,6 +6536,7 @@ CREATE TABLE "report_dashboard_shares" (
 	"tenant_id" integer,
 	CONSTRAINT "report_dashboard_shares_token_unique" UNIQUE("token")
 );--> statement-breakpoint
+ALTER TABLE "report_dashboard_shares" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_dashboard_subscriptions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_dashboard_subscriptions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6287,6 +6560,7 @@ CREATE TABLE "report_dashboard_subscriptions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_dashboard_subscriptions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_dashboard_versions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_dashboard_versions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"dashboard_id" integer NOT NULL,
@@ -6300,6 +6574,7 @@ CREATE TABLE "report_dashboard_versions" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "report_dashboard_versions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_dashboards" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_dashboards_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6325,6 +6600,7 @@ CREATE TABLE "report_dashboards" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_dashboards" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_dataset_execution_logs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_dataset_execution_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6345,6 +6621,7 @@ CREATE TABLE "report_dataset_execution_logs" (
 	"param_keys" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"executed_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_dataset_execution_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_datasets" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_datasets_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6367,6 +6644,7 @@ CREATE TABLE "report_datasets" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_datasets" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_datasources" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_datasources_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6387,6 +6665,7 @@ CREATE TABLE "report_datasources" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_datasources" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_delivery_attempts" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_delivery_attempts_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6402,6 +6681,7 @@ CREATE TABLE "report_delivery_attempts" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_delivery_attempts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_delivery_runs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_delivery_runs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"task_id" integer,
@@ -6433,6 +6713,7 @@ CREATE TABLE "report_delivery_runs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_delivery_runs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_folders" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_folders_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6447,6 +6728,7 @@ CREATE TABLE "report_folders" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_folders" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_print_templates" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_print_templates_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6467,6 +6749,7 @@ CREATE TABLE "report_print_templates" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_print_templates" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_share_access_logs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_share_access_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"share_id" integer NOT NULL,
@@ -6477,6 +6760,7 @@ CREATE TABLE "report_share_access_logs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "report_share_access_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_asset_templates" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_asset_templates_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6496,6 +6780,7 @@ CREATE TABLE "report_asset_templates" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_asset_templates" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_asset_usage_logs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_asset_usage_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6510,6 +6795,7 @@ CREATE TABLE "report_asset_usage_logs" (
 	"success" boolean DEFAULT true NOT NULL,
 	"occurred_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_asset_usage_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_chatbi_messages" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_chatbi_messages_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6534,6 +6820,7 @@ CREATE TABLE "report_chatbi_messages" (
 	"error_message" varchar(1000),
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_chatbi_messages" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_chatbi_sessions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_chatbi_sessions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6550,6 +6837,7 @@ CREATE TABLE "report_chatbi_sessions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_chatbi_sessions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_deprecation_notices" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_deprecation_notices_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6569,6 +6857,7 @@ CREATE TABLE "report_deprecation_notices" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_deprecation_notices" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_dq_anomalies" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_dq_anomalies_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6590,6 +6879,7 @@ CREATE TABLE "report_dq_anomalies" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_dq_anomalies" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_dq_rules" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_dq_rules_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6609,6 +6899,7 @@ CREATE TABLE "report_dq_rules" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_dq_rules" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_dq_runs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_dq_runs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"task_id" integer,
@@ -6632,6 +6923,7 @@ CREATE TABLE "report_dq_runs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_dq_runs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_dq_scores" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_dq_scores_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6644,6 +6936,7 @@ CREATE TABLE "report_dq_scores" (
 	"measured_at" timestamp with time zone NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_dq_scores" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_environment_promotions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_environment_promotions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6667,6 +6960,7 @@ CREATE TABLE "report_environment_promotions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_environment_promotions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_environments" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_environments_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6683,6 +6977,7 @@ CREATE TABLE "report_environments" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_environments" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_fill_records" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_fill_records_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6712,6 +7007,7 @@ CREATE TABLE "report_fill_records" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_fill_records" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_fill_templates" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_fill_templates_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6737,6 +7033,7 @@ CREATE TABLE "report_fill_templates" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_fill_templates" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_materialization_snapshots" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_materialization_snapshots_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6761,6 +7058,7 @@ CREATE TABLE "report_materialization_snapshots" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_materialization_snapshots" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_metrics" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_metrics_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6792,6 +7090,7 @@ CREATE TABLE "report_metrics" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_metrics" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_publish_approvals" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_publish_approvals_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6811,6 +7110,7 @@ CREATE TABLE "report_publish_approvals" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_publish_approvals" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_query_cost_logs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_query_cost_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6829,6 +7129,7 @@ CREATE TABLE "report_query_cost_logs" (
 	"error_code" varchar(64),
 	"occurred_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_query_cost_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_query_quotas" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_query_quotas_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6846,6 +7147,7 @@ CREATE TABLE "report_query_quotas" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_query_quotas" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_resource_acls" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_resource_acls_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6862,6 +7164,7 @@ CREATE TABLE "report_resource_acls" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_resource_acls" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_resource_transfers" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_resource_transfers_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6880,6 +7183,7 @@ CREATE TABLE "report_resource_transfers" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_resource_transfers" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_sla_rules" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_sla_rules_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6904,6 +7208,7 @@ CREATE TABLE "report_sla_rules" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_sla_rules" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "report_sla_violations" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "report_sla_violations_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"tenant_id" integer,
@@ -6923,6 +7228,7 @@ CREATE TABLE "report_sla_violations" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "report_sla_violations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "cms_model_fields" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_model_fields_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"model_id" integer NOT NULL,
@@ -8183,6 +8489,7 @@ CREATE TABLE "wiki_comments" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "wiki_comments" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "wiki_doc_favorites" (
 	"doc_id" integer NOT NULL,
 	"user_id" integer NOT NULL,
@@ -8190,6 +8497,7 @@ CREATE TABLE "wiki_doc_favorites" (
 	"tenant_id" integer,
 	CONSTRAINT "wiki_doc_favorites_doc_id_user_id_pk" PRIMARY KEY("doc_id","user_id")
 );--> statement-breakpoint
+ALTER TABLE "wiki_doc_favorites" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "wiki_doc_read_receipts" (
 	"doc_id" integer NOT NULL,
 	"user_id" integer NOT NULL,
@@ -8197,6 +8505,7 @@ CREATE TABLE "wiki_doc_read_receipts" (
 	"tenant_id" integer,
 	CONSTRAINT "wiki_doc_read_receipts_doc_id_user_id_pk" PRIMARY KEY("doc_id","user_id")
 );--> statement-breakpoint
+ALTER TABLE "wiki_doc_read_receipts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "wiki_doc_subscriptions" (
 	"doc_id" integer NOT NULL,
 	"user_id" integer NOT NULL,
@@ -8204,12 +8513,14 @@ CREATE TABLE "wiki_doc_subscriptions" (
 	"tenant_id" integer,
 	CONSTRAINT "wiki_doc_subscriptions_doc_id_user_id_pk" PRIMARY KEY("doc_id","user_id")
 );--> statement-breakpoint
+ALTER TABLE "wiki_doc_subscriptions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "wiki_doc_tags" (
 	"doc_id" integer NOT NULL,
 	"tag_id" integer NOT NULL,
 	"tenant_id" integer,
 	CONSTRAINT "wiki_doc_tags_doc_id_tag_id_pk" PRIMARY KEY("doc_id","tag_id")
 );--> statement-breakpoint
+ALTER TABLE "wiki_doc_tags" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "wiki_doc_versions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "wiki_doc_versions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"doc_id" integer NOT NULL,
@@ -8222,6 +8533,7 @@ CREATE TABLE "wiki_doc_versions" (
 	"tenant_id" integer,
 	CONSTRAINT "wiki_doc_versions_doc_version_uk" UNIQUE("doc_id","version")
 );--> statement-breakpoint
+ALTER TABLE "wiki_doc_versions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "wiki_doc_views" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "wiki_doc_views_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"doc_id" integer NOT NULL,
@@ -8229,6 +8541,7 @@ CREATE TABLE "wiki_doc_views" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "wiki_doc_views" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "wiki_docs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "wiki_docs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"space_id" integer NOT NULL,
@@ -8258,6 +8571,7 @@ CREATE TABLE "wiki_docs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "wiki_docs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "wiki_review_records" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "wiki_review_records_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"doc_id" integer NOT NULL,
@@ -8268,6 +8582,7 @@ CREATE TABLE "wiki_review_records" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "wiki_review_records" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "wiki_search_logs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "wiki_search_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"keyword" varchar(200) NOT NULL,
@@ -8277,6 +8592,7 @@ CREATE TABLE "wiki_search_logs" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "wiki_search_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "wiki_space_members" (
 	"space_id" integer NOT NULL,
 	"user_id" integer NOT NULL,
@@ -8285,6 +8601,7 @@ CREATE TABLE "wiki_space_members" (
 	"tenant_id" integer,
 	CONSTRAINT "wiki_space_members_space_id_user_id_pk" PRIMARY KEY("space_id","user_id")
 );--> statement-breakpoint
+ALTER TABLE "wiki_space_members" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "wiki_spaces" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "wiki_spaces_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(100) NOT NULL,
@@ -8300,6 +8617,7 @@ CREATE TABLE "wiki_spaces" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "wiki_spaces" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "wiki_tags" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "wiki_tags_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(50) NOT NULL,
@@ -8311,6 +8629,7 @@ CREATE TABLE "wiki_tags" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "wiki_tags_tenant_name_unique" UNIQUE("tenant_id","name")
 );--> statement-breakpoint
+ALTER TABLE "wiki_tags" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "wiki_templates" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "wiki_templates_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(100) NOT NULL,
@@ -8324,6 +8643,7 @@ CREATE TABLE "wiki_templates" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "wiki_templates" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "short_link_clicks" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "short_link_clicks_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"link_id" integer NOT NULL,
@@ -8340,6 +8660,7 @@ CREATE TABLE "short_link_clicks" (
 	"clicked_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "short_link_clicks" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "short_link_daily_stats" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "short_link_daily_stats_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"link_id" integer NOT NULL,
@@ -8348,6 +8669,7 @@ CREATE TABLE "short_link_daily_stats" (
 	"uv" integer DEFAULT 0 NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "short_link_daily_stats" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "short_links" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "short_links_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"code" varchar(32) NOT NULL,
@@ -8376,6 +8698,7 @@ CREATE TABLE "short_links" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "short_links_code_unique" UNIQUE("code")
 );--> statement-breakpoint
+ALTER TABLE "short_links" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "marketing_campaigns" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "marketing_campaigns_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(128) NOT NULL,
@@ -8393,6 +8716,7 @@ CREATE TABLE "marketing_campaigns" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "marketing_campaigns" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "marketing_participations" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "marketing_participations_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"campaign_id" integer NOT NULL,
@@ -8407,6 +8731,7 @@ CREATE TABLE "marketing_participations" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "marketing_participations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "marketing_prizes" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "marketing_prizes_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"campaign_id" integer NOT NULL,
@@ -8422,6 +8747,7 @@ CREATE TABLE "marketing_prizes" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "marketing_prizes" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_alarm_rules" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_alarm_rules_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(128) NOT NULL,
@@ -8445,6 +8771,7 @@ CREATE TABLE "iot_alarm_rules" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "iot_alarm_rules" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_alarms" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_alarms_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"rule_id" integer,
@@ -8466,6 +8793,7 @@ CREATE TABLE "iot_alarms" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "iot_alarms" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_automation_runs" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_automation_runs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"automation_id" integer NOT NULL,
@@ -8477,6 +8805,7 @@ CREATE TABLE "iot_automation_runs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "iot_automation_runs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_automations" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_automations_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(128) NOT NULL,
@@ -8497,6 +8826,7 @@ CREATE TABLE "iot_automations" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "iot_automations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_commands" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_commands_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"device_id" integer NOT NULL,
@@ -8514,6 +8844,7 @@ CREATE TABLE "iot_commands" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "iot_commands" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_device_events" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_device_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"device_id" integer NOT NULL,
@@ -8526,12 +8857,14 @@ CREATE TABLE "iot_device_events" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "iot_device_events" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_device_group_members" (
 	"group_id" integer NOT NULL,
 	"device_id" integer NOT NULL,
 	"tenant_id" integer,
 	CONSTRAINT "iot_device_group_members_group_id_device_id_pk" PRIMARY KEY("group_id","device_id")
 );--> statement-breakpoint
+ALTER TABLE "iot_device_group_members" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_device_groups" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_device_groups_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(64) NOT NULL,
@@ -8542,6 +8875,7 @@ CREATE TABLE "iot_device_groups" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "iot_device_groups" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_device_logs" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_device_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"device_id" integer NOT NULL,
@@ -8552,6 +8886,7 @@ CREATE TABLE "iot_device_logs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "iot_device_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_device_state" (
 	"device_id" integer PRIMARY KEY NOT NULL,
 	"reported" jsonb DEFAULT '{}'::jsonb NOT NULL,
@@ -8563,6 +8898,7 @@ CREATE TABLE "iot_device_state" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "iot_device_state" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_device_whitelist" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_device_whitelist_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"product_id" integer NOT NULL,
@@ -8578,6 +8914,7 @@ CREATE TABLE "iot_device_whitelist" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "iot_device_whitelist_sn_unique" UNIQUE("sn")
 );--> statement-breakpoint
+ALTER TABLE "iot_device_whitelist" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_devices" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_devices_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"sn" varchar(64) NOT NULL,
@@ -8601,6 +8938,7 @@ CREATE TABLE "iot_devices" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "iot_devices_sn_unique" UNIQUE("sn")
 );--> statement-breakpoint
+ALTER TABLE "iot_devices" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_firmwares" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_firmwares_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"product_id" integer NOT NULL,
@@ -8617,6 +8955,7 @@ CREATE TABLE "iot_firmwares" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "iot_firmwares" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_forward_logs" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_forward_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"rule_id" integer NOT NULL,
@@ -8631,6 +8970,7 @@ CREATE TABLE "iot_forward_logs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "iot_forward_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_forward_rules" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_forward_rules_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(128) NOT NULL,
@@ -8649,6 +8989,7 @@ CREATE TABLE "iot_forward_rules" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "iot_forward_rules" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_maintenance_windows" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_maintenance_windows_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(128) NOT NULL,
@@ -8664,6 +9005,7 @@ CREATE TABLE "iot_maintenance_windows" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "iot_maintenance_windows" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_online_snapshots" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_online_snapshots_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"total_count" integer NOT NULL,
@@ -8685,6 +9027,7 @@ CREATE TABLE "iot_ota_task_devices" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "iot_ota_task_devices" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_ota_tasks" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_ota_tasks_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"title" varchar(128) NOT NULL,
@@ -8705,6 +9048,7 @@ CREATE TABLE "iot_ota_tasks" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "iot_ota_tasks" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_product_events" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_product_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"product_id" integer NOT NULL,
@@ -8720,6 +9064,7 @@ CREATE TABLE "iot_product_events" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "iot_product_events" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_product_properties" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_product_properties_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"product_id" integer NOT NULL,
@@ -8741,6 +9086,7 @@ CREATE TABLE "iot_product_properties" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "iot_product_properties" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_product_services" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_product_services_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"product_id" integer NOT NULL,
@@ -8756,6 +9102,7 @@ CREATE TABLE "iot_product_services" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "iot_product_services" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_products" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_products_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(128) NOT NULL,
@@ -8769,6 +9116,7 @@ CREATE TABLE "iot_products" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "iot_products" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_schedule_runs" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_schedule_runs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"schedule_id" integer NOT NULL,
@@ -8780,6 +9128,7 @@ CREATE TABLE "iot_schedule_runs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "iot_schedule_runs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_schedules" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_schedules_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(128) NOT NULL,
@@ -8802,12 +9151,14 @@ CREATE TABLE "iot_schedules" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "iot_schedules" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_telemetry" (
 	"device_id" integer NOT NULL,
 	"metrics" jsonb NOT NULL,
 	"reported_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 ) PARTITION BY RANGE ("reported_at");--> statement-breakpoint
+ALTER TABLE "iot_telemetry" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "iot_telemetry_hourly" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "iot_telemetry_hourly_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"device_id" integer NOT NULL,
@@ -8821,6 +9172,7 @@ CREATE TABLE "iot_telemetry_hourly" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "iot_telemetry_hourly" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_access_requests" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "drive_access_requests_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"node_id" integer NOT NULL,
@@ -8838,6 +9190,7 @@ CREATE TABLE "drive_access_requests" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "drive_access_requests" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_activities" (
 	"id" integer GENERATED ALWAYS AS IDENTITY (sequence name "drive_activities_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"space_id" integer NOT NULL,
@@ -8852,6 +9205,7 @@ CREATE TABLE "drive_activities" (
 	"tenant_id" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 ) PARTITION BY RANGE ("created_at");--> statement-breakpoint
+ALTER TABLE "drive_activities" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_collect_submissions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "drive_collect_submissions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"share_id" integer NOT NULL,
@@ -8864,6 +9218,7 @@ CREATE TABLE "drive_collect_submissions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "drive_collect_submissions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_file_versions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "drive_file_versions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"node_id" integer NOT NULL,
@@ -8877,6 +9232,7 @@ CREATE TABLE "drive_file_versions" (
 	"tenant_id" integer,
 	CONSTRAINT "drive_file_versions_node_version_unique" UNIQUE("node_id","version")
 );--> statement-breakpoint
+ALTER TABLE "drive_file_versions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_legal_holds" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "drive_legal_holds_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"node_id" integer NOT NULL,
@@ -8892,6 +9248,7 @@ CREATE TABLE "drive_legal_holds" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "drive_legal_holds" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_node_comments" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "drive_node_comments_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"node_id" integer NOT NULL,
@@ -8903,6 +9260,7 @@ CREATE TABLE "drive_node_comments" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "drive_node_comments" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_node_permissions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "drive_node_permissions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"node_id" integer NOT NULL,
@@ -8917,6 +9275,7 @@ CREATE TABLE "drive_node_permissions" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "drive_node_permissions_node_subject_unique" UNIQUE("node_id","subject_type","subject_id")
 );--> statement-breakpoint
+ALTER TABLE "drive_node_permissions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_node_profiles" (
 	"node_id" integer PRIMARY KEY NOT NULL,
 	"description" varchar(2000),
@@ -8927,6 +9286,7 @@ CREATE TABLE "drive_node_profiles" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "drive_node_profiles" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_node_renditions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "drive_node_renditions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"node_id" integer NOT NULL,
@@ -8941,6 +9301,7 @@ CREATE TABLE "drive_node_renditions" (
 	"tenant_id" integer,
 	CONSTRAINT "drive_node_renditions_node_kind_unique" UNIQUE("node_id","kind")
 );--> statement-breakpoint
+ALTER TABLE "drive_node_renditions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_node_stars" (
 	"user_id" integer NOT NULL,
 	"node_id" integer NOT NULL,
@@ -8948,6 +9309,7 @@ CREATE TABLE "drive_node_stars" (
 	"tenant_id" integer,
 	CONSTRAINT "drive_node_stars_user_id_node_id_pk" PRIMARY KEY("user_id","node_id")
 );--> statement-breakpoint
+ALTER TABLE "drive_node_stars" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_node_subscriptions" (
 	"user_id" integer NOT NULL,
 	"node_id" integer NOT NULL,
@@ -8956,12 +9318,14 @@ CREATE TABLE "drive_node_subscriptions" (
 	"tenant_id" integer,
 	CONSTRAINT "drive_node_subscriptions_user_id_node_id_pk" PRIMARY KEY("user_id","node_id")
 );--> statement-breakpoint
+ALTER TABLE "drive_node_subscriptions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_node_tags" (
 	"node_id" integer NOT NULL,
 	"tag_id" integer NOT NULL,
 	"tenant_id" integer,
 	CONSTRAINT "drive_node_tags_node_id_tag_id_pk" PRIMARY KEY("node_id","tag_id")
 );--> statement-breakpoint
+ALTER TABLE "drive_node_tags" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_node_texts" (
 	"node_id" integer PRIMARY KEY NOT NULL,
 	"version" integer NOT NULL,
@@ -8970,6 +9334,7 @@ CREATE TABLE "drive_node_texts" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "drive_node_texts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_nodes" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "drive_nodes_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"space_id" integer NOT NULL,
@@ -9000,6 +9365,7 @@ CREATE TABLE "drive_nodes" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "drive_nodes_id_space_unique" UNIQUE("id","space_id")
 );--> statement-breakpoint
+ALTER TABLE "drive_nodes" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_open_app_grants" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "drive_open_app_grants_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"client_id" varchar(64) NOT NULL,
@@ -9013,6 +9379,7 @@ CREATE TABLE "drive_open_app_grants" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "drive_open_app_grants" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_quota_requests" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "drive_quota_requests_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"space_id" integer NOT NULL,
@@ -9030,6 +9397,7 @@ CREATE TABLE "drive_quota_requests" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "drive_quota_requests" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_recent_access" (
 	"user_id" integer NOT NULL,
 	"node_id" integer NOT NULL,
@@ -9038,6 +9406,7 @@ CREATE TABLE "drive_recent_access" (
 	"tenant_id" integer,
 	CONSTRAINT "drive_recent_access_user_id_node_id_pk" PRIMARY KEY("user_id","node_id")
 );--> statement-breakpoint
+ALTER TABLE "drive_recent_access" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_share_access_logs" (
 	"id" integer GENERATED ALWAYS AS IDENTITY (sequence name "drive_share_access_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"share_id" integer NOT NULL,
@@ -9048,6 +9417,7 @@ CREATE TABLE "drive_share_access_logs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"tenant_id" integer
 ) PARTITION BY RANGE ("created_at");--> statement-breakpoint
+ALTER TABLE "drive_share_access_logs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_share_links" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "drive_share_links_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"node_id" integer NOT NULL,
@@ -9076,6 +9446,7 @@ CREATE TABLE "drive_share_links" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "drive_share_links_token_unique" UNIQUE("token")
 );--> statement-breakpoint
+ALTER TABLE "drive_share_links" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_space_members" (
 	"space_id" integer NOT NULL,
 	"subject_type" "drive_subject_type" NOT NULL,
@@ -9085,6 +9456,7 @@ CREATE TABLE "drive_space_members" (
 	"tenant_id" integer,
 	CONSTRAINT "drive_space_members_space_id_subject_type_subject_id_pk" PRIMARY KEY("space_id","subject_type","subject_id")
 );--> statement-breakpoint
+ALTER TABLE "drive_space_members" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_spaces" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "drive_spaces_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"type" "drive_space_type" NOT NULL,
@@ -9107,6 +9479,7 @@ CREATE TABLE "drive_spaces" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "drive_spaces" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "drive_tags" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "drive_tags_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"space_id" integer NOT NULL,
@@ -9119,6 +9492,7 @@ CREATE TABLE "drive_tags" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "drive_tags_space_name_unique" UNIQUE("space_id","name")
 );--> statement-breakpoint
+ALTER TABLE "drive_tags" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "entity_watch_events" (
 	"event_id" integer PRIMARY KEY NOT NULL,
 	"watcher_cursor" integer DEFAULT 0 NOT NULL,
@@ -9129,6 +9503,7 @@ CREATE TABLE "entity_watch_events" (
 	"last_error" varchar(500),
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "entity_watch_events" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "entity_watches" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "entity_watches_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -9137,6 +9512,7 @@ CREATE TABLE "entity_watches" (
 	"entity_key" varchar(128) NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+ALTER TABLE "entity_watches" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "cms_content_review_policies" (
 	"content_id" integer PRIMARY KEY NOT NULL,
 	"site_id" integer NOT NULL,
@@ -9285,6 +9661,7 @@ CREATE TABLE "numbering_allocations" (
 	CONSTRAINT "numbering_allocations_operation_unique" UNIQUE NULLS NOT DISTINCT("scene","tenant_id","owner_key","allocation_key"),
 	CONSTRAINT "numbering_allocations_number_unique" UNIQUE("unique_namespace","unique_scope","number")
 );--> statement-breakpoint
+ALTER TABLE "numbering_allocations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "numbering_bindings" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "numbering_bindings_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"scene" varchar(64) NOT NULL,
@@ -9299,6 +9676,7 @@ CREATE TABLE "numbering_bindings" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "numbering_bindings_scene_owner_tenant_unique" UNIQUE NULLS NOT DISTINCT("scene","owner_key","tenant_id")
 );--> statement-breakpoint
+ALTER TABLE "numbering_bindings" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "numbering_counters" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "numbering_counters_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"rule_id" integer NOT NULL,
@@ -9308,6 +9686,7 @@ CREATE TABLE "numbering_counters" (
 	"tenant_id" integer,
 	CONSTRAINT "numbering_counters_rule_scope_period_unique" UNIQUE("rule_id","scope_key","period_key")
 );--> statement-breakpoint
+ALTER TABLE "numbering_counters" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "numbering_rules" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "numbering_rules_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"code" varchar(64) NOT NULL,
@@ -9326,6 +9705,7 @@ CREATE TABLE "numbering_rules" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "numbering_rules_tenant_code_unique" UNIQUE NULLS NOT DISTINCT("tenant_id","code")
 );--> statement-breakpoint
+ALTER TABLE "numbering_rules" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "numbering_versions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "numbering_versions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"rule_id" integer NOT NULL,
@@ -9337,6 +9717,7 @@ CREATE TABLE "numbering_versions" (
 	"tenant_id" integer,
 	CONSTRAINT "numbering_versions_rule_version_unique" UNIQUE("rule_id","version")
 );--> statement-breakpoint
+ALTER TABLE "numbering_versions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "event_consumer_attempts" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "event_consumer_attempts_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"delivery_id" integer NOT NULL,
@@ -9349,6 +9730,7 @@ CREATE TABLE "event_consumer_attempts" (
 	"error" text,
 	"tenant_id" integer
 );--> statement-breakpoint
+ALTER TABLE "event_consumer_attempts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "event_consumer_deliveries" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "event_consumer_deliveries_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"event_id" integer NOT NULL,
@@ -9370,6 +9752,7 @@ CREATE TABLE "event_consumer_deliveries" (
 	"tenant_id" integer,
 	CONSTRAINT "event_consumer_deliveries_status_check" CHECK ("event_consumer_deliveries"."status" in ('pending','running','retrying','succeeded','skipped','dead'))
 );--> statement-breakpoint
+ALTER TABLE "event_consumer_deliveries" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "event_outbox" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "event_outbox_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"event_id" uuid NOT NULL,
@@ -9391,6 +9774,7 @@ CREATE TABLE "event_outbox" (
 	CONSTRAINT "event_outbox_event_id_unique" UNIQUE("event_id"),
 	CONSTRAINT "event_outbox_version_check" CHECK ("event_outbox"."schema_version" = 1)
 );--> statement-breakpoint
+ALTER TABLE "event_outbox" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "ws_delivery_outbox" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ws_delivery_outbox_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer NOT NULL,
@@ -12380,3 +12764,422 @@ CREATE INDEX "event_outbox_tenant_occurred_idx" ON "event_outbox" USING btree ("
 CREATE INDEX "event_outbox_correlation_idx" ON "event_outbox" USING btree ("correlation_id");--> statement-breakpoint
 CREATE INDEX "ws_delivery_outbox_user_id_idx" ON "ws_delivery_outbox" USING btree ("user_id","id");--> statement-breakpoint
 CREATE INDEX "ws_delivery_outbox_expires_idx" ON "ws_delivery_outbox" USING btree ("expires_at");--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "departments" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "departments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "departments"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "departments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "departments"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "positions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "positions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "positions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "positions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "positions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "role_dept_scopes" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "role_dept_scopes"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "role_dept_scopes"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "role_dept_scopes"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "role_dept_scopes"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "role_menus" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "role_menus"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "role_menus"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "role_menus"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "role_menus"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "role_menus" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("role_menus"."tenant_id" IS NULL OR "role_menus"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "role_menus"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "roles" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "roles"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "roles"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "roles"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "roles"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "roles" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("roles"."tenant_id" IS NULL OR "roles"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "roles"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "user_dept_scopes" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "user_dept_scopes"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_dept_scopes"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "user_dept_scopes"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_dept_scopes"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "user_group_members" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "user_group_members"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_group_members"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "user_group_members"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_group_members"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "user_group_roles" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "user_group_roles"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_group_roles"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "user_group_roles"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_group_roles"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "user_groups" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "user_groups"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_groups"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "user_groups"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_groups"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "user_menus" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "user_menus"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_menus"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "user_menus"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_menus"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "user_positions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "user_positions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_positions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "user_positions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_positions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "user_roles" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "user_roles"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_roles"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "user_roles"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_roles"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "user_roles" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("user_roles"."tenant_id" IS NULL OR "user_roles"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "user_roles"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "users" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "users"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "users"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "users"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "users"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "users" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("users"."tenant_id" IS NULL OR "users"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "users"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_self_update" ON "users" AS PERMISSIVE FOR UPDATE TO "zenith_app" USING (app_security.scope() = 'tenant' AND "users"."tenant_id" IS NULL AND "users"."id" = app_security.actor_user_id()) WITH CHECK (app_security.scope() = 'tenant' AND "users"."tenant_id" IS NULL AND "users"."id" = app_security.actor_user_id());--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "business_files" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "business_files"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "business_files"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "business_files"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "business_files"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "managed_files" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "managed_files"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "managed_files"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "managed_files"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "managed_files"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "upload_chunks" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "upload_chunks"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "upload_chunks"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "upload_chunks"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "upload_chunks"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "upload_session_bindings" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "upload_session_bindings"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "upload_session_bindings"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "upload_session_bindings"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "upload_session_bindings"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "upload_sessions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "upload_sessions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "upload_sessions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "upload_sessions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "upload_sessions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "async_task_items" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "async_task_items"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "async_task_items"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "async_task_items"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "async_task_items"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "async_task_subjects" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "async_task_subjects"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "async_task_subjects"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "async_task_subjects"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "async_task_subjects"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "async_tasks" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "async_tasks"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "async_tasks"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "async_tasks"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "async_tasks"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "export_job_downloads" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "export_job_downloads"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "export_job_downloads"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "export_job_downloads"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "export_job_downloads"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "export_jobs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "export_jobs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "export_jobs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "export_jobs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "export_jobs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "export_presets" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "export_presets"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "export_presets"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "export_presets"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "export_presets"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "system_settings" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "system_settings"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "system_settings"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "system_settings"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "system_settings"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "system_settings" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("system_settings"."tenant_id" IS NULL OR "system_settings"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "system_settings"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "system_settings_revisions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "system_settings_revisions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "system_settings_revisions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "system_settings_revisions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "system_settings_revisions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "system_settings_revisions" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("system_settings_revisions"."tenant_id" IS NULL OR "system_settings_revisions"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "system_settings_revisions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "user_feedbacks" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "user_feedbacks"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_feedbacks"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "user_feedbacks"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_feedbacks"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "impersonation_sessions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "impersonation_sessions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "impersonation_sessions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "impersonation_sessions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "impersonation_sessions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "login_risk_events" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "login_risk_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "login_risk_events"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "login_risk_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "login_risk_events"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "password_reset_tokens" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "password_reset_tokens"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "password_reset_tokens"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "password_reset_tokens"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "password_reset_tokens"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "user_api_tokens" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "user_api_tokens"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_api_tokens"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "user_api_tokens"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_api_tokens"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "user_mfa_factors" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "user_mfa_factors"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_mfa_factors"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "user_mfa_factors"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_mfa_factors"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "user_oauth_accounts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "user_oauth_accounts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_oauth_accounts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "user_oauth_accounts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_oauth_accounts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "user_signatures" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "user_signatures"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_signatures"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "user_signatures"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_signatures"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "user_trusted_devices" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "user_trusted_devices"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_trusted_devices"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "user_trusted_devices"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_trusted_devices"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "identity_provider_sync_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "identity_provider_sync_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_provider_sync_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "identity_provider_sync_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_provider_sync_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "tenant_identity_providers" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "tenant_identity_providers"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_identity_providers"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "tenant_identity_providers"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "tenant_identity_providers"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "user_identity_accounts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "user_identity_accounts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_identity_accounts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "user_identity_accounts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_identity_accounts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "identity_access_grant_items" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "identity_access_grant_items"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_access_grant_items"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "identity_access_grant_items"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_access_grant_items"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "identity_access_grants" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "identity_access_grants"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_access_grants"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "identity_access_grants"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_access_grants"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "identity_access_request_items" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "identity_access_request_items"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_access_request_items"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "identity_access_request_items"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_access_request_items"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "identity_access_requests" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "identity_access_requests"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_access_requests"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "identity_access_requests"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_access_requests"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "identity_access_review_campaigns" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "identity_access_review_campaigns"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_access_review_campaigns"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "identity_access_review_campaigns"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_access_review_campaigns"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "identity_access_review_items" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "identity_access_review_items"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_access_review_items"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "identity_access_review_items"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_access_review_items"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "identity_permission_policies" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "identity_permission_policies"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_permission_policies"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "identity_permission_policies"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_permission_policies"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "identity_permission_policies" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("identity_permission_policies"."tenant_id" IS NULL OR "identity_permission_policies"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "identity_permission_policies"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "identity_role_versions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "identity_role_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_role_versions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "identity_role_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_role_versions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "identity_role_versions" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("identity_role_versions"."tenant_id" IS NULL OR "identity_role_versions"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "identity_role_versions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "identity_user_permissions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "identity_user_permissions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_user_permissions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "identity_user_permissions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "identity_user_permissions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "directory_sync_conflicts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "directory_sync_conflicts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "directory_sync_conflicts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "directory_sync_conflicts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "directory_sync_conflicts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "directory_sync_dept_links" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "directory_sync_dept_links"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "directory_sync_dept_links"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "directory_sync_dept_links"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "directory_sync_dept_links"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "directory_sync_run_items" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "directory_sync_run_items"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "directory_sync_run_items"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "directory_sync_run_items"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "directory_sync_run_items"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "directory_sync_runs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "directory_sync_runs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "directory_sync_runs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "directory_sync_runs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "directory_sync_runs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "directory_sync_sources" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "directory_sync_sources"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "directory_sync_sources"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "directory_sync_sources"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "directory_sync_sources"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "directory_sync_user_links" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "directory_sync_user_links"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "directory_sync_user_links"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "directory_sync_user_links"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "directory_sync_user_links"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "dict_items" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "dict_items"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "dict_items"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "dict_items"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "dict_items"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "dict_items" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("dict_items"."tenant_id" IS NULL OR "dict_items"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "dict_items"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "dicts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "dicts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "dicts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "dicts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "dicts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "dicts" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("dicts"."tenant_id" IS NULL OR "dicts"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "dicts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "api_access_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "api_access_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "api_access_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "api_access_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "api_access_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "login_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "login_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "login_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "login_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "login_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "operation_log_subjects" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "operation_log_subjects"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "operation_log_subjects"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "operation_log_subjects"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "operation_log_subjects"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "operation_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "operation_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "operation_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "operation_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "operation_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "domain_event_subjects" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "domain_event_subjects"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "domain_event_subjects"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "domain_event_subjects"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "domain_event_subjects"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "domain_events" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "domain_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "domain_events"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "domain_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "domain_events"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "entity_relation_edges" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "entity_relation_edges"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "entity_relation_edges"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "entity_relation_edges"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "entity_relation_edges"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "analytics_campaign_deliveries" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "analytics_campaign_deliveries"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_campaign_deliveries"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "analytics_campaign_deliveries"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_campaign_deliveries"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "analytics_daily_rollup" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "analytics_daily_rollup"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_daily_rollup"."tenant_id" = 0)) WITH CHECK (app_security.is_exempt() OR "analytics_daily_rollup"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_daily_rollup"."tenant_id" = 0));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "analytics_event_meta" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.scope() IN ('tenant', 'tenantless', 'platform', 'system')) WITH CHECK (app_security.scope() IN ('tenant', 'tenantless', 'platform', 'system'));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "analytics_event_overrides" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "analytics_event_overrides"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_event_overrides"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "analytics_event_overrides"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_event_overrides"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "analytics_event_quality_daily" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "analytics_event_quality_daily"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_event_quality_daily"."tenant_id" = 0)) WITH CHECK (app_security.is_exempt() OR "analytics_event_quality_daily"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_event_quality_daily"."tenant_id" = 0));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "analytics_experiments" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "analytics_experiments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_experiments"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "analytics_experiments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_experiments"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "analytics_identity_map" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "analytics_identity_map"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_identity_map"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "analytics_identity_map"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_identity_map"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "analytics_ingest_daily" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "analytics_ingest_daily"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_ingest_daily"."tenant_id" = 0)) WITH CHECK (app_security.is_exempt() OR "analytics_ingest_daily"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_ingest_daily"."tenant_id" = 0));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "analytics_ingest_receipts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "analytics_ingest_receipts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_ingest_receipts"."tenant_id" = 0)) WITH CHECK (app_security.is_exempt() OR "analytics_ingest_receipts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_ingest_receipts"."tenant_id" = 0));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "analytics_ingest_rejection_daily" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "analytics_ingest_rejection_daily"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_ingest_rejection_daily"."tenant_id" = 0)) WITH CHECK (app_security.is_exempt() OR "analytics_ingest_rejection_daily"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_ingest_rejection_daily"."tenant_id" = 0));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "analytics_saved_reports" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "analytics_saved_reports"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_saved_reports"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "analytics_saved_reports"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_saved_reports"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "analytics_segment_campaigns" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "analytics_segment_campaigns"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_segment_campaigns"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "analytics_segment_campaigns"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_segment_campaigns"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "analytics_segment_members" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "analytics_segment_members"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_segment_members"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "analytics_segment_members"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_segment_members"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "analytics_sessions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "analytics_sessions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_sessions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "analytics_sessions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_sessions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "analytics_sites" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "analytics_sites"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_sites"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "analytics_sites"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_sites"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "analytics_user_profiles" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "analytics_user_profiles"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_user_profiles"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "analytics_user_profiles"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_user_profiles"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "analytics_user_segments" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "analytics_user_segments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_user_segments"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "analytics_user_segments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "analytics_user_segments"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "error_alert_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "error_alert_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "error_alert_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "error_alert_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "error_alert_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "error_alert_rules" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "error_alert_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "error_alert_rules"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "error_alert_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "error_alert_rules"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "error_events" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "error_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "error_events"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "error_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "error_events"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "error_group_identities" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "error_group_identities"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "error_group_identities"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "error_group_identities"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "error_group_identities"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "error_groups" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "error_groups"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "error_groups"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "error_groups"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "error_groups"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "replay_access_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "replay_access_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "replay_access_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "replay_access_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "replay_access_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "replay_click_points" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "replay_click_points"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "replay_click_points"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "replay_click_points"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "replay_click_points"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "replay_segments" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "replay_segments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "replay_segments"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "replay_segments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "replay_segments"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "replay_sessions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "replay_sessions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "replay_sessions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "replay_sessions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "replay_sessions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "source_maps" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "source_maps"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "source_maps"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "source_maps"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "source_maps"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "user_events" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "user_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_events"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "user_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_events"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "user_events" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("user_events"."tenant_id" = app_security.tenant_id() OR ("user_events"."tenant_id" IS NULL AND properties->>'trustedCms' = 'true'))) OR (app_security.is_tenantless() AND "user_events"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "announcement_reads" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "announcement_reads"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "announcement_reads"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "announcement_reads"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "announcement_reads"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "announcement_recipients" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "announcement_recipients"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "announcement_recipients"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "announcement_recipients"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "announcement_recipients"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "announcements" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "announcements"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "announcements"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "announcements"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "announcements"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_approval_slots" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_approval_slots"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_approval_slots"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_approval_slots"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_approval_slots"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_attachment_links" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_attachment_links"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_attachment_links"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_attachment_links"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_attachment_links"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_attachment_uploads" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_attachment_uploads"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_attachment_uploads"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_attachment_uploads"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_attachment_uploads"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_automations" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_automations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_automations"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_automations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_automations"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_categories" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_categories"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_categories"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_categories"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_categories"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_comments" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_comments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_comments"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_comments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_comments"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_compensation_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_compensation_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_compensation_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_compensation_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_compensation_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_compensations" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_compensations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_compensations"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_compensations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_compensations"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_connector_invocations" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_connector_invocations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_connector_invocations"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_connector_invocations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_connector_invocations"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_connectors" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_connectors"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_connectors"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_connectors"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_connectors"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "workflow_connectors" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("workflow_connectors"."tenant_id" IS NULL OR "workflow_connectors"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "workflow_connectors"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_decision_executions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_decision_executions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_decision_executions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_decision_executions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_decision_executions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_definition_versions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_definition_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_definition_versions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_definition_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_definition_versions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_definitions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_definitions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_definitions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_definitions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_definitions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "workflow_definitions" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("workflow_definitions"."tenant_id" IS NULL OR "workflow_definitions"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "workflow_definitions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_delegations" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_delegations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_delegations"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_delegations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_delegations"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_event_subscriptions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_event_subscriptions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_event_subscriptions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_event_subscriptions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_event_subscriptions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "workflow_event_subscriptions" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("workflow_event_subscriptions"."tenant_id" IS NULL OR "workflow_event_subscriptions"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "workflow_event_subscriptions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_forms" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_forms"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_forms"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_forms"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_forms"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "workflow_forms" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("workflow_forms"."tenant_id" IS NULL OR "workflow_forms"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "workflow_forms"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_instance_cycles" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_instance_cycles"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_instance_cycles"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_instance_cycles"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_instance_cycles"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_instance_migrations" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_instance_migrations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_instance_migrations"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_instance_migrations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_instance_migrations"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_instance_transitions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_instance_transitions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_instance_transitions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_instance_transitions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_instance_transitions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_instances" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_instances"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_instances"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_instances"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_instances"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_job_executions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_job_executions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_job_executions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_job_executions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_job_executions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_jobs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_jobs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_jobs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_jobs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_jobs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_launch_receipts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_launch_receipts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_launch_receipts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_launch_receipts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_launch_receipts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_node_activations" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_node_activations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_node_activations"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_node_activations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_node_activations"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_quick_phrases" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_quick_phrases"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_quick_phrases"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_quick_phrases"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_quick_phrases"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_saved_views" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_saved_views"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_saved_views"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_saved_views"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_saved_views"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_schedules" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_schedules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_schedules"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_schedules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_schedules"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_sign_groups" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_sign_groups"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_sign_groups"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_sign_groups"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_sign_groups"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_simulation_cases" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_simulation_cases"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_simulation_cases"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_simulation_cases"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_simulation_cases"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_task_consults" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_task_consults"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_task_consults"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_task_consults"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_task_consults"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_task_transfers" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_task_transfers"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_task_transfers"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_task_transfers"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_task_transfers"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_task_urges" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_task_urges"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_task_urges"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_task_urges"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_task_urges"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_tasks" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_tasks"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_tasks"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_tasks"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_tasks"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_templates" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_templates"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_templates"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_tokens" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_tokens"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_tokens"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_tokens"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_tokens"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "workflow_job_effects" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "workflow_job_effects"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_job_effects"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "workflow_job_effects"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "workflow_job_effects"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "broadcast_campaigns" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "broadcast_campaigns"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "broadcast_campaigns"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "broadcast_campaigns"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "broadcast_campaigns"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "email_send_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "email_send_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "email_send_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "email_send_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "email_send_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "email_templates" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "email_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "email_templates"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "email_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "email_templates"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "in_app_messages" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "in_app_messages"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "in_app_messages"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "in_app_messages"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "in_app_messages"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "in_app_templates" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "in_app_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "in_app_templates"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "in_app_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "in_app_templates"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "notification_dispatches" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "notification_dispatches"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "notification_dispatches"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "notification_dispatches"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "notification_dispatches"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "notification_event_overrides" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "notification_event_overrides"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "notification_event_overrides"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "notification_event_overrides"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "notification_event_overrides"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "notification_event_overrides" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("notification_event_overrides"."tenant_id" IS NULL OR "notification_event_overrides"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "notification_event_overrides"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "notification_outbox" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "notification_outbox"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "notification_outbox"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "notification_outbox"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "notification_outbox"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "notification_outbox_subjects" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "notification_outbox_subjects"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "notification_outbox_subjects"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "notification_outbox_subjects"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "notification_outbox_subjects"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "push_send_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "push_send_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "push_send_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "push_send_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "push_send_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "sms_configs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "sms_configs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "sms_configs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "sms_configs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "sms_configs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "sms_configs" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("sms_configs"."tenant_id" IS NULL OR "sms_configs"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "sms_configs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "sms_send_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "sms_send_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "sms_send_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "sms_send_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "sms_send_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "sms_templates" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "sms_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "sms_templates"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "sms_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "sms_templates"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "sms_templates" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("sms_templates"."tenant_id" IS NULL OR "sms_templates"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "sms_templates"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "rule_asset_versions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "rule_asset_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "rule_asset_versions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "rule_asset_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "rule_asset_versions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "rule_decision_flows" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "rule_decision_flows"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "rule_decision_flows"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "rule_decision_flows"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "rule_decision_flows"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "rule_decision_flows" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("rule_decision_flows"."tenant_id" IS NULL OR "rule_decision_flows"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "rule_decision_flows"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "rule_decision_table_versions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "rule_decision_table_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "rule_decision_table_versions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "rule_decision_table_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "rule_decision_table_versions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "rule_decision_table_versions" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("rule_decision_table_versions"."tenant_id" IS NULL OR "rule_decision_table_versions"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "rule_decision_table_versions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "rule_decision_tables" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "rule_decision_tables"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "rule_decision_tables"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "rule_decision_tables"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "rule_decision_tables"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "rule_decision_tables" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("rule_decision_tables"."tenant_id" IS NULL OR "rule_decision_tables"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "rule_decision_tables"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "rule_executions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "rule_executions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "rule_executions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "rule_executions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "rule_executions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "rule_list_items" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "rule_list_items"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "rule_list_items"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "rule_list_items"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "rule_list_items"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "rule_list_items" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("rule_list_items"."tenant_id" IS NULL OR "rule_list_items"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "rule_list_items"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "rule_lists" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "rule_lists"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "rule_lists"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "rule_lists"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "rule_lists"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "rule_lists" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("rule_lists"."tenant_id" IS NULL OR "rule_lists"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "rule_lists"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "rule_scorecards" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "rule_scorecards"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "rule_scorecards"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "rule_scorecards"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "rule_scorecards"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "rule_scorecards" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("rule_scorecards"."tenant_id" IS NULL OR "rule_scorecards"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "rule_scorecards"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "rule_test_cases" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "rule_test_cases"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "rule_test_cases"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "rule_test_cases"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "rule_test_cases"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "biz_leaves" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "biz_leaves"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "biz_leaves"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "biz_leaves"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "biz_leaves"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "biz_pay_demos" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "biz_pay_demos"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "biz_pay_demos"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "biz_pay_demos"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "biz_pay_demos"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "chat_conversation_members" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "chat_conversation_members"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_conversation_members"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "chat_conversation_members"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_conversation_members"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "chat_conversations" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "chat_conversations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_conversations"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "chat_conversations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_conversations"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "chat_custom_emojis" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "chat_custom_emojis"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_custom_emojis"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "chat_custom_emojis"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_custom_emojis"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "chat_group_invites" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "chat_group_invites"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_group_invites"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "chat_group_invites"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_group_invites"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "chat_group_join_requests" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "chat_group_join_requests"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_group_join_requests"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "chat_group_join_requests"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_group_join_requests"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "chat_message_favorites" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "chat_message_favorites"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_message_favorites"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "chat_message_favorites"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_message_favorites"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "chat_message_reactions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "chat_message_reactions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_message_reactions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "chat_message_reactions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_message_reactions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "chat_messages" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "chat_messages"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_messages"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "chat_messages"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_messages"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "chat_quick_replies" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "chat_quick_replies"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_quick_replies"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "chat_quick_replies"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_quick_replies"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "chat_scheduled_messages" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "chat_scheduled_messages"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_scheduled_messages"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "chat_scheduled_messages"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_scheduled_messages"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "chat_webhooks" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "chat_webhooks"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_webhooks"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "chat_webhooks"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "chat_webhooks"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "channels" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "channels"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "channels"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "channels"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "channels"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "channels" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("channels"."tenant_id" IS NULL OR "channels"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "channels"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_apps" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_apps"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_apps"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_apps"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_apps"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_attempt_requests" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_attempt_requests"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_attempt_requests"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_attempt_requests"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_attempt_requests"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_cashier_sessions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_cashier_sessions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_cashier_sessions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_cashier_sessions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_cashier_sessions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_channel_accounts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_channel_accounts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_channel_accounts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_channel_accounts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_channel_accounts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_channel_configs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_channel_configs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_channel_configs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_channel_configs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_channel_configs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_channel_credential_versions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_channel_credential_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_channel_credential_versions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_channel_credential_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_channel_credential_versions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_contracts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_contracts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_contracts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_contracts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_contracts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_deduct_plans" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_deduct_plans"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_deduct_plans"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_deduct_plans"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_deduct_plans"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_dispute_replies" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_dispute_replies"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_dispute_replies"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_dispute_replies"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_dispute_replies"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_disputes" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_disputes"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_disputes"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_disputes"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_disputes"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_exception_actions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_exception_actions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_exception_actions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_exception_actions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_exception_actions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_exceptions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_exceptions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_exceptions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_exceptions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_exceptions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_fee_rules" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_fee_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_fee_rules"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_fee_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_fee_rules"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_fund_reservations" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_fund_reservations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_fund_reservations"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_fund_reservations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_fund_reservations"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_intents" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_intents"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_intents"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_intents"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_intents"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_journal_lines" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_journal_lines"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_journal_lines"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_journal_lines"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_journal_lines"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_journals" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_journals"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_journals"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_journals"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_journals"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_ledger_accounts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_ledger_accounts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_ledger_accounts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_ledger_accounts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_ledger_accounts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_link_redemptions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_link_redemptions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_link_redemptions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_link_redemptions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_link_redemptions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_links" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_links"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_links"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_links"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_links"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_method_configs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_method_configs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_method_configs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_method_configs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_method_configs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_notify_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_notify_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_notify_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_notify_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_notify_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_orders" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_orders"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_orders"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_orders"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_orders"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_preauths" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_preauths"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_preauths"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_preauths"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_preauths"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_refunds" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_refunds"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_refunds"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_refunds"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_refunds"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_risk_hits" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_risk_hits"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_risk_hits"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_risk_hits"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_risk_hits"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_risk_reviews" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_risk_reviews"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_risk_reviews"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_risk_reviews"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_risk_reviews"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_risk_rules" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_risk_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_risk_rules"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_risk_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_risk_rules"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "payment_risk_rules" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("payment_risk_rules"."tenant_id" IS NULL OR "payment_risk_rules"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "payment_risk_rules"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_settlement_batches" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_settlement_batches"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_settlement_batches"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_settlement_batches"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_settlement_batches"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_settlement_items" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_settlement_items"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_settlement_items"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_settlement_items"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_settlement_items"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_sharing_orders" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_sharing_orders"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_sharing_orders"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_sharing_orders"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_sharing_orders"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_sharing_receivers" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_sharing_receivers"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_sharing_receivers"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_sharing_receivers"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_sharing_receivers"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_sharing_reversals" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_sharing_reversals"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_sharing_reversals"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_sharing_reversals"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_sharing_reversals"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_transfers" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_transfers"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_transfers"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_transfers"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_transfers"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_bank_matches" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_bank_matches"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_bank_matches"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_bank_matches"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_bank_matches"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_recon_adjustments" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_recon_adjustments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_recon_adjustments"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_recon_adjustments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_recon_adjustments"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_recon_case_events" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_recon_case_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_recon_case_events"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_recon_case_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_recon_case_events"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_recon_cases" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_recon_cases"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_recon_cases"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_recon_cases"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_recon_cases"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_recon_runs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_recon_runs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_recon_runs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_recon_runs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_recon_runs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_settlement_payouts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_settlement_payouts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_settlement_payouts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_settlement_payouts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_settlement_payouts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_statement_entries" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_statement_entries"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_statement_entries"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_statement_entries"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_statement_entries"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_statement_files" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_statement_files"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_statement_files"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_statement_files"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_statement_files"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_statement_periods" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_statement_periods"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_statement_periods"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_statement_periods"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_statement_periods"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "payment_statements" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "payment_statements"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_statements"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "payment_statements"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "payment_statements"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "ai_agents" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "ai_agents"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_agents"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "ai_agents"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_agents"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "ai_arena_votes" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "ai_arena_votes"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_arena_votes"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "ai_arena_votes"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_arena_votes"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "ai_conversations" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "ai_conversations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_conversations"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "ai_conversations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_conversations"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "ai_kb_chunks" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "ai_kb_chunks"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_kb_chunks"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "ai_kb_chunks"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_kb_chunks"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "ai_kb_documents" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "ai_kb_documents"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_kb_documents"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "ai_kb_documents"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_kb_documents"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "ai_knowledge_bases" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "ai_knowledge_bases"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_knowledge_bases"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "ai_knowledge_bases"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_knowledge_bases"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "ai_messages" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "ai_messages"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_messages"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "ai_messages"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_messages"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "ai_prompt_template_versions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "ai_prompt_template_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_prompt_template_versions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "ai_prompt_template_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_prompt_template_versions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "ai_prompt_templates" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "ai_prompt_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_prompt_templates"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "ai_prompt_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_prompt_templates"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "ai_shared_conversations" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "ai_shared_conversations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_shared_conversations"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "ai_shared_conversations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_shared_conversations"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "ai_user_settings" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "ai_user_settings"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_user_settings"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "ai_user_settings"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "ai_user_settings"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "user_ai_configs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "user_ai_configs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_ai_configs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "user_ai_configs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "user_ai_configs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "app_webhook_attempts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "app_webhook_attempts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "app_webhook_attempts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "app_webhook_attempts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "app_webhook_attempts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "app_webhook_deliveries" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "app_webhook_deliveries"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "app_webhook_deliveries"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "app_webhook_deliveries"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "app_webhook_deliveries"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "app_webhook_subscriptions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "app_webhook_subscriptions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "app_webhook_subscriptions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "app_webhook_subscriptions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "app_webhook_subscriptions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "oauth2_authorization_codes" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "oauth2_authorization_codes"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "oauth2_authorization_codes"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "oauth2_authorization_codes"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "oauth2_authorization_codes"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "oauth2_clients" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "oauth2_clients"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "oauth2_clients"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "oauth2_clients"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "oauth2_clients"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "oauth2_token_families" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "oauth2_token_families"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "oauth2_token_families"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "oauth2_token_families"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "oauth2_token_families"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "oauth2_tokens" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "oauth2_tokens"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "oauth2_tokens"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "oauth2_tokens"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "oauth2_tokens"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "oauth2_user_grants" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "oauth2_user_grants"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "oauth2_user_grants"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "oauth2_user_grants"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "oauth2_user_grants"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "saml_service_providers" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "saml_service_providers"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "saml_service_providers"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "saml_service_providers"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "saml_service_providers"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "terminal_recordings" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "terminal_recordings"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "terminal_recordings"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "terminal_recordings"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "terminal_recordings"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "terminal_sessions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "terminal_sessions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "terminal_sessions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "terminal_sessions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "terminal_sessions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "coupons" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "coupons"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "coupons"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "coupons"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "coupons"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "coupons" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("coupons"."tenant_id" IS NULL OR "coupons"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "coupons"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "member_checkin_milestone_awards" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "member_checkin_milestone_awards"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_checkin_milestone_awards"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "member_checkin_milestone_awards"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_checkin_milestone_awards"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "member_checkins" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "member_checkins"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_checkins"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "member_checkins"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_checkins"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "member_coupons" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "member_coupons"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_coupons"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "member_coupons"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_coupons"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "member_login_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "member_login_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_login_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "member_login_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_login_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "member_notifications" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "member_notifications"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_notifications"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "member_notifications"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_notifications"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "member_point_accounts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "member_point_accounts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_point_accounts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "member_point_accounts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_point_accounts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "member_point_batches" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "member_point_batches"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_point_batches"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "member_point_batches"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_point_batches"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "member_point_transactions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "member_point_transactions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_point_transactions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "member_point_transactions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_point_transactions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "member_tag_bindings" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "member_tag_bindings"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_tag_bindings"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "member_tag_bindings"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_tag_bindings"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "member_vip_renewals" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "member_vip_renewals"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_vip_renewals"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "member_vip_renewals"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_vip_renewals"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "member_wallet_transactions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "member_wallet_transactions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_wallet_transactions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "member_wallet_transactions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_wallet_transactions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "member_wallets" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "member_wallets"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_wallets"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "member_wallets"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "member_wallets"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "members" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "members"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "members"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "members"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "members"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "monitor_alert_events" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "monitor_alert_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "monitor_alert_events"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "monitor_alert_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "monitor_alert_events"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "monitor_alert_rules" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "monitor_alert_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "monitor_alert_rules"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "monitor_alert_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "monitor_alert_rules"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "app_artifacts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "app_artifacts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "app_artifacts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "app_artifacts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "app_artifacts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "mp_accounts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "mp_accounts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_accounts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "mp_accounts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_accounts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "mp_auto_replies" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "mp_auto_replies"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_auto_replies"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "mp_auto_replies"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_auto_replies"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "mp_broadcasts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "mp_broadcasts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_broadcasts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "mp_broadcasts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_broadcasts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "mp_conditional_menus" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "mp_conditional_menus"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_conditional_menus"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "mp_conditional_menus"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_conditional_menus"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "mp_drafts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "mp_drafts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_drafts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "mp_drafts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_drafts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "mp_fans" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "mp_fans"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_fans"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "mp_fans"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_fans"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "mp_kf_accounts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "mp_kf_accounts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_kf_accounts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "mp_kf_accounts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_kf_accounts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "mp_kf_routing_configs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "mp_kf_routing_configs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_kf_routing_configs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "mp_kf_routing_configs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_kf_routing_configs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "mp_kf_session_events" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "mp_kf_session_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_kf_session_events"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "mp_kf_session_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_kf_session_events"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "mp_kf_sessions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "mp_kf_sessions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_kf_sessions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "mp_kf_sessions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_kf_sessions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "mp_materials" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "mp_materials"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_materials"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "mp_materials"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_materials"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "mp_menus" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "mp_menus"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_menus"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "mp_menus"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_menus"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "mp_message_templates" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "mp_message_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_message_templates"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "mp_message_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_message_templates"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "mp_messages" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "mp_messages"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_messages"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "mp_messages"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_messages"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "mp_qrcodes" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "mp_qrcodes"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_qrcodes"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "mp_qrcodes"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_qrcodes"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "mp_tags" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "mp_tags"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_tags"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "mp_tags"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_tags"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "mp_template_send_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "mp_template_send_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_template_send_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "mp_template_send_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_template_send_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "mp_unmatched_keywords" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "mp_unmatched_keywords"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_unmatched_keywords"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "mp_unmatched_keywords"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "mp_unmatched_keywords"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_alert_rules" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_alert_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_alert_rules"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_alert_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_alert_rules"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_dashboard_categories" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_dashboard_categories"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dashboard_categories"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_dashboard_categories"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dashboard_categories"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_dashboard_comments" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_dashboard_comments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dashboard_comments"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_dashboard_comments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dashboard_comments"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_dashboard_embed_tokens" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_dashboard_embed_tokens"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dashboard_embed_tokens"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_dashboard_embed_tokens"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dashboard_embed_tokens"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_dashboard_favorites" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_dashboard_favorites"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dashboard_favorites"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_dashboard_favorites"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dashboard_favorites"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_dashboard_shares" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_dashboard_shares"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dashboard_shares"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_dashboard_shares"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dashboard_shares"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_dashboard_subscriptions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_dashboard_subscriptions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dashboard_subscriptions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_dashboard_subscriptions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dashboard_subscriptions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_dashboard_versions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_dashboard_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dashboard_versions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_dashboard_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dashboard_versions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_dashboards" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_dashboards"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dashboards"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_dashboards"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dashboards"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_dataset_execution_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_dataset_execution_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dataset_execution_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_dataset_execution_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dataset_execution_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_datasets" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_datasets"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_datasets"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_datasets"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_datasets"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_datasources" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_datasources"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_datasources"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_datasources"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_datasources"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_delivery_attempts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_delivery_attempts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_delivery_attempts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_delivery_attempts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_delivery_attempts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_delivery_runs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_delivery_runs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_delivery_runs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_delivery_runs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_delivery_runs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_folders" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_folders"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_folders"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_folders"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_folders"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_print_templates" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_print_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_print_templates"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_print_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_print_templates"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "report_print_templates" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("report_print_templates"."tenant_id" IS NULL OR "report_print_templates"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "report_print_templates"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_share_access_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_share_access_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_share_access_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_share_access_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_share_access_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_asset_templates" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_asset_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_asset_templates"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_asset_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_asset_templates"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_asset_usage_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_asset_usage_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_asset_usage_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_asset_usage_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_asset_usage_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_chatbi_messages" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_chatbi_messages"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_chatbi_messages"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_chatbi_messages"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_chatbi_messages"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_chatbi_sessions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_chatbi_sessions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_chatbi_sessions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_chatbi_sessions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_chatbi_sessions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_deprecation_notices" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_deprecation_notices"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_deprecation_notices"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_deprecation_notices"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_deprecation_notices"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_dq_anomalies" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_dq_anomalies"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dq_anomalies"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_dq_anomalies"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dq_anomalies"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_dq_rules" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_dq_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dq_rules"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_dq_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dq_rules"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_dq_runs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_dq_runs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dq_runs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_dq_runs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dq_runs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_dq_scores" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_dq_scores"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dq_scores"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_dq_scores"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_dq_scores"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_environment_promotions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_environment_promotions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_environment_promotions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_environment_promotions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_environment_promotions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_environments" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_environments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_environments"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_environments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_environments"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_fill_records" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_fill_records"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_fill_records"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_fill_records"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_fill_records"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_fill_templates" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_fill_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_fill_templates"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_fill_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_fill_templates"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_materialization_snapshots" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_materialization_snapshots"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_materialization_snapshots"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_materialization_snapshots"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_materialization_snapshots"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_metrics" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_metrics"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_metrics"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_metrics"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_metrics"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_publish_approvals" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_publish_approvals"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_publish_approvals"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_publish_approvals"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_publish_approvals"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_query_cost_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_query_cost_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_query_cost_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_query_cost_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_query_cost_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_query_quotas" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_query_quotas"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_query_quotas"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_query_quotas"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_query_quotas"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_resource_acls" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_resource_acls"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_resource_acls"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_resource_acls"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_resource_acls"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_resource_transfers" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_resource_transfers"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_resource_transfers"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_resource_transfers"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_resource_transfers"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_sla_rules" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_sla_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_sla_rules"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_sla_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_sla_rules"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "report_sla_violations" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "report_sla_violations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_sla_violations"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "report_sla_violations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "report_sla_violations"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "wiki_comments" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "wiki_comments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_comments"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "wiki_comments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_comments"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "wiki_doc_favorites" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "wiki_doc_favorites"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_doc_favorites"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "wiki_doc_favorites"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_doc_favorites"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "wiki_doc_read_receipts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "wiki_doc_read_receipts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_doc_read_receipts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "wiki_doc_read_receipts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_doc_read_receipts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "wiki_doc_subscriptions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "wiki_doc_subscriptions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_doc_subscriptions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "wiki_doc_subscriptions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_doc_subscriptions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "wiki_doc_tags" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "wiki_doc_tags"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_doc_tags"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "wiki_doc_tags"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_doc_tags"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "wiki_doc_versions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "wiki_doc_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_doc_versions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "wiki_doc_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_doc_versions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "wiki_doc_views" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "wiki_doc_views"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_doc_views"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "wiki_doc_views"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_doc_views"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "wiki_docs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "wiki_docs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_docs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "wiki_docs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_docs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "wiki_review_records" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "wiki_review_records"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_review_records"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "wiki_review_records"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_review_records"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "wiki_search_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "wiki_search_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_search_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "wiki_search_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_search_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "wiki_space_members" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "wiki_space_members"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_space_members"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "wiki_space_members"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_space_members"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "wiki_spaces" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "wiki_spaces"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_spaces"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "wiki_spaces"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_spaces"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "wiki_tags" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "wiki_tags"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_tags"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "wiki_tags"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_tags"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "wiki_tags" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("wiki_tags"."tenant_id" IS NULL OR "wiki_tags"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "wiki_tags"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "wiki_templates" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "wiki_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_templates"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "wiki_templates"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "wiki_templates"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "wiki_templates" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("wiki_templates"."tenant_id" IS NULL OR "wiki_templates"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "wiki_templates"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "short_link_clicks" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "short_link_clicks"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "short_link_clicks"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "short_link_clicks"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "short_link_clicks"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "short_link_daily_stats" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "short_link_daily_stats"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "short_link_daily_stats"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "short_link_daily_stats"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "short_link_daily_stats"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "short_links" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "short_links"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "short_links"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "short_links"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "short_links"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "marketing_campaigns" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "marketing_campaigns"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "marketing_campaigns"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "marketing_campaigns"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "marketing_campaigns"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "marketing_participations" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "marketing_participations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "marketing_participations"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "marketing_participations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "marketing_participations"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "marketing_prizes" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "marketing_prizes"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "marketing_prizes"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "marketing_prizes"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "marketing_prizes"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_alarm_rules" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_alarm_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_alarm_rules"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_alarm_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_alarm_rules"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_alarms" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_alarms"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_alarms"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_alarms"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_alarms"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_automation_runs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_automation_runs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_automation_runs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_automation_runs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_automation_runs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_automations" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_automations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_automations"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_automations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_automations"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_commands" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_commands"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_commands"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_commands"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_commands"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_device_events" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_device_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_device_events"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_device_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_device_events"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_device_group_members" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_device_group_members"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_device_group_members"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_device_group_members"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_device_group_members"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_device_groups" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_device_groups"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_device_groups"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_device_groups"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_device_groups"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_device_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_device_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_device_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_device_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_device_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_device_state" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_device_state"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_device_state"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_device_state"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_device_state"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_device_whitelist" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_device_whitelist"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_device_whitelist"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_device_whitelist"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_device_whitelist"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_devices" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_devices"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_devices"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_devices"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_devices"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_firmwares" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_firmwares"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_firmwares"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_firmwares"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_firmwares"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_forward_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_forward_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_forward_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_forward_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_forward_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_forward_rules" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_forward_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_forward_rules"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_forward_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_forward_rules"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_maintenance_windows" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_maintenance_windows"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_maintenance_windows"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_maintenance_windows"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_maintenance_windows"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_ota_task_devices" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_ota_task_devices"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_ota_task_devices"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_ota_task_devices"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_ota_task_devices"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_ota_tasks" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_ota_tasks"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_ota_tasks"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_ota_tasks"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_ota_tasks"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_product_events" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_product_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_product_events"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_product_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_product_events"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_product_properties" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_product_properties"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_product_properties"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_product_properties"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_product_properties"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_product_services" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_product_services"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_product_services"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_product_services"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_product_services"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_products" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_products"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_products"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_products"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_products"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_schedule_runs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_schedule_runs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_schedule_runs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_schedule_runs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_schedule_runs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_schedules" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_schedules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_schedules"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_schedules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_schedules"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_telemetry" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_telemetry"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_telemetry"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_telemetry"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_telemetry"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "iot_telemetry_hourly" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "iot_telemetry_hourly"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_telemetry_hourly"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "iot_telemetry_hourly"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "iot_telemetry_hourly"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_access_requests" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_access_requests"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_access_requests"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_access_requests"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_access_requests"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_activities" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_activities"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_activities"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_activities"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_activities"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_collect_submissions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_collect_submissions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_collect_submissions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_collect_submissions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_collect_submissions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_file_versions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_file_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_file_versions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_file_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_file_versions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_legal_holds" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_legal_holds"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_legal_holds"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_legal_holds"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_legal_holds"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_node_comments" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_node_comments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_node_comments"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_node_comments"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_node_comments"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_node_permissions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_node_permissions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_node_permissions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_node_permissions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_node_permissions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_node_profiles" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_node_profiles"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_node_profiles"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_node_profiles"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_node_profiles"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_node_renditions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_node_renditions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_node_renditions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_node_renditions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_node_renditions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_node_stars" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_node_stars"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_node_stars"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_node_stars"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_node_stars"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_node_subscriptions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_node_subscriptions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_node_subscriptions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_node_subscriptions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_node_subscriptions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_node_tags" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_node_tags"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_node_tags"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_node_tags"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_node_tags"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_node_texts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_node_texts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_node_texts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_node_texts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_node_texts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_nodes" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_nodes"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_nodes"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_nodes"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_nodes"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_open_app_grants" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_open_app_grants"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_open_app_grants"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_open_app_grants"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_open_app_grants"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_quota_requests" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_quota_requests"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_quota_requests"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_quota_requests"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_quota_requests"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_recent_access" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_recent_access"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_recent_access"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_recent_access"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_recent_access"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_share_access_logs" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_share_access_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_share_access_logs"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_share_access_logs"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_share_access_logs"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_share_links" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_share_links"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_share_links"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_share_links"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_share_links"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_space_members" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_space_members"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_space_members"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_space_members"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_space_members"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_spaces" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_spaces"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_spaces"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_spaces"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_spaces"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "drive_tags" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "drive_tags"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_tags"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "drive_tags"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "drive_tags"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "entity_watch_events" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "entity_watch_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "entity_watch_events"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "entity_watch_events"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "entity_watch_events"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "entity_watches" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "entity_watches"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "entity_watches"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "entity_watches"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "entity_watches"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "numbering_allocations" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "numbering_allocations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "numbering_allocations"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "numbering_allocations"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "numbering_allocations"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "numbering_bindings" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "numbering_bindings"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "numbering_bindings"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "numbering_bindings"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "numbering_bindings"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "numbering_bindings" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("numbering_bindings"."tenant_id" IS NULL OR "numbering_bindings"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "numbering_bindings"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "numbering_counters" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "numbering_counters"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "numbering_counters"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "numbering_counters"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "numbering_counters"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_platform_global_counter" ON "numbering_counters" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR ("numbering_counters"."tenant_id" IS NULL AND EXISTS (SELECT 1 FROM "public"."numbering_rules" r JOIN "public"."numbering_versions" v ON v.rule_id = r.id AND v.version = r.current_version WHERE r.id = "numbering_counters"."rule_id" AND r.tenant_id IS NULL AND v.config ->> 'scope' = 'global'))) WITH CHECK (app_security.is_exempt() OR ("numbering_counters"."tenant_id" IS NULL AND EXISTS (SELECT 1 FROM "public"."numbering_rules" r JOIN "public"."numbering_versions" v ON v.rule_id = r.id AND v.version = r.current_version WHERE r.id = "numbering_counters"."rule_id" AND r.tenant_id IS NULL AND v.config ->> 'scope' = 'global')));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "numbering_rules" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "numbering_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "numbering_rules"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "numbering_rules"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "numbering_rules"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "numbering_rules" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("numbering_rules"."tenant_id" IS NULL OR "numbering_rules"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "numbering_rules"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "numbering_versions" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "numbering_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "numbering_versions"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "numbering_versions"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "numbering_versions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation_read" ON "numbering_versions" AS PERMISSIVE FOR SELECT TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR (app_security.scope() = 'tenant' AND ("numbering_versions"."tenant_id" IS NULL OR "numbering_versions"."tenant_id" = app_security.tenant_id())) OR (app_security.is_tenantless() AND "numbering_versions"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "event_consumer_attempts" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "event_consumer_attempts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "event_consumer_attempts"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "event_consumer_attempts"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "event_consumer_attempts"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "event_consumer_deliveries" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "event_consumer_deliveries"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "event_consumer_deliveries"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "event_consumer_deliveries"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "event_consumer_deliveries"."tenant_id" IS NULL));--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "event_outbox" AS PERMISSIVE FOR ALL TO "zenith_app", "zenith_readonly" USING (app_security.is_exempt() OR "event_outbox"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "event_outbox"."tenant_id" IS NULL)) WITH CHECK (app_security.is_exempt() OR "event_outbox"."tenant_id" = app_security.tenant_id() OR (app_security.is_tenantless() AND "event_outbox"."tenant_id" IS NULL));--> statement-breakpoint

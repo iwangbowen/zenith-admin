@@ -3,7 +3,7 @@
  *
  * 应用自身通常以库 owner 甚至 superuser 连接；READ ONLY 事务只挡 DML，挡不住
  * `COPY ... TO PROGRAM`、`pg_read_file`、`lo_export` 这类服务器端文件 / 程序函数，也挡不住
- * `set_config('role', ...)`。`0002_integrity-triggers.sql` 创建 NOLOGIN 角色 zenith_readonly（仅 SELECT，无
+ * `set_config('role', ...)`。`0000_security-bootstrap.sql` 创建 NOLOGIN 角色 zenith_readonly（仅 SELECT，无
  * pg_read_server_files / pg_execute_server_program 等特权）并把应用用户加入其中；执行用户 SQL 的
  * 事务里先 `SET LOCAL ROLE zenith_readonly`，让 PostgreSQL 自己拒绝越权，白名单 / 黑名单只是第一道闸。
  *
@@ -61,7 +61,7 @@ async function probe(): Promise<boolean> {
     const ok = rows.length > 0 && rows[0].member === true;
     if (!ok) {
       logger.warn(
-        `[db-readonly-role] 角色 ${DB_READONLY_ROLE} 不存在或当前数据库用户不是其成员，用户 SQL 将仅依赖只读事务 + 白名单执行；请确认 0002_integrity-triggers.sql 已执行且应用用户具备 CREATEROLE`,
+        `[db-readonly-role] 角色 ${DB_READONLY_ROLE} 不存在或当前数据库用户不是其成员，用户 SQL 将仅依赖只读事务 + 白名单执行；请确认 0000_security-bootstrap.sql 已执行且应用用户具备 CREATEROLE`,
       );
       return false;
     }

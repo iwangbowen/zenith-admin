@@ -1,6 +1,6 @@
 -- 手写完整性 DDL：Drizzle schema 无法表达的结构（扩展条件启用、分区初始子分区、
 -- 缓存失效 NOTIFY 触发器、不可变历史触发器、工作流生命周期账本触发器）。
--- pg_trgm 扩展在 0000_baseline.sql 顶部创建。
+-- pg_trgm 扩展在 0001_baseline.sql 顶部创建。
 -- ─── pgvector：Mastra PgVector 向量存储依赖（条件启用）──────────────────────────
 -- 知识库向量由 Mastra PgVector 存放在 mastra schema（索引 kb_{kbId}），ai_kb_chunks 只存分块文本，
 -- 业务表上没有任何 vector 列。扩展可用时在此预建，让全新库开箱即用；不可用时静默跳过——

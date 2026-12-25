@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { is } from 'drizzle-orm';
+import { getTableConfig, PgTable } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
+import * as schema from './schema';
+import { dbColumnName } from './types';
 
 /**
  * 全量表租户归属审计门禁：
@@ -42,7 +46,7 @@ interface RlsClassification {
 }
 
 const root = new URL('../../', import.meta.url);
-const baseline = readFileSync(fileURLToPath(new URL('drizzle/0000_baseline.sql', root)), 'utf8');
+const baseline = readFileSync(fileURLToPath(new URL('drizzle/0001_baseline.sql', root)), 'utf8');
 const manifest = JSON.parse(
   readFileSync(fileURLToPath(new URL('./tenant-table-audit.json', import.meta.url)), 'utf8'),
 ) as AuditManifest;
@@ -54,6 +58,19 @@ function parseBaselineTables(): Map<string, string> {
   const tables = new Map<string, string>();
   for (const match of baseline.matchAll(/CREATE TABLE "([^"]+)" \(([\s\S]*?)\n\)(?: PARTITION BY [^;]+)?;/g)) {
     tables.set(match[1], match[2]);
+  }
+  return tables;
+}
+
+function schemaTables(): Map<string, boolean> {
+  const tables = new Map<string, boolean>();
+  for (const value of Object.values(schema)) {
+    if (!value || typeof value !== 'object' || !is(value, PgTable)) continue;
+    const config = getTableConfig(value);
+    tables.set(
+      config.name,
+      config.columns.some((column) => dbColumnName(column) === 'tenant_id'),
+    );
   }
   return tables;
 }
@@ -78,6 +95,7 @@ function parseBaselineForeignKeys(): Set<string> {
 
 const baselineTables = parseBaselineTables();
 const baselineFks = parseBaselineForeignKeys();
+const metadataTables = schemaTables();
 const directTenantTables = new Set(
   [...baselineTables.entries()].filter(([, body]) => /"tenant_id"\s/.test(body)).map(([name]) => name),
 );
@@ -85,6 +103,11 @@ const noTenantTables = new Set([...baselineTables.keys()].filter((name) => !dire
 
 describe('全量表租户归属审计', () => {
   it('基线全部表均被直接租户表或审计清单覆盖，且无交叉遗漏', () => {
+    expect(new Set(baselineTables.keys())).toEqual(new Set(metadataTables.keys()));
+    expect(new Set([...metadataTables.entries()].filter(([, hasTenant]) => hasTenant).map(([name]) => name))).toEqual(
+      directTenantTables,
+    );
+
     const childTables = Object.keys(manifest.tenantChildTables);
     const globalTables = Object.keys(manifest.platformGlobalTables);
     expect(new Set([...childTables, ...globalTables]).size).toBe(childTables.length + globalTables.length);

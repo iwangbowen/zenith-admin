@@ -142,6 +142,31 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
       isolation_policy: true,
       read_policy: true,
     });
+
+    const policyRows = (await sql.unsafe(`
+      select p.policyname, count(*)::int as count
+      from pg_policies p
+      join pg_class c on c.relname = p.tablename
+        and c.relnamespace = (select oid from pg_namespace where nspname = 'public')
+      where p.schemaname = 'public' and not c.relispartition
+      group by p.policyname
+    `)) as Array<{ policyname: string; count: number }>;
+    expect(Object.fromEntries(policyRows.map((row) => [row.policyname, row.count]))).toEqual({
+      tenant_isolation: 384,
+      tenant_isolation_read: 33,
+      tenant_self_update: 1,
+      tenant_platform_global_counter: 1,
+    });
+
+    const [triggerRow] = (await sql.unsafe(`
+      select count(*)::int as count
+      from pg_trigger t
+      join pg_class c on c.oid = t.tgrelid
+      join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and not t.tgisinternal and not c.relispartition
+        and t.tgname = 'tenant_consistency'
+    `)) as Array<{ count: number }>;
+    expect(triggerRow.count).toBe(129);
   });
 
   it('tenant scope 只能看到并修改本租户行', async () => {
