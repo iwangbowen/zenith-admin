@@ -129,6 +129,12 @@ export const paymentSharingContract = defineContract(
       summary: '分账接收方详情',
     }),
     createReceiver: op.post('/receivers', {
+      command: {
+        type: 'payment.sharing.create-receiver',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'payment:sharing:manage' },
       audit: '新增分账接收方',
       body: createPaymentSharingReceiverSchema,
@@ -136,6 +142,12 @@ export const paymentSharingContract = defineContract(
       summary: '新增分账接收方',
     }),
     updateReceiver: op.put('/receivers/{id}', {
+      command: {
+        type: 'payment.sharing.update-receiver',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'payment:sharing:manage' },
       audit: '编辑分账接收方',
       params: idParam,
@@ -144,6 +156,12 @@ export const paymentSharingContract = defineContract(
       summary: '编辑分账接收方',
     }),
     removeReceiver: op.delete('/receivers/{id}', {
+      command: {
+        type: 'payment.sharing.remove-receiver',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'payment:sharing:manage' },
       audit: '删除分账接收方',
       params: idParam,

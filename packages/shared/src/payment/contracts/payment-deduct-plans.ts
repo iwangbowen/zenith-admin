@@ -54,6 +54,7 @@ export const paymentDeductPlanContract = defineContract(
       summary: '全量启用扣款计划（下拉）',
     }),
     createDeductPlan: op.post('/deduct-plans', {
+      command: { type: 'payment.create-deduct-plan', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:contract:plan' },
       audit: '创建扣款计划',
       body: createPaymentDeductPlanSchema,
@@ -61,6 +62,7 @@ export const paymentDeductPlanContract = defineContract(
       summary: '创建扣款计划',
     }),
     updateDeductPlan: op.put('/deduct-plans/{id}', {
+      command: { type: 'payment.update-deduct-plan', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:contract:plan' },
       audit: '更新扣款计划',
       params: idParam,
@@ -69,6 +71,7 @@ export const paymentDeductPlanContract = defineContract(
       summary: '更新扣款计划',
     }),
     removeDeductPlan: op.delete('/deduct-plans/{id}', {
+      command: { type: 'payment.remove-deduct-plan', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:contract:plan' },
       audit: '删除扣款计划',
       params: idParam,

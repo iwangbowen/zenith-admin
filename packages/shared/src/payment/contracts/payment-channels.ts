@@ -148,6 +148,7 @@ export const paymentChannelContract = defineContract(
       summary: '查看商户配置与最近交易证据',
     }),
     createChannel: op.post('/channels', {
+      command: { type: 'payment.create-channel', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:channel:create' },
       audit: { description: '创建支付渠道', recordBody: false },
       body: createPaymentChannelConfigSchema,
@@ -155,6 +156,7 @@ export const paymentChannelContract = defineContract(
       summary: '创建支付渠道',
     }),
     updateChannel: op.put('/channels/{id}', {
+      command: { type: 'payment.update-channel', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:channel:update' },
       audit: { description: '更新支付渠道', recordBody: false },
       params: idParam,
@@ -163,6 +165,7 @@ export const paymentChannelContract = defineContract(
       summary: '更新支付渠道',
     }),
     removeChannel: op.delete('/channels/{id}', {
+      command: { type: 'payment.remove-channel', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:channel:delete' },
       audit: '删除支付渠道',
       params: idParam,
@@ -176,6 +179,12 @@ export const paymentChannelContract = defineContract(
       description: '向支付渠道发起轻量探测请求（查询一个不存在的订单号），验证商户凭据是否正确。',
     }),
     setDefaultChannel: op.post('/channels/{id}/default', {
+      command: {
+        type: 'payment.set-default-channel',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'payment:channel:update' },
       audit: '设为默认支付渠道',
       params: idParam,

@@ -448,6 +448,7 @@ export const paymentReconContract = defineContract(
       summary: '创建关联原调整的冲正审批草稿',
     }),
     workflowPreview: op.post('/adjustments/{id}/workflow-preview', {
+      command: { type: 'payment.recon.workflow-preview', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'payment:recon:adjust' },
       params: idParam,
       body: submitPaymentReconAdjustmentSchema,

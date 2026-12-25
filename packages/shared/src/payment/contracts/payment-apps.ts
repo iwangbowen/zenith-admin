@@ -64,6 +64,7 @@ export const paymentAppContract = defineContract(
       summary: '支付应用详情',
     }),
     create: op.post('/', {
+      command: { type: 'payment.apps.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:app:manage' },
       audit: '新增支付应用',
       body: createPaymentAppSchema,
@@ -71,6 +72,7 @@ export const paymentAppContract = defineContract(
       summary: '新增支付应用',
     }),
     update: op.put('/{id}', {
+      command: { type: 'payment.apps.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:app:manage' },
       audit: '编辑支付应用',
       params: idParam,
@@ -79,6 +81,7 @@ export const paymentAppContract = defineContract(
       summary: '编辑支付应用',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'payment.apps.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:app:manage' },
       audit: '删除支付应用',
       params: idParam,

@@ -44,6 +44,7 @@ export const paymentMethodContract = defineContract(
       summary: '支付方式配置详情',
     }),
     update: op.put('/{id}', {
+      command: { type: 'payment.methods.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:method:update' },
       audit: '编辑支付方式配置',
       params: idParam,

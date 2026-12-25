@@ -60,6 +60,7 @@ export const paymentFeeRuleContract = defineContract(
       summary: '费率规则详情',
     }),
     create: op.post('/', {
+      command: { type: 'payment.fee-rules.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:fee:create' },
       audit: '新增支付费率规则',
       body: createPaymentFeeRuleSchema,
@@ -67,6 +68,7 @@ export const paymentFeeRuleContract = defineContract(
       summary: '新增费率规则',
     }),
     update: op.put('/{id}', {
+      command: { type: 'payment.fee-rules.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:fee:update' },
       audit: '编辑支付费率规则',
       params: idParam,
@@ -75,6 +77,7 @@ export const paymentFeeRuleContract = defineContract(
       summary: '编辑费率规则',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'payment.fee-rules.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:fee:delete' },
       audit: '删除支付费率规则',
       params: idParam,

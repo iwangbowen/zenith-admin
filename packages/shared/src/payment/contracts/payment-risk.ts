@@ -123,6 +123,7 @@ export const paymentRiskRuleContract = defineContract(
       summary: '风控规则详情',
     }),
     create: op.post('/', {
+      command: { type: 'payment.risk-rules.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:risk:create' },
       audit: '新增支付风控规则',
       body: createPaymentRiskRuleSchema,
@@ -130,6 +131,7 @@ export const paymentRiskRuleContract = defineContract(
       summary: '新增风控规则',
     }),
     update: op.put('/{id}', {
+      command: { type: 'payment.risk-rules.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:risk:update' },
       audit: '编辑支付风控规则',
       params: idParam,
@@ -138,6 +140,7 @@ export const paymentRiskRuleContract = defineContract(
       summary: '编辑风控规则',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'payment.risk-rules.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:risk:delete' },
       audit: '删除支付风控规则',
       params: idParam,

@@ -117,6 +117,7 @@ export const paymentLinkContract = defineContract(
       summary: '支付链接详情',
     }),
     create: op.post('/', {
+      command: { type: 'payment.links.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:link:create' },
       audit: { description: '新增支付链接', recordResponseBody: false },
       body: createPaymentLinkSchema,
@@ -124,6 +125,7 @@ export const paymentLinkContract = defineContract(
       summary: '新增支付链接',
     }),
     update: op.put('/{id}', {
+      command: { type: 'payment.links.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:link:update' },
       audit: { description: '编辑支付链接', recordResponseBody: false },
       params: idParam,
@@ -132,6 +134,7 @@ export const paymentLinkContract = defineContract(
       summary: '编辑支付链接',
     }),
     rotateToken: op.post('/{id}/rotate-token', {
+      command: { type: 'payment.links.rotate-token', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:link:update' },
       audit: { description: '重置支付链接 token', recordResponseBody: false },
       params: idParam,
@@ -139,6 +142,7 @@ export const paymentLinkContract = defineContract(
       summary: '重置链接 token（安全轮换，旧链接立即失效）',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'payment.links.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'payment:link:delete' },
       audit: '删除支付链接',
       params: idParam,
