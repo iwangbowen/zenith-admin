@@ -21,6 +21,7 @@ import { currentUserId, currentUserOrNull } from '../../lib/context';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { DATE_FORMAT, formatDateTime, parseDateRangeEnd, parseDateRangeStart } from '../../lib/datetime';
 import redis from '../../lib/redis';
+import { redisTenantScope } from '../../lib/redis-key-scope';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
 import { reportCreateTenantId, reportScopedWhere, reportTenantScope } from './report-access';
 import { reportTimeBucketExpression } from './report-time-bucket';
@@ -215,8 +216,8 @@ export function resolveQuotaDay(now: Date, timezone: string): { day: string; ttl
   };
 }
 
-function quotaCounterKey(quotaId: number, day: string): string {
-  return `${config.redis.keyPrefix}report:quota:${quotaId}:${day}`;
+function quotaCounterKey(quotaId: number, tenantId: number | null | undefined, day: string): string {
+  return `${config.redis.keyPrefix}report:quota:${quotaId}:${redisTenantScope(tenantId)}:${day}`;
 }
 
 async function loadApplicableQuotaRows(identity: QuotaIdentity): Promise<QuotaRow[]> {
@@ -257,7 +258,7 @@ export async function reserveReportQueryQuota(identity: QuotaIdentity): Promise<
   const now = new Date();
   const counters = quotas.map((quota) => {
     const { day, ttlSeconds } = resolveQuotaDay(now, quota.resetTimezone);
-    return { quota, day, ttlSeconds, key: quotaCounterKey(quota.id, day) };
+    return { quota, day, ttlSeconds, key: quotaCounterKey(quota.id, quota.tenantId, day) };
   });
   const args = counters.flatMap(({ quota, ttlSeconds }) => [
     quota.maxConcurrent,
@@ -445,7 +446,7 @@ export async function deleteReportQueryQuota(id: number): Promise<void> {
 async function readQuotaUsage(row: QuotaRow, scopeDate?: string): Promise<ReportQueryQuotaUsage> {
   const { day } = resolveQuotaDay(new Date(), row.resetTimezone);
   const selectedDay = scopeDate ?? day;
-  const values = await redis.hgetall(quotaCounterKey(row.id, selectedDay));
+  const values = await redis.hgetall(quotaCounterKey(row.id, row.tenantId, selectedDay));
   return {
     tenantId: row.tenantId,
     userId: row.userId,
@@ -471,7 +472,7 @@ export async function getReportQueryQuotaUsage(id: number, scopeDate?: string): 
 export async function resetReportQueryQuotaUsage(id: number, scopeDate?: string): Promise<void> {
   const row = await ensureQuota(id);
   const { day } = resolveQuotaDay(new Date(), row.resetTimezone);
-  await redis.del(quotaCounterKey(id, scopeDate ?? day));
+  await redis.del(quotaCounterKey(id, row.tenantId, scopeDate ?? day));
 }
 
 export function parseReportQueryCostRange(start?: string, end?: string): { startAt: Date; endAt: Date } {

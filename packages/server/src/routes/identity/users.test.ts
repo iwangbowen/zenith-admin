@@ -67,6 +67,7 @@ vi.mock('../../lib/session-manager', () => ({
   forceLogoutAllByUsers: vi.fn().mockResolvedValue([]),
   // 列表查询经 users.service 调用，批量返回当前要求验证码的账号；空 Set = 均无需验证码
   batchLoginChallengeRequired: vi.fn().mockResolvedValue(new Set()),
+  loginGuardAccountKey: (username: string, tenantId: number | null) => `t:${tenantId ?? 'platform'}:${username}`,
 }));
 
 vi.mock('../../lib/logger', () => ({

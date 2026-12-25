@@ -9,6 +9,7 @@ import {
   type LoginChallengePolicy,
   type LoginFailureOutcome,
 } from './login-challenge-guard';
+import { redisTenantScope } from './redis-key-scope';
 
 export interface SessionInfo {
   tokenId: string;
@@ -184,11 +185,23 @@ export async function getOnlineCount(): Promise<number> {
 
 const loginGuard = createLoginChallengeGuard(`${keyPrefix}login_`);
 
+/**
+ * 管理员登录失败防护的账号键：用户名的唯一性只在租户内成立（`users_tenant_username_unique`），
+ * 因此所有登录防护 Redis key 必须叠加租户作用域，避免同名账号跨租户共享失败计数/验证码挑战。
+ */
+export function loginGuardAccountKey(username: string, tenantId: number | null): string {
+  return `${redisTenantScope(tenantId)}:${username}`;
+}
+
 /** 当前登录是否需要先通过验证码（账号级挑战对所有来源生效，来源级只对被失败过的 IP 生效） */
-export const checkLoginGuard = loginGuard.check;
+export async function checkLoginGuard(username: string, ip: string, tenantId: number | null): Promise<boolean> {
+  return loginGuard.check(loginGuardAccountKey(username, tenantId), ip);
+}
 
 /** 只判断该来源是否已进入防护（忽略账号级标记），供无验证码环节的登录路径做来源级节流 */
-export const isSourceChallenged = loginGuard.isSourceChallenged;
+export async function isSourceChallenged(username: string, ip: string, tenantId: number | null): Promise<boolean> {
+  return loginGuard.isSourceChallenged(loginGuardAccountKey(username, tenantId), ip);
+}
 
 /**
  * 记录一次登录失败（按 账号 × 来源 计数）；窗口内失败来源数或总量达到突增阈值时通知安全管理员。
@@ -198,9 +211,9 @@ export async function recordLoginFailure(
   username: string,
   ip: string,
   policy: LoginChallengePolicy,
-  tenantId: number | null = null,
+  tenantId: number | null,
 ): Promise<LoginFailureOutcome> {
-  const outcome = await loginGuard.recordFailure(username, ip, policy);
+  const outcome = await loginGuard.recordFailure(loginGuardAccountKey(username, tenantId), ip, policy);
   // 告警只在真的触发时才加载派发服务（它依赖 db / logger），避免会话基础设施被迫拉起这些模块
   if (outcome.bursts.length > 0) {
     const { dispatchLoginBurstAlerts } = await import('../services/identity/login-burst-alerts.service');
@@ -216,10 +229,26 @@ export async function recordLoginFailure(
 }
 
 /** 登录成功：清除该来源的失败计数与来源级验证码要求（账号级要求保留到窗口结束） */
-export const clearLoginAttempts = loginGuard.clear;
+export async function clearLoginAttempts(username: string, ip: string, tenantId: number | null): Promise<void> {
+  return loginGuard.clear(loginGuardAccountKey(username, tenantId), ip);
+}
 
-/** 批量检查多个账号当前是否要求验证码（用户列表用） */
-export const batchLoginChallengeRequired = loginGuard.batchRequired;
+/** 批量检查多个账号当前是否要求验证码（用户列表用）；返回需要验证码的用户 ID 集合 */
+export async function batchLoginChallengeRequired(
+  accounts: Array<{ id: number; username: string; tenantId: number | null }>,
+): Promise<Set<number>> {
+  if (accounts.length === 0) return new Set();
+  const required = await loginGuard.batchRequired(
+    accounts.map((account) => loginGuardAccountKey(account.username, account.tenantId)),
+  );
+  return new Set(
+    accounts
+      .filter((account) => required.has(loginGuardAccountKey(account.username, account.tenantId)))
+      .map((account) => account.id),
+  );
+}
 
 /** 管理员清除账号的登录失败防护状态：删除全部来源计数与验证码要求 */
-export const unlockUser = loginGuard.clearAll;
+export async function unlockUser(username: string, tenantId: number | null): Promise<void> {
+  return loginGuard.clearAll(loginGuardAccountKey(username, tenantId));
+}

@@ -116,10 +116,10 @@ function resolveActor(c: Context): string {
   if (openAppKey) return `app:${openAppKey}`;
 
   const member = currentMemberOrNull();
-  if (member) return `m:${member.memberId}`;
+  if (member) return `m:${member.tenantId ?? 'platform'}:${member.memberId}`;
 
   const user = currentUserOrNull();
-  if (user) return `u:${user.tenantId ?? 0}:${user.userId}`;
+  if (user) return `u:${user.viewingTenantId ?? user.tenantId ?? 'platform'}:${user.userId}`;
 
   const ip = getClientIp(c);
   return ip !== '127.0.0.1' ? `ip:${ip}` : 'anon';

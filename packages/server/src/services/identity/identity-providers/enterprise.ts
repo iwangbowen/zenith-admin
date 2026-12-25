@@ -561,7 +561,7 @@ export async function handleEnterpriseLdapLogin(input: {
   const lockKey = `enterprise:${provider.id}:${input.username.toLowerCase()}`;
   // 失败防护按「账号 × 来源」计数：企业 LDAP 没有验证码环节，只节流失败的那个来源，
   // 不给攻击者用他人的目录用户名把真正的用户挡在门外（目录账号永不被锁定）
-  if (await isSourceChallenged(lockKey, input.ip)) {
+  if (await isSourceChallenged(lockKey, input.ip, provider.tenantId ?? null)) {
     throw new HTTPException(429, { message: '登录尝试过于频繁，请稍后再试' });
   }
   // 企业身份源归属租户的身份安全策略（平台级身份源用平台策略）
@@ -636,7 +636,7 @@ export async function handleEnterpriseLdapLogin(input: {
     });
     throw new HTTPException(403, { message: '账号已被禁用' });
   }
-  await clearLoginAttempts(lockKey, input.ip);
+  await clearLoginAttempts(lockKey, input.ip, provider.tenantId ?? null);
   const loginResult = await completeEnterpriseLogin(
     user,
     { ip: input.ip, ua: input.ua, deviceInfo: input.deviceInfo, deviceId: input.deviceId },

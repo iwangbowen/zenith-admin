@@ -33,6 +33,7 @@ import {
 } from '../../lib/file-storage';
 import redis from '../../lib/redis';
 import logger from '../../lib/logger';
+import { config } from '../../config';
 import { mergeOssUploadCorsRule, readOssCorsConfiguration, writeOssCorsConfiguration } from './oss-cors-rules';
 import { mergeStorageCorsRules, readStorageCorsRules, updateStorageCorsOrigins } from './storage-cors-rules';
 
@@ -577,7 +578,7 @@ function readOssBucketCors(storage: Parameters<typeof requestOssBucketCors>[0]) 
 }
 
 async function withStorageCorsLock<T>(scope: string, change: () => Promise<T>): Promise<T> {
-  const key = `file-storage:cors:${scope}`;
+  const key = `${config.redis.keyPrefix}file-storage:cors:${scope}`;
   const token = randomUUID();
   if (!(await redis.set(key, token, 'EX', 60, 'NX'))) {
     throw new HTTPException(409, { message: '此存储的 CORS 正在修改，请稍后重试。' });

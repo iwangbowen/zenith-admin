@@ -52,6 +52,7 @@ vi.mock('../../lib/session-manager', () => ({
   forceLogoutAllByUsers: async () => [],
   unlockUser: vi.fn(),
   batchLoginChallengeRequired: vi.fn(async () => new Set()),
+  loginGuardAccountKey: (username: string, tenantId: number | null) => `t:${tenantId ?? 'platform'}:${username}`,
   getOnlineSessions: vi.fn(),
 }));
 vi.mock('../../lib/data-mask/reveal', () => ({ registerRevealSource: vi.fn() }));

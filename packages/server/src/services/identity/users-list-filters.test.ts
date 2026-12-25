@@ -29,6 +29,7 @@ vi.mock('../../lib/context', () => ({
 vi.mock('../../lib/session-manager', () => ({
   getOnlineSessions: mocks.sessions,
   batchLoginChallengeRequired: async () => new Set(),
+  loginGuardAccountKey: (username: string, tenantId: number | null) => `t:${tenantId ?? 'platform'}:${username}`,
   unlockUser: vi.fn(),
   forceLogoutAllByUsers: vi.fn(),
 }));

@@ -9,6 +9,7 @@ import { config as appConfig } from '../../config';
 import logger from '../../lib/logger';
 import { currentUserOrNull } from '../../lib/context';
 import { normalizeReadonlyReportSql } from '../../lib/report-sql-safety';
+import { redisTenantScope } from '../../lib/redis-key-scope';
 import { markDatasourceExecutionHealth } from './report-datasource.service';
 import { isSqlLikeType } from '@zenith/shared/report';
 import type { ReportDatasetRow } from '../../db/schema';
@@ -132,8 +133,8 @@ export function assertMaterializable(
   }
 }
 
-export function materializedCacheKey(id: number, version: string): string {
-  return `${MATVIEW_PREFIX}${id}:${version}`;
+export function materializedCacheKey(id: number, version: string, tenantId: number | null | undefined): string {
+  return `${MATVIEW_PREFIX}${id}:${redisTenantScope(tenantId)}:${version}`;
 }
 
 export function toExecutionError(err: unknown): { code: number; message: string } {

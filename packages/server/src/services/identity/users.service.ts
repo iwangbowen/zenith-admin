@@ -355,7 +355,7 @@ export async function listUsers(q: QueryOutputOf<typeof userContract.list>) {
           ? [sql`${q.sortOrder === 'asc' ? asc(users[q.sortBy]) : desc(users[q.sortBy])} nulls last`, asc(users.id)]
           : users.id,
       });
-      const challengeRequired = await batchLoginChallengeRequired(rawList.map((u) => u.username));
+      const challengeRequired = await batchLoginChallengeRequired(rawList);
       // 同一用户多会话取最新活跃时间；离线用户为 null，前端显示占位符
       const lastActiveMap = new Map<number, Date>();
       for (const s of onlineSessions) {
@@ -367,7 +367,7 @@ export async function listUsers(q: QueryOutputOf<typeof userContract.list>) {
         const lastActive = lastActiveMap.get(u.id);
         return {
           ...u,
-          loginChallengeRequired: challengeRequired.has(u.username),
+          loginChallengeRequired: challengeRequired.has(u.id),
           isOnline: onlineUserIds.has(u.id),
           lastActiveAt: lastActive ? formatDateTime(lastActive) : null,
         };
@@ -721,12 +721,12 @@ export async function updateUserPassword(id: number, password: string) {
 export async function unlockUserById(id: number) {
   const cond = await manageableUsersCondition();
   const [u] = await db
-    .select({ username: users.username })
+    .select({ username: users.username, tenantId: users.tenantId })
     .from(users)
     .where(cond ? and(eq(users.id, id), cond) : eq(users.id, id))
     .limit(1);
   requireRow(u, '用户不存在');
-  await clearLoginChallenge(u.username);
+  await clearLoginChallenge(u.username, u.tenantId ?? null);
 }
 
 const USER_EXPORT_COLUMNS: ExcelColumn[] = [

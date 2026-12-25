@@ -19,6 +19,7 @@ import { applyComputedFields } from '../../lib/report-formula';
 import { runExternalQuery } from '../../lib/report-external-db';
 import { applyReadonlyTransactionGuards } from '../../lib/db-readonly-role';
 import { normalizeReadonlyReportSql } from '../../lib/report-sql-safety';
+import { redisTenantScope } from '../../lib/redis-key-scope';
 import { ensureDatasourceEnabled, ensureDatasourceExists, resolveApiHeaders } from './report-datasource.service';
 import { reportScopedWhere } from './report-access';
 import { assertLoadedReportResourceAccess, ensureReportResourceAccess } from './report-resource-acl.service';
@@ -424,8 +425,8 @@ function datasetVersionToken(row: { updatedAt: Date; datasource?: { updatedAt?: 
   return `${row.updatedAt.getTime()}:${row.datasource?.updatedAt?.getTime?.() ?? 0}`;
 }
 
-function datasetCacheKey(id: number, version: string, hash: string): string {
-  return `${CACHE_PREFIX}${id}:${version}:${hash}`;
+function datasetCacheKey(id: number, version: string, hash: string, tenantId: number | null | undefined): string {
+  return `${CACHE_PREFIX}${id}:${redisTenantScope(tenantId)}:${version}:${hash}`;
 }
 
 /** 清除某数据集的全部缓存（更新/删除时调用）：版本化缓存 + 物化快照 */
@@ -502,7 +503,7 @@ async function getDatasetDataExecutionCore(
     // 物化快照优先：返回持久化全局快照（保存时已校验无参数/无系统变量/无行级规则，故与运行时参数/用户无关）
     const materialize = (row.materialize ?? {}) as ReportDatasetMaterialize;
     if (materialize.enabled) {
-      const snapshotKey = materializedCacheKey(id, version);
+      const snapshotKey = materializedCacheKey(id, version, row.tenantId);
       try {
         const snap = await redis.get(snapshotKey);
         if (snap) {
@@ -552,7 +553,7 @@ async function getDatasetDataExecutionCore(
       const hash = createHash('md5')
         .update(JSON.stringify({ resolvedParams, queryOptions, rls, version }))
         .digest('hex');
-      cacheKey = datasetCacheKey(id, version, hash);
+      cacheKey = datasetCacheKey(id, version, hash, row.tenantId);
       try {
         const cached = await redis.get(cacheKey);
         if (cached) {

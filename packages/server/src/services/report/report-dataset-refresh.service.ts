@@ -272,6 +272,7 @@ export async function refreshMaterialization(
         materializedCacheKey(
           id,
           `${updatedRow?.updatedAt?.getTime?.() ?? row.updatedAt.getTime()}:${row.datasource.updatedAt?.getTime?.() ?? 0}`,
+          row.tenantId,
         ),
         JSON.stringify(snapshot),
         'EX',

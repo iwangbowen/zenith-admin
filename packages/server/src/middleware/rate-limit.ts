@@ -100,7 +100,7 @@ function identityFor(rule: RuleConfig, c: Context): string | null {
     const user = c.get('user');
     const member = c.get('member');
     const principal = c.get('openPrincipal');
-    if (user) return 'u:' + (user.tenantId ?? 'platform') + ':' + user.userId;
+    if (user) return 'u:' + (user.viewingTenantId ?? user.tenantId ?? 'platform') + ':' + user.userId;
     if (member) return 'm:' + (member.tenantId ?? 'platform') + ':' + member.memberId;
     if (principal) return 'a:' + (principal.tenantId ?? 'platform') + ':' + principal.app.clientId;
     return null;

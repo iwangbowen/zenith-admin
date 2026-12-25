@@ -11,6 +11,8 @@ import { OpenAPIHono, createRoute, defineOpenAPIRoute, z } from '@hono/zod-opena
 import { validationHook } from '../../lib/openapi-schemas';
 
 import redis from '../../lib/redis';
+import { config } from '../../config';
+import { redisTenantScope } from '../../lib/redis-key-scope';
 
 import {
   verifyWechatSignature,
@@ -89,8 +91,14 @@ function extractContent(type: string, f: Record<string, string>): string | null 
 /** 回调重放窗口：微信在 5 秒未收到响应时会用同一报文重试，窗口内需要能把首次响应原样返回。 */
 const CALLBACK_REPLAY_TTL_SECONDS = 900;
 
-function callbackReplayKey(accountId: number, timestamp: string | undefined, nonce: string | undefined): string | null {
-  return timestamp && nonce ? `mp:callback:replay:${accountId}:${timestamp}:${nonce}` : null;
+function callbackReplayKey(
+  account: { id: number; tenantId: number | null },
+  timestamp: string | undefined,
+  nonce: string | undefined,
+): string | null {
+  return timestamp && nonce
+    ? `${config.redis.keyPrefix}mp:callback:replay:${redisTenantScope(account.tenantId)}:${account.id}:${timestamp}:${nonce}`
+    : null;
 }
 
 /**
@@ -201,7 +209,7 @@ const receiveRoute = defineOpenAPIRoute({
     // 重放防护：同一 (timestamp, nonce) 只完整处理一次，但必须把首次响应原样回给微信重试，
     // 否则微信因超时重试时会拿到空 200，用户的被动回复就此丢失。
     // 明文模式 signature 不覆盖报文体，被截获的签名对在窗口外不能反复伪造；Redis 故障时放行（fail-open）。
-    const replayKey = callbackReplayKey(accountId, timestamp, nonce);
+    const replayKey = callbackReplayKey(account, timestamp, nonce);
     if (replayKey) {
       try {
         const cachedReply = await redis.get(replayKey);

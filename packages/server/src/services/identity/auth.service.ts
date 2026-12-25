@@ -413,7 +413,7 @@ export async function login(input: LoginInput) {
 
   // 失败防护：该来源（或整个账号）失败过多时要求验证码。账号永不被锁定——
   // 否则攻击者只要知道用户名，用任意 IP 刷失败次数就能把真正的用户关在门外。
-  if (!captchaSatisfied && (await checkLoginGuard(input.username, input.ip))) {
+  if (!captchaSatisfied && (await checkLoginGuard(input.username, input.ip, tenantId))) {
     if (!input.captchaId || !input.captchaCode) {
       return issueLoginCaptchaChallenge('为确认真实用户操作，请先输入验证码');
     }
@@ -479,7 +479,7 @@ export async function login(input: LoginInput) {
     throw new HTTPException(400, { message: '用户名或密码错误' });
   }
 
-  await clearLoginAttempts(input.username, input.ip);
+  await clearLoginAttempts(input.username, input.ip, tenantId);
   // 凭据已通过：会话并发 → MFA → 密码过期 → 签发，与 SSO / OAuth 同一收口
   return completeLoginWithMfa(user, input, '登录成功', { policy, loginAudit: { protocol: 'password' } });
 }

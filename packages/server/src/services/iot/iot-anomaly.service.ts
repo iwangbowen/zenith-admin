@@ -29,6 +29,8 @@ import { formatDateTime } from '../../lib/datetime';
 import redis from '../../lib/redis';
 import logger from '../../lib/logger';
 import { TtlCache } from '../../lib/ttl-cache';
+import { config } from '../../config';
+import { redisTenantScope } from '../../lib/redis-key-scope';
 import { pushIotRealtime } from './iot-realtime';
 
 const BASELINE_CACHE_TTL_MS = 10 * 60_000;
@@ -119,7 +121,7 @@ export async function evaluateIotAnomalies(
       if (deviation <= IOT_ANOMALY_SIGMA * baseline.std) continue;
 
       // 去抖：同一设备 × 属性在窗口内只记一次
-      const debounceKey = `iot:anomaly:${device.id}:${identifier}`;
+      const debounceKey = `${config.redis.keyPrefix}iot:anomaly:${redisTenantScope(device.tenantId)}:${device.id}:${identifier}`;
       const fresh = await redis.set(debounceKey, '1', 'EX', IOT_ANOMALY_DEBOUNCE_SECONDS, 'NX');
       if (fresh === null) continue;
 
@@ -143,17 +145,20 @@ export async function evaluateIotAnomalies(
           reportedAt: new Date(),
         })
         .returning();
-      pushIotRealtime({
-        type: 'iot:device-event',
-        payload: {
-          deviceId: device.id,
-          kind: 'anomaly',
-          identifier,
-          name: `${baseline.propertyName}异常`,
-          level: 'warn',
-          reportedAt: formatDateTime(event ? event.reportedAt : new Date()),
+      pushIotRealtime(
+        {
+          type: 'iot:device-event',
+          payload: {
+            deviceId: device.id,
+            kind: 'anomaly',
+            identifier,
+            name: `${baseline.propertyName}异常`,
+            level: 'warn',
+            reportedAt: formatDateTime(event ? event.reportedAt : new Date()),
+          },
         },
-      });
+        device.tenantId ?? null,
+      );
       logger.info(
         `[iot-anomaly] 设备 ${device.sn} 属性 ${identifier} 偏离基线 ${sigma.toFixed(1)}σ（值 ${value}，均值 ${baseline.mean.toFixed(2)}）`,
       );
