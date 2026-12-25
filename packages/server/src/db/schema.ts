@@ -8,6 +8,7 @@ export * from './schema/licensing';
 export * from './schema/files';
 export * from './schema/data-mask';
 export * from './schema/tasks';
+export * from './schema/commands';
 export * from './schema/system';
 export * from './schema/auth';
 export * from './schema/identity-providers';

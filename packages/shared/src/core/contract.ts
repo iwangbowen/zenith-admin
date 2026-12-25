@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import type { CommandDefinition } from './command';
 import type { Permission } from './permissions';
 
 /**
@@ -143,6 +144,8 @@ export interface OperationConfig<
   readonly audit?: string | OperationAudit;
   /** 所属可授权功能（License 门控），覆盖契约组的 `feature` */
   readonly feature?: string;
+  /** 写操作 Command Kernel 元数据；显式声明的写接口由内核统一处理幂等、超时与异步执行 */
+  readonly command?: CommandDefinition;
 }
 
 /** `op.xxx()` 的产物：尚未绑定资源根路径 */
@@ -182,6 +185,8 @@ export interface UnboundOperation<
   readonly audit: OperationAudit | undefined;
   /** 所属可授权功能（op 级覆盖，缺省在绑定契约组时取组级） */
   readonly feature: string | undefined;
+  /** 写操作 Command Kernel 元数据 */
+  readonly command: CommandDefinition | undefined;
 }
 
 /** 已绑定到契约组的操作 */
@@ -315,6 +320,7 @@ function createOperation<
     access: config.access,
     audit: typeof config.audit === 'string' ? { description: config.audit } : config.audit,
     feature: config.feature,
+    command: config.command,
   };
 }
 

@@ -660,6 +660,7 @@ exports[`路由表快照 > 完整路由表保持不变 1`] = `
   "GET /api/cms/widgets/source-refs",
   "GET /api/cms/workbench/configuration-draft",
   "GET /api/cms/workbench/configuration-state",
+  "GET /api/commands/:id",
   "GET /api/console-logs",
   "GET /api/console-logs/content",
   "GET /api/console-logs/tail",

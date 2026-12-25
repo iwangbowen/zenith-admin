@@ -142,6 +142,19 @@ export function declareSystemTasks(): void {
   });
 
   registrations.push({
+    name: 'command-kernel-cleanup',
+    title: '命令账本过期清理',
+    module: '平台',
+    cronExpression: '*/10 * * * *',
+    description: '分批清理超过幂等保留期且已进入终态的命令、加密载荷与副作用记录；活跃命令不会清理。',
+    allowManualRun: true,
+    run: async () => {
+      const { cleanupExpiredCommands } = await import('../lib/command-kernel');
+      const deleted = await cleanupExpiredCommands();
+      return deleted > 0 ? `清理 ${deleted} 条过期命令` : '无过期命令';
+    },
+  });
+  registrations.push({
     name: 'export-file-cleanup',
     title: '导出文件自动清理',
     module: '导出中心',

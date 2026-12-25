@@ -3,9 +3,15 @@ import type { AppWebhookDeliveryRow } from '../db/schema';
 import type { ClaimedDelivery } from '../lib/domain-events/engine';
 import logger from '../lib/logger';
 import { registerSystemLedgerWorker, registerSystemQueueWorker } from '../lib/pg-boss-scheduler';
-import { APP_WEBHOOK_QUEUE, DRIVE_RENDITION_QUEUE, EVENT_OUTBOX_QUEUE } from '../lib/pg-boss-scheduler/queue-names';
+import {
+  APP_WEBHOOK_QUEUE,
+  COMMAND_EFFECT_QUEUE,
+  DRIVE_RENDITION_QUEUE,
+  EVENT_OUTBOX_QUEUE,
+} from '../lib/pg-boss-scheduler/queue-names';
 import { ASYNC_TASK_LANES, asyncTaskQueueName } from '../lib/task-center/types';
 import type { ClaimedJob } from '../lib/workflow-jobs/engine';
+import type { ClaimedCommandEffect } from '../lib/command-kernel/worker';
 import { WORKFLOW_DELAY_JOB_QUEUE, WORKFLOW_JOB_QUEUE, WORKFLOW_OUTBOUND_JOB_QUEUE } from '../lib/workflow-jobs/types';
 import type { RenditionJob } from '../services/drive/drive-renditions.service';
 
@@ -72,6 +78,18 @@ export function declareSchedulerQueues(): void {
       (await import('../services/open-platform/app-webhooks/worker')).claimAppWebhookWork(available),
     execute: async (item) => (await import('../services/open-platform/app-webhooks/worker')).runAppWebhookWork(item),
     onError: (error) => logger.error('[app-webhook] worker failed', { error }),
+  });
+  registerSystemLedgerWorker<ClaimedCommandEffect>({
+    name: COMMAND_EFFECT_QUEUE,
+    title: '命令副作用 Worker',
+    module: '平台',
+    description: '事务性领取并执行命令副作用 Outbox，按命令所属租户作用域运行并支持租约重试。',
+    concurrency: 8,
+    pollingIntervalMs: 1000,
+    summarizeSuccessfulRuns: true,
+    claim: async (available) => (await import('../lib/command-kernel')).claimDueCommandEffects(available),
+    execute: async (item) => (await import('../lib/command-kernel')).executeClaimedCommandEffect(item),
+    onError: (error) => logger.error('[command-kernel] effect worker failed', { error }),
   });
   registerSystemQueueWorker<RenditionJob>({
     name: DRIVE_RENDITION_QUEUE,

@@ -27,6 +27,7 @@ import {
   numberingRuleContract,
   numberingDefaultContract,
   numberingAllocationContract,
+  commandContract,
 } from '@zenith/shared/platform';
 import {
   decisionFlowContract,
@@ -37,6 +38,7 @@ import {
 } from '@zenith/shared/rules';
 import { defineRouteDomain } from '../_kit';
 import cacheRoutes from './cache';
+import commandsRoutes from './commands';
 import dataMaskRoutes from './data-mask';
 import dictsRoutes from './dicts';
 import exceptionLogsRoutes from './exception-logs';
@@ -74,6 +76,7 @@ export default defineRouteDomain({
   name: 'platform',
   licensing: { core: '平台配置、监控、审计与授权管理是基础能力；授权子功能在挂载上单独声明' },
   mounts: () => [
+    [commandContract.basePath, commandsRoutes],
     [dictContract.basePath, dictsRoutes],
     [numberingRuleContract.basePath, numberingRulesRouter],
     [numberingDefaultContract.basePath, numberingDefaultsRouter],
