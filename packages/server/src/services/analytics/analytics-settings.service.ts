@@ -2,7 +2,7 @@ import type { AnalyticsPublicConfig } from '@zenith/shared/analytics';
 import { getSettings as getRuntimeSettings } from '../../lib/settings';
 import { currentUserOrNull } from '../../lib/context';
 import { currentMemberOrNull } from '../../lib/member-context';
-import { broadcast } from '../../lib/ws-manager';
+import { broadcastScoped } from '../../lib/ws-manager';
 import { getCreateTenantId } from '../../lib/tenant';
 import { resolveSiteByKey } from './analytics-sites.service';
 
@@ -97,7 +97,7 @@ export async function getPublicConfig(siteKey?: string | null): Promise<Analytic
 /** 设置更新由系统设置路由负责；保留广播兼容运行时订阅方。 */
 export function broadcastAnalyticsSettingsUpdated(tenantId: number | null) {
   try {
-    broadcast({ type: 'analytics:config-updated', payload: { tenantId } });
+    broadcastScoped(tenantId, { type: 'analytics:config-updated', payload: { tenantId } });
   } catch {
     /* ignore */
   }

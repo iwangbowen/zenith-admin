@@ -7,7 +7,7 @@
  */
 import { HTTPException } from 'hono/http-exception';
 import { requireRow } from '../../lib/db-assert';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import {
   iotDeviceShadowSchema,
   type IotDesiredPayload,
@@ -17,7 +17,13 @@ import {
 } from '@zenith/shared/iot';
 import { pickEntity } from '../../lib/entity-map';
 import { db } from '../../db';
-import { iotDeviceState, type IotDeviceRow, type IotDeviceStateRow, type IotProductPropertyRow } from '../../db/schema';
+import {
+  iotDeviceState,
+  iotDevices,
+  type IotDeviceRow,
+  type IotDeviceStateRow,
+  type IotProductPropertyRow,
+} from '../../db/schema';
 import { ensureIotDeviceExists } from './iot-devices.service';
 import { loadThingModel } from './iot-model.service';
 import { pushDesiredToDevice } from './iot-gateway.service';
@@ -97,15 +103,18 @@ export async function setIotDesiredForDevice(device: IotDeviceRow, input: SetIot
     .returning();
 
   pushDesiredToDevice(device.sn, { version: row.desiredVersion, desired: row.desired ?? {} });
-  pushIotRealtime({
-    type: 'iot:shadow',
-    payload: {
-      deviceId: device.id,
-      reported: row.reported ?? {},
-      desired: row.desired ?? {},
-      desiredVersion: row.desiredVersion,
+  pushIotRealtime(
+    {
+      type: 'iot:shadow',
+      payload: {
+        deviceId: device.id,
+        reported: row.reported ?? {},
+        desired: row.desired ?? {},
+        desiredVersion: row.desiredVersion,
+      },
     },
-  });
+    device.tenantId ?? null,
+  );
   return mapIotShadow(row);
 }
 
@@ -136,6 +145,8 @@ export interface IotReportedPatch {
   deviceId: number;
   metrics: Record<string, IotMetricValue>;
   reportedAt: Date;
+  /** 设备所属租户（用于实时帧按租户投递；缺省时查询设备归属兜底） */
+  tenantId?: number | null;
 }
 
 /**
@@ -172,6 +183,18 @@ export async function mergeIotReportedBatch(patches: IotReportedPatch[]): Promis
       updated_at = now()
     RETURNING device_id, reported, desired, desired_version
   `);
+  const tenantByDevice = new Map<number, number | null>();
+  for (const patch of entries) {
+    if (patch.tenantId !== undefined) tenantByDevice.set(patch.deviceId, patch.tenantId);
+  }
+  const missingTenantIds = entries.filter((patch) => patch.tenantId === undefined).map((patch) => patch.deviceId);
+  if (missingTenantIds.length > 0) {
+    const deviceRows = await db
+      .select({ id: iotDevices.id, tenantId: iotDevices.tenantId })
+      .from(iotDevices)
+      .where(inArray(iotDevices.id, missingTenantIds));
+    for (const deviceRow of deviceRows) tenantByDevice.set(deviceRow.id, deviceRow.tenantId ?? null);
+  }
   type Row = {
     device_id: number;
     reported: Record<string, IotMetricValue> | null;
@@ -186,7 +209,7 @@ export async function mergeIotReportedBatch(patches: IotReportedPatch[]): Promis
       desiredVersion: Number(row.desired_version),
     };
     results.set(deviceId, result);
-    pushIotRealtime({ type: 'iot:shadow', payload: { deviceId, ...result } });
+    pushIotRealtime({ type: 'iot:shadow', payload: { deviceId, ...result } }, tenantByDevice.get(deviceId) ?? null);
   }
   return results;
 }

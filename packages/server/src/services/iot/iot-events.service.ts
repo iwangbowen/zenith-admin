@@ -67,17 +67,20 @@ export async function recordIotLifecycleEvent(
         });
       return row;
     });
-    pushIotRealtime({
-      type: 'iot:device-event',
-      payload: {
-        deviceId,
-        kind: 'lifecycle',
-        identifier,
-        name: IOT_LIFECYCLE_EVENTS[identifier],
-        level: identifier === 'offline' ? 'warn' : 'info',
-        reportedAt: formatDateTime(new Date()),
+    pushIotRealtime(
+      {
+        type: 'iot:device-event',
+        payload: {
+          deviceId,
+          kind: 'lifecycle',
+          identifier,
+          name: IOT_LIFECYCLE_EVENTS[identifier],
+          level: identifier === 'offline' ? 'warn' : 'info',
+          reportedAt: formatDateTime(new Date()),
+        },
       },
-    });
+      deviceRow?.tenantId ?? null,
+    );
   } catch (err) {
     logger.warn(`[iot] 生命周期事件写入失败 deviceId=${deviceId} event=${identifier}: ${(err as Error).message}`);
   }
@@ -118,17 +121,20 @@ export async function ingestIotDeviceEvents(device: IotDeviceRow, input: IotEven
   });
   await db.insert(iotDeviceEvents).values(rows);
   for (const row of rows) {
-    pushIotRealtime({
-      type: 'iot:device-event',
-      payload: {
-        deviceId: device.id,
-        kind: 'model',
-        identifier: row.identifier,
-        name: row.name,
-        level: row.level,
-        reportedAt: formatDateTime(row.reportedAt),
+    pushIotRealtime(
+      {
+        type: 'iot:device-event',
+        payload: {
+          deviceId: device.id,
+          kind: 'model',
+          identifier: row.identifier,
+          name: row.name,
+          level: row.level,
+          reportedAt: formatDateTime(row.reportedAt),
+        },
       },
-    });
+      device.tenantId ?? null,
+    );
     // 数据流转（fire-and-forget）
     dispatchIotForward('event', device, {
       deviceId: device.id,

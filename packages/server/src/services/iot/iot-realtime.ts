@@ -6,7 +6,7 @@
  * 与任务中心推送口径一致。失败静默——实时推送是纯增强，轮询兜底仍在。
  */
 import type { WsMessage } from '@zenith/shared/platform';
-import { broadcast } from '../../lib/ws-manager';
+import { broadcastScoped } from '../../lib/ws-manager';
 import logger from '../../lib/logger';
 
 const PUSH_THROTTLE_MS = 300;
@@ -15,15 +15,15 @@ const lastPushAt = new Map<string, number>();
 
 type IotRealtimeMessage = Extract<WsMessage, { type: 'iot:telemetry' | 'iot:shadow' | 'iot:device-event' }>;
 
-export function pushIotRealtime(message: IotRealtimeMessage): void {
+export function pushIotRealtime(message: IotRealtimeMessage, tenantId: number | null): void {
   try {
-    const key = `${message.type}:${message.payload.deviceId}`;
+    const key = `${tenantId ?? 'platform'}:${message.type}:${message.payload.deviceId}`;
     const now = Date.now();
     const last = lastPushAt.get(key) ?? 0;
     // 事件帧不节流（低频且每条都有业务含义），遥测/影子帧按设备节流
     if (message.type !== 'iot:device-event' && now - last < PUSH_THROTTLE_MS) return;
     lastPushAt.set(key, now);
-    broadcast(message);
+    broadcastScoped(tenantId, message);
   } catch (err) {
     logger.debug?.(`[iot-realtime] 推送失败: ${(err as Error).message}`);
   }

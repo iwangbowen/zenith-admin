@@ -336,6 +336,60 @@ describe('连接元数据与最近消息画像', () => {
   });
 });
 
+describe('租户作用域广播', () => {
+  it('broadcastToTenant 只投递匹配租户作用域，跨租户与平台连接均收不到', async () => {
+    const tenantA = fakeWs();
+    const tenantB = fakeWs();
+    const platform = fakeWs();
+    m.registerConnection(1, 'ta', tenantA.ws, { tenantScopeId: 1 });
+    m.registerConnection(2, 'tb', tenantB.ws, { tenantScopeId: 2 });
+    m.registerConnection(3, 'tp', platform.ws, { tenantScopeId: null, platformScope: true });
+
+    m.broadcastToTenant(1, PING);
+    expect(tenantA.send).toHaveBeenCalledTimes(1);
+    expect(tenantB.send).not.toHaveBeenCalled();
+    expect(platform.send).not.toHaveBeenCalled();
+
+    const redis = (await import('./redis')).default as unknown as { publish: ReturnType<typeof vi.fn> };
+    const published = JSON.parse(redis.publish.mock.calls.at(-1)?.[1] as string);
+    expect(published).toMatchObject({ kind: 'tenantBroadcast', tenantId: 1, message: PING });
+
+    // 跨进程信封同样只投递匹配租户作用域的本地连接
+    const { dispatchWsFanout } = await import('./ws-fanout');
+    tenantA.send.mockClear();
+    tenantB.send.mockClear();
+    platform.send.mockClear();
+    await dispatchWsFanout(
+      JSON.stringify({ v: 1, from: 'other:2', kind: 'tenantBroadcast', tenantId: 2, message: PING }),
+    );
+    expect(tenantB.send).toHaveBeenCalledTimes(1);
+    expect(tenantA.send).not.toHaveBeenCalled();
+    expect(platform.send).not.toHaveBeenCalled();
+  });
+
+  it('platformBroadcast 只投递平台账号连接，不泄漏给租户连接', async () => {
+    const tenant = fakeWs();
+    const platform = fakeWs();
+    m.registerConnection(1, 'tenant', tenant.ws, { tenantScopeId: 7 });
+    m.registerConnection(2, 'platform', platform.ws, { tenantScopeId: null, platformScope: true });
+    const { dispatchWsFanout } = await import('./ws-fanout');
+
+    await dispatchWsFanout(JSON.stringify({ v: 1, from: 'other:2', kind: 'platformBroadcast', message: PING }));
+    expect(platform.send).toHaveBeenCalledTimes(1);
+    expect(tenant.send).not.toHaveBeenCalled();
+  });
+
+  it('连接断开后从租户索引移除，后续租户广播不再尝试投递', () => {
+    const tenant = fakeWs();
+    m.registerConnection(1, 't1', tenant.ws, { tenantScopeId: 9 });
+    m.removeConnection(tenant.ws);
+    tenant.send.mockClear();
+
+    m.broadcastToTenant(9, PING);
+    expect(tenant.send).not.toHaveBeenCalled();
+  });
+});
+
 describe('scheduleBroadcast', () => {
   it('延后到下一个 I/O tick 才推送给全部连接', () => {
     const a = fakeWs();

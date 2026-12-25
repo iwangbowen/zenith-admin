@@ -58,7 +58,7 @@ import type { SaveChannelMenusInput } from '@zenith/shared/mp';
 import { HTTPException } from 'hono/http-exception';
 import { currentUser } from '../../lib/context';
 import { formatDateTime, formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
-import { broadcast, scheduleSendToUsers } from '../../lib/ws-manager';
+import { broadcastPlatform, scheduleSendToUsers } from '../../lib/ws-manager';
 import { ensurePlatformChannel, htmlToPlainExcerpt, mapChannelMessage } from './channel.service';
 import { sanitizeCmsHtml } from '../cms/cms-html-sanitizer';
 import { resolveUserNames } from '../../lib/user-nicknames';
@@ -402,7 +402,7 @@ export async function sendUserMessage(
   // 会话治理：用户来信 → upsert 会话；若已解决则重新激活为待处理
   await activateConversationOnUserMessage(channelId, me.userId);
   // 通知在线客服工作台有新用户消息（轻量信号，不含敏感内容；客服端凭权限拉取刷新）
-  broadcast({ type: 'channel:cs-message', payload: { channelId } });
+  broadcastPlatform({ type: 'channel:cs-message', payload: { channelId } });
   return { message: inMsg, autoReply };
 }
 

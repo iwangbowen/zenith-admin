@@ -35,6 +35,10 @@ export type WsFanoutEnvelope =
   | { kind: 'perUser'; entries: Array<{ target: number; message: WsMessage }> }
   | { kind: 'token'; target: string; message: WsMessage }
   | { kind: 'broadcast'; message: WsMessage }
+  /** 仅投递到有效租户作用域匹配的租户连接（包括平台管理员切换进入该租户的视角连接） */
+  | { kind: 'tenantBroadcast'; tenantId: number; message: WsMessage }
+  /** 仅投递到平台账号连接（tenantId === null 的平台管理员 / 平台级主体） */
+  | { kind: 'platformBroadcast'; message: WsMessage }
   | { kind: 'closeToken'; target: string; reason: string }
   | { kind: 'closeUser'; target: number; reason: string }
   | { kind: 'device'; target: string; frame: string; ack?: DeviceDeliveryAck }

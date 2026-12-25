@@ -30,6 +30,7 @@ import { getConversationMemberIds } from '../../lib/chat-member-cache';
 import type { RtcPeerInfo } from '@zenith/shared/chat';
 import type { WsMessage } from '@zenith/shared/platform';
 import { scopeFromUser, withDbScope } from '../../db/scope';
+import { getEffectiveTenantId } from '../../lib/tenant';
 
 // ─── 入站帧 schema ────────────────────────────────────────────────────────────
 
@@ -294,56 +295,58 @@ export function createWsRoute(upgradeWebSocket: UpgradeWebSocket) {
           registerConnection(identity.payload.userId, identity.payload.jti ?? '', ws, {
             ip: getClientIp(c),
             userAgent: c.req.header('user-agent') ?? null,
+            tenantScopeId: getEffectiveTenantId(identity.payload),
+            platformScope: identity.payload.tenantId === null,
           });
         },
         async onMessage(evt, ws) {
           if (!identity) return;
           await withDbScope(scopeFromUser(identity.payload), async () => {
-          // 先解析小帧：__ack 走独立令牌桶，避免一页 200 个补投确认耗尽业务桶后把后续 hello / 心跳挤掉
-          const smallFrame =
-            typeof evt.data === 'string' && evt.data.length <= CONTROL_FRAME_MAX_BYTES ? parseFrame(evt.data) : null;
-          let frame: InboundFrame | null;
-          if (smallFrame?.type === '__ack') {
-            const ackAllowed = ackBucket.take();
-            incWsRecv(ws, evt.data, ackAllowed, false);
-            if (!ackAllowed) return;
-            frame = smallFrame;
-          } else {
-            const rateAllowed = bucket.take();
-            frame = rateAllowed ? (smallFrame ?? parseFrame(evt.data)) : null;
-            // success 只描述协议接收，不表示会话业务处理 / 转发已被确认；限速和解析失败仍计入全帧收包。
-            incWsRecv(ws, evt.data, Boolean(frame), rateAllowed && !frame);
-            if (!frame) return;
-          }
-          try {
-            if (frame.type === 'ping') {
-              sendWsControl(ws, { type: 'pong' });
-              return;
+            // 先解析小帧：__ack 走独立令牌桶，避免一页 200 个补投确认耗尽业务桶后把后续 hello / 心跳挤掉
+            const smallFrame =
+              typeof evt.data === 'string' && evt.data.length <= CONTROL_FRAME_MAX_BYTES ? parseFrame(evt.data) : null;
+            let frame: InboundFrame | null;
+            if (smallFrame?.type === '__ack') {
+              const ackAllowed = ackBucket.take();
+              incWsRecv(ws, evt.data, ackAllowed, false);
+              if (!ackAllowed) return;
+              frame = smallFrame;
+            } else {
+              const rateAllowed = bucket.take();
+              frame = rateAllowed ? (smallFrame ?? parseFrame(evt.data)) : null;
+              // success 只描述协议接收，不表示会话业务处理 / 转发已被确认；限速和解析失败仍计入全帧收包。
+              incWsRecv(ws, evt.data, Boolean(frame), rateAllowed && !frame);
+              if (!frame) return;
             }
-            // hello / __ack 先于维护门禁处理：门禁限制的是客户端发起的业务动作（typing / RTC），
-            // 补投与确认只是读取 / 清理本用户已持久化的通知；若被门禁挡住，ack 会积压到 TTL。
-            if (frame.type === 'hello') {
-              await replayWsDeliveries(ws, identity.payload.userId, frame.lastAckedId ?? 0);
-              return;
+            try {
+              if (frame.type === 'ping') {
+                sendWsControl(ws, { type: 'pong' });
+                return;
+              }
+              // hello / __ack 先于维护门禁处理：门禁限制的是客户端发起的业务动作（typing / RTC），
+              // 补投与确认只是读取 / 清理本用户已持久化的通知；若被门禁挡住，ack 会积压到 TTL。
+              if (frame.type === 'hello') {
+                await replayWsDeliveries(ws, identity.payload.userId, frame.lastAckedId ?? 0);
+                return;
+              }
+              if (frame.type === '__ack') {
+                await ackWsDelivery(identity.payload.userId, frame.id);
+                return;
+              }
+              if (!(await maintenanceRealtimeAllowed(identity.payload))) return;
+              if (frame.type === 'chat:typing') {
+                const { conversationId } = frame.payload;
+                if (!(await isMember(conversationId, identity.payload.userId))) return;
+                await relayToConversation(conversationId, identity.payload.userId, {
+                  type: 'chat:typing',
+                  payload: { conversationId, userId: identity.payload.userId, nickname: identity.self.nickname },
+                });
+                return;
+              }
+              await handleRtc(identity, frame);
+            } catch {
+              /* 成员查询失败等：丢弃该帧 */
             }
-            if (frame.type === '__ack') {
-              await ackWsDelivery(identity.payload.userId, frame.id);
-              return;
-            }
-            if (!(await maintenanceRealtimeAllowed(identity.payload))) return;
-            if (frame.type === 'chat:typing') {
-              const { conversationId } = frame.payload;
-              if (!(await isMember(conversationId, identity.payload.userId))) return;
-              await relayToConversation(conversationId, identity.payload.userId, {
-                type: 'chat:typing',
-                payload: { conversationId, userId: identity.payload.userId, nickname: identity.self.nickname },
-              });
-              return;
-            }
-            await handleRtc(identity, frame);
-          } catch {
-            /* 成员查询失败等：丢弃该帧 */
-          }
           });
         },
         onClose(evt, ws) {

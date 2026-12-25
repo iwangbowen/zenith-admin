@@ -11,7 +11,7 @@ import {
   roles,
   departments,
 } from '../../db/schema';
-import { broadcast, sendToUser } from '../../lib/ws-manager';
+import { broadcastScoped, sendToUser } from '../../lib/ws-manager';
 import { tenantCondition, getCreateTenantId } from '../../lib/tenant';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { buildListResult, emptyListResult } from '../../lib/list-query';
@@ -130,16 +130,16 @@ async function resolveAnnouncementAudience(
   return userIdSet;
 }
 
-function dispatchToAudience(audience: 'all' | Set<number>, message: WsMessage) {
+function dispatchToAudience(audience: 'all' | Set<number>, message: WsMessage, tenantId: number | null) {
   setImmediate(() => {
-    if (audience === 'all') broadcast(message);
+    if (audience === 'all') broadcastScoped(tenantId, message);
     else for (const uid of audience) sendToUser(uid, message);
   });
 }
 
 export async function broadcastAnnouncement(announcement: ReturnType<typeof mapAnnouncement>, announcementId: number) {
   const audience = await resolveAnnouncementAudience(announcementId, announcement.targetType, announcement.tenantId);
-  dispatchToAudience(audience, { type: 'announcement:new', payload: announcement });
+  dispatchToAudience(audience, { type: 'announcement:new', payload: announcement }, announcement.tenantId);
 }
 
 // ─── 业务逻辑 ─────────────────────────────────────────────────────────────────
@@ -286,7 +286,7 @@ export async function batchDeleteAnnouncements(ids: number[]) {
   );
   await db.delete(announcements).where(and(inArray(announcements.id, validIds), tenantCondition(announcements, user)));
   toDelete.forEach((row, i) =>
-    dispatchToAudience(audiences[i], { type: 'announcement:deleted', payload: { id: row.id } }),
+    dispatchToAudience(audiences[i], { type: 'announcement:deleted', payload: { id: row.id } }, row.tenantId),
   );
   return validIds.length;
 }
@@ -560,7 +560,7 @@ export async function updateAnnouncement(id: number, data: Partial<CreateAnnounc
     await broadcastAnnouncement(announcement, updatedRow.id);
   } else if (data.publishStatus !== 'scheduled') {
     const audience = await resolveAnnouncementAudience(updatedRow.id, announcement.targetType, announcement.tenantId);
-    dispatchToAudience(audience, { type: 'announcement:updated', payload: announcement });
+    dispatchToAudience(audience, { type: 'announcement:updated', payload: announcement }, updatedRow.tenantId);
   }
   return announcement;
 }
@@ -581,7 +581,7 @@ export async function deleteAnnouncement(id: number) {
     .where(and(eq(announcements.id, id), tenantCondition(announcements, user)))
     .returning();
   requireRow(row, '公告不存在');
-  dispatchToAudience(audience, { type: 'announcement:deleted', payload: { id } });
+  dispatchToAudience(audience, { type: 'announcement:deleted', payload: { id } }, existing.tenantId);
 }
 
 export async function getAnnouncementBeforeAudit(id: number) {

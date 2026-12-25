@@ -43,7 +43,7 @@ import { ensureMpAccountExists } from './mp-account.service';
 import { mapMpMessage } from './mp-message.service';
 import { assertContentSafe } from './mp-security.service';
 import { sendCustomServiceMessage, WechatApiError } from '../../lib/wechat';
-import { broadcast } from '../../lib/ws-manager';
+import { notifyMpKfMessage as notifyMessage, notifyMpKfSession } from './mp-kf-notifications';
 import logger from '../../lib/logger';
 import type {
   MpKfSession,
@@ -132,46 +132,18 @@ function sessionSelection() {
     .leftJoin(mpFans, and(eq(mpFans.accountId, mpKfSessions.accountId), eq(mpFans.openid, mpKfSessions.openid)));
 }
 
-async function loadMappedSession(id: number): Promise<MpKfSession | null> {
+async function loadMappedSessionRecord(id: number): Promise<{ session: MpKfSession; tenantId: number | null } | null> {
   const [r] = await sessionSelection().where(eq(mpKfSessions.id, id)).limit(1);
-  return r ? mapSession(r) : null;
+  return r ? { session: mapSession(r), tenantId: r.s.tenantId ?? null } : null;
 }
 
-// ─── WebSocket 实时推送（广播给所有后台连接，前端按 accountId 过滤刷新）──────────────
-// 载荷最小化：只推会话标识与状态，不含 openid/昵称/对话明文（前端据此走鉴权接口拉详情），
-// 避免无租户过滤的广播泄露他租户粉丝 PII 与客服对话内容。
-async function notifySession(type: 'mp-kf:session-new' | 'mp-kf:session-update', id: number): Promise<void> {
-  try {
-    const m = await loadMappedSession(id);
-    if (m) broadcast({ type, payload: { id: m.id, accountId: m.accountId, status: m.status, kfId: m.kfId } });
-  } catch (err) {
-    logger.warn(`[mp-kf-session] WS 推送失败: ${(err as Error).message}`);
-  }
+async function loadMappedSession(id: number): Promise<MpKfSession | null> {
+  return (await loadMappedSessionRecord(id))?.session ?? null;
 }
 
-function notifyMessage(payload: {
-  sessionId: number;
-  accountId: number;
-  openid: string;
-  direction: 'in' | 'out';
-  msgType: MpMessageType;
-  content: string | null;
-  createdAt: string;
-}): void {
-  try {
-    broadcast({
-      type: 'mp-kf:session-message',
-      payload: {
-        sessionId: payload.sessionId,
-        accountId: payload.accountId,
-        direction: payload.direction,
-        msgType: payload.msgType,
-        createdAt: payload.createdAt,
-      },
-    });
-  } catch {
-    /* ignore */
-  }
+// ─── WebSocket 实时推送：按会话所属租户投递，前端按 accountId 过滤刷新 ─────────────────
+function notifySession(type: 'mp-kf:session-new' | 'mp-kf:session-update', id: number): Promise<void> {
+  return notifyMpKfSession(type, () => loadMappedSessionRecord(id));
 }
 
 // ─── 内部工具 ──────────────────────────────────────────────────────────────────
@@ -299,6 +271,7 @@ function scheduleWelcome(
           msgType: 'text',
           content: welcomeText,
           createdAt: formatDateTime(now),
+          tenantId,
         });
       } catch (err) {
         logger.warn(`[mp-kf-session] 欢迎语发送失败（已忽略）: ${(err as Error).message}`);
@@ -397,6 +370,7 @@ export async function onFanInboundMessage(
       msgType: source as MpMessageType,
       content: null,
       createdAt: formatDateTime(now),
+      tenantId: open.tenantId ?? tenantId,
     });
     void notifySession('mp-kf:session-update', open.id);
     return;
@@ -817,6 +791,7 @@ export async function replyMpKfSession(id: number, data: ReplyMpKfSessionInput):
     msgType: storedType,
     content: storedContent,
     createdAt: formatDateTime(now),
+    tenantId: session.tenantId ?? null,
   });
   void notifySession('mp-kf:session-update', id);
   return (await loadMappedSession(id))!;

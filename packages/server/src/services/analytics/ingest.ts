@@ -28,7 +28,7 @@ import { getIngestPolicy } from './analytics-settings.service';
 import { isSiteOriginAllowed, resolveSiteByKey, type ResolvedAnalyticsSite } from './analytics-sites.service';
 import { checkAndConsumeSiteQuota, refundSiteQuota } from './analytics-quota.service';
 import { invalidateAnalyticsRollupDates } from './analytics-rollup.service';
-import { broadcast } from '../../lib/ws-manager';
+import { broadcastScoped } from '../../lib/ws-manager';
 import { invalidExperimentExposures } from './analytics-experiments.service';
 import { recordIngestDiagnosticsBestEffort } from './analytics-ingest-diagnostics.service';
 import logger from '../../lib/logger';
@@ -426,7 +426,7 @@ export async function batchInsertEvents(
   void touchEventMeta(insertedEvents, tenantId).catch(() => {
     /* ignore */
   });
-  notifyIngest(insertedEvents.length);
+  notifyIngest(tenantId, insertedEvents.length);
   const result = receipt(new Set(insertedEvents.map((event) => event.eventId)));
   recordIngestDiagnosticsBestEffort({
     tenantId,
@@ -440,16 +440,17 @@ export async function batchInsertEvents(
   return result;
 }
 
-// 实时看板推送：节流广播「有新事件」信号，前端收到后即时刷新（轮询兜底仍在）
-let lastIngestBroadcastAt = 0;
+// 实时看板推送：按租户分别节流广播「有新事件」信号，前端收到后即时刷新（轮询兜底仍在）
+const lastIngestBroadcastAt = new Map<string, number>();
 const INGEST_BROADCAST_MIN_INTERVAL_MS = 5000;
 
-function notifyIngest(count: number): void {
+function notifyIngest(tenantId: number | null, count: number): void {
   const nowMs = Date.now();
-  if (nowMs - lastIngestBroadcastAt < INGEST_BROADCAST_MIN_INTERVAL_MS) return;
-  lastIngestBroadcastAt = nowMs;
+  const scopeKey = tenantId == null ? 'platform' : String(tenantId);
+  if (nowMs - (lastIngestBroadcastAt.get(scopeKey) ?? 0) < INGEST_BROADCAST_MIN_INTERVAL_MS) return;
+  lastIngestBroadcastAt.set(scopeKey, nowMs);
   try {
-    broadcast({ type: 'analytics:ingest', payload: { count } });
+    broadcastScoped(tenantId, { type: 'analytics:ingest', payload: { count } });
   } catch {
     /* ignore */
   }

@@ -132,7 +132,10 @@ export async function ingestTelemetry(device: IotDeviceRow, input: IotTelemetryI
   ]);
   // 管理端实时推送（打开设备详情的页面即时刷新；300ms/设备节流）
   const reportedAt = formatDateTime(latestAt);
-  pushIotRealtime({ type: 'iot:telemetry', payload: { deviceId: device.id, metrics: merged, reportedAt } });
+  pushIotRealtime(
+    { type: 'iot:telemetry', payload: { deviceId: device.id, metrics: merged, reportedAt } },
+    device.tenantId ?? null,
+  );
   // 派生动作离开接入响应路径：按设备串行保住点序，失败互不影响
   enqueueIotDeviceWork(device.id, 'telemetry-effects', async () => {
     // 阈值告警：逐点判定（连续计数语义依赖点序）

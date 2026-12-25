@@ -24,6 +24,10 @@ export interface ConnMeta {
   ip: string | null;
   /** 握手期采集：User-Agent 原文（截断 512 字符），展示侧派生浏览器 / 系统 / 端形态 */
   userAgent: string | null;
+  /** 当前连接的有效租户作用域（平台管理员切换租户视角时取 viewingTenantId）；null = 平台视角 */
+  tenantScopeId: number | null;
+  /** 当前连接的主体是否平台级账号（JWT tenantId === null），用于平台级事件广播 */
+  platformScope: boolean;
   /** 最近一条非心跳消息画像；ping / pong 只更新保活与心跳摘要。 */
   lastMessageType: string | null;
   lastMessageAt: number | null;
@@ -39,6 +43,10 @@ export const connections = new Map<WSContext, ConnMeta>();
 export const tokenSockets = new Map<string, Set<WSContext>>();
 // userId → 该用户全部 socket（跨会话、跨标签页）
 export const userSockets = new Map<number, Set<WSContext>>();
+// tenantScopeId → 该租户作用域的全部 socket（租户级广播不得泄漏到其他租户连接）
+export const tenantSockets = new Map<number, Set<WSContext>>();
+// 平台级账号（tenantId === null）的 socket；平台级事件不广播给租户账号
+export const platformSockets = new Set<WSContext>();
 // userId → 最近在线时间戳（ms），仅在用户全部连接断开后记录
 export const userLastSeen = new Map<number, number>();
 export let connSeq = 0;

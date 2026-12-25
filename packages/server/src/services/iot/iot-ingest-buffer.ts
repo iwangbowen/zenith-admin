@@ -75,6 +75,7 @@ function coalescePatches(frames: PendingFrame[]): IotReportedPatch[] {
         deviceId: frame.device.id,
         metrics: { ...frame.merged },
         reportedAt: frame.latestAt,
+        tenantId: frame.device.tenantId ?? null,
       });
     } else {
       Object.assign(current.metrics, frame.merged);

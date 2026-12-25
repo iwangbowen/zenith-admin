@@ -4,6 +4,8 @@ import {
   connections,
   tokenSockets,
   userSockets,
+  tenantSockets,
+  platformSockets,
   userLastSeen,
   counters,
   nodeId,
@@ -19,12 +21,17 @@ import {
 } from './state';
 import { remoteWsNodes } from './stats';
 import { onWsFanout, publishWsFanout } from '../ws-fanout';
+import { config } from '../../config';
 import { type WsMessage } from '@zenith/shared/platform';
 import type { WSContext } from 'hono/ws';
 
 export interface WsConnectionMeta {
   ip?: string | null;
   userAgent?: string | null;
+  /** 有效租户作用域；缺省 null（平台 / 单租户） */
+  tenantScopeId?: number | null;
+  /** 主体是否平台级账号（JWT tenantId === null）；缺省 false */
+  platformScope?: boolean;
 }
 
 export function registerConnection(userId: number, tokenId: string, ws: WSContext, meta?: WsConnectionMeta) {
@@ -37,6 +44,8 @@ export function registerConnection(userId: number, tokenId: string, ws: WSContex
     userId,
     ip: meta?.ip ?? null,
     userAgent: meta?.userAgent ? meta.userAgent.slice(0, 512) : null,
+    tenantScopeId: meta?.tenantScopeId ?? null,
+    platformScope: meta?.platformScope ?? false,
     lastMessageType: null,
     lastMessageAt: null,
     lastDirection: null,
@@ -47,6 +56,9 @@ export function registerConnection(userId: number, tokenId: string, ws: WSContex
     heartbeat: { pingCount: 0, pongCount: 0, failedCount: 0, lastPingAt: null, lastPongAt: null, lastFailureAt: null },
   });
   addToIndex(tokenSockets, tokenId, ws);
+  const scopeId = meta?.tenantScopeId ?? null;
+  if (scopeId != null) addToIndex(tenantSockets, scopeId, ws);
+  if (meta?.platformScope) platformSockets.add(ws);
   const wentOnline = addToIndex(userSockets, userId, ws);
   counters.totalConnects += 1;
   if (wentOnline) {
@@ -61,6 +73,8 @@ export function removeConnection(ws: WSContext, reason = 'close') {
   if (!meta) return;
   connections.delete(ws);
   removeFromIndex(tokenSockets, meta.tokenId, ws);
+  if (meta.tenantScopeId != null) removeFromIndex(tenantSockets, meta.tenantScopeId, ws);
+  if (meta.platformScope) platformSockets.delete(ws);
   const wentOffline = removeFromIndex(userSockets, meta.userId, ws);
   counters.totalDisconnects += 1;
   const now = Date.now();
@@ -160,6 +174,15 @@ export function deliverBroadcast(message: WsMessage) {
   sendToSockets(connections.keys(), message);
 }
 
+export function deliverToTenant(tenantId: number, message: WsMessage) {
+  sendToSockets(tenantSockets.get(tenantId), message);
+}
+
+export function deliverToPlatform(message: WsMessage) {
+  if (platformSockets.size === 0) return;
+  sendToSockets(platformSockets, message);
+}
+
 export function closeSockets(sockets: Set<WSContext> | undefined, reason: string) {
   if (!sockets) return;
   for (const ws of [...sockets]) {
@@ -181,6 +204,8 @@ onWsFanout('perUser', (e) => {
 });
 onWsFanout('token', (e) => deliverToToken(e.target, e.message));
 onWsFanout('broadcast', (e) => deliverBroadcast(e.message));
+onWsFanout('tenantBroadcast', (e) => deliverToTenant(e.tenantId, e.message));
+onWsFanout('platformBroadcast', (e) => deliverToPlatform(e.message));
 onWsFanout('closeToken', (e) => closeSockets(tokenSockets.get(e.target), e.reason));
 onWsFanout('closeUser', (e) => closeSockets(userSockets.get(e.target), e.reason));
 onWsFanout('wsStats', (e) => {
@@ -200,10 +225,42 @@ export function sendToUser(userId: number, message: WsMessage) {
   publishWsFanout({ kind: 'user', target: userId, message });
 }
 
-/** Broadcast a message to all connected sockets */
+/** Broadcast a message to all connected sockets（仅限真正全局、无租户数据的事件） */
 export function broadcast(message: WsMessage) {
   deliverBroadcast(message);
   publishWsFanout({ kind: 'broadcast', message });
+}
+
+/** 广播给指定租户作用域的连接；跨租户连接不会收到该帧 */
+export function broadcastToTenant(tenantId: number, message: WsMessage) {
+  deliverToTenant(tenantId, message);
+  publishWsFanout({ kind: 'tenantBroadcast', tenantId, message });
+}
+
+/** 广播给平台级账号连接；多租户模式下不会泄漏到租户账号 */
+export function broadcastPlatform(message: WsMessage) {
+  if (!config.multiTenantMode) {
+    broadcast(message);
+    return;
+  }
+  deliverToPlatform(message);
+  publishWsFanout({ kind: 'platformBroadcast', message });
+}
+
+/**
+ * 按数据归属租户广播：单租户或平台数据走平台广播，具体租户数据只投递该租户作用域连接。
+ * 租户业务事件（公告、分析、客服、IoT 等）必须使用本函数而不是全量 broadcast。
+ */
+export function broadcastScoped(tenantId: number | null | undefined, message: WsMessage) {
+  if (!config.multiTenantMode) {
+    broadcast(message);
+    return;
+  }
+  if (tenantId == null) {
+    broadcastPlatform(message);
+    return;
+  }
+  broadcastToTenant(tenantId, message);
 }
 
 /** Close every socket of the login session identified by tokenId */
