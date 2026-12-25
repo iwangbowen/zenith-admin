@@ -104,6 +104,12 @@ export const decisionFlowContract = defineContract(
       summary: '决策流版本历史',
     }),
     rollback: op.post('/{id}/rollback/{version}', {
+      command: {
+        type: 'rules.rules.decision-flows.rollback',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:flow:update' },
       audit: '回滚决策流版本',
       params: ruleVersionParam,
@@ -111,6 +117,12 @@ export const decisionFlowContract = defineContract(
       summary: '回滚到历史版本（覆盖编辑态，置为草稿）',
     }),
     create: op.post('/', {
+      command: {
+        type: 'rules.rules.decision-flows.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:flow:create' },
       audit: '创建决策流',
       body: createDecisionFlowSchema,
@@ -118,6 +130,12 @@ export const decisionFlowContract = defineContract(
       summary: '创建决策流',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'rules.rules.decision-flows.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:flow:update' },
       audit: '更新决策流',
       params: idParam,
@@ -126,6 +144,12 @@ export const decisionFlowContract = defineContract(
       summary: '更新决策流',
     }),
     publish: op.post('/{id}/publish', {
+      command: {
+        type: 'rules.rules.decision-flows.publish',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:flow:publish' },
       audit: '发布决策流',
       params: idParam,
@@ -133,6 +157,12 @@ export const decisionFlowContract = defineContract(
       summary: '发布决策流（步骤固化为运行时快照）',
     }),
     toggle: op.post('/{id}/toggle', {
+      command: {
+        type: 'rules.rules.decision-flows.toggle',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:flow:publish' },
       audit: '启用/停用决策流',
       params: idParam,
@@ -141,6 +171,7 @@ export const decisionFlowContract = defineContract(
       summary: '启用/停用决策流',
     }),
     test: op.post('/{id}/test', {
+      command: { type: 'rules.rules.decision-flows.test', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'rule:flow:evaluate' },
       params: idParam,
       body: evaluateDecisionTableSchema,
@@ -148,18 +179,31 @@ export const decisionFlowContract = defineContract(
       summary: '测试求值（编辑态步骤，逐步 trace）',
     }),
     evaluate: op.post('/evaluate', {
+      command: { type: 'rules.rules.decision-flows.evaluate', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'rule:flow:evaluate' },
       body: evaluateRuleByKeySchema,
       response: ruleFlowEvaluateResultSchema,
       summary: '按 key 求值（对外通用，支持 zat_ API Token 调用）',
     }),
     removeBatch: op.delete('/batch', {
+      command: {
+        type: 'rules.rules.decision-flows.remove-batch',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:flow:delete' },
       audit: '批量删除决策流',
       body: batchIdsBody,
       summary: '批量删除决策流',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'rules.rules.decision-flows.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:flow:delete' },
       audit: '删除决策流',
       params: idParam,

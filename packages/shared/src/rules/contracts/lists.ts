@@ -99,12 +99,14 @@ export const ruleListContract = defineContract(
       summary: '名单分页列表',
     }),
     check: op.post('/check', {
+      command: { type: 'rules.rules.lists.check', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'rule:list:list' },
       body: checkRuleListSchema,
       response: ruleListCheckResultSchema,
       summary: '名单命中判定（对外通用，支持 zat_ API Token 调用）',
     }),
     create: op.post('/', {
+      command: { type: 'rules.rules.lists.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'rule:list:create' },
       audit: '创建名单',
       body: createRuleListSchema,
@@ -118,6 +120,7 @@ export const ruleListContract = defineContract(
       summary: '名单引用分析（where-used）',
     }),
     update: op.put('/{id}', {
+      command: { type: 'rules.rules.lists.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'rule:list:update' },
       audit: '更新名单',
       params: idParam,
@@ -126,6 +129,7 @@ export const ruleListContract = defineContract(
       summary: '更新名单（含启停）',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'rules.rules.lists.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'rule:list:delete' },
       audit: '删除名单',
       params: idParam,
@@ -139,6 +143,12 @@ export const ruleListContract = defineContract(
       summary: '名单条目分页列表',
     }),
     createItem: op.post('/{id}/items', {
+      command: {
+        type: 'rules.rules.lists.create-item',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:list:item' },
       audit: '新增名单条目',
       params: idParam,
@@ -147,6 +157,12 @@ export const ruleListContract = defineContract(
       summary: '新增名单条目',
     }),
     createItemsBatch: op.post('/{id}/items/batch', {
+      command: {
+        type: 'rules.rules.lists.create-items-batch',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:list:item' },
       audit: '批量导入名单条目',
       params: idParam,
@@ -154,12 +170,24 @@ export const ruleListContract = defineContract(
       summary: '批量导入条目（去重，最多 500 条）',
     }),
     removeItem: op.delete('/{id}/items/{itemId}', {
+      command: {
+        type: 'rules.rules.lists.remove-item',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:list:item' },
       audit: '删除名单条目',
       params: ruleListItemParam,
       summary: '删除名单条目',
     }),
     purgeExpiredItems: op.post('/{id}/items/purge-expired', {
+      command: {
+        type: 'rules.rules.lists.purge-expired-items',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:list:item' },
       audit: '清理过期名单条目',
       params: idParam,

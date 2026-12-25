@@ -93,12 +93,19 @@ export const ruleScorecardContract = defineContract(
       summary: '评分卡分页列表',
     }),
     evaluateByKey: op.post('/evaluate-by-key', {
+      command: { type: 'rules.rules.scorecards.evaluate-by-key', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'rule:scorecard:evaluate' },
       body: evaluateRuleScorecardByKeySchema,
       response: ruleScorecardEvaluateResultSchema,
       summary: '运行时求值（按 key 取发布快照）',
     }),
     create: op.post('/', {
+      command: {
+        type: 'rules.rules.scorecards.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:scorecard:create' },
       audit: '创建评分卡',
       body: createRuleScorecardSchema,
@@ -112,6 +119,12 @@ export const ruleScorecardContract = defineContract(
       summary: '评分卡版本历史',
     }),
     rollback: op.post('/{id}/rollback/{version}', {
+      command: {
+        type: 'rules.rules.scorecards.rollback',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:scorecard:update' },
       audit: '回滚评分卡版本',
       params: ruleVersionParam,
@@ -125,6 +138,12 @@ export const ruleScorecardContract = defineContract(
       summary: '评分卡详情',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'rules.rules.scorecards.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:scorecard:update' },
       audit: '更新评分卡',
       params: idParam,
@@ -133,12 +152,24 @@ export const ruleScorecardContract = defineContract(
       summary: '更新评分卡',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'rules.rules.scorecards.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:scorecard:delete' },
       audit: '删除评分卡',
       params: idParam,
       summary: '删除评分卡',
     }),
     publish: op.post('/{id}/publish', {
+      command: {
+        type: 'rules.rules.scorecards.publish',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:scorecard:publish' },
       audit: '发布评分卡',
       params: idParam,
@@ -146,6 +177,12 @@ export const ruleScorecardContract = defineContract(
       summary: '发布评分卡（固化快照，版本 +1）',
     }),
     toggle: op.post('/{id}/toggle', {
+      command: {
+        type: 'rules.rules.scorecards.toggle',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:scorecard:update' },
       audit: '启停评分卡',
       params: idParam,
@@ -154,6 +191,7 @@ export const ruleScorecardContract = defineContract(
       summary: '启用/停用评分卡',
     }),
     evaluate: op.post('/{id}/evaluate', {
+      command: { type: 'rules.rules.scorecards.evaluate', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'rule:scorecard:evaluate' },
       params: idParam,
       body: evaluateRuleScorecardSchema,

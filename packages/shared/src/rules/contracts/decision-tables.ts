@@ -308,6 +308,12 @@ export const decisionTableContract = defineContract(
       summary: '版本对比（0=当前编辑态）',
     }),
     rollback: op.post('/{id}/rollback/{version}', {
+      command: {
+        type: 'rules.rules.decision-tables.rollback',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:table:update' },
       audit: '回滚决策表版本',
       params: ruleVersionParam,
@@ -328,6 +334,7 @@ export const decisionTableContract = defineContract(
       summary: '命中分析（近 N 天执行流水聚合）',
     }),
     shadowRun: op.post('/{id}/shadow-run', {
+      command: { type: 'rules.rules.decision-tables.shadow-run', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'rule:table:evaluate' },
       params: idParam,
       body: shadowRunDecisionTableSchema,
@@ -335,6 +342,12 @@ export const decisionTableContract = defineContract(
       summary: '影子对比（重放最近执行输入到编辑态）',
     }),
     submitReview: op.post('/{id}/submit-review', {
+      command: {
+        type: 'rules.rules.decision-tables.submit-review',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:table:publish' },
       audit: '申请发布决策表',
       params: idParam,
@@ -342,6 +355,12 @@ export const decisionTableContract = defineContract(
       summary: '申请发布（审批模式，先过发布门禁）',
     }),
     review: op.post('/{id}/review', {
+      command: {
+        type: 'rules.rules.decision-tables.review',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:table:approve' },
       audit: '审批决策表发布',
       params: idParam,
@@ -356,6 +375,12 @@ export const decisionTableContract = defineContract(
       summary: '测试用例列表',
     }),
     createCase: op.post('/{id}/cases', {
+      command: {
+        type: 'rules.rules.decision-tables.create-case',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:table:update' },
       audit: '新增决策表用例',
       params: idParam,
@@ -364,12 +389,19 @@ export const decisionTableContract = defineContract(
       summary: '新增测试用例',
     }),
     runCases: op.post('/{id}/cases/run', {
+      command: { type: 'rules.rules.decision-tables.run-cases', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'rule:table:evaluate' },
       params: idParam,
       response: ruleTestRunResultSchema,
       summary: '批量运行用例（覆盖率）',
     }),
     updateCase: op.put('/{id}/cases/{caseId}', {
+      command: {
+        type: 'rules.rules.decision-tables.update-case',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:table:update' },
       audit: '更新决策表用例',
       params: ruleTestCaseParam,
@@ -378,12 +410,24 @@ export const decisionTableContract = defineContract(
       summary: '更新测试用例',
     }),
     removeCase: op.delete('/{id}/cases/{caseId}', {
+      command: {
+        type: 'rules.rules.decision-tables.remove-case',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:table:update' },
       audit: '删除决策表用例',
       params: ruleTestCaseParam,
       summary: '删除测试用例',
     }),
     create: op.post('/', {
+      command: {
+        type: 'rules.rules.decision-tables.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:table:create' },
       audit: '创建决策表',
       body: createDecisionTableSchema,
@@ -391,6 +435,12 @@ export const decisionTableContract = defineContract(
       summary: '创建决策表',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'rules.rules.decision-tables.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:table:update' },
       audit: '更新决策表',
       params: idParam,
@@ -399,6 +449,12 @@ export const decisionTableContract = defineContract(
       summary: '更新决策表',
     }),
     publish: op.post('/{id}/publish', {
+      command: {
+        type: 'rules.rules.decision-tables.publish',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:table:publish' },
       audit: '发布决策表',
       params: idParam,
@@ -407,6 +463,12 @@ export const decisionTableContract = defineContract(
       summary: '发布决策表（可选灰度：新版本按主体分桶生效，其余流量走上一版本）',
     }),
     grayAction: op.post('/{id}/gray', {
+      command: {
+        type: 'rules.rules.decision-tables.gray-action',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:table:publish' },
       audit: '决策表灰度操作',
       params: idParam,
@@ -415,6 +477,7 @@ export const decisionTableContract = defineContract(
       summary: '灰度操作：complete=转正全量；cancel=放弃（旧版本前滚为新版本）',
     }),
     simulate: op.post('/{id}/simulate', {
+      command: { type: 'rules.rules.decision-tables.simulate', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'rule:table:evaluate' },
       params: idParam,
       body: simulateDecisionTableSchema,
@@ -422,6 +485,12 @@ export const decisionTableContract = defineContract(
       summary: '批量仿真（逐行以编辑态求值，汇总命中率与规则行分布）',
     }),
     toggle: op.post('/{id}/toggle', {
+      command: {
+        type: 'rules.rules.decision-tables.toggle',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:table:publish' },
       audit: '启用/停用决策表',
       params: idParam,
@@ -430,6 +499,7 @@ export const decisionTableContract = defineContract(
       summary: '启用/停用决策表',
     }),
     test: op.post('/{id}/test', {
+      command: { type: 'rules.rules.decision-tables.test', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'rule:table:evaluate' },
       params: idParam,
       body: evaluateDecisionTableSchema,
@@ -437,18 +507,31 @@ export const decisionTableContract = defineContract(
       summary: '测试求值（编辑态）',
     }),
     evaluate: op.post('/evaluate', {
+      command: { type: 'rules.rules.decision-tables.evaluate', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'rule:table:evaluate' },
       body: evaluateRuleByKeySchema,
       response: ruleEvaluateResultSchema,
       summary: '按 key 求值（对外通用，支持 zat_ API Token 调用）',
     }),
     removeBatch: op.delete('/batch', {
+      command: {
+        type: 'rules.rules.decision-tables.remove-batch',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:table:delete' },
       audit: '批量删除决策表',
       body: batchIdsBody,
       summary: '批量删除决策表',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'rules.rules.decision-tables.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'rule:table:delete' },
       audit: '删除决策表',
       params: idParam,
