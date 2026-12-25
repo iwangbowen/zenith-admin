@@ -9,6 +9,7 @@ import ExportButton from '@/components/ExportButton';
 import { AppModal } from '@/components/AppModal';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { usePermission } from '@/hooks/usePermission';
+import { useAuth } from '@/hooks/useAuth';
 import { useDictItems } from '@/hooks/useDictItems';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { createdAtColumn, renderEllipsis } from '../../../utils/table-columns';
@@ -38,6 +39,10 @@ import { EditFormModal } from '@/components/EditFormModal';
 
 export default function RolesPage() {
   const { hasPermission } = usePermission();
+  const { user } = useAuth();
+  const canManageSystemRoles = !user?.tenantId && (user?.roles?.some((role) => role.code === 'super_admin') ?? false);
+  const isLockedSystemRole = (role: Role) =>
+    !canManageSystemRoles && (role.code === 'tenant_admin' || role.code === 'security_admin');
   const canListDepartments = hasPermission('system:department:list');
   const canAssignUsers = hasPermission('system:role:assign') && hasPermission('system:user:list');
   const { options: statusOptions } = useDictItems('common_status');
@@ -101,7 +106,7 @@ export default function RolesPage() {
       content: '禁用后持有该角色的用户将不能登录。',
       okText: '确认禁用',
     }),
-    disabled: (role) => role.code === 'super_admin' || !hasPermission('system:role:update'),
+    disabled: (role) => role.code === 'super_admin' || isLockedSystemRole(role) || !hasPermission('system:role:update'),
     messages: { disabled: '已禁用' },
   });
 
@@ -196,12 +201,13 @@ export default function RolesPage() {
     edit: roleModal,
     remove: deleteMutation,
     title: '确认删除此角色？',
+    hidden: { edit: isLockedSystemRole, remove: isLockedSystemRole },
     disabled: { remove: (row) => row.code === 'super_admin', reason: '超级管理员角色不允许删除' },
     extraBetween: (row) => [
       {
         key: 'menu',
         label: '页面与权限',
-        hidden: !hasPermission('system:role:assign'),
+        hidden: !hasPermission('system:role:assign') || isLockedSystemRole(row),
         onClick: () => openMenuModal(row),
       },
     ],
@@ -209,13 +215,17 @@ export default function RolesPage() {
       {
         key: 'users',
         label: '分配用户',
-        hidden: !canAssignUsers,
+        hidden: !canAssignUsers || isLockedSystemRole(row),
         onClick: () => openUserModal(row),
       },
       {
         key: 'dataScope',
         label: '数据权限',
-        hidden: !hasPermission('system:role:update') || !hasPermission('system:role:assign') || !canListDepartments,
+        hidden:
+          !hasPermission('system:role:update') ||
+          !hasPermission('system:role:assign') ||
+          !canListDepartments ||
+          isLockedSystemRole(row),
         onClick: () => openDataScopeModal(row),
       },
     ],

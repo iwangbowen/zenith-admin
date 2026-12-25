@@ -121,6 +121,13 @@ function ensureRoleCodeNotReserved(code: string | undefined) {
   }
 }
 
+/** 平台保留角色由平台超管维护；租户内遗留的同名伪造 super_admin 角色允许租户禁用 / 清理，避免锁死租户。 */
+function assertReservedRoleManageable(role: { code: string; tenantId: number | null }) {
+  if (!RESERVED_ROLE_CODES.has(role.code) || isSuperAdmin(currentUser())) return;
+  if (role.code === SUPER_ADMIN_CODE && role.tenantId !== null) return;
+  throw new HTTPException(403, { message: '系统角色由平台管理员维护' });
+}
+
 export async function createRole(data: CreateRoleInput) {
   const user = currentUser();
   ensureRoleCodeNotReserved(data.code);
@@ -152,6 +159,7 @@ export async function updateRole(id: number, data: Partial<CreateRoleInput>) {
       .where(and(eq(roles.id, id), tenantCondition(roles, user)))
       .limit(1);
     requireRow(existing, '角色不存在');
+    assertReservedRoleManageable(existing);
     // 保护仅针对平台超管角色（tenantId=null）；租户遗留的同名伪造角色允许禁用/清理
     const isPlatformSuperRole = existing.code === SUPER_ADMIN_CODE && existing.tenantId === null;
     if (isPlatformSuperRole && rest.status === 'disabled') {
@@ -192,6 +200,7 @@ export async function deleteRole(id: number) {
     .where(and(eq(roles.id, id), tenantCondition(roles, user)))
     .limit(1);
   requireRow(existing, '角色不存在');
+  assertReservedRoleManageable(existing);
   // 保护仅针对平台超管角色（tenantId=null）；租户遗留的同名伪造角色允许清理
   if (existing.code === SUPER_ADMIN_CODE && existing.tenantId === null) {
     throw new HTTPException(400, { message: '超级管理员角色不允许删除' });
@@ -254,6 +263,7 @@ export async function getRoleUsers(id: number) {
 
 export async function assignRoleUsers(id: number, userIds: number[]) {
   const roleInfo = await ensureRoleBelongsToTenant(id);
+  assertReservedRoleManageable(roleInfo);
   const uniqueUserIds = await validateScopeUserIds(userIds, roleInfo.tenantId);
   // 平台超管角色：JWT 中的 roles 在 2h 内不随 DB 变化，被移出者须立即撤销会话防权限残留
   const isPlatformSuperRole = roleInfo.code === SUPER_ADMIN_CODE && roleInfo.tenantId === null;

@@ -19,12 +19,14 @@ import {
   departments,
   roles,
   positions,
+  tenantPackages,
   tenantPackageFeatures,
   userRoles,
   roleMenus,
   userSignatures,
 } from '../../db/schema';
 import { reserveTenantSeats, resolveTenantUserLimit } from '../../lib/tenant-quota';
+import { isPgForeignKeyViolation } from '../../lib/db-errors';
 import type { DbTransaction } from '../../db/types';
 import { HTTPException } from 'hono/http-exception';
 import { notifyNavigationPermissionsChanged } from '../../lib/permissions';
@@ -224,55 +226,68 @@ export async function createTenant(data: CreateTenantInput) {
     }
   }
 
-  const created = await db.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(tenants)
-      .values({ ...tenantData, expireAt: parseDateTimeInput(tenantData.expireAt) })
-      .returning();
-    if (!adminUsername) return { tenant: row, initialAdmin: null };
+  const created = await db
+    .transaction(async (tx) => {
+      if (tenantData.packageId != null) {
+        const [pkg] = await tx
+          .select({ id: tenantPackages.id })
+          .from(tenantPackages)
+          .where(eq(tenantPackages.id, tenantData.packageId))
+          .limit(1);
+        requireRow(pkg, '套餐不存在', 400);
+      }
+      const [row] = await tx
+        .insert(tenants)
+        .values({ ...tenantData, expireAt: parseDateTimeInput(tenantData.expireAt) })
+        .returning();
+      if (!adminUsername) return { tenant: row, initialAdmin: null };
 
-    // 1) 租户管理员角色（授权套餐菜单，无套餐则全部菜单）
-    const [adminRole] = await tx
-      .insert(roles)
-      .values({
-        name: '租户管理员',
-        code: TENANT_ADMIN_ROLE_CODE,
-        description: '租户创建时自动初始化的管理员角色',
-        status: 'enabled',
-        dataScope: 'all',
-        tenantId: row.id,
-      })
-      .returning();
-    const menuIds = await resolveInitialMenuIds(tx, row.id);
-    if (menuIds.length > 0) {
-      await tx.insert(roleMenus).values(menuIds.map((menuId) => ({ roleId: adminRole.id, menuId })));
-    }
-    const codes = await availablePermissionCodes(
-      explicitPermissionCodesForPageIds(menuIds, ['system:async-task:cleanup', 'system:async-task:config']),
-      row.id,
-      tx,
-    );
-    await publishRoleVersion(tx, adminRole.id, row.id, codes, menuIds);
+      // 1) 租户管理员角色（授权套餐菜单，无套餐则全部菜单）
+      const [adminRole] = await tx
+        .insert(roles)
+        .values({
+          name: '租户管理员',
+          code: TENANT_ADMIN_ROLE_CODE,
+          description: '租户创建时自动初始化的管理员角色',
+          status: 'enabled',
+          dataScope: 'all',
+          tenantId: row.id,
+        })
+        .returning();
+      const menuIds = await resolveInitialMenuIds(tx, row.id);
+      if (menuIds.length > 0) {
+        await tx.insert(roleMenus).values(menuIds.map((menuId) => ({ roleId: adminRole.id, menuId })));
+      }
+      const codes = await availablePermissionCodes(
+        explicitPermissionCodesForPageIds(menuIds, ['system:async-task:cleanup', 'system:async-task:config']),
+        row.id,
+        tx,
+      );
+      await publishRoleVersion(tx, adminRole.id, row.id, codes, menuIds);
 
-    // 2) 管理员账号并绑定角色
-    const email = adminEmail || `${adminUsername}@${row.code}.tenant`;
-    const hashed = await hashPassword(initialPassword!);
-    await reserveTenantSeats(tx, row.id);
-    const [adminUser] = await tx
-      .insert(users)
-      .values({
-        username: adminUsername,
-        nickname: adminNickname || '租户管理员',
-        email,
-        password: hashed,
-        status: 'enabled',
-        tenantId: row.id,
-      })
-      .returning();
-    await tx.insert(userRoles).values({ userId: adminUser.id, roleId: adminRole.id });
+      // 2) 管理员账号并绑定角色
+      const email = adminEmail || `${adminUsername}@${row.code}.tenant`;
+      const hashed = await hashPassword(initialPassword!);
+      await reserveTenantSeats(tx, row.id);
+      const [adminUser] = await tx
+        .insert(users)
+        .values({
+          username: adminUsername,
+          nickname: adminNickname || '租户管理员',
+          email,
+          password: hashed,
+          status: 'enabled',
+          tenantId: row.id,
+        })
+        .returning();
+      await tx.insert(userRoles).values({ userId: adminUser.id, roleId: adminRole.id });
 
-    return { tenant: row, initialAdmin: { username: adminUsername, email, password: initialPassword! } };
-  });
+      return { tenant: row, initialAdmin: { username: adminUsername, email, password: initialPassword! } };
+    })
+    .catch((err: unknown) => {
+      if (isPgForeignKeyViolation(err)) throw new HTTPException(400, { message: '套餐不存在' });
+      throw err;
+    });
 
   const tenant = await getTenant(created.tenant.id);
   return { ...tenant, ...(created.initialAdmin ? { initialAdmin: created.initialAdmin } : {}) };
@@ -287,12 +302,26 @@ export async function updateTenant(id: number, data: Partial<TenantInput>) {
       .limit(1);
     if (dup) throw new HTTPException(400, { message: '租户编码已存在' });
   }
+  if (data.packageId != null) {
+    const [pkg] = await db
+      .select({ id: tenantPackages.id })
+      .from(tenantPackages)
+      .where(eq(tenantPackages.id, data.packageId))
+      .limit(1);
+    requireRow(pkg, '套餐不存在', 400);
+  }
   const { expireAt: rawExpireAt, ...rest } = data;
   const values = {
     ...rest,
     ...(rawExpireAt === undefined ? {} : { expireAt: parseDateTimeInput(rawExpireAt) }),
   };
-  const [row] = await db.update(tenants).set(values).where(eq(tenants.id, id)).returning();
+  let row: typeof tenants.$inferSelect | undefined;
+  try {
+    [row] = await db.update(tenants).set(values).where(eq(tenants.id, id)).returning();
+  } catch (err) {
+    if (isPgForeignKeyViolation(err)) throw new HTTPException(400, { message: '套餐不存在' });
+    throw err;
+  }
   requireRow(row, '租户不存在');
   // 停用 / 改到已过期：吊销该租户全部用户的在线会话，与「禁用用户」「到期巡检」同一口径——
   // 否则已签发的 access token 只能等鉴权主体校验拒绝，而不是像强制下线那样立即失效

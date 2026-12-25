@@ -35,7 +35,7 @@ import { db } from '../../db';
 import { runWithCurrentUser } from '../../lib/context';
 import { loadRevealValue } from '../../lib/data-mask/reveal';
 import { forceLogoutAllByUsers } from '../../lib/session-manager';
-import { listTenants, updateTenant } from './tenants.service';
+import { createTenant, listTenants, updateTenant } from './tenants.service';
 
 const dbMock = vi.mocked(db);
 const forceLogoutMock = vi.mocked(forceLogoutAllByUsers);
@@ -186,6 +186,27 @@ describe('updateTenant 会话吊销', () => {
     forceLogoutMock.mockRejectedValueOnce(new Error('redis down'));
 
     await expect(updateTenant(9, { status: 'disabled' })).resolves.toMatchObject({ id: 9, status: 'disabled' });
+  });
+});
+
+describe('套餐引用校验', () => {
+  it('创建租户时套餐不存在 → 400 套餐不存在，不写入租户', async () => {
+    dbMock.select.mockReturnValueOnce(createChain([])).mockReturnValueOnce(createChain([]));
+
+    await expect(
+      createTenant({ name: '无效套餐租户', code: 'bad_pkg', status: 'enabled', packageId: 999 }),
+    ).rejects.toMatchObject({ status: 400, message: '套餐不存在' });
+    expect(dbMock.insert).not.toHaveBeenCalled();
+  });
+
+  it('更新租户时套餐不存在 → 400 套餐不存在，不执行更新', async () => {
+    dbMock.select.mockReturnValueOnce(createChain([]));
+
+    await expect(updateTenant(9, { packageId: 999 })).rejects.toMatchObject({
+      status: 400,
+      message: '套餐不存在',
+    });
+    expect(dbMock.update).not.toHaveBeenCalled();
   });
 });
 

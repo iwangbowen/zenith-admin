@@ -8,10 +8,17 @@ import { mockTenantPackages } from '@/mocks/data/tenant-packages';
 import { mockDateTime } from '@/mocks/utils/date';
 import { includesKeyword } from '@/mocks/utils/filter';
 
+function mockEffectiveMaxUsers(t: Tenant, packageQuota?: number | null): number | null {
+  const limits = [t.maxUsers, packageQuota].filter((value): value is number => typeof value === 'number');
+  return limits.length > 0 ? Math.min(...limits) : null;
+}
+
 function withPackageName(t: Tenant): Tenant {
+  const pkg = t.packageId ? mockTenantPackages.find((p) => p.id === t.packageId) : null;
   return {
     ...t,
-    packageName: t.packageId ? (mockTenantPackages.find((p) => p.id === t.packageId)?.name ?? null) : null,
+    packageName: pkg?.name ?? null,
+    effectiveMaxUsers: mockEffectiveMaxUsers(t, pkg?.quotas?.maxUsers),
   };
 }
 
@@ -49,6 +56,7 @@ export const tenantsHandlers = [
       status: t.status,
       userCount: mockUserCount(t),
       maxUsers: t.maxUsers ?? null,
+      effectiveMaxUsers: mockEffectiveMaxUsers(t, pkg?.quotas?.maxUsers),
       departmentCount: 4,
       roleCount: 3,
       positionCount: 5,
