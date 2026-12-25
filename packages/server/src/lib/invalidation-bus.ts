@@ -1,4 +1,5 @@
 import { pgClient } from '../db';
+import { withSystemDbScope } from '../db/scope';
 import logger from './logger';
 
 /**
@@ -59,7 +60,8 @@ export function invalidationBusState(): 'idle' | 'listening' | 'degraded' {
 export function dispatchInvalidation(message: InvalidationMessage): void {
   for (const handler of handlers.get(message.topic) ?? []) {
     try {
-      handler(message);
+      // LISTEN 回调不继承请求作用域；需要查库的订阅者按系统作用域执行，避免 RLS 下静默失败。
+      void withSystemDbScope('invalidation-bus', () => handler(message));
     } catch (err) {
       logger.error('[invalidation-bus] handler failed', { topic: message.topic, err });
     }

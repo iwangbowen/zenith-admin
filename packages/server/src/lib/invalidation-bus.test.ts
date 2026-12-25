@@ -17,6 +17,7 @@ const { listenMock, logger } = vi.hoisted(() => ({
 vi.mock('../db', () => ({ pgClient: { listen: listenMock } }));
 vi.mock('./logger', () => ({ default: logger }));
 
+import { currentExplicitDbScope } from '../db/scope';
 import {
   dispatchInvalidation,
   invalidationBusState,
@@ -67,6 +68,15 @@ describe('invalidation bus', () => {
     notify!(JSON.stringify({ nope: 1 }));
     expect(logger.warn).toHaveBeenCalledTimes(2);
     expect(onSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs subscriptions inside the system database scope', () => {
+    let scope: string | undefined;
+    onInvalidate('t', () => {
+      scope = currentExplicitDbScope()?.mode;
+    });
+    dispatchInvalidation({ topic: 't' });
+    expect(scope).toBe('system');
   });
 
   it('订阅处理器抛错不影响其它订阅者', () => {
