@@ -61,6 +61,7 @@ export const channelMessageContract = defineContract(
       summary: '测试发送（仅发给本人）',
     }),
     audienceEstimate: op.post('/audience-estimate', {
+      command: { type: 'messaging.channels.audience-estimate', execution: 'sync', idempotency: 'natural' },
       access: { platformOnly: 'multi-tenant', permission: 'channel:message:publish' },
       body: audienceEstimateSchema,
       response: channelAudienceEstimateSchema,
@@ -74,6 +75,12 @@ export const channelMessageContract = defineContract(
       summary: '频道群发消息记录（含草稿 / 定时）',
     }),
     updateDraft: op.put('/admin/messages/{id}', {
+      command: {
+        type: 'messaging.channels.update-draft',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: 'multi-tenant', permission: 'channel:message:publish' },
       audit: '编辑草稿消息',
       params: idParam,
@@ -82,6 +89,12 @@ export const channelMessageContract = defineContract(
       summary: '编辑草稿 / 定时消息',
     }),
     removeDraft: op.delete('/admin/messages/{id}', {
+      command: {
+        type: 'messaging.channels.remove-draft',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: 'multi-tenant', permission: 'channel:message:publish' },
       audit: '删除草稿消息',
       params: idParam,
@@ -106,6 +119,12 @@ export const channelMessageContract = defineContract(
       summary: '群发消息模板列表',
     }),
     createTemplate: op.post('/templates', {
+      command: {
+        type: 'messaging.channels.create-template',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: 'multi-tenant', permission: 'channel:message:publish' },
       audit: '新建群发模板',
       body: createChannelTemplateSchema,
@@ -113,6 +132,12 @@ export const channelMessageContract = defineContract(
       summary: '新建群发模板',
     }),
     updateTemplate: op.put('/templates/{id}', {
+      command: {
+        type: 'messaging.channels.update-template',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: 'multi-tenant', permission: 'channel:message:publish' },
       audit: '编辑群发模板',
       params: idParam,
@@ -121,6 +146,12 @@ export const channelMessageContract = defineContract(
       summary: '编辑群发模板',
     }),
     removeTemplate: op.delete('/templates/{id}', {
+      command: {
+        type: 'messaging.channels.remove-template',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: 'multi-tenant', permission: 'channel:message:publish' },
       audit: '删除群发模板',
       params: idParam,

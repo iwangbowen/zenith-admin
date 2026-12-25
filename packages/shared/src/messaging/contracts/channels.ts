@@ -219,15 +219,45 @@ export const channelContract = defineContract(
       response: paginated(channelMessageSchema),
       summary: '频道消息流（分页）',
     }),
-    markRead: op.post('/{id}/read', { access: 'authenticated', params: idParam, summary: '标记频道已读' }),
+    markRead: op.post('/{id}/read', {
+      command: {
+        type: 'messaging.channels.mark-read',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
+      access: 'authenticated',
+      params: idParam,
+      summary: '标记频道已读',
+    }),
     discoverable: op.get('/discoverable', {
       access: 'authenticated',
       query: channelKeywordQuery,
       response: z.array(channelSchema),
       summary: '可订阅的运营号列表',
     }),
-    subscribe: op.post('/{id}/subscribe', { access: 'authenticated', params: idParam, summary: '订阅运营号' }),
-    unsubscribe: op.delete('/{id}/subscribe', { access: 'authenticated', params: idParam, summary: '退订运营号' }),
+    subscribe: op.post('/{id}/subscribe', {
+      command: {
+        type: 'messaging.channels.subscribe',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
+      access: 'authenticated',
+      params: idParam,
+      summary: '订阅运营号',
+    }),
+    unsubscribe: op.delete('/{id}/subscribe', {
+      command: {
+        type: 'messaging.channels.unsubscribe',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
+      access: 'authenticated',
+      params: idParam,
+      summary: '退订运营号',
+    }),
     send: op.post('/{id}/send', {
       access: 'authenticated',
       params: idParam,
@@ -236,6 +266,7 @@ export const channelContract = defineContract(
       summary: '用户向运营号发送消息',
     }),
     rate: op.post('/{id}/rate', {
+      command: { type: 'messaging.channels.rate', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       params: idParam,
       body: rateConversationSchema,
@@ -256,6 +287,7 @@ export const channelContract = defineContract(
       summary: '频道管理列表（含订阅 / 消息数）',
     }),
     create: op.post('/', {
+      command: { type: 'messaging.channels.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { platformOnly: 'multi-tenant', permission: 'channel:channel:create' },
       audit: '新建频道',
       body: createChannelSchema,
@@ -263,6 +295,7 @@ export const channelContract = defineContract(
       summary: '新建运营号',
     }),
     update: op.put('/{id}', {
+      command: { type: 'messaging.channels.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { platformOnly: 'multi-tenant', permission: 'channel:channel:update' },
       audit: '编辑频道',
       params: idParam,
@@ -271,12 +304,19 @@ export const channelContract = defineContract(
       summary: '编辑频道',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'messaging.channels.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { platformOnly: 'multi-tenant', permission: 'channel:channel:delete' },
       audit: '删除频道',
       params: idParam,
       summary: '删除频道',
     }),
     saveMenus: op.put('/{id}/menus', {
+      command: {
+        type: 'messaging.channels.save-menus',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: 'multi-tenant', permission: 'channel:menu:save' },
       audit: '保存频道菜单',
       params: idParam,
@@ -291,6 +331,12 @@ export const channelContract = defineContract(
       summary: '频道自动回复列表',
     }),
     createAutoReply: op.post('/{id}/auto-replies', {
+      command: {
+        type: 'messaging.channels.create-auto-reply',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: 'multi-tenant', permission: 'channel:reply:save' },
       audit: '新建自动回复',
       params: idParam,
@@ -299,6 +345,12 @@ export const channelContract = defineContract(
       summary: '新建自动回复规则',
     }),
     updateAutoReply: op.put('/{channelId}/auto-replies/{replyId}', {
+      command: {
+        type: 'messaging.channels.update-auto-reply',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: 'multi-tenant', permission: 'channel:reply:save' },
       audit: '编辑自动回复',
       params: channelAutoReplyParams,
@@ -307,6 +359,12 @@ export const channelContract = defineContract(
       summary: '编辑自动回复规则',
     }),
     removeAutoReply: op.delete('/{channelId}/auto-replies/{replyId}', {
+      command: {
+        type: 'messaging.channels.remove-auto-reply',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: 'multi-tenant', permission: 'channel:reply:delete' },
       audit: '删除自动回复',
       params: channelAutoReplyParams,
@@ -320,6 +378,12 @@ export const channelContract = defineContract(
       summary: '频道订阅者列表',
     }),
     addSubscribers: op.post('/admin/{id}/subscribers', {
+      command: {
+        type: 'messaging.channels.add-subscribers',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: 'multi-tenant', permission: 'channel:channel:update' },
       audit: '添加订阅者',
       params: idParam,
@@ -327,6 +391,12 @@ export const channelContract = defineContract(
       summary: '添加订阅者',
     }),
     removeSubscriber: op.delete('/admin/{id}/subscribers/{userId}', {
+      command: {
+        type: 'messaging.channels.remove-subscriber',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: 'multi-tenant', permission: 'channel:channel:update' },
       audit: '移除订阅者',
       params: channelUserParams,

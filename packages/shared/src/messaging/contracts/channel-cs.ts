@@ -145,6 +145,7 @@ export const channelCsContract = defineContract(
       summary: '客服回复用户',
     }),
     assign: op.post('/cs/{id}/conversations/{userId}/assign', {
+      command: { type: 'messaging.channels.assign', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { platformOnly: 'multi-tenant', permission: 'channel:cs:handle' },
       audit: '指派会话',
       params: channelUserParams,
@@ -152,12 +153,19 @@ export const channelCsContract = defineContract(
       summary: '指派 / 转接会话',
     }),
     resolve: op.post('/cs/{id}/conversations/{userId}/resolve', {
+      command: { type: 'messaging.channels.resolve', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { platformOnly: 'multi-tenant', permission: 'channel:cs:handle' },
       audit: '解决会话',
       params: channelUserParams,
       summary: '标记会话已解决',
     }),
     setTags: op.put('/cs/{id}/conversations/{userId}/tags', {
+      command: {
+        type: 'messaging.channels.set-tags',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: 'multi-tenant', permission: 'channel:cs:handle' },
       audit: '设置会话标签',
       params: channelUserParams,
@@ -171,6 +179,12 @@ export const channelCsContract = defineContract(
       summary: '客服快捷回复列表',
     }),
     createQuickReply: op.post('/cs/quick-replies', {
+      command: {
+        type: 'messaging.channels.create-quick-reply',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: 'multi-tenant', permission: 'channel:cs:handle' },
       audit: '新建快捷回复',
       body: createChannelQuickReplySchema,
@@ -178,6 +192,12 @@ export const channelCsContract = defineContract(
       summary: '新建快捷回复',
     }),
     updateQuickReply: op.put('/cs/quick-replies/{id}', {
+      command: {
+        type: 'messaging.channels.update-quick-reply',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: 'multi-tenant', permission: 'channel:cs:handle' },
       audit: '编辑快捷回复',
       params: idParam,
@@ -186,6 +206,12 @@ export const channelCsContract = defineContract(
       summary: '编辑快捷回复',
     }),
     removeQuickReply: op.delete('/cs/quick-replies/{id}', {
+      command: {
+        type: 'messaging.channels.remove-quick-reply',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { platformOnly: 'multi-tenant', permission: 'channel:cs:handle' },
       audit: '删除快捷回复',
       params: idParam,
