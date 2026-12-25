@@ -25,6 +25,24 @@ export async function ensureDriveLogPartitions(date = new Date(), executor: DbEx
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('drive-log-partitions'))`);
     for (const table of TABLES) {
       const partition = `${table}_p${month.suffix}`;
+      // 迁移脚本（owner 角色）会预先创建并启用 RLS 的月分区；运行时角色无法 ALTER 非自有表，
+      // 已完整加固的分区直接复用，只有真正缺失或未完成加固的分区才由运行时补建。
+      const existing = await tx.execute<{ secured: boolean }>(sql`
+        SELECT (
+          c.relrowsecurity
+          AND c.relforcerowsecurity
+          AND EXISTS (
+            SELECT 1 FROM pg_policies p
+            WHERE p.schemaname = 'public' AND p.tablename = ${partition}::text AND p.policyname = 'tenant_isolation'
+          )
+          AND has_table_privilege('zenith_readonly', format('public.%I', ${partition}::text), 'SELECT')
+        ) AS secured
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relname = ${partition}::text
+        LIMIT 1
+      `);
+      if (existing[0]?.secured) continue;
       await tx.execute(
         sql.raw(
           `CREATE TABLE IF NOT EXISTS "${partition}" PARTITION OF "${table}" ` +

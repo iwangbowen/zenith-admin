@@ -23,13 +23,22 @@ const WATCHED_ROOTS = [
 ];
 const SPLIT = process.argv.includes('--split');
 const serverRequire = createRequire(path.join(ROOT, 'package.json'));
+// Node ESM（.dev/build-N 下的运行文件）不会读取 NODE_PATH，只沿祖先 node_modules 解析；
+// 因此不能用 createRequire 的 NODE_PATH 结果判断“可外置”，否则 pnpm 提升包会在运行时找不到。
+const runtimeNodeModules = [
+  path.join(ROOT, 'node_modules'),
+  path.resolve(ROOT, '../node_modules'),
+  path.resolve(ROOT, '../../node_modules'),
+];
 const canResolveFromServer = (specifier) => {
   try {
     serverRequire.resolve(specifier);
-    return true;
   } catch {
     return false;
   }
+  const parts = specifier.split('/');
+  const packageName = specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+  return runtimeNodeModules.some((dir) => existsSync(path.join(dir, packageName)));
 };
 
 const env = { ...process.env };
@@ -137,8 +146,12 @@ function settleFirst(ok) {
   firstResolve(ok);
 }
 
-const isLocalSource = (filename) =>
-  WATCHED_ROOTS.some((root) => filename === root || filename.startsWith(`${root}${path.sep}`));
+const normalizePath = (filename) => filename.replaceAll('\\', '/');
+const localRoots = WATCHED_ROOTS.map(normalizePath);
+const isLocalSource = (filename) => {
+  const normalized = normalizePath(filename);
+  return localRoots.some((root) => normalized === root || normalized.startsWith(`${root}/`));
+};
 
 const loaderFor = (filename) => {
   if (filename.endsWith('.tsx')) return 'tsx';
