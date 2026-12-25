@@ -39,7 +39,7 @@ vi.mock('../../lib/permissions', () => ({
   clearUserPermissionCache: vi.fn(),
 }));
 
-import { excludeDisabledSubtrees, listMenuPaths, listUserMenuTree } from './menus.service';
+import { excludeDisabledSubtrees, listMenuPaths, listMenuTree, listUserMenuTree } from './menus.service';
 
 type MenuRow = {
   id: number;
@@ -231,5 +231,22 @@ describe('listUserMenuTree', () => {
     const paths = await listMenuPaths();
     expect(paths).toContain('/settings/dicts');
     expect(paths).not.toContain('/system/users');
+  });
+
+  it('omits platform-only pages from the menu management tree for tenants', async () => {
+    deployment.multiTenantMode = true;
+    dbMocks.select.mockReturnValueOnce(
+      createSelectChain([
+        menuRow({ id: 1000, parentId: 0, title: '系统管理', type: 'directory' }),
+        menuRow({ id: 1010, parentId: 1000, title: '用户管理', path: '/system/users' }),
+        menuRow({ id: 1080, parentId: 1000, title: '租户管理', path: '/system/tenants' }),
+        menuRow({ id: 1090, parentId: 1000, title: '租户套餐', path: '/system/tenant-packages' }),
+      ]),
+    );
+
+    const tree = await listMenuTree();
+
+    expect(tree.map((node) => node.id)).toEqual([1000]);
+    expect(tree[0].children?.map((node) => node.id)).toEqual([1010]);
   });
 });

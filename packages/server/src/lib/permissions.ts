@@ -222,7 +222,8 @@ async function fetchUserPermissionData(userId: number, executor: DbExecutor = db
       .filter((page) => page.type === 'menu')
       .map((page) => [page.id, page]),
   );
-  const canUse = (code: string) => isPermissionAvailable(code, features);
+  const platform = user.tenantId === null;
+  const canUse = (code: string) => isPermissionAvailable(code, features, platform);
   const sources: AccessSource[] = [];
   const collect = (
     kind: AccessSource['kind'],

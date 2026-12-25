@@ -29,7 +29,8 @@ import type { DbTransaction } from '../../db/types';
 import { HTTPException } from 'hono/http-exception';
 import { notifyNavigationPermissionsChanged } from '../../lib/permissions';
 import { forceLogoutAllByUsers } from '../../lib/session-manager';
-import { isTenantActive } from '../../lib/tenant';
+import { isPlatformAdmin, isTenantActive } from '../../lib/tenant';
+import { currentUserOrNull } from '../../lib/context';
 import logger from '../../lib/logger';
 import { validatePassword } from '@zenith/shared/settings';
 import { getSettings } from '../../lib/settings';
@@ -144,8 +145,12 @@ export async function getTenant(id: number) {
   return mapTenant(rest, pkg?.name ?? null);
 }
 
-// 按需查看明文（联系电话）：租户管理仅平台管理员可达，路由权限已收口
-registerRevealSource('Tenant', (id) => getTenant(id) as Promise<Record<string, unknown>>);
+// 按需查看明文（联系电话）：租户数据是平台级元数据，只有平台管理员可查看，不能经由 reveal 绕过租户管理接口门禁
+registerRevealSource('Tenant', async (id) => {
+  const user = currentUserOrNull();
+  if (!user || !isPlatformAdmin(user)) return null;
+  return getTenant(id) as Promise<Record<string, unknown>>;
+});
 
 interface TenantInput {
   name: string;

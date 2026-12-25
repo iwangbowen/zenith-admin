@@ -28,6 +28,7 @@ export const tenantsExportDefinition = defineExport<
   filenamePrefix: '租户列表',
   sourcePath: '/system/tenants',
   sheetName: '租户列表',
+  platformOnly: true,
   permissions: {
     export: 'system:tenant:list',
     exportRaw: 'system:tenant:export-raw',

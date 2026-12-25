@@ -10,5 +10,6 @@ export async function availablePermissionCodes(
   tx: DbExecutor = db,
 ): Promise<string[]> {
   const features = await getTenantPackageFeatureSet(tenantId, tx);
-  return [...new Set(codes)].filter((code) => isPermissionAvailable(code, features)).sort();
+  const platform = tenantId === null;
+  return [...new Set(codes)].filter((code) => isPermissionAvailable(code, features, platform)).sort();
 }

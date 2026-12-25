@@ -32,6 +32,8 @@ vi.mock('../../lib/logger', () => ({
 }));
 
 import { db } from '../../db';
+import { runWithCurrentUser } from '../../lib/context';
+import { loadRevealValue } from '../../lib/data-mask/reveal';
 import { forceLogoutAllByUsers } from '../../lib/session-manager';
 import { listTenants, updateTenant } from './tenants.service';
 
@@ -184,5 +186,22 @@ describe('updateTenant 会话吊销', () => {
     forceLogoutMock.mockRejectedValueOnce(new Error('redis down'));
 
     await expect(updateTenant(9, { status: 'disabled' })).resolves.toMatchObject({ id: 9, status: 'disabled' });
+  });
+});
+
+describe('Tenant reveal source', () => {
+  it('denies tenant accounts and allows platform admins', async () => {
+    const row = { ...tenantRow(9), contactPhone: '13800000000', package: null };
+    (dbMock.query.tenants.findFirst as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(row);
+
+    const tenantUser = { userId: 5, username: 'tenant-admin', roles: ['tenant_admin'], tenantId: 9 };
+    await expect(
+      runWithCurrentUser(tenantUser, () => loadRevealValue('Tenant', 9, 'contactPhone')),
+    ).rejects.toMatchObject({ status: 404 });
+
+    const platformAdmin = { userId: 1, username: 'admin', roles: ['super_admin'], tenantId: null };
+    await expect(runWithCurrentUser(platformAdmin, () => loadRevealValue('Tenant', 9, 'contactPhone'))).resolves.toBe(
+      '13800000000',
+    );
   });
 });

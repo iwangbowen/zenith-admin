@@ -187,16 +187,22 @@ export async function listUserMenuTree(): Promise<Menu[]> {
 }
 
 export async function listMenuTree(): Promise<Menu[]> {
-  const list = await db.select().from(menus).orderBy(asc(menus.sort), asc(menus.id));
-  // 多租户：租户管理员（或平台超管切换至某租户视角）分配角色菜单时，可选范围限定在套餐功能内。
-  const featureSet = await getTenantPackageFeatureSet(getEffectiveTenantId(currentUser()));
-  const filtered = featureSet ? list.filter((m) => !m.featureKey || featureSet.has(m.featureKey)) : list;
-  return buildMenuTree(filtered.map(mapMenu));
+  const user = currentUser();
+  const [list, featureSet] = await Promise.all([
+    db.select().from(menus).orderBy(asc(menus.sort), asc(menus.id)),
+    // 多租户：租户管理员（或平台超管切换至某租户视角）分配角色菜单时，可选范围限定在套餐功能与平台专属页面之外。
+    getTenantPackageFeatureSet(getEffectiveTenantId(user)),
+  ]);
+  return buildMenuTree(availableNavigation(list, featureSet, isPlatformAdmin(user)).map(mapMenu));
 }
 
 export async function listMenusFlat(): Promise<Omit<Menu, 'children'>[]> {
-  const list = await db.select().from(menus).orderBy(asc(menus.sort), asc(menus.id));
-  return list.map(mapMenu);
+  const user = currentUser();
+  const [list, featureSet] = await Promise.all([
+    db.select().from(menus).orderBy(asc(menus.sort), asc(menus.id)),
+    getTenantPackageFeatureSet(getEffectiveTenantId(user)),
+  ]);
+  return availableNavigation(list, featureSet, isPlatformAdmin(user)).map(mapMenu);
 }
 
 function assertMenuPermission(input: CreateMenuInput) {

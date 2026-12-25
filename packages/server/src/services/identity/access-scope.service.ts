@@ -25,9 +25,10 @@ export async function loadAccessScope(
     executor.select().from(menus).orderBy(asc(menus.sort), asc(menus.id)),
     getTenantPackageFeatureSet(tenantId, executor === db ? undefined : executor),
   ]);
-  const navigation = availableNavigation(rows, features, tenantId === null);
+  const platform = tenantId === null;
+  const navigation = availableNavigation(rows, features, platform);
   const { items } = buildPermissionDirectory(navigation.map(mapMenu));
-  const codes = items.map((item) => item.code).filter((code) => isPermissionAvailable(code, features));
+  const codes = items.map((item) => item.code).filter((code) => isPermissionAvailable(code, features, platform));
   const allowed = new Set(codes);
   const policies = new Map(
     (await loadEffectiveAccessPolicies(codes, tenantId, executor)).map((policy) => [policy.permissionCode, policy]),

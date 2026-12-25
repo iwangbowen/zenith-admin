@@ -35,6 +35,8 @@ export async function prepareExportQuery(
 }
 
 export async function assertExportPermission(definition: AnyExportDefinition, raw: boolean, user: JwtPayload) {
+  if (definition.platformOnly && !isSuperAdmin(user))
+    throw new HTTPException(403, { message: '仅平台超管可执行此导出' });
   const permissions = await getUserPermissions(user.userId);
   const allowed = (code?: string) => !!code && (isSuperAdmin(user) || permissions.includes(code));
   if (!allowed(definition.permissions.export)) throw new HTTPException(403, { message: '无导出权限' });

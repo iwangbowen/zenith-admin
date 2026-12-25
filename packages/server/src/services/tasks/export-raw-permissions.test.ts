@@ -5,11 +5,12 @@ import type { JwtPayload } from '../../middleware/auth';
 const permissionMock = vi.hoisted(() => ({
   values: [] as string[],
   get: vi.fn(),
+  superAdmin: vi.fn(() => false),
 }));
 
 vi.mock('../../lib/permissions', () => ({
   getUserPermissions: permissionMock.get,
-  isSuperAdmin: vi.fn(() => false),
+  isSuperAdmin: permissionMock.superAdmin,
 }));
 
 import { assertExportPermission, resolveExecutionMode } from './export-jobs.service';
@@ -42,6 +43,7 @@ function definition(exportPermission: string, rawPermission: string): AnyExportD
 describe('raw export permissions', () => {
   beforeEach(() => {
     permissionMock.values = [];
+    permissionMock.superAdmin.mockReturnValue(false);
     permissionMock.get.mockImplementation(async () => permissionMock.values);
   });
 
@@ -54,6 +56,17 @@ describe('raw export permissions', () => {
     await expect(assertExportPermission(definition(normal, raw), true, user)).rejects.toMatchObject({ status: 403 });
     permissionMock.values.push(raw);
     await expect(assertExportPermission(definition(normal, raw), true, user)).resolves.toBeUndefined();
+  });
+
+  it('requires a platform super admin for platform-only export definitions', async () => {
+    permissionMock.values = ['system:tenant:list', 'system:tenant:export-raw'];
+    const exported = { ...definition('system:tenant:list', 'system:tenant:export-raw'), platformOnly: true };
+    const tenantAdmin = { ...user, roles: ['tenant_admin'], tenantId: 2 };
+    await expect(assertExportPermission(exported, false, tenantAdmin)).rejects.toMatchObject({ status: 403 });
+    permissionMock.superAdmin.mockReturnValue(true);
+    await expect(
+      assertExportPermission(exported, false, { ...tenantAdmin, roles: ['super_admin'], tenantId: null }),
+    ).resolves.toBeUndefined();
   });
 });
 

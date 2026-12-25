@@ -131,7 +131,7 @@ export async function validateGrantScope(
   const codes = [...new Set([...explicitCodes, ...pages.flatMap((page) => getPageReadCode(page) ?? [])])];
   for (const code of codes) {
     if (!Object.hasOwn(ALL_PERMISSIONS, code)) throw new HTTPException(400, { message: `权限目录未登记 ${code}` });
-    if (!isPermissionAvailable(code, features))
+    if (!isPermissionAvailable(code, features, tenantId === null))
       throw new HTTPException(400, { message: `权限 ${code} 超出租户套餐范围` });
   }
   return { pages, codes };

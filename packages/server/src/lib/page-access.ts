@@ -1,5 +1,6 @@
 import { ALL_PERMISSIONS } from '@zenith/shared/permissions';
 import { isPageReadPermission, permissionFeatureKeys } from '@zenith/shared/permission-features';
+import { SEED_MENUS } from '@zenith/shared/seed/menus';
 import { SETTINGS_MODULES } from '@zenith/shared/settings';
 import { config } from '../config';
 import { menus } from '../db/schema';
@@ -15,11 +16,30 @@ const platformPaths = new Set([
   '/system/channels',
   '/system/channel-cs',
   '/system/channel-dashboard',
+  '/system/tenants',
+  '/system/tenant-packages',
+  '/system/license',
+  '/system/oauth-config',
+  '/system/console-logs',
+  '/system/sql-monitor',
+  '/system/exception-logs',
+  '/system/api-access-logs',
+  '/system/rate-limit',
   ...Object.values(SETTINGS_MODULES).flatMap((setting) => (setting.platformOnly && setting.page ? [setting.page] : [])),
 ]);
 
-export function isPermissionAvailable(code: string, features: ReadonlySet<string> | null): boolean {
+/** 平台专属页面的菜单名：租户角色/用户不得通过显式权限码绕过菜单隐藏。 */
+const platformMenuNames = new Set(
+  SEED_MENUS.flatMap((menu) => (menu.name && menu.path && platformPaths.has(menu.path) ? [menu.name] : [])),
+);
+
+export function isPermissionAvailable(code: string, features: ReadonlySet<string> | null, platform = true): boolean {
   if (!Object.hasOwn(ALL_PERMISSIONS, code)) return false;
+  if (config.multiTenantMode && !platform) {
+    const meta = ALL_PERMISSIONS[code];
+    const names = typeof meta.menu === 'string' ? [meta.menu] : (meta.menu ?? []);
+    if (names.some((name) => platformMenuNames.has(name))) return false;
+  }
   const keys = permissionFeatureKeys(code);
   return features === null || keys.size === 0 || [...keys].some((key) => key === null || features.has(key));
 }

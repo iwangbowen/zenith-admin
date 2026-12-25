@@ -31,15 +31,16 @@ export async function listRolePermissionSets(): Promise<RolePermissionSet[]> {
     await Promise.all(
       [...new Set(rows.map((role) => role.tenantId))].map(async (tenantId) => {
         const features = await getTenantPackageFeatureSet(tenantId);
+        const platform = tenantId === null;
         const pages = new Map(
-          availableNavigation(navigation, features, tenantId === null).map((page) => [page.id, getPageReadCode(page)]),
+          availableNavigation(navigation, features, platform).map((page) => [page.id, getPageReadCode(page)]),
         );
-        return [tenantId, { features, pages }] as const;
+        return [tenantId, { features, platform, pages }] as const;
       }),
     ),
   );
   return rows.map((role) => {
-    const { features, pages } = byTenant.get(role.tenantId)!;
+    const { features, platform, pages } = byTenant.get(role.tenantId)!;
     const codes = new Set([...role.permissionCodes, ...role.roleMenus.flatMap((page) => pages.get(page.menuId) ?? [])]);
     return {
       id: role.id,
@@ -49,7 +50,9 @@ export async function listRolePermissionSets(): Promise<RolePermissionSet[]> {
       tenantId: role.tenantId,
       superAdmin: role.code === SUPER_ADMIN_CODE && role.tenantId === null,
       permissions:
-        role.status === 'enabled' ? [...codes].filter((code) => isPermissionAvailable(code, features)).sort() : [],
+        role.status === 'enabled'
+          ? [...codes].filter((code) => isPermissionAvailable(code, features, platform)).sort()
+          : [],
     };
   });
 }

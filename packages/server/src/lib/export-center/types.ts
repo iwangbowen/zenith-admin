@@ -144,6 +144,8 @@ export interface ExportDefinition<
   formats?: ExportFormat[];
   renderMode?: ExportRenderMode;
   sheetName?: string;
+  /** 仅平台超管可导出（对应路由契约为 platformOnly，避免导出中心绕过接口门禁）。 */
+  platformOnly?: boolean;
   permissions: ExportPermissions;
   execution?: Partial<ExportExecutionPolicy>;
   retention?: Partial<ExportRetentionPolicy>;

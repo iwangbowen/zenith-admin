@@ -137,7 +137,8 @@ IP 访问控制是平台级 API 接入策略，覆盖登录、OAuth、公开业�
   `useSensitiveFormFields` + `SensitiveFormInput`：被打码的字段在编辑表单中锁定，点「修改」才可输入，未修改不提交。
 - **按需查看明文**：`POST /api/data-mask/reveal`（权限 `system:data-mask:reveal`）按实体登记的加载器
   （`registerRevealSource`，复用该实体自己的读取函数与可见性口径）返回单个字段明文，逐次写操作日志
-  （记录实体 / 记录 ID / 字段，不记录明文）。前端 `SensitiveText` 提供查看按钮，明文 30 秒后自动恢复掩码。
+  （记录实体 / 记录 ID / 字段，不记录明文）。租户元数据 `Tenant.contactPhone` 的加载器仅平台管理员可用，
+  避免通过 reveal 绕过租户管理接口门禁。前端 `SensitiveText` 提供查看按钮，明文 30 秒后自动恢复掩码。
 - **脱敏原语 fail-closed**：手机号 / 邮箱 / 证件号等格式不符合预期时退回尾部保留策略，不放行明文；
   `custom` 缺规则用默认规则；类型：`phone`、`email`、`id_card`、`name`、`bank_card`、`address`、`redact`、`custom`。
 - **导出中心**：列声明 `sensitive: true, maskKey: 'User.phone'` 绑定契约字段，脱敏导出按同一生效策略打码
