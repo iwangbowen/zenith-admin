@@ -33,6 +33,7 @@ import { buildWhere } from '../../lib/where-helpers';
 import { normalizeAuditSubjects } from '../../lib/audit-subject';
 import { isCanonicalEntityType } from '@zenith/shared/platform';
 import { recordDomainEvent } from '../platform/relations/events.service';
+import { deferTransactionEffectIfActive } from '../../lib/transaction-effects';
 import { recordNotificationOutcome } from './notification-delivery-events';
 import { exactTenantCondition } from '../../lib/tenant';
 import type { JobStuckItem } from '@zenith/shared/platform';
@@ -260,13 +261,15 @@ export async function notify<K extends NotificationEventKey>(
 
 /** 触发一次异步派发，不等待结果。 */
 export function flushNotification(id: number): void {
-  setImmediate(() => {
+  const run = () => {
     // 派发阶段按 outbox 行自身 tenantId 投递，属于内部异步投递；
     // 统一使用 system 作用域，避免继承触发请求的租户作用域导致基础数据 / 平台行被 RLS 拦截。
     void withSystemDbScope('notification-outbox:flush', () => processNotificationOutbox(id)).catch((err) => {
       logger.error('[notification-outbox] 立即派发失败', { id, err });
     });
-  });
+  };
+  if (deferTransactionEffectIfActive(`notification-flush:${id}`, async () => run())) return;
+  setImmediate(run);
 }
 
 /** 可被认领的行：pending、未超重试上限、未被其他实例占用（或占用已超时）、已到投递时间、非摘要行 */

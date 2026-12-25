@@ -116,6 +116,7 @@ export const workflowAutomationContract = defineContract(
       params: idParam,
       response: workflowAutomationRunSchema,
       summary: '独立重试失败动作（使用冻结配置和输入）',
+      command: { type: 'workflows.automations.runs.id.retry.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     detail: op.get('/{id}', {
       access: { permission: 'workflow:definition:list' },

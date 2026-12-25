@@ -92,6 +92,7 @@ export const workflowScheduleContract = defineContract(
       body: createWorkflowScheduleSchema,
       response: workflowScheduleSchema,
       summary: '新建定时发起',
+      command: { type: 'workflows.schedules.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     update: op.put('/{id}', {
       access: { permission: 'workflow:schedule:edit' },
@@ -100,12 +101,14 @@ export const workflowScheduleContract = defineContract(
       body: updateWorkflowScheduleSchema,
       response: workflowScheduleSchema,
       summary: '更新定时发起',
+      command: { type: 'workflows.schedules.id.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     remove: op.delete('/{id}', {
       access: { permission: 'workflow:schedule:delete' },
       audit: '删除定时发起',
       params: idParam,
       summary: '删除定时发起',
+      command: { type: 'workflows.schedules.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     run: op.post('/{id}/run', {
       access: { permission: 'workflow:schedule:edit' },
@@ -113,6 +116,7 @@ export const workflowScheduleContract = defineContract(
       params: idParam,
       response: workflowScheduleSchema,
       summary: '立即执行一次',
+      command: { type: 'workflows.schedules.id.run.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     runs: op.get('/{id}/runs', {
       access: { permission: 'workflow:schedule:list' },
@@ -133,6 +137,7 @@ export const workflowScheduleContract = defineContract(
       params: scheduleRunParam,
       response: workflowScheduleRunDetailSchema,
       summary: '按原周期重试或补发',
+      command: { type: 'workflows.schedules.id.runs.jobId.retry.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '工作流管理', tags: ['WorkflowSchedules'] },

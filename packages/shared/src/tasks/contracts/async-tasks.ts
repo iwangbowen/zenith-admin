@@ -296,6 +296,7 @@ export const asyncTaskContract = defineContract(
       audit: '清理异步任务记录',
       response: asyncTaskCleanupResultSchema,
       summary: '立即清理超过保留期的已结束任务',
+      command: { type: 'async.tasks.cleanup.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     batchCancel: op.post('/batch-cancel', {
       access: { permission: 'system:async-task:manage' },
@@ -303,6 +304,7 @@ export const asyncTaskContract = defineContract(
       body: batchIdsBody,
       response: asyncTaskBatchResultSchema,
       summary: '批量取消任务',
+      command: { type: 'async.tasks.batch.cancel.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     batchDelete: op.post('/batch-delete', {
       command: {
@@ -336,6 +338,7 @@ export const asyncTaskContract = defineContract(
       params: idParam,
       response: asyncTaskSchema,
       summary: '取消任务（执行中为协作式取消）',
+      command: { type: 'async.tasks.id.cancel.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     resume: op.post('/{id}/resume', {
       access: 'authenticated',
@@ -343,6 +346,7 @@ export const asyncTaskContract = defineContract(
       params: idParam,
       response: asyncTaskSchema,
       summary: '断点恢复（保留进度从中断处继续）',
+      command: { type: 'async.tasks.id.resume.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     restart: op.post('/{id}/restart', {
       access: 'authenticated',
@@ -350,6 +354,7 @@ export const asyncTaskContract = defineContract(
       params: idParam,
       response: asyncTaskSchema,
       summary: '重新开始（清空进度从头执行）',
+      command: { type: 'async.tasks.id.restart.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     remove: op.delete('/{id}', {
       command: { type: 'tasks.async-tasks.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },

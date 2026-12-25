@@ -96,6 +96,7 @@ export const wikiCommentContract = defineContract(
       body: createWikiCommentSchema,
       response: wikiCommentSchema,
       summary: '发表评论 / 回复（支持 @提及与问题标记）',
+      command: { type: 'wiki.comments.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     resolve: op.post('/{id}/resolve', {
       command: { type: 'wiki.wiki.comments.resolve', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },

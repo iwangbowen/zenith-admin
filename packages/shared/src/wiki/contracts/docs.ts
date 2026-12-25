@@ -280,12 +280,14 @@ export const wikiDocContract = defineContract(
       body: updateWikiDocSchema,
       response: wikiDocSchema,
       summary: '更新文档（正文变更自动生成版本）',
+      command: { type: 'wiki.docs.id.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     remove: op.delete('/{id}', {
       access: { permission: 'wiki:doc:delete' },
       audit: '删除文档',
       params: idParam,
       summary: '删除文档（移入回收站）',
+      command: { type: 'wiki.docs.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     move: op.post('/{id}/move', {
       command: { type: 'wiki.wiki.docs.move', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
@@ -302,6 +304,7 @@ export const wikiDocContract = defineContract(
       params: idParam,
       response: wikiDocSchema,
       summary: '提交发布（审批关闭时直接发布）',
+      command: { type: 'wiki.docs.id.submit.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     withdraw: op.post('/{id}/withdraw', {
       access: { permission: 'wiki:doc:publish' },
@@ -309,6 +312,7 @@ export const wikiDocContract = defineContract(
       params: idParam,
       response: wikiDocSchema,
       summary: '撤回审核（pending → draft，仅提交人）',
+      command: { type: 'wiki.docs.id.withdraw.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     review: op.post('/{id}/review', {
       access: { permission: 'wiki:approval:review' },
@@ -317,6 +321,7 @@ export const wikiDocContract = defineContract(
       body: reviewWikiDocSchema,
       response: wikiDocSchema,
       summary: '审核文档（通过 / 驳回）',
+      command: { type: 'wiki.docs.id.review.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     favorite: op.post('/{id}/favorite', {
       command: { type: 'wiki.wiki.docs.favorite', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
@@ -381,6 +386,7 @@ export const wikiDocContract = defineContract(
       body: rollbackWikiDocSchema,
       response: wikiDocSchema,
       summary: '回滚到历史版本',
+      command: { type: 'wiki.docs.id.rollback.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     restore: op.post('/{id}/restore', {
       access: { permission: 'wiki:recycle:restore' },
@@ -388,12 +394,14 @@ export const wikiDocContract = defineContract(
       params: idParam,
       response: wikiDocSchema,
       summary: '从回收站还原',
+      command: { type: 'wiki.docs.id.restore.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     purge: op.delete('/{id}/purge', {
       access: { permission: 'wiki:recycle:purge' },
       audit: '彻底删除文档',
       params: idParam,
       summary: '彻底删除（不可恢复）',
+      command: { type: 'wiki.docs.id.purge.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '知识中心', tags: ['知识中心-文档'] },

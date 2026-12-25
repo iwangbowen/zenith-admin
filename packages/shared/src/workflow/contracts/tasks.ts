@@ -330,6 +330,7 @@ export const workflowTaskContract = defineContract(
       body: reassignWorkflowTaskSchema,
       response: workflowTaskSchema,
       summary: '管理员改派处理人',
+      command: { type: 'workflows.tasks.taskId.reassign.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     recall: op.post('/tasks/{taskId}/recall', {
       access: { permission: 'workflow:task:handle' },
@@ -338,6 +339,7 @@ export const workflowTaskContract = defineContract(
       body: recallWorkflowTaskSchema,
       response: workflowInstanceSchema,
       summary: '撤回已办',
+      command: { type: 'workflows.tasks.taskId.recall.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     consult: op.post('/tasks/{taskId}/consult', {
       access: { permission: 'workflow:task:handle' },
@@ -346,6 +348,7 @@ export const workflowTaskContract = defineContract(
       body: createWorkflowConsultSchema,
       response: z.array(workflowTaskConsultSchema),
       summary: '发起协办',
+      command: { type: 'workflows.tasks.taskId.consult.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     replyConsult: op.post('/instances/consults/{id}/reply', {
       access: { permission: 'workflow:task:handle' },
@@ -354,6 +357,7 @@ export const workflowTaskContract = defineContract(
       body: replyWorkflowConsultSchema,
       response: workflowTaskConsultSchema,
       summary: '回复协办意见',
+      command: { type: 'workflows.instances.consults.id.reply.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     delegate: op.post('/tasks/{taskId}/delegate', {
       access: { permission: 'workflow:task:handle' },
@@ -398,6 +402,7 @@ export const workflowTaskContract = defineContract(
       body: urgeWorkflowTaskSchema,
       response: workflowUrgeResultSchema,
       summary: '催办',
+      command: { type: 'workflows.tasks.taskId.urge.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     taskUrges: op.get('/tasks/{taskId}/urges', {
       access: { permission: 'workflow:instance:list' },

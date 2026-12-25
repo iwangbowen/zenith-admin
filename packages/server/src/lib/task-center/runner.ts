@@ -33,6 +33,7 @@ import {
   runWithParentRef,
 } from '../context';
 import { exactTenantCondition, getCreateTenantId } from '../tenant';
+import { deferTransactionEffectIfActive } from '../transaction-effects';
 import { buildWhere, nullableEq } from '../where-helpers';
 import type { JwtPayload } from '../../middleware/auth';
 import logger from '../logger';
@@ -231,10 +232,14 @@ async function lockTaskAdmission(
 
 async function enqueueCommittedTask(row: AsyncTaskRow): Promise<void> {
   if (row.status !== 'pending') return;
-  await enqueueTaskRow(row).catch((err) => {
-    logger.error('[task-center] 已持久化任务投递失败，等待 pending 扫描补投', { taskId: row.id, err });
-  });
-  pushTaskProgress(row, { force: true });
+  const deliver = async () => {
+    await enqueueTaskRow(row).catch((err) => {
+      logger.error('[task-center] 已持久化任务投递失败，等待 pending 扫描补投', { taskId: row.id, err });
+    });
+    pushTaskProgress(row, { force: true });
+  };
+  if (deferTransactionEffectIfActive(`async-task-committed:${row.id}`, deliver)) return;
+  await deliver();
 }
 
 /** 任务所属队列：节点亲和任务走目标进程独有的节点队列，其余按提交快照车道走分车道共享队列 */
@@ -297,13 +302,17 @@ async function enqueueTaskRow(task: Pick<AsyncTaskRow, 'id' | 'nodeId'>): Promis
 }
 
 export async function enqueueAsyncTask(taskId: number): Promise<void> {
-  const [row] = await db
-    .select({ id: asyncTasks.id, nodeId: asyncTasks.nodeId })
-    .from(asyncTasks)
-    .where(eq(asyncTasks.id, taskId))
-    .limit(1);
-  if (!row) return;
-  await enqueueTaskRow(row);
+  const enqueueNow = async () => {
+    const [row] = await db
+      .select({ id: asyncTasks.id, nodeId: asyncTasks.nodeId })
+      .from(asyncTasks)
+      .where(eq(asyncTasks.id, taskId))
+      .limit(1);
+    if (!row) return;
+    await enqueueTaskRow(row);
+  };
+  if (deferTransactionEffectIfActive(`async-task-enqueue:${taskId}`, enqueueNow)) return;
+  await enqueueNow();
 }
 
 /** 从任务行还原创建者身份（handler 内可用 currentUser()、审计上下文） */

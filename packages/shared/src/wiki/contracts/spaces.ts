@@ -111,6 +111,7 @@ export const wikiSpaceContract = defineContract(
       body: updateWikiSpaceSchema,
       response: wikiSpaceSchema,
       summary: '更新空间',
+      command: { type: 'wiki.spaces.id.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     remove: op.delete('/{id}', {
       command: { type: 'wiki.wiki.spaces.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },

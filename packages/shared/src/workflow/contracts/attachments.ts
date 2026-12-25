@@ -48,6 +48,7 @@ export const workflowAttachmentContract = defineContract(
       body: workflowAttachmentUploadBody,
       response: managedFileSchema,
       summary: '上传审批表单附件',
+      command: { type: 'workflows.attachments.post', execution: 'sync', idempotency: 'natural' },
     }),
     content: op.get('/{id}/content', {
       access: {

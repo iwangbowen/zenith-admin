@@ -175,6 +175,7 @@ export const importJobContract = defineContract(
       body: submitImportJobSchema.pick({ entity: true, fileId: true, context: true }),
       response: importInspectionSchema,
       summary: '读取导入文件表头与脱敏样例（不创建任务）',
+      command: { type: 'import.jobs.inspect.post', execution: 'sync', idempotency: 'natural' },
     }),
     submit: op.post('/', {
       access: 'authenticated',
@@ -182,6 +183,7 @@ export const importJobContract = defineContract(
       body: submitImportJobSchema,
       response: asyncTaskSchema,
       summary: '提交导入任务（文件先经 /api/files/upload 上传）',
+      command: { type: 'import.jobs.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     confirm: op.post('/{id}/confirm', {
       access: 'authenticated',
@@ -189,6 +191,7 @@ export const importJobContract = defineContract(
       params: importTaskParam,
       response: asyncTaskSchema,
       summary: '将通过预检的任务转为正式导入',
+      command: { type: 'import.jobs.id.confirm.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     errorFile: op.get('/{id}/error-file', {
       access: 'authenticated',

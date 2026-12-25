@@ -177,6 +177,7 @@ export const workflowConnectorContract = defineContract(
       body: testWorkflowConnectorSchema,
       response: workflowConnectorInvokeResultSchema,
       summary: '测试连接器调用',
+      command: { type: 'workflows.connectors.id.test.post', execution: 'sync', idempotency: 'natural' },
     }),
     stats: op.get('/{id}/stats', {
       access: { permission: 'workflow:connector:list' },

@@ -332,6 +332,7 @@ export const exportJobContract = defineContract(
       params: idParam,
       response: exportJobSchema,
       summary: '取消导出任务',
+      command: { type: 'export.jobs.id.cancel.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     retry: op.post('/{id}/retry', {
       access: 'authenticated',
@@ -339,12 +340,14 @@ export const exportJobContract = defineContract(
       params: idParam,
       response: exportJobSchema,
       summary: '重试导出任务',
+      command: { type: 'export.jobs.id.retry.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     remove: op.delete('/{id}', {
       access: 'authenticated',
       audit: '删除导出任务',
       params: idParam,
       summary: '删除导出任务',
+      command: { type: 'export.jobs.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '导出中心', tags: ['ExportJobs'] },
