@@ -43,7 +43,7 @@ async function executeHttpTrigger(
   const method = (cfg.httpMethod ?? 'POST').toUpperCase() as 'GET' | 'POST' | 'PUT';
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...(extras.idempotencyKey ? { 'X-Idempotency-Key': extras.idempotencyKey } : {}),
+    ...(extras.idempotencyKey ? { 'Idempotency-Key': extras.idempotencyKey } : {}),
     ...(extras.instanceId ? { 'X-Workflow-Instance-Id': extras.instanceId } : {}),
     ...(extras.taskId ? { 'X-Workflow-Task-Id': extras.taskId } : {}),
     ...(extras.nodeKey ? { 'X-Workflow-Node-Key': extras.nodeKey } : {}),

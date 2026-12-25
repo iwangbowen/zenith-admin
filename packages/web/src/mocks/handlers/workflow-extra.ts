@@ -87,7 +87,7 @@ import { mockResource, sortMockRows } from '@/mocks/utils/resource';
 import { getNextWorkflowFormId, mockWorkflowForms } from '@/mocks/data/workflow-forms';
 import { currentMockSession } from '@/mocks/utils/auth';
 
-/** 批量审批的幂等缓存：同一 X-Idempotency-Key 重复提交时原样回放首次结果 */
+/** 批量审批的幂等缓存：同一 Idempotency-Key 重复提交时原样回放首次结果 */
 const batchActionCache = new Map<string, { data: WorkflowBatchActionResponse; message: string }>();
 
 const mockInstanceMigrations: WorkflowInstanceMigration[] = [];

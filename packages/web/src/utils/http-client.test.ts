@@ -179,6 +179,27 @@ describe('HttpClient unauthorized handling', () => {
   });
 });
 
+describe('HttpClient retry metadata', () => {
+  it.each([
+    [425, 'idempotency_in_progress'],
+    [503, 'command_timeout'],
+    [409, 'idempotency_key_conflict'],
+  ])('preserves Retry-After metadata for command status %i', async (status, reason) => {
+    fetchMock
+      .mockReset()
+      .mockResolvedValueOnce(
+        Response.json(
+          { code: status, message: '命令暂不可重试', data: null, reason },
+          { status, headers: status === 409 ? undefined : { 'Retry-After': '2' } },
+        ),
+      );
+    const result = await createClient().post('/resource', {});
+    expect(result).toMatchObject({ code: status, message: '命令暂不可重试', data: null, reason });
+    if (status === 409) expect('retryAfterSeconds' in result).toBe(false);
+    else expect(result).toMatchObject({ retryAfterSeconds: 2 });
+  });
+});
+
 describe.each(['request', 'fetchRaw'] as const)('HttpClient.%s headers', (method) => {
   it.each(headerForms)('accepts $name headers without mutating the input', async ({ create }) => {
     localStorage.setItem('access-token', 'current-token');

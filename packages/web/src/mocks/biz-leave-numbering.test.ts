@@ -27,7 +27,11 @@ const createBody = {
 async function call(method: string, url: string, body?: unknown) {
   const request = new Request(`${MOCK_ORIGIN}${url}`, {
     method,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mockAccessToken('admin')}` },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${mockAccessToken('admin')}`,
+      'idempotency-key': crypto.randomUUID(),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   for (const handler of bizLeaveHandlers) {

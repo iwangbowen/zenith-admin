@@ -100,7 +100,7 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 成长值（`members.growth_value`）驱动等级：任何成长值变动都会在同一事务内按 `growth_threshold` 匹配「最高满足档」自动升降级，低于所有阈值时等级置空，成长值下限钳制为 `0`。
 
 - **签到 / 补签**：规则中的 `experience` 奖励在累加 `members.experience` 的同时，等额累加成长值并自动重定级（`applyGrowthDeltaInTx()`，与签到同事务）。
-- **后台调整**：`POST /api/members/{id}/growth`（权限码 `member:member:update`，带审计与 `idempotencyGuard`），`delta` 可正可负，调整原因记入操作审计。
+- **后台调整**：`POST /api/members/{id}/growth`（权限码 `member:member:update`，带审计与标准 `Idempotency-Key` 同步命令），`delta` 可正可负，调整原因记入操作审计。
 - **手动指定等级**：后台编辑会员或批量调整等级时，系统会把成长值抬升至目标等级门槛（`GREATEST(growth_value, threshold)`），避免后续成长值变动时被自动定级回退。
 
 ---
@@ -119,7 +119,7 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 
 `changePointsWithin()` 在业务事务内锁定会员，按来源去重，同步写入账户、流水和积分批次。发放时固化期效，扣减先清理到期批次，再按到期时间从早到晚扣减。永久积分在有期限的积分之后扣减，流水记录每次扣减涉及的批次和数量。
 
-后台管理员可通过 `POST /api/member-points/adjust` 手动调整积分，权限码为 `member:point:adjust`，流水记录 `admin_adjust` 和操作人。调整、领券、积分兑换可携带 `requestId`，重试同一次操作时复用该请求标识。
+后台管理员可通过 `POST /api/member-points/adjust` 手动调整积分，权限码为 `member:point:adjust`，流水记录 `admin_adjust` 和操作人。调整、领券、积分兑换统一使用同步命令与标准 `Idempotency-Key`，重试同一次操作时复用该请求头。
 
 ---
 
@@ -136,7 +136,7 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 
 `changeWallet()` 是统一记账入口：在事务中计算余额，使用 `version` 乐观锁更新账户，并写入永久流水。余额不足时拒绝扣减。
 
-会员前台通过 `POST /api/member/wallet/recharge` 发起充值，该接口带 `idempotencyGuard({ ttlSeconds: 10 })`。充值会调用支付中心创建支付单：
+会员前台通过 `POST /api/member/wallet/recharge` 发起充值，该接口是 durable Command（标准 `Idempotency-Key`，202 受理后轮询命令状态获取结果）。充值会调用支付中心创建支付单：
 
 - `bizType = 'member_recharge'`
 - `bizId = String(memberId)`
@@ -146,7 +146,7 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 
 支付成功事实写入共享领域事件账本后，`payment.local-settlement` 持久化消费者按 `bizType = 'member_recharge'` 调用 `creditWalletOnRechargeWithin()` 在消费者事务内入账。入账按支付单号做幂等校验：若 `member_wallet_transactions` 中已存在 `biz_type = 'member_recharge'` 且 `biz_id = orderNo` 的流水，则不重复入账；充值订单退款成功时由同一消费者调用 `reverseWalletRechargeOnRefundWithin()` 冲正。
 
-后台支持手动调整余额与退款入账（两个接口均带 `idempotencyGuard({ ttlSeconds: 10 })` 防重复提交）：
+后台支持手动调整余额与退款入账（两个接口均为同步命令，使用标准 `Idempotency-Key` 防重复提交）：
 
 - `POST /api/member-wallets/adjust`：权限码 `member:wallet:adjust`，流水 `bizType = 'admin_adjust'`
 - `POST /api/member-wallets/refund`：权限码 `member:wallet:refund`，流水 `bizType = 'admin_refund'`
@@ -159,7 +159,7 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 
 会员可以单次购买期限，或另行签约自动续费。平台在「会员权益」运行时设置配置单次购买的支付应用、价格和天数，价格设为 0 时关闭该购买入口。会员端查询服务端可用渠道后下单。自动续费复用支付中心的签约代扣能力：
 
-- **签约**：`POST /api/member/renewal/sign`（带 `idempotencyGuard`），`bizType = 'member_renewal'`、`bizId = 会员 ID`；sandbox 渠道签约即时生效并执行首期扣款。
+- **签约**：`POST /api/member/renewal/sign`（durable Command，标准 `Idempotency-Key`），`bizType = 'member_renewal'`、`bizId = 会员 ID`；sandbox 渠道签约即时生效并执行首期扣款。
 - **续费计划**：`GET /api/member/renewal/plans` 返回支付中心启用中的代扣计划公开视图。
 - **状态查询**：`GET /api/member/renewal` 返回 VIP 到期时间、当前代扣协议与续费记录。
 - **手动补扣**：`POST /api/member/renewal/deduct` 对当前协议手动扣一期（到期前手动续费）。
@@ -313,7 +313,7 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 
 执行签到时，系统在事务内写入签到记录；若奖励积分大于 0，会原子累加积分账户 `balance`、`total_earned` 与 `version`，并写入 `bizType = 'checkin'` 的积分流水。经验奖励累加到 `members.experience`，并等额累加成长值触发自动定级（见「成长值与自动定级」）。
 
-前台签到接口 `POST /api/member/checkin` 带 `idempotencyGuard({ ttlSeconds: 5 })`。
+前台签到接口 `POST /api/member/checkin` 为同步命令，使用标准 `Idempotency-Key`。
 
 ### 签到设置与自助补签
 

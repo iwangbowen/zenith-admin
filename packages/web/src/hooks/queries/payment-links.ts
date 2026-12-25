@@ -1,4 +1,4 @@
-import type { BodyOf, QueryOf } from '@zenith/shared/core';
+import type { BodyOf, InputOf, OperationHeadersInput, QueryOf } from '@zenith/shared/core';
 import { paymentLinkContract, paymentLinkPublicContract, type PaymentCashierSession } from '@zenith/shared/payment';
 import { contractKey, createResourceQueries, useApiMutation, useApiQuery } from '@/lib/contract-query';
 import { ApiError } from '@/lib/query';
@@ -98,7 +98,10 @@ export function usePublicPaymentLink(token: string | undefined) {
 
 /** 下单后把收银台会话写入缓存，后续轮询直接复用同一 key */
 export function usePayPublicPaymentLink() {
-  return useApiMutation(paymentLinkPublicContract.pay, {
+  return useApiMutation<
+    typeof paymentLinkPublicContract.pay,
+    InputOf<typeof paymentLinkPublicContract.pay> & { headers?: OperationHeadersInput }
+  >(paymentLinkPublicContract.pay, {
     requestOptions: publicRequestOptions,
     invalidate: (qc, session, { params }) => {
       qc.setQueryData(paymentLinkKeys.publicSession(params.token, session.sessionToken), session);

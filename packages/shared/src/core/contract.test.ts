@@ -189,16 +189,16 @@ describe('type inference', () => {
     const secured = defineContract('/api/refunds', {
       create: op.post('/', {
         access: 'authenticated',
-        headers: z.object({ 'x-idempotency-key': z.string().min(8) }),
+        headers: z.object({ 'x-client-version': z.string().min(8) }),
         body: z.object({ orderNo: z.string() }),
         response: itemSchema,
         summary: '退款',
       }),
     });
-    expect(secured.create.headers?.shape['x-idempotency-key']).toBeDefined();
+    expect(secured.create.headers?.shape['x-client-version']).toBeDefined();
     expect(contract.create.headers).toBeUndefined();
     expectTypeOf<InputOf<typeof secured.create>>().toEqualTypeOf<{
-      headers: { 'x-idempotency-key': string };
+      headers: { 'x-client-version': string };
       body: { orderNo: string };
     }>();
     expectTypeOf<HeadersOf<typeof contract.create>>().toEqualTypeOf<undefined>();

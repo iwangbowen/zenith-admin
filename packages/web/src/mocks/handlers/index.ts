@@ -4,6 +4,7 @@ import { businessFileDetailHandlers } from './business-file-details';
 import { entityWatchesHandlers } from './entity-watches';
 import { workflowAttachmentHandlers } from './workflow-attachments';
 import { authHandlers } from './auth';
+import { commandHandlers } from './commands';
 import { usersHandlers } from './users';
 import { rolesHandlers } from './roles';
 import { menusHandlers } from './menus';
@@ -179,6 +180,7 @@ import { numberingHandlers } from './numbering';
 
 export const handlers = [
   ...authHandlers,
+  ...commandHandlers,
   ...usersHandlers,
   ...rolesHandlers,
   ...menusHandlers,

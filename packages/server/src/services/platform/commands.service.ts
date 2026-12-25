@@ -49,6 +49,18 @@ export async function getCommandStatus(id: string, context: CommandActorContext)
   return mapCommandStatus(found.command, found.payload ?? undefined, found.result);
 }
 
+/** 公开命令（如公开支付链接）只能按不可猜测的 commandId 查询，且严格限制在 public scope。 */
+export async function getPublicCommandStatus(id: string): Promise<CommandStatusView> {
+  return withSystemDbScope('command-public:status', async () => {
+    const [command] = await db.select().from(commands).where(eq(commands.id, id)).limit(1);
+    if (!command || !command.scopeKey.startsWith('public:')) {
+      throw new HTTPException(404, { message: '命令不存在' });
+    }
+    const [payload] = await db.select().from(commandPayloads).where(eq(commandPayloads.commandId, id)).limit(1);
+    return mapCommandStatus(command, payload, decryptJsonPayload(payload?.resultEncrypted));
+  });
+}
+
 async function loadCommandForAdmin(id: string) {
   return withSystemDbScope('command-admin:load', async () => {
     const [command] = await db.select().from(commands).where(eq(commands.id, id)).limit(1);

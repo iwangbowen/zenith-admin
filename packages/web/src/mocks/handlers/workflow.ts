@@ -121,7 +121,7 @@ import { mockWorkflowTriggerExecutions } from './workflow-trigger-executions';
 import { filterByKeyword, matchesFilter } from '@/mocks/utils/filter';
 import { createLaunchReceipts } from './workflow-launch-receipts';
 
-/** 审批 / 交接的幂等缓存：同一 X-Idempotency-Key 重复提交时原样回放首次结果 */
+/** 审批 / 交接的幂等缓存：同一 Idempotency-Key 重复提交时原样回放首次结果 */
 const approveIdempotencyCache = new Map<string, { data: WorkflowInstance; message: string }>();
 const handoverIdempotencyCache = new Map<string, { data: WorkflowHandoverResult; message: string }>();
 const launchReceipt = createLaunchReceipts((id: number) =>
@@ -129,7 +129,7 @@ const launchReceipt = createLaunchReceipts((id: number) =>
 );
 
 function idempotencyKeyOf(request: Request) {
-  return request.headers.get('Idempotency-Key') ?? request.headers.get('X-Idempotency-Key');
+  return request.headers.get('Idempotency-Key');
 }
 
 function cloneFormFields(fields: WorkflowFormField[] | null | undefined): WorkflowFormField[] | null {
@@ -3231,7 +3231,7 @@ export const workflowHandlers = [
     });
   }),
 
-  // 离职交接：批量移交待办（按 X-Idempotency-Key 幂等）
+  // 离职交接：批量移交待办（按 Idempotency-Key 幂等）
   mock(workflowTaskContract.handover, ({ body, ok, request }) => {
     const idemKey = idempotencyKeyOf(request);
     const cached = idemKey ? handoverIdempotencyCache.get(idemKey) : undefined;
@@ -3341,7 +3341,7 @@ export const workflowHandlers = [
     return ok(groups);
   }),
 
-  // 审批通过（按 X-Idempotency-Key 幂等；返回所属实例最新状态）
+  // 审批通过（按 Idempotency-Key 幂等；返回所属实例最新状态）
   mock(workflowTaskContract.approve, ({ params, body, ok, request }) =>
     settleTask({ taskId: params.taskId, body, ok, request }, 'approved', {
       // 可编辑字段写回：与服务端一致，按节点 fieldPermissions 白名单过滤后合并进实例 formData
@@ -3399,7 +3399,7 @@ export const workflowHandlers = [
     }),
   ),
 
-  // 审批驳回（按 X-Idempotency-Key 幂等；返回所属实例最新状态）
+  // 审批驳回（按 Idempotency-Key 幂等；返回所属实例最新状态）
   mock(workflowTaskContract.reject, ({ params, body, ok, request }) =>
     settleTask({ taskId: params.taskId, body, ok, request }, 'rejected', {
       advanceInstance: (task, now) => {

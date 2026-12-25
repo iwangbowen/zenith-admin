@@ -39,6 +39,7 @@ import {
   withIntentIdempotencyKey,
   type IntentKeyState,
 } from '@/lib/command-idempotency';
+import { commandScopeOf, forgetCommandId, rememberCommandId } from '@/lib/command-status';
 
 /**
  * 契约驱动的数据访问层。
@@ -134,7 +135,13 @@ export async function apiRaw<Op extends AnyOperation>(
       ? await client.get<OutputOf<Op>>(url, requestOptions)
       : await client[op.method]<OutputOf<Op>>(url, body, requestOptions);
   if (op.command?.execution === 'durable' && response.code === 0 && isCommandAccepted(response.data as unknown)) {
-    return await awaitDurableCommand<OutputOf<Op>>(response.data as unknown as CommandAccepted, client, requestOptions);
+    const accepted = response.data as unknown as CommandAccepted;
+    const scope = commandScopeOf(op);
+    if (scope) rememberCommandId(scope, accepted.commandId);
+    const settled = await awaitDurableCommand<OutputOf<Op>>(accepted, client, requestOptions);
+    // 504 表示等待超时而非终态，保留 sessionStorage 中的 commandId 供刷新后恢复。
+    if (scope && settled.code !== 504) forgetCommandId(scope);
+    return settled;
   }
   return response;
 }

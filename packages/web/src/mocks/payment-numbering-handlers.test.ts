@@ -36,8 +36,11 @@ import { paymentDisputeHandlers, mockPaymentDisputes } from './handlers/payment-
 import { mockAccessToken } from './utils/auth';
 import { bizPayDemoHandlers } from './handlers/biz-pay-demo';
 import { memberFrontHandlers } from './handlers/member-front';
+import { commandHandlers } from './handlers/commands';
+import { resetMockCommandState } from './utils/command';
 
 const handlers = [
+  ...commandHandlers,
   ...paymentHandlers,
   ...paymentExtHandlers,
   ...paymentBExtHandlers,
@@ -69,7 +72,39 @@ afterEach(() => {
   stores.forEach((store, index) => {
     store.splice(0, store.length, ...structuredClone(snapshots[index]!));
   });
+  resetMockCommandState();
 });
+
+async function dispatch(
+  list: typeof handlers,
+  request: Request,
+): Promise<{ response: Response; body: Record<string, any> } | null> {
+  for (const handler of list) {
+    const result = await (
+      handler as unknown as { run: (args: unknown) => Promise<{ response?: Response } | null> }
+    ).run({ request, requestId: crypto.randomUUID() });
+    if (result?.response) return { response: result.response, body: await result.response.json() };
+  }
+  return null;
+}
+
+async function waitForCommand(commandId: string) {
+  const deadline = Date.now() + 4000;
+  for (;;) {
+    const statusUrl = new URL(`/api/commands/${commandId}`, MOCK_ORIGIN);
+    const result = await dispatch(
+      commandHandlers,
+      new Request(statusUrl, {
+        method: 'GET',
+        headers: { authorization: `Bearer ${mockAccessToken('admin')}` },
+      }),
+    );
+    const status = result?.body.data;
+    if (status && ['succeeded', 'failed', 'cancelled'].includes(status.status)) return status;
+    if (Date.now() >= deadline) throw new Error(`命令 ${commandId} 未在超时内结束`);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
 
 async function call(
   operation: AnyOperation,
@@ -84,19 +119,30 @@ async function call(
     'content-type': 'application/json',
     authorization: `Bearer ${mockAccessToken('admin')}`,
   });
-  if (options.key) headers.set('idempotency-key', options.key);
+  const key = options.key ?? (operation.command?.idempotency === 'required' ? crypto.randomUUID() : undefined);
+  if (key) headers.set('idempotency-key', key);
   const request = new Request(url, {
     method: operation.method.toUpperCase(),
     headers,
     ...(operation.method === 'get' ? {} : { body: JSON.stringify(body) }),
   });
-  for (const handler of handlers) {
-    const result = await (
-      handler as unknown as { run: (args: unknown) => Promise<{ response?: Response } | null> }
-    ).run({ request, requestId: crypto.randomUUID() });
-    if (result?.response) return { status: result.response.status, body: await result.response.json() };
+  const result = await dispatch(handlers, request);
+  if (!result) throw new Error(`Missing handler: ${path}`);
+  if (result.response.status !== 202 || !result.body.data?.commandId) {
+    return { status: result.response.status, body: result.body };
   }
-  throw new Error(`Missing handler: ${path}`);
+  const status = await waitForCommand(result.body.data.commandId);
+  if (status.status === 'succeeded') {
+    return {
+      status: status.resultStatus ?? 200,
+      body: { code: 0, message: status.message ?? 'success', data: status.result },
+    };
+  }
+  const code = status.resultStatus ?? 500;
+  return {
+    status: code,
+    body: { code, message: status.error ?? status.message ?? '命令执行失败', data: null },
+  };
 }
 
 const orderInput = {

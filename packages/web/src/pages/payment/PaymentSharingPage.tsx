@@ -43,7 +43,9 @@ import {
   PAYMENT_SHARING_RECEIVER_TYPE_OPTIONS,
   PAYMENT_SHARING_ORDER_STATUS_OPTIONS,
   PAYMENT_SHARING_REVERSAL_STATUS_OPTIONS,
+  paymentSharingContract,
 } from '@zenith/shared/payment';
+import { useRecoverableCommand } from '@/hooks/queries/commands';
 import type {
   CreatePaymentSharingReceiverInput,
   DispatchPaymentSharingInput,
@@ -196,6 +198,7 @@ export default function PaymentSharingPage() {
   const deleteReceiverMutation = useDeletePaymentSharingReceivers();
   const createOrderMutation = useCreatePaymentSharingOrder();
   const reverseOrderMutation = useReversePaymentSharingOrder();
+  useRecoverableCommand(paymentSharingContract.reverse);
   const queryReversalMutation = useQueryPaymentSharingReversal();
   const receiverStatus = useStatusToggle<PaymentSharingReceiver>({
     toggle: (record, checked) =>

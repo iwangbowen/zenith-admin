@@ -171,7 +171,7 @@
 - 后台接口：`/api/payment/links`；公开接口：`/api/public/payment/link/{token}`、`/{token}/pay`、`/{token}/sessions/{sessionToken}`；
 - 支持固定金额或用户填写金额、固定支付方式或聚合方式、最大使用次数、过期时间；
 - 公开收银台只开放微信扫码、微信 H5、支付宝电脑网站/手机网站与云闪付二维码；不支持微信 JSAPI/支付宝 APP；
-- 公开收银台按 UA 推荐支付方式；`/{token}/pay` 建议携带 `x-idempotency-key`，同一 key 在 5 分钟内回放首次收银台会话，双击只生成一个会话/订单；
+- 公开收银台按 UA 推荐支付方式；`/{token}/pay` 必须携带标准 `Idempotency-Key`，同一 key 由 durable 命令回放首次受理结果，双击只生成一个会话/订单；
 - 链接或会话加载失败时展示明确错误与重试入口，刷新不会丢失已支付订单；
 - 「轮换 token」使旧链接失效。
 

@@ -15,7 +15,6 @@
 | 领域 | Key 模式 | 隔离方式 |
 | --- | --- | --- |
 | 管理员登录防护 | `{prefix}login_{attempt,sources,failures,burst,challenge}:t:{tenantId\|platform}:{username}` 等 | 用户名仅租户内唯一（`users_tenant_username_unique`），key 叠加租户段；登录、记录失败、清除、解锁、用户列表批量状态统一使用 `loginGuardAccountKey` |
-| 幂等控制 | `{prefix}idempotency:{sha256(actor\|key)}` | actor 含有效租户：管理员 `u:{viewingTenantId ?? tenantId ?? platform}:{userId}`，会员 `m:{tenantId ?? platform}:{memberId}`，开放应用按全局唯一 `clientId` |
 | 接口限流 | `{prefix}rl:{name}\|{identity}\|{spec}`、`rlban:*`、`rlstats:*` | 用户 / 会员 / 开放应用身份含有效租户；IP 类规则本身是全局来源维度 |
 | ChatBI Token 配额 | `{prefix}report:chatbi:tokens:tenant:{tenantId\|platform}:{day}` | 租户维度显式入 key；用户维度按全局唯一 `userId` |
 | 数据集结果 / 物化缓存 | `{prefix}report:dataset:{datasetId}:t:{tenantId}:{version}:{hash}`、`{prefix}report:matview:{datasetId}:t:{tenantId}:{version}` | 全局唯一 `datasetId` 后追加租户段；仍保留按 `datasetId:*` 前缀清理的能力 |
@@ -71,7 +70,7 @@ WS 连接升级时记录 `tenantScopeId = getEffectiveTenantId(payload)` 与 `pl
 
 1. 新增 `redisTenantScope`，报表数据集缓存、物化缓存、查询配额计数加入租户段。
 2. 管理员登录失败防护 key 加入租户段，修复不同租户同名用户名共享失败计数 / 验证码挑战。
-3. 幂等与用户限流身份改用有效租户（含平台管理员 `viewingTenantId`）；会员幂等身份加入会员租户。
+3. 用户限流身份改用有效租户（含平台管理员 `viewingTenantId`）；原 Redis 幂等键已随 Command Kernel 持久化账本迁移删除。
 4. 修正三个遗漏 `REDIS_KEY_PREFIX` 的 key：`mp:callback:replay`、`iot:anomaly`、`file-storage:cors`。
 5. `/api/cache` 全量契约操作增加 `platformOnly: 'multi-tenant'`，缓存读取值增加命名空间校验。
 6. WebSocket Redis pub/sub 增加租户 / 平台作用域信封与连接索引，收口公告、分析、客服、IoT 广播。

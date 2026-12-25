@@ -279,7 +279,11 @@ async function endpoint(operation: AnyOperation, body?: unknown, params: Record<
   for (const handler of workflowHandlers) {
     const request = new Request(new URL(route, MOCK_ORIGIN), {
       method: operation.method.toUpperCase(),
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${mockAccessToken('admin')}` },
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${mockAccessToken('admin')}`,
+        'idempotency-key': crypto.randomUUID(),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const result = await (handler as unknown as { run(args: unknown): Promise<{ response?: Response } | null> }).run({

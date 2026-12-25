@@ -66,7 +66,7 @@ export function mountFollow(el: HTMLElement): void {
         })
       : apiJson<SubscriptionRow>('/api/member/cms/subscriptions', {
           method: 'POST',
-          headers: { ...apiHeaders(token, true), 'X-Idempotency-Key': `follow-${Date.now()}` },
+          headers: { ...apiHeaders(token, true), 'Idempotency-Key': `follow-${Date.now()}` },
           body: JSON.stringify({ ...body, attribution: getCmsAttributionContext(button.ownerDocument) }),
         });
     request

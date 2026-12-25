@@ -112,7 +112,7 @@ export interface OperationConfig<
   readonly query?: TQuery;
   readonly body?: TBody;
   /**
-   * 业务请求头 schema（键为小写头名，如 `x-idempotency-key`）；进入 OpenAPI header 参数，
+   * 业务请求头 schema（键为小写头名，如 `x-client-version`）；进入 OpenAPI header 参数，
    * 服务端 `c.req.valid('header')`，客户端在输入的 `headers` 段提供。认证头不在此声明
    */
   readonly headers?: THeaders;
@@ -264,6 +264,9 @@ export type BodyOf<Op extends AnyOperation> = Op['body'] extends MultipartBody
     ? z.input<Op['body']>
     : undefined;
 export type OutputOf<Op extends AnyOperation> = z.output<Op['response']>;
+
+/** 未声明 headers schema 的契约可在调用变量中附带请求头（如标准 Idempotency-Key、链路头） */
+export type OperationHeadersInput = Record<string, string | number | boolean | null | undefined>;
 
 /** 一次调用需要提供的全部输入；某段未在契约中声明时该键不存在 */
 export type InputOf<Op extends AnyOperation> = Prettify<

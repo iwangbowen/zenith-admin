@@ -36,7 +36,7 @@ const probe = defineContract('/api/contract-probe', {
   refund: op.post('/{id}/refund', {
     access: 'authenticated',
     params: idParam,
-    headers: z.object({ 'x-idempotency-key': z.string().min(8).max(128) }),
+    headers: z.object({ 'x-client-version': z.string().min(8).max(128) }),
     response: itemSchema,
     summary: '退款（幂等）',
     statusResponses: [{ status: 202, description: '退款已进入异步处理' }] as const,
@@ -78,7 +78,7 @@ function buildApp() {
     defineContractRoute(probe.refund, {
       middleware: [],
       handler: async (c) => {
-        const key = c.req.valid('header')['x-idempotency-key'];
+        const key = c.req.valid('header')['x-client-version'];
         return c.json(okBody({ id: c.req.valid('param').id, name: key }), 200);
       },
     }),
@@ -226,19 +226,19 @@ describe('defineContractRoute', () => {
     const doc = app.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 't', version: '0' } }) as unknown as Doc;
     const refund = doc.paths['/api/contract-probe/{id}/refund'].post;
     expect(refund.parameters).toEqual(
-      expect.arrayContaining([expect.objectContaining({ name: 'x-idempotency-key', in: 'header', required: true })]),
+      expect.arrayContaining([expect.objectContaining({ name: 'x-client-version', in: 'header', required: true })]),
     );
 
     const missing = await app.request('/api/contract-probe/1/refund', { method: 'POST' });
     expect(missing.status).toBe(400);
     const short = await app.request('/api/contract-probe/1/refund', {
       method: 'POST',
-      headers: { 'x-idempotency-key': 'abc' },
+      headers: { 'x-client-version': 'abc' },
     });
     expect(short.status).toBe(400);
     const accepted = await app.request('/api/contract-probe/1/refund', {
       method: 'POST',
-      headers: { 'x-idempotency-key': 'idem-key-0001' },
+      headers: { 'x-client-version': 'idem-key-0001' },
     });
     expect(await accepted.json()).toEqual({ code: 0, message: 'success', data: { id: 1, name: 'idem-key-0001' } });
   });

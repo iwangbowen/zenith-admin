@@ -43,7 +43,9 @@ import {
   PAYMENT_CONTRACT_STATUS_OPTIONS,
   PAYMENT_CHANNEL_OPTIONS,
   paymentContractSortFields,
+  paymentSigningContract,
 } from '@zenith/shared/payment';
+import { useRecoverableCommand } from '@/hooks/queries/commands';
 import type {
   CreatePaymentContractInput,
   CreatePaymentDeductPlanInput,
@@ -219,6 +221,10 @@ export default function PaymentContractsPage() {
   const resumeMutation = useResumePaymentContract();
   const deductMutation = useDeductPaymentContract();
   const recoverMutation = useRecoverPaymentContract();
+  useRecoverableCommand(paymentSigningContract.createContract);
+  useRecoverableCommand(paymentSigningContract.terminateContract);
+  useRecoverableCommand(paymentSigningContract.deductContract);
+  useRecoverableCommand(paymentSigningContract.recoverContract);
   const planSaveMutation = useSaveDeductPlan();
   const deletePlanMutation = useDeleteDeductPlan();
 

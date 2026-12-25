@@ -132,7 +132,9 @@ function canonicalizeValue(value: unknown, depth: number): unknown {
   }
   if (type === 'object') {
     const prototype = Object.getPrototypeOf(value);
-    if (prototype !== Object.prototype && prototype !== null) {
+    // 跨 realm 的普通对象（如 iframe / VM / 外部解析器产生）其原型是另一份 Object.prototype，
+    // 该原型的原型仍为 null；类实例与自定义原型链则至少还有一层原型。
+    if (prototype !== null && Object.getPrototypeOf(prototype) !== null) {
       throw new CommandCanonicalizationError('命令输入只接受普通对象、数组与 JSON 标量');
     }
     const entries = Object.entries(value as Record<string, unknown>)

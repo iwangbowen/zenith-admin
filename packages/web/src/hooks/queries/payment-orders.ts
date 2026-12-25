@@ -1,5 +1,5 @@
 import { keepPreviousData, type QueryClient } from '@tanstack/react-query';
-import type { QueryOf } from '@zenith/shared/core';
+import type { InputOf, OperationHeadersInput, QueryOf } from '@zenith/shared/core';
 import { paymentOpsContract, paymentOrderContract, paymentRefundContract } from '@zenith/shared/payment';
 import { contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
 import { invalidatePaymentRefunds, paymentRefundKeys } from './payment-refunds';
@@ -99,11 +99,18 @@ export function useClosePaymentOrder() {
 }
 
 /** 发起退款：订单进入退款中 / 已退款，退款列表与统计随之变化；幂等键由页面按业务意图生成，放在输入的 headers 段 */
+export type CreatePaymentRefundVariables = InputOf<typeof paymentRefundContract.createRefund> & {
+  headers?: OperationHeadersInput;
+};
+
 export function useCreatePaymentRefund() {
-  return useApiMutation(paymentRefundContract.createRefund, {
-    invalidate: (qc) => {
-      invalidatePaymentOrders(qc);
-      invalidatePaymentRefunds(qc);
+  return useApiMutation<typeof paymentRefundContract.createRefund, CreatePaymentRefundVariables>(
+    paymentRefundContract.createRefund,
+    {
+      invalidate: (qc) => {
+        invalidatePaymentOrders(qc);
+        invalidatePaymentRefunds(qc);
+      },
     },
-  });
+  );
 }

@@ -13,6 +13,7 @@ import { formatYuan } from '../../utils/format';
 import {
   memberKeys,
   useCreateRechargeOrder,
+  useMemberCommandRecovery,
   useMemberRechargeQuote,
   useMemberPaymentOptions,
   useMemberWallet,
@@ -33,6 +34,7 @@ export default function WalletPage() {
   );
   const [applicationId, setApplicationId] = useState<number | undefined>(undefined);
   const rechargeMutation = useCreateRechargeOrder();
+  useMemberCommandRecovery(memberSelfContract.recharge);
   const [modalOpen, setModalOpen] = useState(false);
   const [rechargeNo, setRechargeNo] = useState(() => crypto.randomUUID());
   const [amount, setAmount] = useState<number>(100);

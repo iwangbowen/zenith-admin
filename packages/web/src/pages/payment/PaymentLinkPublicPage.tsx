@@ -12,9 +12,11 @@ import { enumValueOf } from '@zenith/shared/core';
 import {
   PAYMENT_LINK_PAY_METHODS,
   PAYMENT_METHOD_LABELS,
+  paymentLinkPublicContract,
   type PaymentCashierMethod,
   type PaymentLinkPublic,
 } from '@zenith/shared/payment';
+import { useRecoverableCommand } from '@/hooks/queries/commands';
 import {
   isPermanentPublicCashierSessionError,
   usePayPublicPaymentLink,
@@ -80,6 +82,7 @@ export default function PaymentLinkPublicPage() {
   const payIdempotencyKey = useRef<string | null>(null);
   const linkQuery = usePublicPaymentLink(token);
   const payMutation = usePayPublicPaymentLink();
+  useRecoverableCommand(paymentLinkPublicContract.pay, { requestOptions: { skipAuth: true, silent: true } });
   const link: PaymentLinkPublic | null = linkQuery.data ?? null;
   const sessionQuery = usePublicPaymentCashierSession(token, sessionToken);
   const session = sessionQuery.data ?? null;

@@ -8,7 +8,7 @@
 | --- | --- |
 | 伪造回调 | 微信平台证书、支付宝 RSA2/RSA、银联 SHA256+RSA 验签；微信成功 API 响应统一验签；验签失败只记日志并返回 401 |
 | 重复回调 / 重复事件 | 订单/退款状态条件更新 + Outbox 至少一次投递 + 订阅者幂等 |
-| 重复提交 | 下单、退款、转账等写接口使用 `idempotencyGuard`；公开支付链接支持 `x-idempotency-key` 5 分钟回放；业务活跃单复用；唯一索引兜底 |
+| 重复提交 | 下单、退款、转账等资金写接口使用 durable Command Kernel 与标准 `Idempotency-Key`（持久化命令账本回放、同键不同请求 409）；公开支付链接同样使用标准头；业务活跃单复用；唯一索引兜底 |
 | 并发超退 | 退款事务内锁单校验可退余额 |
 | 退款重复提交/重复出款 | 提交前持久化 `channelSubmittedAt`；未提交退款用原 `outRefundNo` 幂等重提；未知退款只查单不重发 |
 | 转账双付 | `(channel, out_transfer_no)` 唯一；只有渠道未受理且尝试次数未达上限的失败单可重试 |
@@ -60,7 +60,7 @@ POST /api/public/payment/notify/{channel}
 
 | 层次 | 机制 |
 | --- | --- |
-| HTTP | `idempotencyGuard` 支持 `X-Idempotency-Key`，否则按用户、方法、路径与请求体指纹生成 15s 幂等键 |
+| HTTP | Command Kernel 要求标准 `Idempotency-Key`（16–128 位），按行为域 + 命令类型 + canonical request hash 持久化回放；durable 命令 202 受理后由 Worker 执行 effect，客户端可轮询 `GET /api/commands/{id}` 并跨刷新恢复 |
 | 业务订单 | 同一 `bizType + bizId` 的 pending/paying 订单复用；`payment_orders_active_biz_uq` 兜底 |
 | 渠道单号 | `out_trade_no`、`out_refund_no`、`out_transfer_no`、确定性分账单号作为渠道侧幂等键 |
 | 事件 | 支付事实写入共享 `event_outbox`，各消费者在 `event_consumer_deliveries` 独立 at-least-once 确认；消费者用条件更新或业务唯一键幂等 |

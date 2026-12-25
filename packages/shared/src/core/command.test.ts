@@ -49,6 +49,19 @@ describe('Command Kernel canonical request', () => {
     expect(() => canonicalizeCommandValue({ n: 1n })).toThrow(CommandCanonicalizationError);
     expect(() => canonicalizeCommandValue({ d: new Date() })).toThrow(CommandCanonicalizationError);
     expect(() => canonicalizeCommandValue([undefined])).toThrow(CommandCanonicalizationError);
+    const inherited = Object.create({ inherited: 1 });
+    expect(() => canonicalizeCommandValue(inherited)).toThrow(CommandCanonicalizationError);
+    class Sample {
+      value = 1;
+    }
+    expect(() => canonicalizeCommandValue(new Sample())).toThrow(CommandCanonicalizationError);
+  });
+
+  it('accepts cross-realm plain objects whose prototype chain ends at null', () => {
+    const crossRealmPlain = Object.create(Object.create(null)) as Record<string, unknown>;
+    crossRealmPlain.z = 2;
+    crossRealmPlain.a = 1;
+    expect(canonicalizeCommandValue({ nested: crossRealmPlain })).toEqual({ nested: { a: 1, z: 2 } });
   });
 
   it('validates standard Idempotency-Key format', () => {

@@ -21,6 +21,7 @@ import { useCreateMpQrcode, useDeleteMpQrcodes, useMpQrcodeList } from '@/hooks/
 import { useEditModal } from '@/hooks/useEditModal';
 import { abortSubmit } from '@/lib/abort-submit';
 import { useListPage } from '@/hooks/useListPage';
+import { useRecoverableCommand } from '@/hooks/queries/commands';
 
 const TYPE_META: Record<MpQrcodeType, { label: string; color: 'green' | 'orange' }> = {
   permanent: { label: '永久', color: 'green' },
@@ -44,6 +45,7 @@ export default function MpQrcodesPage() {
   const [modalType, setModalType] = useState<MpQrcodeType>('permanent');
 
   const createMutation = useCreateMpQrcode();
+  useRecoverableCommand(mpQrcodeContract.create);
   const deleteMutation = useDeleteMpQrcodes();
   const createModal = useEditModal<MpQrcode, QrcodeFormValues, Partial<CreateMpQrcodeInput>>({
     save: createMutation,

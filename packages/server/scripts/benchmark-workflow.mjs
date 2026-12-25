@@ -92,7 +92,7 @@ async function request(
   const headers = {};
   if (input !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = 'Bearer ' + token;
-  if (idempotencyKey) headers['X-Idempotency-Key'] = idempotencyKey;
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
   if (timing && method === 'POST' && path === api + '/instances') headers['X-Workflow-Timing'] = timing;
   const response = await fetch(target + path, {
     method,

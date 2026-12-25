@@ -34,7 +34,9 @@ import {
   PAYMENT_PREAUTH_STATUS_OPTIONS,
   PAYMENT_PREAUTH_STATUSES,
   PAYMENT_CHANNEL_OPTIONS,
+  paymentPreauthContract,
 } from '@zenith/shared/payment';
+import { useRecoverableCommand } from '@/hooks/queries/commands';
 import { paymentPreauthSortFields } from '@zenith/shared/payment';
 import type {
   CreatePaymentPreauthInput,
@@ -155,6 +157,10 @@ export default function PaymentPreauthsPage() {
   const captureMutation = useCapturePaymentPreauth();
   const releaseMutation = useReleasePaymentPreauth();
   const recoverMutation = useRecoverPaymentPreauth();
+  useRecoverableCommand(paymentPreauthContract.create);
+  useRecoverableCommand(paymentPreauthContract.capture);
+  useRecoverableCommand(paymentPreauthContract.release);
+  useRecoverableCommand(paymentPreauthContract.recover);
 
   const createSaveMutation = {
     mutateAsync: async ({ values }: { id?: number; values: CreatePaymentPreauthInput }) => {

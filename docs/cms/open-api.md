@@ -138,7 +138,7 @@ GET /api/open/v1/cms/contents/{idOrSlug}?siteCode=main
 不接受 `contentType`、`mediaData`、附件、标签、副栏目、相关文章和排期字段，这些能力走后台 CMS API。
 开放写入复用 CMS 的工作稿、校验、修订、审批和发布流程。更新、提审、申请发布及回收均须传入当前工作稿的 `expectedVersion`，版本不符时返回 409。申请发布的响应返回内容状态，正式上线由[发布单激活](./publication-generations)决定。
 
-- 幂等：创建接口挂 `idempotencyGuard`，可用 `X-Idempotency-Key` 显式控制
+- 幂等：创建内容使用同步命令与标准 `Idempotency-Key` Header（16–128 位 URL 安全字符，同键不同请求返回 409）
 - 来源标记：未显式提供 `source` 时自动写入 `开放应用: {AppKey}`；后台内容列表可据此筛出外部稿件
 - 跨站或不存在的内容/栏目统一返回 404；缺少应用 scope、站点授权或栏目白名单返回 403，停用或非列表栏目返回 400，不泄露未授权对象的存在性
 - HTML 正文、`externalLink`、`sourceUrl`、`coverImage` 和素材句柄遵守 CMS 的净化、URL policy 与站点隔离：`coverImage` 只接受安全站内绝对路径、http(s) 地址或本站 `cms-res://` 句柄；链接字段按共享协议白名单校验；`javascript:`、协议相对地址、反斜杠或跨站素材句柄均返回 400。开放写入不接受 `mediaData`。

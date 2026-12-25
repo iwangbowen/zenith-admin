@@ -61,10 +61,12 @@ export const commandContract = defineContract(
   '/api/commands',
   {
     detail: op.get('/{id}', {
-      access: 'authenticated',
+      public: true,
       params: z.object({ id: z.uuid() }),
       response: commandStatusSchema,
       summary: '查询写命令状态与结果快照',
+      description:
+        '按创建命令时的身份凭证自动解析作用域（管理端 / 会员 / 开放平台 / 公开命令）；公开命令仅可查询 public scope 的 commandId。',
     }),
     retry: op.post('/{id}/retry', {
       access: { platformOnly: true },

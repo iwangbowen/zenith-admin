@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { Button, Modal, Select, Space } from '@douyinfe/semi-ui';
 import { QRCodeSVG } from 'qrcode.react';
 import type { PaymentCashierMethod } from '@zenith/shared/payment';
-import { usePurchaseVip, useVipPurchaseOffer } from '../hooks/queries';
+import { usePurchaseVip, useVipPurchaseOffer, useMemberCommandRecovery } from '../hooks/queries';
+import { memberRenewalContract } from '@zenith/shared/member';
 import { formatYuan } from '../utils/format';
 
 export default function MemberVipPurchase() {
   const offer = useVipPurchaseOffer();
   const purchase = usePurchaseVip();
+  useMemberCommandRecovery(memberRenewalContract.purchase);
   const [method, setMethod] = useState<PaymentCashierMethod>();
   if (!offer.data) return null;
   const { name, amount, days, methods } = offer.data;

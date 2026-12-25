@@ -6,6 +6,7 @@ import { MemberPage } from '../../components/MemberPage';
 import MemberVipPurchase from '../../components/MemberVipPurchase';
 import { formatYuan } from '../../utils/format';
 import {
+  useMemberCommandRecovery,
   useMemberPaymentOptions,
   useMyRenewal,
   useMyVipStatus,
@@ -14,7 +15,7 @@ import {
   useSignRenewal,
   useTerminateRenewal,
 } from '../../hooks/queries';
-import type { MemberRenewalPlan } from '@zenith/shared/member';
+import { memberRenewalContract, type MemberRenewalPlan } from '@zenith/shared/member';
 import { PAYMENT_CONTRACT_STATUS_LABELS, PAYMENT_DEDUCT_PERIOD_LABELS } from '@zenith/shared/payment';
 import { confirmDanger } from '@/utils/confirm';
 
@@ -46,6 +47,9 @@ export default function RenewalPage() {
   const signMutation = useSignRenewal();
   const terminateMutation = useTerminateRenewal();
   const renewNowMutation = useRenewNow();
+  useMemberCommandRecovery(memberRenewalContract.sign);
+  useMemberCommandRecovery(memberRenewalContract.terminate);
+  useMemberCommandRecovery(memberRenewalContract.deduct);
   const [signingPlanId, setSigningPlanId] = useState<number | null>(null);
 
   const info = renewalQuery.data;

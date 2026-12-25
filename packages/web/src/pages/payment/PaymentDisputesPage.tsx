@@ -43,7 +43,9 @@ import {
   PAYMENT_DISPUTE_TYPES,
   PAYMENT_ORDER_STATUS_LABELS,
   PAYMENT_CHANNEL_OPTIONS,
+  paymentDisputeContract,
 } from '@zenith/shared/payment';
+import { useRecoverableCommand } from '@/hooks/queries/commands';
 import type {
   PaymentChannel,
   PaymentDispute,
@@ -130,6 +132,9 @@ export default function PaymentDisputesPage() {
   const replyMutation = useReplyPaymentDispute();
   const resolveMutation = useResolvePaymentDispute();
   const refundMutation = useRefundPaymentDispute();
+  useRecoverableCommand(paymentDisputeContract.reply);
+  useRecoverableCommand(paymentDisputeContract.resolve);
+  useRecoverableCommand(paymentDisputeContract.refund);
   const simulateMutation = useSimulatePaymentDispute();
 
   async function handleSimulate() {

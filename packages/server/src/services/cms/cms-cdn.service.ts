@@ -65,7 +65,7 @@ export async function sendCmsCdnPurge(
     headers: {
       'Content-Type': 'application/json',
       ...(cfg.token ? { Authorization: `Bearer ${cfg.token}` } : {}),
-      ...(idempotencyKey ? { 'X-Idempotency-Key': idempotencyKey } : {}),
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
     },
     timeout: 10_000,
     ...CMS_CDN_HTTP_SAFETY_OPTIONS,

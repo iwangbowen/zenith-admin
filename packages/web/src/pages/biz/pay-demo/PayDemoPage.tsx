@@ -40,6 +40,7 @@ import { usePaymentAppList } from '@/hooks/queries/payment-apps';
 import { usePaymentMethodList } from '@/hooks/queries/payment-methods';
 import { useListPage } from '@/hooks/useListPage';
 import { EditFormModal } from '@/components/EditFormModal';
+import { useRecoverableCommand } from '@/hooks/queries/commands';
 
 type TagColor = 'grey' | 'blue' | 'green' | 'orange';
 
@@ -149,6 +150,7 @@ export default function PayDemoPage() {
 
   const createMutation = useCreateBizPayDemo();
   const payMutation = usePayBizPayDemo();
+  useRecoverableCommand(bizPayDemoContract.pay);
   const simulateMutation = useSimulateBizPayDemoPaid();
   const deleteMutation = useDeleteBizPayDemo();
   const simulatingId = simulateMutation.isPending ? (simulateMutation.variables?.params.id ?? null) : null;

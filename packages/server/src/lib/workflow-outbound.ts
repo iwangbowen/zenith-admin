@@ -30,7 +30,7 @@ export async function workflowHttp(url: string, opts: WorkflowHttpOptions = {}):
   context.signal.throwIfAborted();
   const signal = opts.signal ? AbortSignal.any([opts.signal, context.signal]) : context.signal;
   const headers = new Headers(opts.headers);
-  headers.set('X-Idempotency-Key', context.operationKey);
+  headers.set('Idempotency-Key', context.operationKey);
   const { markWorkflowExternalEffect } = await import('./workflow-jobs/external-effects');
   // Configuration/SSRF failures happen before the durable send marker. DNS is
   // validated again by the pinned dispatcher when opening the connection.

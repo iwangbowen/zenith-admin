@@ -1,16 +1,22 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { memberCmsContract, type CreateCmsContributionInput } from '@zenith/shared/cms';
-import { resourceKeyOf, type QueryOf } from '@zenith/shared/core';
+import { resourceKeyOf, type AnyOperation, type QueryOf } from '@zenith/shared/core';
 import { memberAuthContract, memberRenewalContract, memberSelfContract } from '@zenith/shared/member';
 import { memberMarketingContract } from '@zenith/shared/marketing';
 import { api, apiQueryOptions, contractKey, useApiMutation, type ApiCallOptions } from '@/lib/contract-query';
 import { unwrap } from '@/lib/query';
 import { memberRequest } from '../utils/member-request';
+import { useRecoverableCommand } from '@/hooks/queries/commands';
 
 /** 会员端一律走会员请求实例（独立 token 与刷新链路），不得混用后台 request */
 const memberClient: ApiCallOptions = { client: memberRequest };
 /** 静默：错误由页面自行处理（首屏 / 轮询类查询不弹全局提示） */
 const silentMemberClient: ApiCallOptions = { client: memberRequest, silent: true };
+
+/** 会员页 durable 命令刷新恢复：使用会员客户端轮询 /api/commands/{id} 并自动刷新当前页查询。 */
+export function useMemberCommandRecovery(op: AnyOperation) {
+  return useRecoverableCommand(op, { requestOptions: memberClient });
+}
 
 export type MemberTransactionOp =
   | typeof memberSelfContract.pointTransactions

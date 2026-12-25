@@ -2,6 +2,7 @@ import { http, type HttpHandler } from 'msw';
 import type * as z from 'zod';
 import { isMultipart, toColonPath, type AnyOperation, type MultipartBody, type OutputOf } from '@zenith/shared/core';
 import { badRequest, ok, pageResult } from './handlers';
+import { commandInputOf, runMockCommand } from './command';
 
 /**
  * 契约驱动的 MSW handler。
@@ -107,12 +108,23 @@ export function mock<Op extends AnyOperation>(op: Op, resolver: MockResolver<Op>
       ok: (data, message, init) => ok(data, message, init),
       paginate: (list) => pageResult([...list], pageOf.page ?? 1, pageOf.pageSize ?? 10),
     };
-    try {
-      return await resolver(ctx);
-    } catch (error) {
-      if (error instanceof MockHttpError) return error.response;
-      throw error;
+    const run = async () => {
+      try {
+        return await resolver(ctx);
+      } catch (error) {
+        if (error instanceof MockHttpError) return error.response;
+        throw error;
+      }
+    };
+    if (op.command && op.kind === 'json') {
+      return runMockCommand({
+        op,
+        request,
+        input: commandInputOf(op, params.value, query.value, body.value),
+        run,
+      });
     }
+    return run();
   });
 }
 

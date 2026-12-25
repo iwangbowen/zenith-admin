@@ -6,6 +6,13 @@ import { abortSubmit } from '@/lib/abort-submit';
 /** ApiResponse 扩展：限流时携带 retryAfterSeconds */
 export type ApiResponseWithMeta<T> = ApiResponse<T> & { retryAfterSeconds?: number };
 
+function parseRetryAfterSeconds(response: Response): number | undefined {
+  const raw = response.headers.get('Retry-After');
+  if (!raw) return undefined;
+  const seconds = Number.parseInt(raw, 10);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
+}
+
 /** 会话被动失效的原因标记（sessionStorage）：登录页读取后提示并清除 */
 export const AUTH_INVALIDATED_REASON_KEY = 'zenith_auth_invalidated_reason';
 
@@ -361,9 +368,9 @@ export class HttpClient {
       }
     }
 
+    const retryAfterSeconds = parseRetryAfterSeconds(res);
+
     if (res.status === 429) {
-      const retryAfterHeader = res.headers.get('Retry-After');
-      const retryAfterSeconds = retryAfterHeader ? Number.parseInt(retryAfterHeader, 10) : undefined;
       try {
         const data = (await res.json()) as ApiResponse<T>;
         assertCurrent();
@@ -405,7 +412,8 @@ export class HttpClient {
         // 附上响应头里的业务关联 ID：用户报障时可直接复制给管理员按链路排查
         showRequestErrorToast(data.message || '操作失败', res.headers.get('X-Request-Id'));
       }
-      return data;
+      // Command Kernel 的 425 / 503 等可重试响应可能携带 Retry-After，与 429 共用倒计时元信息。
+      return retryAfterSeconds !== undefined ? { ...data, retryAfterSeconds } : data;
     } catch (error) {
       assertCurrent();
       if (error instanceof Error && error.name === 'AbortError') throw error;

@@ -74,7 +74,8 @@ command: {
 
 ## 迁移状态与约束
 
-- 新的写接口必须声明 `command` 并使用标准 `Idempotency-Key`；历史 Redis `idempotencyGuard`、支付 / 导出 / 任务表上的请求幂等字段按域逐步迁移，最终删除。
+- 新的写接口必须声明 `command` 并使用标准 `Idempotency-Key`；旧 Redis `idempotencyGuard` 与支付 / 导出 / 任务 / CMS 表上的请求幂等字段已删除，历史未迁移写接口只允许按清单逐步缩小。
+- Command 状态查询 `GET /api/commands/{id}` 按凭证自动解析作用域（管理端 / 会员 / 开放平台 / public）；公开页面刷新后可凭 sessionStorage 中保存的 commandId 恢复轮询；日志自动携带 `commandId` 与 `correlationId`，Prometheus 暴露命令吞吐、冲突、超时、时延与 backlog / effect 指标。
 - 已迁移示例：`POST /api/workflows/instances` 使用同步命令 `workflow.instance.create`，原 `workflow_launch_receipts` 表已由 `0005_lethal_loki.sql` 删除；命令回放返回发起瞬间的实例快照。
 - 已迁移示例：`POST /api/export-jobs` 使用同步命令 `export.job.create` 与标准 `Idempotency-Key`，原 `export_jobs.request_key` 列及请求体 `idempotencyKey` 已由 `0006_shallow_sersi.sql` 删除；定时模板调度通过内部派生键复用同一命令。
 - 已迁移示例：工作流审批动作 `approve` / `reject` / `transfer` / `delegate` / `add-sign` / `reduce-sign` / `return`、批量审批与离职交接均迁移为 `workflow.task.*` 同步命令，统一使用标准 `Idempotency-Key` 并移除 Redis `idempotencyGuard`。

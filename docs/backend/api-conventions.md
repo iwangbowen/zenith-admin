@@ -93,7 +93,7 @@ const user = currentUser();
 ## 参数校验与路由声明
 
 每个端点由 `@zenith/shared/{业务域}/contracts/` 中的契约操作定义：方法、路径、`params` / `query` / `headers` / `body`
-schema 与响应 schema（`headers` 只声明业务请求头，如幂等键 `x-idempotency-key`；认证头由 security 表达）。
+schema 与响应 schema（`headers` 只声明业务请求头，如 `x-client-version`；标准 `Idempotency-Key` 由 `command` 元数据统一推导，认证头由 security 表达）。
 标准操作（`list` / `detail` / `create` / `update` / `remove` / `removeBatch`）由 `mountCrud(router, contract, service)`
 （`routes/_crud.ts`）按契约派生路由：权限 / 审计取契约操作的 `access` / `audit`，更新 / 删除前的实体快照统一，`DELETE /batch` 先于 `/{id}`；
 非标准操作用 `defineContractRoute(op, { handler })`（`lib/contract-route.ts`）
@@ -273,7 +273,9 @@ export const { list: listXxxs, get: getXxx, ensure: ensureXxxExists, create: cre
 
 - `@hono/prometheus` HTTP RED 指标；
 - `prom-client`（npm 别名 `@prometheus-io/client`）默认进程指标，`@hono/prometheus` 与业务指标共用同一注册表；
-- `registerZenithMetrics()` 注册的 Zenith 业务 / 系统指标（CPU、内存、HTTP、WebSocket、DB、Redis 等）。
+- `registerZenithMetrics()` 注册的 Zenith 业务 / 系统指标（CPU、内存、HTTP、WebSocket、DB、Redis 等）；Command Kernel 提供 `zenith_command_total{type,mode,status}`、`zenith_command_replayed_total`、`zenith_command_conflict_total`、`zenith_command_in_progress_total`、`zenith_command_timeout_total`、`zenith_command_duration_ms{type,stat}`、`zenith_command_effect_total{status}`、`zenith_command_cleanup_deleted_total` 以及数据库口径的 `zenith_command_backlog`、`zenith_command_oldest_active_seconds`、`zenith_command_effect_pending`、`zenith_command_effect_dead`。
+
+Command 执行日志自动附带 `commandId`（与 `correlationId` 并列）；`GET /api/commands/{id}` 按请求凭证自动解析管理端 / 会员 / 开放平台 / public 作用域，公开命令仅允许查询 `public:` scope。
 
 ## OpenTelemetry Trace
 

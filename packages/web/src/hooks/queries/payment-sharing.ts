@@ -1,6 +1,6 @@
 // oxlint-disable-next-line no-restricted-imports -- H5 保留：手写 useQuery / useMutation 的理由见本文件对应 hook 的注释；queryKey 仍由 contractKey 生成
 import { keepPreviousData, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { BodyOf, QueryOf } from '@zenith/shared/core';
+import type { BodyOf, InputOf, OperationHeadersInput, QueryOf } from '@zenith/shared/core';
 import { paymentSharingContract } from '@zenith/shared/payment';
 import { api, useSaveMutation, contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
 import { LOOKUP_STALE_TIME } from '@/lib/query';
@@ -136,7 +136,10 @@ export function useCreatePaymentSharingOrder() {
 
 /** 发起冲正：幂等键由页面按业务意图生成，放在输入的 headers 段 */
 export function useReversePaymentSharingOrder() {
-  return useApiMutation(paymentSharingContract.reverse, { invalidate: invalidateSharingOrders });
+  return useApiMutation<
+    typeof paymentSharingContract.reverse,
+    InputOf<typeof paymentSharingContract.reverse> & { headers?: OperationHeadersInput }
+  >(paymentSharingContract.reverse, { invalidate: invalidateSharingOrders });
 }
 
 export function useQueryPaymentSharingReversal() {

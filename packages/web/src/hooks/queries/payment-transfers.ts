@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { QueryOf } from '@zenith/shared/core';
+import type { InputOf, OperationHeadersInput, QueryOf } from '@zenith/shared/core';
 import { paymentTransferContract } from '@zenith/shared/payment';
 import { contractKey, createResourceQueries, useApiMutation, useApiQuery } from '@/lib/contract-query';
 
@@ -31,7 +31,10 @@ export function usePaymentTransferSummary(
 
 /** 发起转账：幂等键由页面按业务意图生成，放在输入的 headers 段 */
 export function useCreatePaymentTransfer() {
-  return useApiMutation(paymentTransferContract.create, {
+  return useApiMutation<
+    typeof paymentTransferContract.create,
+    InputOf<typeof paymentTransferContract.create> & { headers?: OperationHeadersInput }
+  >(paymentTransferContract.create, {
     invalidate: (qc) => invalidateTransfer(qc),
   });
 }

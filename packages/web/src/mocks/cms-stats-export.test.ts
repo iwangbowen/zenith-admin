@@ -11,7 +11,7 @@ afterEach(() => vi.restoreAllMocks());
 async function call(path: string, method = 'GET', body?: unknown) {
   const request = new Request(new URL(path, MOCK_ORIGIN), {
     method,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'idempotency-key': crypto.randomUUID() },
     body: body ? JSON.stringify(body) : undefined,
   });
   for (const handler of exportJobsHandlers) {

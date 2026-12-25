@@ -48,7 +48,7 @@ async function call(operation: AnyOperation, body: unknown, params: Record<strin
   for (const handler of [...workflowExtraHandlers, ...workflowHandlers]) {
     const request = new Request(new URL(path, MOCK_ORIGIN), {
       method: operation.method.toUpperCase(),
-      headers,
+      headers: { ...headers, 'idempotency-key': crypto.randomUUID() },
       body: JSON.stringify(body),
     });
     const result = await (handler as unknown as { run(args: unknown): Promise<{ response?: Response } | null> }).run({

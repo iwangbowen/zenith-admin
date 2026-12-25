@@ -1,9 +1,15 @@
+import type { AnyOperation } from '@zenith/shared/core';
 import { isCommandAccepted, type CommandAccepted } from '@zenith/shared/platform';
 
 export type CommandStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export function commandStorageKey(scope: string): string {
   return `zenith:command:${scope}`;
+}
+
+/** durable 命令在 sessionStorage 中的恢复作用域：同一命令类型按标签页保存最近一次受理 ID。 */
+export function commandScopeOf(op: AnyOperation): string | null {
+  return op.command?.execution === 'durable' ? op.command.type : null;
 }
 
 /** 记录最近一次 durable 提交的 commandId，页面刷新后可据此恢复执行状态。 */

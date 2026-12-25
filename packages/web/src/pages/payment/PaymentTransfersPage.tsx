@@ -38,7 +38,9 @@ import {
   PAYMENT_TRANSFER_STATUS_OPTIONS,
   PAYMENT_TRANSFER_STATUSES,
   PAYMENT_TRANSFER_APPROVAL_STATUS_OPTIONS,
+  paymentTransferContract,
 } from '@zenith/shared/payment';
+import { useRecoverableCommand } from '@/hooks/queries/commands';
 import type {
   CreatePaymentTransferInput,
   PaymentChannel,
@@ -138,6 +140,8 @@ export default function PaymentTransfersPage() {
     ];
   }, [appById, selectedAppId]);
   const createMutation = useCreatePaymentTransfer();
+  useRecoverableCommand(paymentTransferContract.create);
+  useRecoverableCommand(paymentTransferContract.approve);
   const queryMutation = useQueryPaymentTransfer();
   const approveMutation = useApprovePaymentTransfer();
   const rejectMutation = useRejectPaymentTransfer();

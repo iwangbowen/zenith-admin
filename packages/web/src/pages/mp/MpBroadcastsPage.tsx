@@ -2,7 +2,13 @@ import { useState } from 'react';
 import { listTableProps, ListSearchToolbar, useCrudOperationColumn } from '@/components/list-page';
 import { Form, Modal, Select, Tag, Toast, Banner, Tooltip, Input, Descriptions } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
-import { MP_BROADCAST_STATUS_OPTIONS, MP_BROADCAST_TYPE_LABELS, MP_BROADCAST_TYPE_OPTIONS } from '@zenith/shared/mp';
+import {
+  MP_BROADCAST_STATUS_OPTIONS,
+  MP_BROADCAST_TYPE_LABELS,
+  MP_BROADCAST_TYPE_OPTIONS,
+  mpBroadcastContract,
+} from '@zenith/shared/mp';
+import { useRecoverableCommand } from '@/hooks/queries/commands';
 import type {
   CreateMpBroadcastInput,
   MpBroadcast,
@@ -81,6 +87,8 @@ export default function MpBroadcastsPage() {
   const saveMutation = useSaveMpBroadcast();
   const sendMutation = useSendMpBroadcast();
   const previewMutation = usePreviewMpBroadcast();
+  useRecoverableCommand(mpBroadcastContract.send);
+  useRecoverableCommand(mpBroadcastContract.preview);
   const deleteMutation = useDeleteMpBroadcasts();
   const sendingId = sendMutation.isPending ? (sendMutation.variables?.params.id ?? null) : null;
 

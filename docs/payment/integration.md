@@ -80,7 +80,7 @@ const { refundNo, status } = await refund({ orderNo, refundAmount: 500, reason: 
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| POST | `/api/payment/orders` | 统一下单，带 `idempotencyGuard` |
+| POST | `/api/payment/orders` | 统一下单，durable Command，标准 `Idempotency-Key`，返回 202 受理 |
 | GET | `/api/payment/orders` | 订单列表 |
 | GET | `/api/payment/orders/{id}` | 订单详情 |
 | GET | `/api/payment/orders/by-no/{orderNo}` | 按订单号查询 |
@@ -89,7 +89,7 @@ const { refundNo, status } = await refund({ orderNo, refundAmount: 500, reason: 
 | GET | `/api/payment/orders/{id}/webhook-deliveries` | 业务通知投递记录 |
 | POST | `/api/payment/orders/{id}/query` | 主动查单 |
 | POST | `/api/payment/orders/{id}/close` | 关闭订单 |
-| POST | `/api/payment/refunds` | 发起退款，带 `idempotencyGuard` |
+| POST | `/api/payment/refunds` | 发起退款，durable Command，标准 `Idempotency-Key`，返回 202 受理 |
 | GET | `/api/payment/refunds` / `/api/payment/refunds/{id}` | 退款列表 / 详情 |
 | POST | `/api/payment/refunds/{id}/query` | 主动同步退款 |
 | POST | `/api/payment/refunds/{id}/approve` / `/api/payment/refunds/{id}/reject` | 审批通过 / 驳回 |
@@ -141,5 +141,5 @@ case 'payment.succeeded':
 
 - **签约代扣**：`/api/payment/deduct-plans` 与 `/api/payment/contracts` 管理计划和协议；签约时固化金额、周期、自定义天数与重试次数快照，后续计划变更不影响已签协议；到期扣款生成 `payment_orders` 并复用支付事件。
 - **预授权**：`/api/payment/preauths` 支持冻结、转支付、解冻；转支付生成支付订单。
-- **支付链接**：`/api/payment/links` 创建后台链接，公开收银台使用 `/api/public/payment/link/{token}` 系列接口；公开下单建议携带 `x-idempotency-key`，同一 key 在 5 分钟内回放首次会话，避免双击重复下单。
+- **支付链接**：`/api/payment/links` 创建后台链接，公开收银台使用 `/api/public/payment/link/{token}` 系列接口；公开下单必须携带标准 `Idempotency-Key`，由 durable 命令账本按命令保留期回放首次受理结果，避免双击重复下单。
 - **投诉退款**：`/api/payment/disputes/{id}/refund` 复用统一退款门面与审批阈值。

@@ -130,7 +130,7 @@ export async function markBizPayDemoPaidWithin(tx: DbTransaction, event: { bizId
 | `GET /api/biz/pay-demos` | 我的示例单列表，按创建人过滤 |
 | `GET /api/biz/pay-demos/{id}` | 示例单详情 |
 | `POST /api/biz/pay-demos` | 新建示例单 |
-| `POST /api/biz/pay-demos/{id}/pay` | 发起支付，带 `idempotencyGuard` |
+| `POST /api/biz/pay-demos/{id}/pay` | 发起支付，durable Command，标准 `Idempotency-Key` |
 | `POST /api/biz/pay-demos/{id}/simulate-paid` | 模拟支付成功 |
 | `DELETE /api/biz/pay-demos/{id}` | 删除未支付示例单 |
 

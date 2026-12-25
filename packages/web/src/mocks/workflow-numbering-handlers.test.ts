@@ -42,7 +42,11 @@ async function call(operation: AnyOperation, body: unknown = {}, params: Record<
   for (const handler of [...workflowExtraHandlers, ...workflowHandlers]) {
     const request = new Request(new URL(path, MOCK_ORIGIN), {
       method: operation.method.toUpperCase(),
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${mockAccessToken('admin')}` },
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${mockAccessToken('admin')}`,
+        'idempotency-key': crypto.randomUUID(),
+      },
       body: operation.method === 'get' ? undefined : JSON.stringify(body),
     });
     const result = await (

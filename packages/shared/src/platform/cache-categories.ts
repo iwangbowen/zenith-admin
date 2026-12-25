@@ -64,7 +64,6 @@ export const CACHE_CATEGORIES: readonly CacheCategoryDefinition[] = [
   { segment: 'rl', label: '接口限流计数', color: 'green' },
   { segment: 'rlban', label: '接口封禁', color: 'red' },
   { segment: 'rlstats', label: '限流统计', color: 'lime' },
-  { segment: 'idempotency', label: '幂等控制', color: 'cyan' },
   // 会员体系
   { segment: 'member-session', label: '会员会话', color: 'light-blue' },
   { segment: 'member-refresh', label: '会员刷新令牌', color: 'light-blue' },

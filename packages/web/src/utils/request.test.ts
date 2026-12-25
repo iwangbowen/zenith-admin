@@ -9,7 +9,6 @@ vi.mock('@/config', () => ({ config: { apiBaseUrl: '' } }));
 vi.mock('./request-toast', () => ({ showRequestErrorToast: vi.fn(), showRequestWarningToast: vi.fn() }));
 
 const fetchMock = vi.fn<typeof fetch>();
-const intentHeaders = { 'Idempotency-Key': 'payment-intent-0001' };
 
 class UploadXhr extends EventTarget {
   static instances: UploadXhr[] = [];
@@ -56,7 +55,6 @@ describe('payment contracts through the real request client', () => {
         api(
           paymentRefundContract.createRefund,
           {
-            headers: intentHeaders,
             body: { orderNo: 'PAY-1', refundAmount: 100 },
           },
           options,
@@ -70,7 +68,6 @@ describe('payment contracts through the real request client', () => {
         api(
           paymentTransferContract.create,
           {
-            headers: intentHeaders,
             body: { applicationId: 1, channel: 'wechat', receiverAccount: 'receiver', amount: 100, remark: 'transfer' },
           },
           options,
@@ -85,38 +82,40 @@ describe('payment contracts through the real request client', () => {
           paymentSharingContract.reverse,
           {
             params: { id: 1 },
-            headers: intentHeaders,
             body: { reason: 'reversal' },
           },
           options,
         ),
     },
-  ])('sends valid $name headers and lets contract values override request options', async ({ contract, url, send }) => {
-    const headers = new Headers({
-      'Idempotency-Key': 'request-option-intent',
-      'X-Trace': 'trace-1',
-      Authorization: 'Bearer snapshot',
-    });
+  ])(
+    'sends standard $name Idempotency-Key headers and preserves caller request headers',
+    async ({ contract, url, send }) => {
+      const headers = new Headers({
+        'Idempotency-Key': 'payment-intent-0001',
+        'X-Trace': 'trace-1',
+        Authorization: 'Bearer snapshot',
+      });
 
-    await send({ headers });
+      await send({ headers });
 
-    expect(fetchMock).toHaveBeenCalledOnce();
-    const [actualUrl, options] = fetchMock.mock.calls[0];
-    expect(actualUrl).toBe(url);
-    expect(options?.method).toBe('POST');
-    const actualHeaders = Object.fromEntries(new Headers(options?.headers));
-    expect(actualHeaders).toEqual({
-      'idempotency-key': 'payment-intent-0001',
-      authorization: 'Bearer admin-token',
-      'content-type': 'application/json',
-      'x-trace': 'trace-1',
-      'x-zenith-client': 'web',
-    });
-    expect(contract.command?.execution).toBe('durable');
-    expect(contract.command?.idempotency).toBe('required');
-    expect(headers.get('idempotency-key')).toBe('request-option-intent');
-    expect(headers.get('authorization')).toBe('Bearer snapshot');
-  });
+      expect(fetchMock).toHaveBeenCalledOnce();
+      const [actualUrl, options] = fetchMock.mock.calls[0];
+      expect(actualUrl).toBe(url);
+      expect(options?.method).toBe('POST');
+      const actualHeaders = Object.fromEntries(new Headers(options?.headers));
+      expect(actualHeaders).toEqual({
+        'idempotency-key': 'payment-intent-0001',
+        authorization: 'Bearer admin-token',
+        'content-type': 'application/json',
+        'x-trace': 'trace-1',
+        'x-zenith-client': 'web',
+      });
+      expect(contract.command?.execution).toBe('durable');
+      expect(contract.command?.idempotency).toBe('required');
+      expect(headers.get('idempotency-key')).toBe('payment-intent-0001');
+      expect(headers.get('authorization')).toBe('Bearer snapshot');
+    },
+  );
 });
 
 describe('request.postForm headers', () => {
