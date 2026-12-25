@@ -51,6 +51,7 @@ export const mpOAuthContract = defineContract(
   '/api/mp/oauth',
   {
     buildUrl: op.post('/url', {
+      command: { type: 'mp.mp.oauth.build-url', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'mp:oauth:build' },
       body: buildMpOAuthUrlSchema,
       response: mpOAuthUrlSchema,

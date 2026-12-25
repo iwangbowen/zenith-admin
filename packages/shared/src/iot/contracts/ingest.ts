@@ -102,41 +102,48 @@ export const iotIngestContract = defineContract(
   '/api/iot/ingest',
   {
     telemetry: op.post('/telemetry', {
+      command: { type: 'iot.iot.ingest.telemetry', execution: 'sync', idempotency: 'protocol' },
       body: iotTelemetryIngestSchema,
       response: iotIngestAcceptedSchema,
       security: 'device-signature',
       summary: '批量上报遥测（自动续期在线态）',
     }),
     events: op.post('/events', {
+      command: { type: 'iot.iot.ingest.events', execution: 'sync', idempotency: 'protocol' },
       body: iotEventIngestSchema,
       response: iotIngestAcceptedSchema,
       security: 'device-signature',
       summary: '批量上报设备事件（按物模型解析级别，触发事件类告警）',
     }),
     logs: op.post('/logs', {
+      command: { type: 'iot.iot.ingest.logs', execution: 'sync', idempotency: 'protocol' },
       body: iotLogIngestSchema,
       response: iotIngestAcceptedSchema,
       security: 'device-signature',
       summary: '批量上报设备运行日志',
     }),
     gatewayTelemetry: op.post('/gateway/telemetry', {
+      command: { type: 'iot.iot.ingest.gateway-telemetry', execution: 'sync', idempotency: 'protocol' },
       body: iotGatewayBatchSchema,
       response: iotGatewayIngestResultSchema,
       security: 'device-signature',
       summary: '网关批量代理子设备遥测（网关身份签名，子设备免密）',
     }),
     gatewayEvents: op.post('/gateway/events', {
+      command: { type: 'iot.iot.ingest.gateway-events', execution: 'sync', idempotency: 'protocol' },
       body: iotGatewayEventSchema,
       response: iotGatewayIngestResultSchema,
       security: 'device-signature',
       summary: '网关代理子设备事件',
     }),
     heartbeat: op.post('/heartbeat', {
+      command: { type: 'iot.iot.ingest.heartbeat', execution: 'sync', idempotency: 'protocol' },
       response: iotHeartbeatResultSchema,
       security: 'device-signature',
       summary: '心跳（body 可为空对象），响应携带待执行指令、期望属性与待升级固件',
     }),
     otaProgress: op.post('/ota/progress', {
+      command: { type: 'iot.iot.ingest.ota-progress', execution: 'sync', idempotency: 'protocol' },
       body: iotOtaProgressSchema,
       security: 'device-signature',
       summary: 'OTA 进度回报（downloading/installing 带进度，succeeded/failed 终态）',
@@ -149,12 +156,14 @@ export const iotIngestContract = defineContract(
       description: '签名参数在查询串 sn / ts / sign 中携带（对空串签名），成功时 302 重定向到固件文件访问地址。',
     }),
     commandAck: op.post('/commands/{commandId}/ack', {
+      command: { type: 'iot.iot.ingest.command-ack', execution: 'sync', idempotency: 'protocol' },
       params: iotCommandIdParam,
       body: iotCommandAckSchema,
       security: 'device-signature',
       summary: '指令执行回执',
     }),
     register: op.post('/register', {
+      command: { type: 'iot.iot.ingest.register', execution: 'sync', idempotency: 'protocol' },
       body: iotRegisterDeviceSchema,
       response: iotRegisterResultSchema,
       public: true,

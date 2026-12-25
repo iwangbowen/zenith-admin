@@ -22,6 +22,7 @@ export const mpJsSdkContract = defineContract(
   '/api/mp/jssdk',
   {
     config: op.post('/config', {
+      command: { type: 'mp.mp.jssdk.config', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'mp:jssdk:config' },
       body: getMpJsConfigSchema,
       response: mpJsConfigSchema,

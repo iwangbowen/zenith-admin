@@ -20,6 +20,7 @@ export const mpSecurityContract = defineContract(
   '/api/mp/security',
   {
     checkText: op.post('/check-text', {
+      command: { type: 'mp.mp.security.check-text', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'mp:security:check' },
       body: checkMpContentSchema,
       response: mpContentCheckSchema,
