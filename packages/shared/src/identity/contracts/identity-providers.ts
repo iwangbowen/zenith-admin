@@ -177,6 +177,12 @@ export const identityProviderContract = defineContract(
       summary: '导出 SAML SP Metadata',
     }),
     importSamlMetadata: op.post('/{id}/saml/metadata/import', {
+      command: {
+        type: 'identity.identity-providers.import-saml-metadata',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:identity-provider:manage' },
       audit: '导入 IdP SAML Metadata',
       params: idParam,
@@ -185,6 +191,12 @@ export const identityProviderContract = defineContract(
       summary: '导入 IdP SAML Metadata（XML 或 URL，覆盖 Issuer / SSO URL / 签名证书）',
     }),
     create: op.post('/', {
+      command: {
+        type: 'identity.identity-providers.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:identity-provider:manage' },
       audit: '创建企业身份源',
       body: createTenantIdentityProviderSchema,
@@ -192,6 +204,12 @@ export const identityProviderContract = defineContract(
       summary: '创建企业身份源',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'identity.identity-providers.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:identity-provider:manage' },
       audit: '更新企业身份源',
       params: idParam,
@@ -200,6 +218,12 @@ export const identityProviderContract = defineContract(
       summary: '更新企业身份源',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'identity.identity-providers.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:identity-provider:manage' },
       audit: '删除企业身份源',
       params: idParam,

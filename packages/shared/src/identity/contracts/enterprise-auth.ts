@@ -87,18 +87,21 @@ export const enterpriseAuthContract = defineContract(
       public: true,
     }),
     callback: op.post('/callback', {
+      command: { type: 'identity.auth.enterprise.callback', execution: 'sync', idempotency: 'protocol' },
       body: enterpriseOidcCallbackSchema,
       response: enterpriseLoginResultSchema,
       summary: '企业 OIDC 登录回调',
       public: true,
     }),
     ldapLogin: op.post('/ldap/login', {
+      command: { type: 'identity.auth.enterprise.ldap-login', execution: 'sync', idempotency: 'protocol' },
       body: enterpriseLdapLoginSchema,
       response: enterpriseLoginResultSchema,
       summary: '企业 LDAP/AD 登录',
       public: true,
     }),
     samlExchange: op.post('/saml/exchange', {
+      command: { type: 'identity.auth.enterprise.saml-exchange', execution: 'sync', idempotency: 'protocol' },
       body: enterpriseSamlExchangeSchema,
       response: enterpriseLoginResultSchema,
       summary: '兑换企业 SAML 登录票据',

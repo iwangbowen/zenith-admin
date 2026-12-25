@@ -89,14 +89,21 @@ export const oauthContract = defineContract(
       description: 'state 绑定到当前登录用户，回调时只能由同一用户经 POST /bind 完成，不会替换当前会话',
     }),
     callback: op.post('/{provider}/callback', {
+      command: { type: 'identity.auth.oauth.callback', execution: 'sync', idempotency: 'protocol' },
       params: oauthProviderParam,
       body: oauthCallbackSchema,
       response: oauthLoginResultSchema,
       summary: 'OAuth 登录回调',
       public: true,
     }),
-    bind: op.post('/bind', { access: 'authenticated', body: oauthBindSchema, summary: '绑定 OAuth 账号' }),
+    bind: op.post('/bind', {
+      command: { type: 'identity.auth.oauth.bind', execution: 'sync', idempotency: 'protocol' },
+      access: 'authenticated',
+      body: oauthBindSchema,
+      summary: '绑定 OAuth 账号',
+    }),
     unbind: op.delete('/unbind/{provider}', {
+      command: { type: 'identity.auth.oauth.unbind', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       params: oauthProviderParam,
       summary: '解绑 OAuth 账号',

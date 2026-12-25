@@ -15,7 +15,11 @@ afterAll(() => server.close());
 async function saveProfile(body: Record<string, unknown>) {
   const response = await fetch(`${MOCK_ORIGIN}${authContract.updateProfile.fullPath}`, {
     method: 'PUT',
-    headers: { Authorization: `Bearer ${mockAccessToken('admin')}`, 'Content-Type': 'application/json' },
+    headers: {
+      Authorization: `Bearer ${mockAccessToken('admin')}`,
+      'Content-Type': 'application/json',
+      'Idempotency-Key': crypto.randomUUID(),
+    },
     body: JSON.stringify(body),
   });
   return { status: response.status, body: await response.json() };

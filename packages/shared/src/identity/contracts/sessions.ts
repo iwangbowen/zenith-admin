@@ -48,12 +48,14 @@ export const sessionContract = defineContract(
       summary: '获取在线会话列表',
     }),
     forceLogoutUser: op.delete('/user/{id}', {
+      command: { type: 'identity.sessions.force-logout-user', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:session:forceLogout' },
       audit: '强制下线全部会话',
       params: idParam,
       summary: '强制指定用户所有会话下线',
     }),
     forceLogout: op.delete('/{tokenId}', {
+      command: { type: 'identity.sessions.force-logout', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:session:forceLogout' },
       audit: '强制下线',
       params: tokenIdParam,

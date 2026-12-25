@@ -18,7 +18,11 @@ const actorRequest = (accessToken: string) =>
 async function call(method: 'GET' | 'PUT' | 'DELETE', accessToken?: string, body?: unknown) {
   const response = await fetch(endpoint, {
     method,
-    headers: { ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}), 'Content-Type': 'application/json' },
+    headers: {
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      ...(method !== 'GET' ? { 'Idempotency-Key': crypto.randomUUID() } : {}),
+      'Content-Type': 'application/json',
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   return { status: response.status, body: await response.json() };

@@ -9,8 +9,22 @@ vi.mock('../../db', () => {
   const executor = { insert: () => ({ values: mocks.log }) };
   return {
     db: { ...executor, transaction: async (write: (tx: typeof executor) => Promise<unknown>) => write(executor) },
+    withDbExecutor: async (_tx: unknown, fn: () => Promise<unknown>) => fn(),
   };
 });
+vi.mock('../../lib/command-kernel/execute', () => ({
+  executeSyncCommand: async ({ run }: { run: (ctx: { tx: unknown }) => Promise<unknown> }) => {
+    const outcome = (await run({ tx: {} })) as { data: unknown; message?: string; status?: number };
+    return {
+      commandId: 'test-command',
+      replayed: false,
+      status: outcome.status ?? 200,
+      message: outcome.message ?? 'success',
+      data: outcome.data ?? null,
+      resourceRef: null,
+    };
+  },
+}));
 vi.mock('../../middleware/auth', () => ({
   authMiddleware: async (c: Context, next: Next) => {
     c.set('user', { userId: 7, username: 'owner', tenantId: null, roles: [] });
@@ -77,7 +91,10 @@ describe('personal signature routes through the real audit guard', () => {
     expect(JSON.stringify(logged)).not.toContain('dataUrl');
   });
   it('records only old metadata and explicit null after deletion', async () => {
-    const response = await app().request('/signature', { method: 'DELETE' });
+    const response = await app().request('/signature', {
+      method: 'DELETE',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+    });
     expect(response.status).toBe(200);
     await vi.waitFor(() => expect(mocks.log).toHaveBeenCalledTimes(1));
     const logged = mocks.log.mock.calls[0][0];

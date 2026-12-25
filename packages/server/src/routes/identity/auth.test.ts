@@ -38,8 +38,22 @@ vi.mock('../../db', () => {
       userApiTokens: { findFirst: vi.fn() },
     },
   };
-  return { db };
+  return { db, withDbExecutor: async (_tx: unknown, fn: () => Promise<unknown>) => fn() };
 });
+
+vi.mock('../../lib/command-kernel/execute', () => ({
+  executeSyncCommand: async ({ run }: { run: (ctx: { tx: unknown }) => Promise<unknown> }) => {
+    const outcome = (await run({ tx: {} })) as { data: unknown; message?: string; status?: number };
+    return {
+      commandId: 'test-command',
+      replayed: false,
+      status: outcome.status ?? 200,
+      message: outcome.message ?? 'success',
+      data: outcome.data ?? null,
+      resourceRef: null,
+    };
+  },
+}));
 
 vi.mock('../../lib/redis', () => ({
   default: {
@@ -492,7 +506,11 @@ describe('PUT /api/auth/profile - 返回完整登录态快照', () => {
     const app = buildApp();
     const res = await app.request('/api/auth/profile', {
       method: 'PUT',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': crypto.randomUUID(),
+      },
       body: JSON.stringify({ nickname: '管理员', email: 'admin@zenith.dev' }),
     });
     const body = await res.json();

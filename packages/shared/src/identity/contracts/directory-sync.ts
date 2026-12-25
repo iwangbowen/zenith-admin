@@ -196,6 +196,12 @@ export const directorySyncSourceContract = defineContract(
       summary: '同步源列表',
     }),
     create: op.post('/', {
+      command: {
+        type: 'identity.directory-sync.sources.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:dirsync-source:create' },
       audit: '创建通讯录同步源',
       body: createDirectorySyncSourceSchema,
@@ -209,6 +215,12 @@ export const directorySyncSourceContract = defineContract(
       summary: '同步源详情',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'identity.directory-sync.sources.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:dirsync-source:edit' },
       audit: '更新通讯录同步源',
       params: idParam,
@@ -217,6 +229,12 @@ export const directorySyncSourceContract = defineContract(
       summary: '更新同步源',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'identity.directory-sync.sources.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:dirsync-source:delete' },
       audit: '删除通讯录同步源',
       params: idParam,
@@ -292,6 +310,12 @@ export const directorySyncContract = defineContract(
       summary: '同步记录差异明细',
     }),
     retryRun: op.post('/runs/{id}/retry', {
+      command: {
+        type: 'identity.directory-sync.retry-run',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:dirsync-log:retry' },
       audit: '重试通讯录同步',
       params: idParam,
@@ -299,6 +323,12 @@ export const directorySyncContract = defineContract(
       summary: '失败重试（对所属源重新执行同步）',
     }),
     markRunFailed: op.post('/runs/{id}/mark-failed', {
+      command: {
+        type: 'identity.directory-sync.mark-run-failed',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:dirsync-log:retry' },
       audit: '标记卡死通讯录同步为失败',
       params: idParam,
@@ -312,12 +342,24 @@ export const directorySyncContract = defineContract(
       summary: '冲突列表',
     }),
     ignoreConflicts: op.post('/conflicts/ignore', {
+      command: {
+        type: 'identity.directory-sync.ignore-conflicts',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:dirsync-conflict:ignore' },
       audit: '批量忽略通讯录同步冲突',
       body: batchIdsBody,
       summary: '批量忽略冲突',
     }),
     resolveConflict: op.post('/conflicts/{id}/resolve', {
+      command: {
+        type: 'identity.directory-sync.resolve-conflict',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:dirsync-conflict:resolve' },
       audit: '裁决通讯录同步冲突',
       params: idParam,

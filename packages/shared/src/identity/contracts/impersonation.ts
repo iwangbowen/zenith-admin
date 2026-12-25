@@ -82,6 +82,7 @@ export const impersonationContract = defineContract(
   '/api/impersonation',
   {
     start: op.post('/start', {
+      command: { type: 'identity.impersonation.start', execution: 'sync', idempotency: 'protocol' },
       access: { permission: 'system:user:impersonate' },
       // 请求体含操作者密码、响应含目标身份令牌：两者都不进审计，事实由路由 setAuditAfterData 记录
       audit: { description: '模拟登录', recordBody: false, recordResponseBody: false },
@@ -89,7 +90,11 @@ export const impersonationContract = defineContract(
       response: impersonationStartResultSchema,
       summary: '开始模拟登录（以目标用户身份签发短时会话）',
     }),
-    end: op.post('/end', { access: 'authenticated', summary: '结束当前模拟会话（由模拟会话自身调用）' }),
+    end: op.post('/end', {
+      command: { type: 'identity.impersonation.end', execution: 'sync', idempotency: 'natural' },
+      access: 'authenticated',
+      summary: '结束当前模拟会话（由模拟会话自身调用）',
+    }),
     list: op.get('/records', {
       access: { permission: 'system:impersonation:list' },
       query: impersonationListQuery,
@@ -97,6 +102,7 @@ export const impersonationContract = defineContract(
       summary: '模拟登录记录',
     }),
     forceEnd: op.post('/records/{id}/end', {
+      command: { type: 'identity.impersonation.force-end', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:impersonation:forceEnd' },
       audit: '强制结束模拟登录',
       params: idParam,

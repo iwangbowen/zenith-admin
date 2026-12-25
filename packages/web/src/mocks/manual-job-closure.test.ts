@@ -22,6 +22,10 @@ async function call<Op extends AnyOperation>(operation: Op, input: InputOf<Op>) 
   const { params } = input as { params: Record<string, unknown> };
   const request = new Request(new URL(fillPath(operation.fullPath, params), MOCK_ORIGIN), {
     method: operation.method.toUpperCase(),
+    headers: {
+      ...(operation.method !== 'get' ? { 'Idempotency-Key': crypto.randomUUID() } : {}),
+      'Content-Type': 'application/json',
+    },
   });
   for (const handler of [...directorySyncHandlers, ...dbAdminBackupsHandlers]) {
     const result = await (
