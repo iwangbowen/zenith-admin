@@ -85,6 +85,12 @@ export const retentionPolicyContract = defineContract(
       summary: '数据保留策略列表',
     }),
     update: op.put('/{key}', {
+      command: {
+        type: 'ops.retention-policies.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:retention:edit', platformOnly: 'multi-tenant' },
       audit: '更新数据保留策略',
       params: retentionPolicyKeyParam,
@@ -106,6 +112,7 @@ export const retentionPolicyContract = defineContract(
       summary: '查看策略目标表数据',
     }),
     run: op.post('/{key}/run', {
+      command: { type: 'ops.retention-policies.run', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:retention:run', platformOnly: 'multi-tenant' },
       audit: '手动执行数据保留策略',
       params: retentionPolicyKeyParam,

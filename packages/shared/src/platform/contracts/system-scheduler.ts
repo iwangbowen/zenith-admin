@@ -209,6 +209,12 @@ export const systemSchedulerContract = defineContract(
       summary: '系统调度运行日志',
     }),
     cleanupRuns: op.post('/runs/cleanup', {
+      command: {
+        type: 'platform.system-scheduler.cleanup-runs',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:scheduler:cleanup', platformOnly: 'multi-tenant' },
       audit: '手动清理系统调度运行日志',
       query: systemSchedulerCleanupQuery,
@@ -222,6 +228,12 @@ export const systemSchedulerContract = defineContract(
       summary: '系统调度运行日志详情',
     }),
     acknowledgeAlert: op.post('/runs/{id}/ack-alert', {
+      command: {
+        type: 'platform.system-scheduler.acknowledge-alert',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:scheduler:alert', platformOnly: 'multi-tenant' },
       audit: '确认系统调度告警',
       params: idParam,
@@ -243,6 +255,12 @@ export const systemSchedulerContract = defineContract(
       summary: '手动执行系统周期任务',
     }),
     updateTaskConfig: op.put('/tasks/{name}/config', {
+      command: {
+        type: 'platform.system-scheduler.update-task-config',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:scheduler:config', platformOnly: 'multi-tenant' },
       audit: '更新系统调度任务策略',
       params: systemSchedulerTaskNameParam,

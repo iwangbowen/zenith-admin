@@ -180,6 +180,7 @@ export const rateLimitContract = defineContract(
       summary: '限流可绑定接口目录',
     }),
     diagnose: op.post('/diagnose', {
+      command: { type: 'platform.rate-limit.diagnose', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:rate-limit:view', platformOnly: 'multi-tenant' },
       body: rateLimitDiagnoseSchema,
       response: rateLimitDiagnosisSchema,
@@ -191,6 +192,12 @@ export const rateLimitContract = defineContract(
       summary: '获取限流规则列表',
     }),
     createRule: op.post('/rules', {
+      command: {
+        type: 'platform.rate-limit.create-rule',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:rate-limit:manage', platformOnly: 'multi-tenant' },
       audit: '新增限流规则',
       body: createRateLimitRuleSchema,
@@ -198,6 +205,12 @@ export const rateLimitContract = defineContract(
       summary: '新增自定义限流规则',
     }),
     updateRule: op.patch('/rules/{id}', {
+      command: {
+        type: 'platform.rate-limit.update-rule',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:rate-limit:manage', platformOnly: 'multi-tenant' },
       audit: '更新限流规则',
       params: idParam,
@@ -206,6 +219,12 @@ export const rateLimitContract = defineContract(
       summary: '更新限流规则（保存后立即热更新）',
     }),
     removeRule: op.delete('/rules/{id}', {
+      command: {
+        type: 'platform.rate-limit.remove-rule',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:rate-limit:manage', platformOnly: 'multi-tenant' },
       audit: '删除限流规则',
       params: idParam,
@@ -217,24 +236,28 @@ export const rateLimitContract = defineContract(
       summary: '获取限流统计与最近拦截记录',
     }),
     unblock: op.post('/unblock', {
+      command: { type: 'platform.rate-limit.unblock', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:rate-limit:reset', platformOnly: 'multi-tenant' },
       audit: '解封限流 key',
       body: unblockRateLimitSchema,
       summary: '解封指定 key（清除 Redis 计数窗口）',
     }),
     resetStats: op.post('/reset-stats', {
+      command: { type: 'platform.rate-limit.reset-stats', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:rate-limit:reset', platformOnly: 'multi-tenant' },
       audit: '清空限流统计',
       body: resetRateLimitStatsSchema,
       summary: '清空指定规则的统计计数器',
     }),
     ban: op.post('/ban', {
+      command: { type: 'platform.rate-limit.ban', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:rate-limit:ban', platformOnly: 'multi-tenant' },
       audit: '手动封禁限流 key',
       body: banRateLimitSchema,
       summary: '手动封禁指定 key（封禁期内一律 429，无视限额与观察模式）',
     }),
     unban: op.post('/unban', {
+      command: { type: 'platform.rate-limit.unban', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:rate-limit:ban', platformOnly: 'multi-tenant' },
       audit: '解除限流封禁',
       body: unbanRateLimitSchema,

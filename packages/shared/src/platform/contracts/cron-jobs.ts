@@ -355,6 +355,7 @@ export const cronJobContract = defineContract(
       summary: '已注册 Handler',
     }),
     validate: op.post('/validate', {
+      command: { type: 'platform.cron-jobs.validate', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:cronjob:list', platformOnly: 'multi-tenant' },
       body: cronValidateSchema,
       response: cronValidateResultSchema,
@@ -373,6 +374,12 @@ export const cronJobContract = defineContract(
       summary: '所有执行日志',
     }),
     clearLogs: op.delete('/logs/clean', {
+      command: {
+        type: 'platform.cron-jobs.clear-logs',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:cronjob:delete', platformOnly: 'multi-tenant' },
       audit: '清除所有执行日志',
       query: cronJobClearLogsQuery,
@@ -439,6 +446,12 @@ export const cronJobContract = defineContract(
       summary: '单任务执行统计',
     }),
     clearJobLogs: op.delete('/{id}/logs/clean', {
+      command: {
+        type: 'platform.cron-jobs.clear-job-logs',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:cronjob:delete', platformOnly: 'multi-tenant' },
       audit: '清除单任务执行日志',
       params: idParam,

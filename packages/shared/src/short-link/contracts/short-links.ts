@@ -132,18 +132,36 @@ export const shortLinkContract = defineContract(
       summary: '短链列表',
     }),
     removeBatch: op.delete('/batch', {
+      command: {
+        type: 'short-link.short-links.remove-batch',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'shortlink:link:delete' },
       audit: '批量删除短链',
       body: batchIdsBody,
       summary: '批量删除短链',
     }),
     batchUpdateStatus: op.put('/batch/status', {
+      command: {
+        type: 'short-link.short-links.batch-update-status',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'shortlink:link:update' },
       audit: '批量更新短链状态',
       body: batchUpdateShortLinkStatusSchema,
       summary: '批量启用/禁用短链',
     }),
     ensure: op.post('/ensure', {
+      command: {
+        type: 'short-link.short-links.ensure',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'shortlink:link:create' },
       audit: '业务对象生成短链',
       body: ensureShortLinkSchema,
@@ -164,6 +182,12 @@ export const shortLinkContract = defineContract(
       summary: '短链访问统计（趋势/设备/地域/来源）',
     }),
     create: op.post('/', {
+      command: {
+        type: 'short-link.short-links.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'shortlink:link:create' },
       audit: '创建短链',
       body: createShortLinkSchema,
@@ -171,6 +195,12 @@ export const shortLinkContract = defineContract(
       summary: '创建短链',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'short-link.short-links.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'shortlink:link:update' },
       audit: '更新短链',
       params: idParam,
@@ -179,6 +209,12 @@ export const shortLinkContract = defineContract(
       summary: '更新短链',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'short-link.short-links.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'shortlink:link:delete' },
       audit: '删除短链',
       params: idParam,

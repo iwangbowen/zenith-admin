@@ -115,24 +115,28 @@ export const cacheContract = defineContract(
       summary: '获取指定 key 的完整值',
     }),
     updateTtl: op.put('/ttl', {
+      command: { type: 'platform.cache.update-ttl', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:cache:update', platformOnly: 'multi-tenant' },
       audit: '修改缓存 TTL',
       body: cacheTtlBody,
       summary: '修改指定 key 的过期时间',
     }),
     updateValue: op.put('/value', {
+      command: { type: 'platform.cache.update-value', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:cache:update', platformOnly: 'multi-tenant' },
       audit: '修改缓存值',
       body: cacheValueBody,
       summary: '修改指定 key 的值（仅字符串）',
     }),
     removeKey: op.delete('/', {
+      command: { type: 'platform.cache.remove-key', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:cache:delete', platformOnly: 'multi-tenant' },
       audit: '删除缓存',
       body: cacheKeyBody,
       summary: '删除指定 key',
     }),
     removeKeys: op.delete('/batch', {
+      command: { type: 'platform.cache.remove-keys', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:cache:delete', platformOnly: 'multi-tenant' },
       audit: '批量删除缓存',
       body: cacheKeysBody,
@@ -140,6 +144,7 @@ export const cacheContract = defineContract(
       summary: '批量删除指定 key',
     }),
     removeByCategory: op.delete('/by-category', {
+      command: { type: 'platform.cache.remove-by-category', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:cache:delete', platformOnly: 'multi-tenant' },
       audit: '删除分类缓存',
       body: cacheSegmentBody,
@@ -147,6 +152,7 @@ export const cacheContract = defineContract(
       summary: '按分类批量删除',
     }),
     removeAll: op.delete('/all', {
+      command: { type: 'platform.cache.remove-all', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:cache:delete', platformOnly: 'multi-tenant' },
       audit: '清空所有缓存',
       response: cacheCountResultSchema,

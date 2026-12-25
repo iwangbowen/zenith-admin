@@ -91,6 +91,7 @@ export const maintenanceContract = defineContract(
       summary: '可选的平台维护通知接收人',
     }),
     update: op.put('/', {
+      command: { type: 'ops.maintenance.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: manage,
       audit: '变更维护状态或说明',
       body: updateMaintenanceSchema,
@@ -98,6 +99,7 @@ export const maintenanceContract = defineContract(
       summary: '开启、更新、保存草稿或结束维护',
     }),
     plan: op.post('/plans', {
+      command: { type: 'ops.maintenance.plan', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: manage,
       audit: '安排维护计划',
       body: maintenancePlanSchema,
@@ -105,6 +107,7 @@ export const maintenanceContract = defineContract(
       summary: '创建一次性维护计划',
     }),
     start: op.post('/start', {
+      command: { type: 'ops.maintenance.start', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: manage,
       audit: '提前开始维护',
       body: maintenanceActionSchema,
@@ -112,6 +115,7 @@ export const maintenanceContract = defineContract(
       summary: '提前开始当前维护计划',
     }),
     cancel: op.post('/cancel', {
+      command: { type: 'ops.maintenance.cancel', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: manage,
       audit: '取消维护计划',
       body: maintenanceActionSchema,
@@ -131,6 +135,7 @@ export const maintenanceContract = defineContract(
       summary: '维护记录与变更过程',
     }),
     diagnose: op.post('/diagnose', {
+      command: { type: 'ops.maintenance.diagnose', execution: 'sync', idempotency: 'natural' },
       access: view,
       body: z.object({
         method: z.string().regex(/^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/),
