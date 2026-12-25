@@ -185,6 +185,12 @@ export const mpKfSessionContract = defineContract(
       summary: '获取路由治理配置',
     }),
     updateConfig: op.put('/config', {
+      command: {
+        type: 'mp.mp.kf-sessions.update-config',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'mp:kf:session:config' },
       audit: '保存多客服路由配置',
       query: mpAccountIdQuery,
@@ -231,6 +237,7 @@ export const mpKfSessionContract = defineContract(
       summary: '会话内回复粉丝',
     }),
     rate: op.post('/{id}/rate', {
+      command: { type: 'mp.mp.kf-sessions.rate', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:kf:session:rate' },
       audit: '会话满意度评分',
       params: idParam,

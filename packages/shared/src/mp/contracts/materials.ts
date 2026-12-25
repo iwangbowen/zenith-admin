@@ -82,6 +82,7 @@ export const mpMaterialContract = defineContract(
       description: '上传图片/语音/视频/缩略图文件到微信永久素材库，成功后登记本地素材。',
     }),
     create: op.post('/', {
+      command: { type: 'mp.mp.materials.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:material:create' },
       audit: '新增公众号素材',
       body: createMpMaterialSchema,
@@ -89,6 +90,7 @@ export const mpMaterialContract = defineContract(
       summary: '新增素材',
     }),
     update: op.put('/{id}', {
+      command: { type: 'mp.mp.materials.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:material:update' },
       audit: '更新公众号素材',
       params: idParam,

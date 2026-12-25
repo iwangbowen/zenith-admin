@@ -47,6 +47,7 @@ export const mpTagContract = defineContract(
       summary: '从微信同步标签',
     }),
     create: op.post('/', {
+      command: { type: 'mp.mp.tags.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:tag:create' },
       audit: '创建公众号标签',
       body: createMpTagSchema,
@@ -54,6 +55,7 @@ export const mpTagContract = defineContract(
       summary: '创建标签',
     }),
     update: op.put('/{id}', {
+      command: { type: 'mp.mp.tags.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:tag:update' },
       audit: '更新公众号标签',
       params: idParam,
@@ -62,6 +64,7 @@ export const mpTagContract = defineContract(
       summary: '更新标签',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'mp.mp.tags.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:tag:delete' },
       audit: '删除公众号标签',
       params: idParam,
