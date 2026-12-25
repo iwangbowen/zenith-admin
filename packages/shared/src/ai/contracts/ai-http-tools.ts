@@ -51,6 +51,7 @@ export const aiHttpToolContract = defineContract(
       summary: '获取可用工具列表（智能体编辑器勾选用，仅需登录）',
     }),
     create: op.post('/', {
+      command: { type: 'ai.ai.http-tools.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'ai:tool:manage', platformOnly: 'multi-tenant' },
       audit: '创建 AI HTTP 工具',
       body: createAiHttpToolSchema,
@@ -58,6 +59,7 @@ export const aiHttpToolContract = defineContract(
       summary: '创建 HTTP API 工具',
     }),
     update: op.put('/{id}', {
+      command: { type: 'ai.ai.http-tools.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'ai:tool:manage', platformOnly: 'multi-tenant' },
       audit: '更新 AI HTTP 工具',
       params: idParam,
@@ -66,6 +68,7 @@ export const aiHttpToolContract = defineContract(
       summary: '更新 HTTP API 工具',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'ai.ai.http-tools.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'ai:tool:manage', platformOnly: 'multi-tenant' },
       audit: '删除 AI HTTP 工具',
       params: idParam,

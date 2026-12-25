@@ -63,19 +63,26 @@ export const aiAgentContract = defineContract(
       summary: '获取智能体详情（仅创建者）',
     }),
     create: op.post('/', {
+      command: { type: 'ai.ai.agents.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       body: createAiAgentSchema,
       response: aiAgentSchema,
       summary: '创建智能体（创建即用）',
     }),
     update: op.put('/{id}', {
+      command: { type: 'ai.ai.agents.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       params: idParam,
       body: updateAiAgentSchema,
       response: aiAgentSchema,
       summary: '更新智能体（仅创建者）',
     }),
-    remove: op.delete('/{id}', { access: 'authenticated', params: idParam, summary: '删除智能体（仅创建者）' }),
+    remove: op.delete('/{id}', {
+      command: { type: 'ai.ai.agents.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      access: 'authenticated',
+      params: idParam,
+      summary: '删除智能体（仅创建者）',
+    }),
   },
   { tags: ['AI'] },
 );

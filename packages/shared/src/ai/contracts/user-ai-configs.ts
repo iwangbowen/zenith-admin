@@ -46,19 +46,26 @@ export const userAiConfigContract = defineContract(
       summary: '获取我的 AI 配置列表',
     }),
     create: op.post('/', {
+      command: { type: 'ai.ai.user-configs.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       body: saveUserAiConfigSchema,
       response: userAiConfigSchema,
       summary: '新增我的 AI 配置',
     }),
     update: op.put('/{id}', {
+      command: { type: 'ai.ai.user-configs.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       params: idParam,
       body: saveUserAiConfigSchema,
       response: userAiConfigSchema,
       summary: '更新指定 AI 配置',
     }),
-    remove: op.delete('/{id}', { access: 'authenticated', params: idParam, summary: '删除指定 AI 配置' }),
+    remove: op.delete('/{id}', {
+      command: { type: 'ai.ai.user-configs.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      access: 'authenticated',
+      params: idParam,
+      summary: '删除指定 AI 配置',
+    }),
   },
   { tags: ['AI'] },
 );

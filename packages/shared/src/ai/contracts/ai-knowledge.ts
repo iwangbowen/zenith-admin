@@ -77,6 +77,12 @@ export const aiKnowledgeBaseContract = defineContract(
       summary: '获取我的知识库（聊天挂载选择器用，仅需登录）',
     }),
     create: op.post('/', {
+      command: {
+        type: 'ai.ai.knowledge-bases.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'ai:kb:create' },
       audit: '创建知识库',
       body: createAiKnowledgeBaseSchema,
@@ -84,6 +90,12 @@ export const aiKnowledgeBaseContract = defineContract(
       summary: '创建知识库',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'ai.ai.knowledge-bases.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'ai:kb:edit' },
       params: idParam,
       body: updateAiKnowledgeBaseSchema,
@@ -91,6 +103,12 @@ export const aiKnowledgeBaseContract = defineContract(
       summary: '更新知识库',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'ai.ai.knowledge-bases.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'ai:kb:delete' },
       audit: '删除知识库',
       params: idParam,

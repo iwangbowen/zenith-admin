@@ -129,6 +129,7 @@ export const aiConversationContract = defineContract(
       summary: '获取对话列表',
     }),
     create: op.post('/', {
+      command: { type: 'ai.ai.conversations.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       body: createAiConversationSchema,
       response: aiConversationSchema,
@@ -140,7 +141,12 @@ export const aiConversationContract = defineContract(
       response: aiConversationSchema,
       summary: '获取对话详情',
     }),
-    remove: op.delete('/{id}', { access: 'authenticated', params: idParam, summary: '删除对话' }),
+    remove: op.delete('/{id}', {
+      command: { type: 'ai.ai.conversations.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      access: 'authenticated',
+      params: idParam,
+      summary: '删除对话',
+    }),
     messages: op.get('/{id}/messages', {
       access: 'authenticated',
       params: idParam,
@@ -148,24 +154,38 @@ export const aiConversationContract = defineContract(
       summary: '获取对话消息历史',
     }),
     rename: op.put('/{id}/rename', {
+      command: { type: 'ai.ai.conversations.rename', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       params: idParam,
       body: renameAiConversationSchema,
       summary: '重命名对话',
     }),
     pin: op.put('/{id}/pin', {
+      command: { type: 'ai.ai.conversations.pin', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       params: idParam,
       response: aiConversationPinStateSchema,
       summary: '置顶/取消置顶对话',
     }),
     archive: op.put('/{id}/archive', {
+      command: {
+        type: 'ai.ai.conversations.archive',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       params: idParam,
       response: aiConversationArchiveStateSchema,
       summary: '归档/取消归档对话',
     }),
     setSystemPrompt: op.put('/{id}/system-prompt', {
+      command: {
+        type: 'ai.ai.conversations.set-system-prompt',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       params: idParam,
       body: setConversationSystemPromptSchema,
@@ -180,17 +200,35 @@ export const aiConversationContract = defineContract(
       summary: '导出对话（Markdown / JSON）',
     }),
     submitFeedback: op.put('/{id}/messages/{msgId}/feedback', {
+      command: {
+        type: 'ai.ai.conversations.submit-feedback',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       params: aiConversationMessageParams,
       body: submitAiFeedbackSchema,
       summary: '提交消息反馈（点赞/点踩）',
     }),
     removeMessage: op.delete('/{id}/messages/{msgId}', {
+      command: {
+        type: 'ai.ai.conversations.remove-message',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       params: aiConversationMessageParams,
       summary: '删除 assistant 消息（用于重新生成）',
     }),
     removeMessageCascade: op.delete('/{id}/messages/{msgId}/cascade', {
+      command: {
+        type: 'ai.ai.conversations.remove-message-cascade',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       params: aiConversationMessageParams,
       summary: '删除消息及其之后所有消息',
@@ -208,6 +246,7 @@ export const aiConversationContract = defineContract(
 
     // 分享 / 知识库挂载 / 标签 / 分支 / 生成续传
     share: op.post('/{id}/share', {
+      command: { type: 'ai.ai.conversations.share', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       params: idParam,
       body: shareAiConversationSchema,
@@ -220,14 +259,36 @@ export const aiConversationContract = defineContract(
       response: aiConversationShareSchema.nullable(),
       summary: '查询对话分享状态（未分享为 null）',
     }),
-    revokeShare: op.delete('/{id}/share', { access: 'authenticated', params: idParam, summary: '取消对话分享' }),
+    revokeShare: op.delete('/{id}/share', {
+      command: {
+        type: 'ai.ai.conversations.revoke-share',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
+      access: 'authenticated',
+      params: idParam,
+      summary: '取消对话分享',
+    }),
     setKnowledgeBase: op.put('/{id}/knowledge-base', {
+      command: {
+        type: 'ai.ai.conversations.set-knowledge-base',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       params: idParam,
       body: setAiConversationKnowledgeBaseSchema,
       summary: '设置 / 清除对话挂载的知识库（kbId 传 null 清除）',
     }),
     setTags: op.put('/{id}/tags', {
+      command: {
+        type: 'ai.ai.conversations.set-tags',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       params: idParam,
       body: updateAiConversationTagsSchema,
@@ -235,6 +296,12 @@ export const aiConversationContract = defineContract(
       summary: '更新对话标签',
     }),
     switchBranch: op.put('/{id}/active-branch', {
+      command: {
+        type: 'ai.ai.conversations.switch-branch',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       params: idParam,
       body: setAiActiveLeafSchema,
@@ -269,6 +336,12 @@ export const aiConversationContract = defineContract(
       summary: '管理员查看反馈消息的会话上下文',
     }),
     handleFeedback: op.put('/admin/feedback/{msgId}', {
+      command: {
+        type: 'ai.ai.conversations.handle-feedback',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'ai:feedback:handle' },
       params: aiMessageIdParam,
       body: updateAiFeedbackStatusSchema,

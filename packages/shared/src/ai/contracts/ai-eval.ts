@@ -111,12 +111,14 @@ export const aiEvalContract = defineContract(
       summary: '评测数据集列表(Mastra Datasets)',
     }),
     create: op.post('/', {
+      command: { type: 'ai.ai.eval.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'ai:eval:manage' },
       body: createAiEvalDatasetSchema,
       response: aiEvalDatasetSchema,
       summary: '创建评测数据集',
     }),
     update: op.put('/{id}', {
+      command: { type: 'ai.ai.eval.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'ai:eval:manage' },
       params: aiEvalDatasetIdParam,
       body: updateAiEvalDatasetSchema,
@@ -124,6 +126,7 @@ export const aiEvalContract = defineContract(
       summary: '更新评测数据集',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'ai.ai.eval.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'ai:eval:manage' },
       params: aiEvalDatasetIdParam,
       summary: '删除评测数据集',
@@ -135,6 +138,7 @@ export const aiEvalContract = defineContract(
       summary: '数据集条目列表',
     }),
     addItems: op.post('/{id}/items', {
+      command: { type: 'ai.ai.eval.add-items', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'ai:eval:manage' },
       params: aiEvalDatasetIdParam,
       body: addAiEvalItemsSchema,
@@ -142,6 +146,7 @@ export const aiEvalContract = defineContract(
       summary: '批量添加数据集条目',
     }),
     removeItem: op.delete('/{id}/items/{itemId}', {
+      command: { type: 'ai.ai.eval.remove-item', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'ai:eval:manage' },
       params: aiEvalItemParams,
       summary: '删除数据集条目',

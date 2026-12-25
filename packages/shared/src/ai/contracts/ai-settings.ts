@@ -41,6 +41,7 @@ export const aiSettingsContract = defineContract(
       summary: '获取我的 AI 设置（个人指令 / AI 记忆开关等）',
     }),
     save: op.put('/', {
+      command: { type: 'ai.ai.settings.save', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       body: saveAiUserSettingsSchema,
       response: aiUserSettingsSchema,
@@ -52,12 +53,27 @@ export const aiSettingsContract = defineContract(
       summary: '查看我的 AI 记忆画像（working memory）',
     }),
     saveMemoryProfile: op.put('/memory-profile', {
+      command: {
+        type: 'ai.ai.settings.save-memory-profile',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       body: updateAiMemoryProfileSchema,
       response: aiMemoryProfileSchema,
       summary: '编辑我的 AI 记忆画像',
     }),
-    clearMemoryProfile: op.delete('/memory-profile', { access: 'authenticated', summary: '清空我的 AI 记忆画像' }),
+    clearMemoryProfile: op.delete('/memory-profile', {
+      command: {
+        type: 'ai.ai.settings.clear-memory-profile',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
+      access: 'authenticated',
+      summary: '清空我的 AI 记忆画像',
+    }),
   },
   { tags: ['AI'] },
 );

@@ -108,12 +108,14 @@ export const aiProviderContract = defineContract(
       summary: '获取 AI 服务商配置详情',
     }),
     create: op.post('/', {
+      command: { type: 'ai.ai.providers.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'ai:provider:create', platformOnly: 'multi-tenant' },
       body: createAiProviderConfigSchema,
       response: aiProviderConfigSchema,
       summary: '创建 AI 服务商配置',
     }),
     update: op.put('/{id}', {
+      command: { type: 'ai.ai.providers.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'ai:provider:edit', platformOnly: 'multi-tenant' },
       params: idParam,
       body: updateAiProviderConfigSchema,
@@ -121,11 +123,18 @@ export const aiProviderContract = defineContract(
       summary: '更新 AI 服务商配置',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'ai.ai.providers.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'ai:provider:delete', platformOnly: 'multi-tenant' },
       params: idParam,
       summary: '删除 AI 服务商配置',
     }),
     setDefault: op.post('/{id}/set-default', {
+      command: {
+        type: 'ai.ai.providers.set-default',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'ai:provider:edit', platformOnly: 'multi-tenant' },
       params: idParam,
       response: aiProviderConfigSchema,

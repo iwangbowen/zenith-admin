@@ -14,7 +14,12 @@ export const aiArenaContract = defineContract(
       response: z.string(),
       summary: '多模型对比单栏流式（不落库、不带历史；前端并行调用两次）',
     }),
-    vote: op.post('/vote', { access: 'authenticated', body: arenaVoteSchema, summary: '提交多模型对比投票' }),
+    vote: op.post('/vote', {
+      command: { type: 'ai.ai.arena.vote', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      access: 'authenticated',
+      body: arenaVoteSchema,
+      summary: '提交多模型对比投票',
+    }),
   },
   { tags: ['AI'] },
 );
