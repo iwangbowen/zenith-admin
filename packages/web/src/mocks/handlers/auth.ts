@@ -151,6 +151,7 @@ export const authHandlers = [
     const imp = session?.impersonation;
     return ok({
       ...userWithoutPassword,
+      viewingTenantId: session?.viewingTenantId ?? null,
       permissions,
       lastLoginAt: latestLogin?.createdAt ?? null,
       lastLoginIp: latestLogin?.ip ?? null,

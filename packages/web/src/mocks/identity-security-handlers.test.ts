@@ -80,3 +80,9 @@ it('preserves the platform super-admin wildcard in the Demo session response', a
   expect(response.status).toBe(200);
   expect((await response.json()).data.permissions).toEqual(['*']);
 });
+
+it('keeps the selected viewing tenant in the Demo session response', async () => {
+  const response = await call(authContract.me.fullPath, mockAccessToken('admin', 2));
+  expect(response.status).toBe(200);
+  expect((await response.json()).data.viewingTenantId).toBe(2);
+});
