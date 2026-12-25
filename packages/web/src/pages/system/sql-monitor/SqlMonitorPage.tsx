@@ -35,7 +35,7 @@ import {
   useSqlMonitorSessionAction,
 } from '@/hooks/queries/sql-monitor';
 import { confirmDanger } from '@/utils/confirm';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn } from '@/utils/table-columns';
+import { dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis } from '@/utils/table-columns';
 import { numberSorter } from '@/utils/table-sorters';
 import DateTimeText from '@/components/DateTimeText';
 import {
@@ -301,8 +301,8 @@ export default function SqlMonitorPage() {
       key: 'database',
       title: '数据库',
       dataIndex: 'database',
-      width: 130,
-      render: (value: string | null) => value ?? EMPTY_PLACEHOLDER,
+      width: 220,
+      render: renderEllipsis,
     },
     overflowTagColumn<SqlMonitorSession>({
       title: '状态',
@@ -322,14 +322,16 @@ export default function SqlMonitorPage() {
     {
       key: 'wait',
       title: '等待',
-      width: 130,
+      width: 160,
       render: (_: unknown, row: SqlMonitorSession) =>
         row.waitEventType || row.waitEvent ? (
-          <Text type="warning" size="small">
+          <Text type="warning" size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
             {[row.waitEventType, row.waitEvent].filter(Boolean).join(' / ')}
           </Text>
         ) : (
-          <Text type="tertiary">{EMPTY_PLACEHOLDER}</Text>
+          <Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
+            {EMPTY_PLACEHOLDER}
+          </Text>
         ),
     },
     {

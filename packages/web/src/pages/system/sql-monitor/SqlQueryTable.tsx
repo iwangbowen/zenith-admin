@@ -1,4 +1,4 @@
-import { EMPTY_PLACEHOLDER, renderCodeEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, renderCodeEllipsis, renderEllipsis } from '@/utils/table-columns';
 import { type SqlMonitorQuery } from '@zenith/shared/platform';
 import { type SqlMonitorQueriesParams } from '@/hooks/queries/sql-monitor';
 import type { ColumnProps, TableProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -65,7 +65,7 @@ export function QueryTable({
       minWidth: 360,
       render: (value: string | null) => renderQueryText(value),
     },
-    { key: 'databaseName', title: '数据库', dataIndex: 'databaseName', width: 140, ellipsis: true },
+    { key: 'databaseName', title: '数据库', dataIndex: 'databaseName', width: 220, render: renderEllipsis },
     {
       key: 'queryId',
       title: 'Query ID',
