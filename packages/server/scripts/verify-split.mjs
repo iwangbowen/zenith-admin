@@ -25,7 +25,10 @@ const fallbackUrl = 'postgresql://postgres:postgres@localhost:5432/zenith_admin'
 const appUrl = new URL(process.env.DATABASE_URL ?? fallbackUrl);
 const bootstrapUrl = process.env.DATABASE_BOOTSTRAP_URL ? new URL(process.env.DATABASE_BOOTSTRAP_URL) : null;
 const adminUrl = new URL(
-  process.env.DATABASE_BOOTSTRAP_URL ?? process.env.DATABASE_ADMIN_URL ?? process.env.DATABASE_MIGRATION_URL ?? appUrl.toString(),
+  process.env.DATABASE_BOOTSTRAP_URL ??
+    process.env.DATABASE_ADMIN_URL ??
+    process.env.DATABASE_MIGRATION_URL ??
+    appUrl.toString(),
 );
 const migrationUrl = new URL(
   process.env.DATABASE_MIGRATION_URL ?? process.env.DATABASE_ADMIN_URL ?? adminUrl.toString(),
@@ -45,6 +48,8 @@ const scratch = await mkdtemp(join(tmpdir(), 'zenith-split-'));
 const baseEnv = {
   ...process.env,
   NODE_ENV: 'development',
+  MULTI_TENANT_MODE: 'true',
+  LICENSE_MODE: 'off',
   LOG_CONSOLE_PRETTY: 'false',
   DATABASE_URL: withDatabase(appUrl),
   DATABASE_MIGRATION_URL: withDatabase(migrationUrl),
@@ -162,6 +167,45 @@ async function main() {
   const pending = await waitFor(API + '/api/async-tasks/' + taskId, (res) => res.ok, 15_000, headers);
   assert(pending.data.status === 'pending', 'API persisted the task without consuming the shared queue');
 
+  const suffix = String(Date.now()).slice(-8);
+  const tenantCode = `split_qa_${suffix}`;
+  const tenantAdmin = `split_admin_${suffix}`;
+  const tenantPassword = 'SplitQa123456';
+  const tenantCreated = await fetch(`${API}/api/tenants`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      name: `Split QA ${suffix}`,
+      code: tenantCode,
+      adminUsername: tenantAdmin,
+      adminPassword: tenantPassword,
+    }),
+  }).then((res) => res.json());
+  if (tenantCreated.code !== 0) throw new Error(`创建租户失败：${tenantCreated.message}`);
+  const tenantId = tenantCreated.data.id;
+  const tenantLogin = await fetch(`${API}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ tenantCode, username: tenantAdmin, password: tenantPassword }),
+  }).then((res) => res.json());
+  const tenantToken = tenantLogin.data?.token?.accessToken;
+  if (tenantLogin.code !== 0 || !tenantToken) throw new Error(`租户管理员登录失败：${tenantLogin.message}`);
+  const tenantHeaders = { authorization: `Bearer ${tenantToken}`, 'content-type': 'application/json' };
+  const tenantSubmit = await fetch(`${API}/api/task-demo/submit`, {
+    method: 'POST',
+    headers: tenantHeaders,
+    body: JSON.stringify({ taskType: 'demo-batch', totalItems: 3, itemDelayMs: 30 }),
+  }).then((res) => res.json());
+  if (tenantSubmit.code !== 0) throw new Error(`租户提交任务失败：${tenantSubmit.message}`);
+  const tenantTaskId = tenantSubmit.data.id;
+  const tenantPending = await waitFor(
+    API + '/api/async-tasks/' + tenantTaskId,
+    (res, body) => res.ok && body?.data?.status === 'pending',
+    15_000,
+    tenantHeaders,
+  );
+  assert(tenantPending.data.tenantId === tenantId, 'tenant task is persisted with the authenticated tenant ownership');
+
   const workersStarted = performance.now();
   start('worker-a', { ZENITH_ROLES: 'worker', WORKER_HEALTH_PORT: String(WORKER_PORT) });
   start('worker-b', { ZENITH_ROLES: 'worker', WORKER_HEALTH_PORT: String(SECOND_WORKER_PORT) });
@@ -192,7 +236,27 @@ async function main() {
     done.data.status === 'success' && done.data.attempts === 1,
     'one Worker completed the submitted task in one attempt',
   );
-  console.log(JSON.stringify({ apiReadyMs, workerStartupMs, taskId, taskStatus: done.data.status }));
+  const tenantDone = await waitFor(
+    API + '/api/async-tasks/' + tenantTaskId,
+    (res, body) => res.ok && ['success', 'failed', 'cancelled'].includes(body?.data?.status),
+    60_000,
+    tenantHeaders,
+  );
+  assert(
+    tenantDone.data.status === 'success' && tenantDone.data.attempts === 1 && tenantDone.data.tenantId === tenantId,
+    'one Worker completed the tenant-scoped task under its own RLS context',
+  );
+  console.log(
+    JSON.stringify({
+      apiReadyMs,
+      workerStartupMs,
+      taskId,
+      taskStatus: done.data.status,
+      tenantTaskId,
+      tenantTaskStatus: tenantDone.data.status,
+      tenantId,
+    }),
+  );
 }
 
 try {
