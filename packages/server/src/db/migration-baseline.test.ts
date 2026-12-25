@@ -79,8 +79,10 @@ describe('空库迁移基准', () => {
       expect(match[1]).toBe(match[3]);
       enabled.add(match[1]);
     }
+    // 无 tenant_id 的父表作用域子表由显式白名单管理（策略必须在 0003 中登记）
+    const parentScopedTables = new Set(['dict_items']);
     expect([...tenantTables].filter((table) => !enabled.has(table))).toEqual([]);
-    expect([...enabled].filter((table) => !tenantTables.has(table))).toEqual([]);
+    expect([...enabled].filter((table) => !tenantTables.has(table) && !parentScopedTables.has(table))).toEqual([]);
     expect(rlsPolicies).toContain('app_security.is_tenantless()');
     expect(rlsPolicies).toContain("i.inhparent = 'public.drive_activities'::regclass");
   });

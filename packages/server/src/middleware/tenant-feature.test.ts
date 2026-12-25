@@ -7,9 +7,6 @@ vi.mock('../config', () => ({ config: configMock }));
 
 const packageMock = vi.hoisted(() => ({ getTenantPackageFeatureSet: vi.fn() }));
 vi.mock('../lib/tenant-package', () => packageMock);
-vi.mock('../lib/tenant', () => ({
-  isPlatformAdmin: (user: TestUser) => user.roles.includes('super_admin') && user.tenantId === null,
-}));
 
 import {
   registerTenantFeatureMount,

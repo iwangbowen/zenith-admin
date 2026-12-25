@@ -3,8 +3,6 @@ import { tryGetContext } from 'hono/context-storage';
 import { LICENSE_FEATURE_LABELS, type LicenseFeatureKey } from '@zenith/shared/licensing';
 import { config } from '../config';
 import { errBody } from '../lib/openapi-schemas';
-import { isPlatformAdmin } from '../lib/tenant';
-import { getTenantPackageFeatureSet } from '../lib/tenant-package';
 import type { JwtPayload } from './auth';
 
 const featureByPath = new Map<string, LicenseFeatureKey>();
@@ -46,10 +44,14 @@ type ScopeCarrier = {
   get: (key: string) => unknown;
 };
 
+function isPlatformAdminPayload(user: JwtPayload): boolean {
+  return (user.roles ?? []).includes('super_admin') && (user.tenantId ?? null) === null;
+}
+
 function resolveTenantScope(c: Context): { tenantId: number | null; platformAdmin: boolean } {
   const user = c.get('user') as JwtPayload | undefined;
   if (user) {
-    if (isPlatformAdmin(user)) return { tenantId: null, platformAdmin: true };
+    if (isPlatformAdminPayload(user)) return { tenantId: null, platformAdmin: true };
     return { tenantId: user.tenantId ?? null, platformAdmin: false };
   }
   const carrier = tryGetContext<never>() as ScopeCarrier | undefined;
@@ -78,6 +80,7 @@ export function tenantFeatureGate(explicitFeature?: LicenseFeatureKey): Middlewa
     if (!feature) return next();
     const { tenantId, platformAdmin } = resolveTenantScope(c);
     if (platformAdmin || tenantId == null) return next();
+    const { getTenantPackageFeatureSet } = await import('../lib/tenant-package');
     const features = await getTenantPackageFeatureSet(tenantId);
     if (features === null || features.has(feature)) return next();
     const label = LICENSE_FEATURE_LABELS[feature] ?? feature;
