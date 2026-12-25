@@ -147,12 +147,24 @@ export const memberCmsContract = defineContract(
       },
     }),
     updateContribution: op.put('/contributions/{id}', {
+      command: {
+        type: 'member.cms.contribution-update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       params: idParam,
       body: updateCmsContributionSchema,
       response: cmsContributionSchema,
       summary: '修改投稿并重新提交',
     }),
     removeContribution: op.delete('/contributions/{id}', {
+      command: {
+        type: 'member.cms.contribution-remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       params: idParam,
       body: cmsContentCasSchema,
       summary: '删除投稿（草稿/被驳回）',
@@ -162,23 +174,48 @@ export const memberCmsContract = defineContract(
       response: cmsInteractionStateSchema,
       summary: '我对内容的互动状态（点赞/收藏 + 计数）',
     }),
-    like: op.post('/contents/{id}/like', { params: idParam, response: cmsInteractionStateSchema, summary: '点赞内容' }),
+    like: op.post('/contents/{id}/like', {
+      command: { type: 'member.cms.like', execution: 'sync', idempotency: 'natural' },
+      params: idParam,
+      response: cmsInteractionStateSchema,
+      summary: '点赞内容',
+    }),
     unlike: op.delete('/contents/{id}/like', {
+      command: {
+        type: 'member.cms.unlike',
+        execution: 'sync',
+        idempotency: 'natural',
+      },
       params: idParam,
       response: cmsInteractionStateSchema,
       summary: '取消点赞',
     }),
     favorite: op.post('/contents/{id}/favorite', {
+      command: {
+        type: 'member.cms.favorite',
+        execution: 'sync',
+        idempotency: 'natural',
+      },
       params: idParam,
       response: cmsInteractionStateSchema,
       summary: '收藏内容',
     }),
     unfavorite: op.delete('/contents/{id}/favorite', {
+      command: {
+        type: 'member.cms.unfavorite',
+        execution: 'sync',
+        idempotency: 'natural',
+      },
       params: idParam,
       response: cmsInteractionStateSchema,
       summary: '取消收藏',
     }),
     recordView: op.post('/contents/{id}/view', {
+      command: {
+        type: 'member.cms.view',
+        execution: 'sync',
+        idempotency: 'natural',
+      },
       params: idParam,
       summary: '记录浏览历史（去重累计，保留最近 100 条）',
     }),
@@ -192,7 +229,15 @@ export const memberCmsContract = defineContract(
       response: paginated(cmsMemberContentItemSchema),
       summary: '我的浏览历史（最近浏览优先）',
     }),
-    clearViewHistory: op.delete('/view-history', { summary: '清空我的浏览历史' }),
+    clearViewHistory: op.delete('/view-history', {
+      command: {
+        type: 'member.cms.view-history-clear',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
+      summary: '清空我的浏览历史',
+    }),
     subscriptions: op.get('/subscriptions', {
       query: memberCmsSubscriptionListQuery,
       response: paginated(cmsMemberSubscriptionSchema),
@@ -210,12 +255,24 @@ export const memberCmsContract = defineContract(
       command: { type: 'member.cms.subscribe', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     updateSubscription: op.put('/subscriptions/{id}', {
+      command: {
+        type: 'member.cms.subscription-update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       params: idParam,
       body: updateCmsSubscriptionSchema,
       response: cmsMemberSubscriptionSchema,
       summary: '更新我的订阅通知设置',
     }),
     cancelSubscription: op.delete('/subscriptions/{id}', {
+      command: {
+        type: 'member.cms.subscription-cancel',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       params: idParam,
       response: cmsMemberSubscriptionSchema,
       summary: '取消我的 CMS 订阅',
@@ -231,7 +288,11 @@ export const memberCmsContract = defineContract(
       response: paginated(cmsMemberCommentSchema),
       summary: '我的评论列表',
     }),
-    removeComment: op.delete('/comments/{id}', { params: idParam, summary: '删除我的评论' }),
+    removeComment: op.delete('/comments/{id}', {
+      command: { type: 'member.cms.comment-remove', execution: 'sync', idempotency: 'natural' },
+      params: idParam,
+      summary: '删除我的评论',
+    }),
     submitInteraction: op.post('/interactions/{id}/submit', {
       params: idParam,
       query: memberCmsInteractionSubmitQuery,

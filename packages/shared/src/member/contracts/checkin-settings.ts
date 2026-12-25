@@ -27,6 +27,12 @@ export const checkinSettingsContract = defineContract(
       summary: '获取签到设置',
     }),
     update: op.put('/', {
+      command: {
+        type: 'member.checkin-settings.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:checkin:setting:update' },
       audit: '更新签到设置',
       body: updateCheckinSettingsSchema,

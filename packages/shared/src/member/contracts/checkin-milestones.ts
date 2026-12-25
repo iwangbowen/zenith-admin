@@ -36,6 +36,12 @@ export const checkinMilestoneContract = defineContract(
       summary: '签到里程碑列表',
     }),
     create: op.post('/', {
+      command: {
+        type: 'member.checkin-milestone.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:checkin:milestone:create' },
       audit: '创建签到里程碑',
       body: createCheckinMilestoneSchema,
@@ -43,6 +49,12 @@ export const checkinMilestoneContract = defineContract(
       summary: '创建签到里程碑',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'member.checkin-milestone.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:checkin:milestone:update' },
       audit: '更新签到里程碑',
       params: idParam,
@@ -51,6 +63,12 @@ export const checkinMilestoneContract = defineContract(
       summary: '更新签到里程碑',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'member.checkin-milestone.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:checkin:milestone:delete' },
       audit: '删除签到里程碑',
       params: idParam,

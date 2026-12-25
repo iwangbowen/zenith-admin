@@ -20,11 +20,21 @@ export const memberPushContract = defineContract(
   '/api/member/push/devices',
   {
     bind: op.post('/', {
+      command: {
+        type: 'member.push.bind',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       body: bindPushDeviceSchema,
       response: memberPushDeviceSchema,
       summary: '绑定推送设备（登录后上报 RegistrationID）',
     }),
-    unbind: op.delete('/{deviceId}', { params: pushDeviceIdParam, summary: '解绑推送设备（登出时调用）' }),
+    unbind: op.delete('/{deviceId}', {
+      command: { type: 'member.push.unbind', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      params: pushDeviceIdParam,
+      summary: '解绑推送设备（登出时调用）',
+    }),
   },
   { tags: ['会员推送'], security: 'member-bearer' },
 );

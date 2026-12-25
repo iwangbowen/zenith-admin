@@ -42,6 +42,12 @@ export const memberLevelContract = defineContract(
       summary: '等级详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'member.level.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:level:create' },
       audit: '创建会员等级',
       body: createMemberLevelSchema,
@@ -49,6 +55,12 @@ export const memberLevelContract = defineContract(
       summary: '创建等级',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'member.level.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:level:update' },
       audit: '更新会员等级',
       params: idParam,
@@ -57,6 +69,12 @@ export const memberLevelContract = defineContract(
       summary: '更新等级',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'member.level.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:level:delete' },
       audit: '删除会员等级',
       params: idParam,

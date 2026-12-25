@@ -96,6 +96,12 @@ export const couponContract = defineContract(
       summary: '领券记录',
     }),
     revokeRecord: op.post('/records/{id}/revoke', {
+      command: {
+        type: 'member.coupon.revoke',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:coupon:revoke' },
       audit: '作废优惠券',
       params: idParam,
@@ -122,6 +128,12 @@ export const couponContract = defineContract(
       summary: '优惠券详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'member.coupon.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:coupon:create' },
       audit: '创建优惠券',
       body: createCouponSchema,
@@ -129,6 +141,12 @@ export const couponContract = defineContract(
       summary: '创建优惠券',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'member.coupon.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:coupon:update' },
       audit: '更新优惠券',
       params: idParam,
@@ -146,6 +164,12 @@ export const couponContract = defineContract(
       command: { type: 'member.coupon.issue', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'member.coupon.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:coupon:delete' },
       audit: '删除优惠券',
       params: idParam,

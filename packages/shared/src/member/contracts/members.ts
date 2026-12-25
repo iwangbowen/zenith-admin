@@ -154,18 +154,36 @@ export const memberContract = defineContract(
   '/api/members',
   {
     batchStatus: op.put('/batch-status', {
+      command: {
+        type: 'member.batch-status',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:member:update' },
       audit: { description: '批量更改会员状态', module: '会员管理' },
       body: batchUpdateMemberStatusSchema,
       summary: '批量更改会员状态',
     }),
     batchLevel: op.put('/batch-level', {
+      command: {
+        type: 'member.batch-level',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:member:update' },
       audit: { description: '批量调整会员等级', module: '会员管理' },
       body: batchUpdateMemberLevelSchema,
       summary: '批量调整会员等级',
     }),
     batchTags: op.put('/batch-tags', {
+      command: {
+        type: 'member.batch-tags',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:member:update' },
       audit: { description: '批量打标签', module: '会员管理' },
       body: batchAddMemberTagsSchema,
@@ -196,6 +214,12 @@ export const memberContract = defineContract(
       summary: '会员登录日志',
     }),
     makeupCheckin: op.post('/{id}/checkin/makeup', {
+      command: {
+        type: 'member.checkin.makeup',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:checkin:makeup' },
       audit: { description: '会员补签', module: '会员签到' },
       params: idParam,
@@ -213,6 +237,12 @@ export const memberContract = defineContract(
       command: { type: 'member.growth.adjust', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     setTags: op.put('/{id}/tags', {
+      command: {
+        type: 'member.tags-set',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:member:update' },
       audit: { description: '设置会员标签', module: '会员管理' },
       params: idParam,
@@ -227,6 +257,12 @@ export const memberContract = defineContract(
       summary: '会员详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'member.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:member:create' },
       audit: { description: '创建会员', module: '会员管理' },
       body: createMemberSchema,
@@ -234,6 +270,12 @@ export const memberContract = defineContract(
       summary: '创建会员',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'member.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:member:update' },
       audit: { description: '更新会员', module: '会员管理' },
       params: idParam,
@@ -242,6 +284,12 @@ export const memberContract = defineContract(
       summary: '更新会员',
     }),
     setStatus: op.put('/{id}/status', {
+      command: {
+        type: 'member.status-set',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:member:update' },
       audit: { description: '设置会员状态', module: '会员管理' },
       params: idParam,
@@ -250,6 +298,12 @@ export const memberContract = defineContract(
       summary: '设置会员状态',
     }),
     resetPassword: op.post('/{id}/reset-password', {
+      command: {
+        type: 'member.password-reset',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:member:update' },
       audit: { description: '重置会员密码', module: '会员管理' },
       params: idParam,
@@ -257,6 +311,12 @@ export const memberContract = defineContract(
       summary: '重置会员密码',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'member.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:member:delete' },
       audit: { description: '删除会员', module: '会员管理' },
       params: idParam,

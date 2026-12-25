@@ -31,6 +31,12 @@ export const checkinRuleContract = defineContract(
       summary: '签到规则列表',
     }),
     create: op.post('/', {
+      command: {
+        type: 'member.checkin-rule.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:checkin:rule:create' },
       audit: '创建签到规则',
       body: createCheckinRuleSchema,
@@ -38,6 +44,12 @@ export const checkinRuleContract = defineContract(
       summary: '创建签到规则',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'member.checkin-rule.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:checkin:rule:update' },
       audit: '更新签到规则',
       params: idParam,
@@ -46,6 +58,12 @@ export const checkinRuleContract = defineContract(
       summary: '更新签到规则',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'member.checkin-rule.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:checkin:rule:delete' },
       audit: '删除签到规则',
       params: idParam,

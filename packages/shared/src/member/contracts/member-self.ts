@@ -244,8 +244,15 @@ export const memberSelfContract = defineContract(
       response: z.object({ count: z.int() }),
       summary: '未读通知数',
     }),
-    markAllRead: op.put('/notifications/read-all', { summary: '全部标记已读' }),
-    markRead: op.put('/notifications/{id}/read', { params: idParam, summary: '标记通知已读' }),
+    markAllRead: op.put('/notifications/read-all', {
+      command: { type: 'member.notification.read-all', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      summary: '全部标记已读',
+    }),
+    markRead: op.put('/notifications/{id}/read', {
+      command: { type: 'member.notification.read', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      params: idParam,
+      summary: '标记通知已读',
+    }),
     inviteSummary: op.get('/invite/summary', { response: memberInviteSummarySchema, summary: '我的邀请汇总' }),
   },
   { tags: ['MemberSelf'], security: 'member-bearer' },

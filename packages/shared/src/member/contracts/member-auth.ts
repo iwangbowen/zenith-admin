@@ -78,44 +78,92 @@ export const memberAuthContract = defineContract(
   '/api/member/auth',
   {
     smsCode: op.post('/sms-code', {
+      command: {
+        type: 'member.auth.sms-code',
+        execution: 'sync',
+        idempotency: 'protocol',
+      },
       body: memberSmsCodeSchema,
       response: memberSmsCodeResultSchema,
       summary: '发送会员短信验证码',
       public: true,
     }),
     register: op.post('/register', {
+      command: {
+        type: 'member.auth.register',
+        execution: 'sync',
+        idempotency: 'protocol',
+      },
       body: memberRegisterSchema,
       response: memberLoginResultSchema,
       summary: '会员注册',
       public: true,
     }),
     login: op.post('/login', {
+      command: {
+        type: 'member.auth.login',
+        execution: 'sync',
+        idempotency: 'protocol',
+      },
       body: memberLoginSchema,
       response: memberLoginResponseSchema,
       summary: '会员登录',
       public: true,
     }),
     refresh: op.post('/refresh', {
+      command: {
+        type: 'member.auth.refresh',
+        execution: 'sync',
+        idempotency: 'protocol',
+      },
       body: memberRefreshTokenSchema,
       response: memberRefreshResultSchema,
       summary: '刷新会员令牌',
       public: true,
     }),
     resetPassword: op.post('/reset-password', {
+      command: {
+        type: 'member.auth.reset-password',
+        execution: 'sync',
+        idempotency: 'protocol',
+      },
       body: memberResetPasswordSchema,
       summary: '会员重置密码（短信验证码）',
       public: true,
     }),
-    logout: op.post('/logout', { summary: '会员退出登录' }),
+    logout: op.post('/logout', {
+      command: { type: 'member.auth.logout', execution: 'sync', idempotency: 'natural' },
+      summary: '会员退出登录',
+    }),
     me: op.get('/me', { response: memberSchema, summary: '获取当前会员', unmasked: true }),
     updateProfile: op.put('/profile', {
+      command: {
+        type: 'member.auth.profile-update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       body: memberUpdateProfileSchema,
       response: memberSchema,
       summary: '修改会员资料',
       unmasked: true,
     }),
-    changePassword: op.put('/password', { body: memberChangePasswordSchema, summary: '修改会员密码' }),
+    changePassword: op.put('/password', {
+      command: {
+        type: 'member.auth.password-change',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
+      body: memberChangePasswordSchema,
+      summary: '修改会员密码',
+    }),
     deactivate: op.post('/deactivate', {
+      command: {
+        type: 'member.auth.deactivate',
+        execution: 'sync',
+        idempotency: 'protocol',
+      },
       body: memberDeactivateSchema,
       response: memberDeactivationResultSchema,
       summary: '申请注销会员账户',

@@ -44,6 +44,12 @@ export const memberTagContract = defineContract(
       summary: '会员标签列表',
     }),
     create: op.post('/', {
+      command: {
+        type: 'member.tag.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:member:update' },
       audit: '创建会员标签',
       body: saveMemberTagSchema,
@@ -51,6 +57,12 @@ export const memberTagContract = defineContract(
       summary: '创建会员标签',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'member.tag.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:member:update' },
       audit: '更新会员标签',
       params: idParam,
@@ -59,6 +71,12 @@ export const memberTagContract = defineContract(
       summary: '更新会员标签',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'member.tag.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'member:member:update' },
       audit: '删除会员标签',
       params: idParam,
