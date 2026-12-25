@@ -41,7 +41,7 @@ export const aiHttpToolContract = defineContract(
   '/api/ai/http-tools',
   {
     list: op.get('/', {
-      access: { permission: 'ai:tool:list' },
+      access: { permission: 'ai:tool:list', platformOnly: 'multi-tenant' },
       response: z.array(aiHttpToolSchema),
       summary: '获取 HTTP API 工具列表（管理员）',
     }),
@@ -51,14 +51,14 @@ export const aiHttpToolContract = defineContract(
       summary: '获取可用工具列表（智能体编辑器勾选用，仅需登录）',
     }),
     create: op.post('/', {
-      access: { permission: 'ai:tool:manage' },
+      access: { permission: 'ai:tool:manage', platformOnly: 'multi-tenant' },
       audit: '创建 AI HTTP 工具',
       body: createAiHttpToolSchema,
       response: aiHttpToolSchema,
       summary: '创建 HTTP API 工具',
     }),
     update: op.put('/{id}', {
-      access: { permission: 'ai:tool:manage' },
+      access: { permission: 'ai:tool:manage', platformOnly: 'multi-tenant' },
       audit: '更新 AI HTTP 工具',
       params: idParam,
       body: updateAiHttpToolSchema,
@@ -66,7 +66,7 @@ export const aiHttpToolContract = defineContract(
       summary: '更新 HTTP API 工具',
     }),
     remove: op.delete('/{id}', {
-      access: { permission: 'ai:tool:manage' },
+      access: { permission: 'ai:tool:manage', platformOnly: 'multi-tenant' },
       audit: '删除 AI HTTP 工具',
       params: idParam,
       summary: '删除 HTTP API 工具',

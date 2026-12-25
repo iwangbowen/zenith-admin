@@ -5,16 +5,16 @@
 
 | 分类 | 数量 | 含义 | 隔离现状 |
 | --- | ---: | --- | --- |
-| `tenantDirect`（直接带 `tenant_id`） | 384 | 业务根表 / 聚合根 / 原租户业务子表 / 有独立写路径的表 | 全部启用 `ENABLE + FORCE RLS` 且具备 `tenant_isolation` 策略；33 张继承读取表额外具备 `tenant_isolation_read` |
+| `tenantDirect`（直接带 `tenant_id`） | 390 | 业务根表 / 聚合根 / 原租户业务子表 / 租户级配置表 / 有独立写路径的表 | 全部启用 `ENABLE + FORCE RLS` 且具备 `tenant_isolation` 策略；33 张继承读取表额外具备 `tenant_isolation_read` |
 | `tenantChildTables`（无 `tenant_id`，经父表可追溯） | 0 | 原 136 张子表已完成收口：129 张租户业务子表补直接 `tenant_id`，7 张 `channel_*` 改判平台全局表 | 已清空；新增无 `tenant_id` 子表必须显式补列或登记为平台全局表 |
-| `platformGlobalTables`（平台级全局表） | 174 | 不属于某一租户的平台配置、目录、运维、监控、审计或明确按平台级设计的模块数据；另含 7 张平台级 `channels` 子表 | 不启用租户 RLS；平台共享配置必须限制为平台管理员写 |
+| `platformGlobalTables`（平台级全局表） | 168 | 不属于某一租户的平台配置、目录、运维、监控、审计或明确按平台级设计的模块数据；另含 7 张平台级 `channels` 子表 | 不启用租户 RLS；平台共享配置与平台运维接口必须限制为平台管理员写 |
 
 基线表总数：**558 张**（`0001_baseline.sql`）。
 
-## 一、直接带 `tenant_id` 的表（384）
+## 一、直接带 `tenant_id` 的表（390）
 
-全部由 Drizzle 原生 RLS DSL 声明：`0001_baseline.sql`（drizzle-kit 从 schema 元数据生成）为 384 张表启用 `ENABLE ROW LEVEL SECURITY` 并创建静态策略（`tenant_isolation` 及 33 张表的 `tenant_isolation_read`，共 419 条策略），`0003_rls-enforcement.sql` 补齐 `FORCE ROW LEVEL SECURITY` 与分区子表策略。
-完整严格 / 继承分类见 `rls-table-classification.json`，由 `schema/rls.ts` / `schema/pg-core.ts` 与 `rls-baseline.test.ts` 校验一致性。
+全部由 Drizzle 原生 RLS DSL 声明：`0001_baseline.sql`（drizzle-kit 从 schema 元数据生成）为 390 张表启用 `ENABLE ROW LEVEL SECURITY` 并创建静态策略（`tenant_isolation` 及 33 张表的 `tenant_isolation_read`，共 425 条策略），`0003_rls-enforcement.sql` 补齐 `FORCE ROW LEVEL SECURITY` 与分区子表策略。
+完整严格 / 继承分类见 `rls-table-classification.json`（strict 357 / inherited 33 / noTenant 168），由 `schema/rls.ts` / `schema/pg-core.ts` 与 `rls-baseline.test.ts` 校验一致性。
 
 ### 1. 平台继承只读表（33 张）
 
@@ -40,6 +40,8 @@
   只读，跨租户用户-角色绑定在数据库层拒绝。
 - `member_coupons` 按会员所属租户归属，并校验优惠券模板租户兼容：平台券（`coupons.tenant_id IS NULL`）
   或同租户券可用，其他租户券拒绝。
+- `member_tag_bindings` 额外校验 `member_tags` 同租户引用；`member_checkin_milestone_awards` 额外校验
+  `checkin_milestones` 同租户引用。
 - `numbering_counters` 表示实际使用规则的租户：租户规则计数器跟随规则租户；平台默认规则在租户会话中
   取号时归属当前会话租户；平台级全局计数规则（如支付场景 `scope = 'global'`）使用平台共享计数行
   （`tenant_id IS NULL`），由额外的 `tenant_platform_global_counter` RLS 策略允许各租户安全更新同一
@@ -55,6 +57,20 @@
 子表 `tenant_id` 均有独立索引支撑强制 RLS 下的查询；触发器随表迁移自动生效，服务层无需逐条写路径
 显式补字段，但显式写入错误租户会被数据库拒绝。
 
+### 3. 租户级业务配置表（6 张）
+
+以下原平台共享配置已改为租户级配置（strict tenantDirect），均带可空 `tenant_id` 外键、严格 RLS、
+租户内组合唯一约束，并由 seed / 新建租户流程写入平台默认与每租户默认副本：
+
+- `member_levels`：`(tenant_id, level)` 唯一；`members.level_id` 通过 `tenant_reference_consistency`
+  触发器校验只能引用平台行或同租户行。
+- `member_tags`：`(tenant_id, name)` 唯一。
+- `checkin_rules`：`(tenant_id, day_number)` 唯一。
+- `checkin_settings`：`tenant_id` 唯一（每租户一份单例设置）。
+- `checkin_milestones`：`(tenant_id, cumulative_days)` 唯一；`coupon_id` 通过
+  `tenant_reference_consistency` 触发器校验平台券或同租户券。
+- `workflow_data_sources`：`(tenant_id, name)` 唯一；选项 / 记录缓存按租户作用域区分，读取前先做租户可见性校验。
+
 ## 二、无 `tenant_id` 的租户子表（0）
 
 原 136 张 `tenantChildTables` 已全部收口：
@@ -65,24 +81,23 @@
   `channel_message_targets`、`channel_messages`、`channel_quick_replies`、`channel_subscriptions`。
   若未来开放租户级渠道，需要重新迁移并补充租户列与 RLS。
 
-## 三、平台级全局表（174）
+## 三、平台级全局表（168）
 
 按类别分组（每张表的理由见 `tenant-table-audit.json`）：
 
-- **CMS 平台级模块（99 张）**：所有 `cms_*`。项目明确将 CMS 定位为平台级全局内容管理模块，不参与租户隔离（见 `docs/cms/site-groups-and-distribution.md`）。
+- **CMS 平台级模块（99 张）**：所有 `cms_*`。项目明确将 CMS 定位为平台级全局内容管理模块，不参与租户隔离（见 `docs/cms/site-groups-and-distribution.md`）。CMS 管理端通过 `cms_site_users` 与 CMS 站点 / 内容 ACL 做站点级授权，不等同于租户管理员权限，因此不强行全部标记 `platformOnly`。
 - **租户目录（3 张）**：`tenants`、`tenant_packages`、`tenant_package_features`。
-- **平台全局配置（8 张）**：`api_scopes`、`data_mask_policies`、`menus`、`rate_limit_rules`、`rate_plans`、`regions`、`retention_policies`、`tags`。
-- **平台运维/基础设施（26 张）**：`app_releases`、`client_apps`、部署/SSH/SSL/DB 备份、定时任务、OAuth/OIDC/Open API 等。
-- **平台基础设施与观测（20 张）**：`system_*`、`licenses`、`license_events`、`maintenance_*`、`ip_access_logs`、`file_storage_configs`、`iot_online_snapshots`、`workflow_engine_health_snapshots`、`export_daily_usage`、`managed_file_access_logs`、`ws_*` 等。
-- **平台共享配置（11 张）**：`ai_provider_configs`、`ai_http_tools`、`workflow_data_sources`、`channel_message_templates`、`checkin_milestones`、`checkin_rules`、`checkin_settings`、`member_levels`、`member_tags`、`notification_preferences`、`notification_recipient_settings`。
+- **平台全局配置（8 张）**：`api_scopes`、`data_mask_policies`、`menus`、`rate_limit_rules`、`rate_plans`、`regions`、`retention_policies`、`tags`。写接口均声明 `platformOnly: 'multi-tenant'`（保留必要的租户只读选项接口）。
+- **平台运维/基础设施（26 张）**：`app_releases`、`client_apps`、部署/SSH/SSL/DB 备份、定时任务、OAuth/OIDC/Open API 等。管理接口均声明 `platformOnly: 'multi-tenant'`，公开升级接口保持公开。
+- **平台基础设施与观测（20 张）**：`system_*`、`licenses`、`license_events`、`maintenance_*`、`ip_access_logs`、`file_storage_configs`、`iot_online_snapshots`、`workflow_engine_health_snapshots`、`export_daily_usage`、`managed_file_access_logs`、`ws_*` 等。管理接口统一声明 `platformOnly: 'multi-tenant'`；操作日志 / 追踪等租户敏感数据表已直接带 `tenant_id` 并走租户 RLS。
+- **平台共享配置（3 张）**：`ai_provider_configs`、`ai_http_tools`、`channel_message_templates`。全部管理接口声明 `platformOnly: 'multi-tenant'`（`ai_http_tools` 仅保留已认证只读的 `/available` 元数据接口）。
+- **账户级个人偏好（2 张）**：`notification_preferences`、`notification_recipient_settings`。按 `recipientType + recipientId` 归属当前登录用户 / 会员本人，只允许本人接口读写，不接受外部 `recipientId` 参数；不是平台共享配置，不启用租户 RLS。
 - **平台级渠道子表（7 张）**：`channel_auto_replies`、`channel_conversations`、`channel_menus`、`channel_message_targets`、`channel_messages`、`channel_quick_replies`、`channel_subscriptions`。
-
-**风险提示**：`platformSharedConfig` 中如果存在租户管理员可调用的写接口（例如 AI 服务商/HTTP 工具、远程数据源、会员等级/标签/签到配置等），
-必须补平台专属写门禁或改为租户级配置；否则虽然表没有 `tenant_id`，租户仍可能修改全局配置影响其他租户。
 
 ## 四、验证入口
 
 - 归属枚举、平台全局登记与分类完整性：`src/db/tenant-table-audit.test.ts`
 - 迁移基线、RLS 分类、租户触发器与索引门禁：`src/db/rls-baseline.test.ts`、`src/db/migration-baseline.test.ts`
+- 平台级全局表接口写门禁：`packages/shared/src/contract-rls-gates.test.ts`
 - 真实 PostgreSQL RLS / 触发器隔离运行态：设置 `RLS_TEST_DATABASE_URL` 后运行 `src/db/rls-isolation.integration.test.ts`
 - 服务层租户过滤静态扫描：`src/services/tenant-isolation.test.ts`

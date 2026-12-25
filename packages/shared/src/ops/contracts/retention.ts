@@ -80,12 +80,12 @@ export const retentionPolicyContract = defineContract(
   '/api/retention-policies',
   {
     list: op.get('/', {
-      access: { permission: 'system:retention:view' },
+      access: { permission: 'system:retention:view', platformOnly: 'multi-tenant' },
       response: z.array(retentionPolicySchema),
       summary: '数据保留策略列表',
     }),
     update: op.put('/{key}', {
-      access: { permission: 'system:retention:edit' },
+      access: { permission: 'system:retention:edit', platformOnly: 'multi-tenant' },
       audit: '更新数据保留策略',
       params: retentionPolicyKeyParam,
       body: updateRetentionPolicySchema,
@@ -93,20 +93,20 @@ export const retentionPolicyContract = defineContract(
       summary: '更新保留策略',
     }),
     preview: op.get('/{key}/preview', {
-      access: { permission: 'system:retention:view' },
+      access: { permission: 'system:retention:view', platformOnly: 'multi-tenant' },
       params: retentionPolicyKeyParam,
       response: retentionPreviewSchema,
       summary: '预览待清理行数',
     }),
     rows: op.get('/{key}/rows', {
-      access: { permission: 'system:retention:data:view' },
+      access: { permission: 'system:retention:data:view', platformOnly: 'multi-tenant' },
       params: retentionPolicyKeyParam,
       query: retentionPolicyRowsQuery,
       response: retentionPolicyRowsSchema,
       summary: '查看策略目标表数据',
     }),
     run: op.post('/{key}/run', {
-      access: { permission: 'system:retention:run' },
+      access: { permission: 'system:retention:run', platformOnly: 'multi-tenant' },
       audit: '手动执行数据保留策略',
       params: retentionPolicyKeyParam,
       response: retentionRunResultSchema,

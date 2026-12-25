@@ -68,32 +68,32 @@ export const logFileContract = defineContract(
   '/api/log-files',
   {
     list: op.get('/', {
-      access: { permission: 'system:log:files' },
+      access: { permission: 'system:log:files', platformOnly: 'multi-tenant' },
       response: z.array(logFileSchema),
       summary: '日志文件列表',
     }),
     content: op.get('/{filename}/content', {
-      access: { permission: 'system:log:files' },
+      access: { permission: 'system:log:files', platformOnly: 'multi-tenant' },
       params: logFileNameParam,
       query: logFileContentQuery,
       response: logLinesSchema,
       summary: '读取日志文件内容（末尾或链路定位窗口）',
     }),
     remove: op.delete('/{filename}', {
-      access: { permission: 'system:log:files:delete' },
+      access: { permission: 'system:log:files:delete', platformOnly: 'multi-tenant' },
       audit: '删除日志文件',
       params: logFileNameParam,
       summary: '删除日志文件',
     }),
     removeBatch: op.delete('/batch', {
-      access: { permission: 'system:log:files:delete' },
+      access: { permission: 'system:log:files:delete', platformOnly: 'multi-tenant' },
       audit: '批量删除日志文件',
       body: logFileNamesBody,
       response: logFileBatchDeleteResultSchema,
       summary: '批量删除日志文件',
     }),
     batchDownload: op.post('/batch-download', {
-      access: { permission: 'system:log:files:download' },
+      access: { permission: 'system:log:files:download', platformOnly: 'multi-tenant' },
       audit: '批量下载日志文件',
       body: logFileNamesBody,
       response: logFileBatchDownloadResultSchema,
@@ -102,13 +102,13 @@ export const logFileContract = defineContract(
       description: `文件数 / 总大小超过阈值（${LOG_SYNC_ZIP_MAX_FILES} 个 / ${LOG_SYNC_ZIP_MAX_BYTES / 1024 / 1024}MB）时转任务中心异步打包，完成后通知下载`,
     }),
     download: op.get('/{filename}/download', {
-      access: { permission: 'system:log:files:download' },
+      access: { permission: 'system:log:files:download', platformOnly: 'multi-tenant' },
       params: logFileNameParam,
       kind: 'file',
       summary: '下载日志文件',
     }),
     tail: op.get('/{filename}/tail', {
-      access: { permission: 'system:log:files' },
+      access: { permission: 'system:log:files', platformOnly: 'multi-tenant' },
       params: logFileNameParam,
       kind: 'sse',
       response: z.string(),

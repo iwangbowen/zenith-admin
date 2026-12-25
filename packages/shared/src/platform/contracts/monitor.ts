@@ -690,30 +690,30 @@ export const monitorContract = defineContract(
   '/api/monitor',
   {
     snapshot: op.get('/', {
-      access: { permission: 'system:monitor:view' },
+      access: { permission: 'system:monitor:view', platformOnly: 'multi-tenant' },
       response: monitorSnapshotSchema,
       summary: '获取服务器监控信息',
     }),
     timeseries: op.get('/timeseries', {
-      access: { permission: 'system:monitor:view' },
+      access: { permission: 'system:monitor:view', platformOnly: 'multi-tenant' },
       response: monitorTimeseriesSchema,
       summary: '获取最近 1h 监控时序数据',
     }),
     history: op.get('/history', {
-      access: { permission: 'system:monitor:view' },
+      access: { permission: 'system:monitor:view', platformOnly: 'multi-tenant' },
       query: monitorHistoryQuerySchema,
       response: monitorHistorySchema,
       summary: '获取持久化历史监控趋势（按时间范围分桶聚合）',
     }),
     ws: op.get('/ws', {
-      access: { permission: 'system:monitor:view' },
+      access: { permission: 'system:monitor:view', platformOnly: 'multi-tenant' },
       response: monitorWsMetricsSchema,
       summary: '获取 WebSocket 实时连接监控',
       description:
         '可见范围与「在线用户」页一致：平台管理员在平台视角看全部，切到租户视角或非平台管理员只看本租户，且看不到绑定平台超管角色用户的连接；累计计数器为平台级，不受该范围约束。',
     }),
     wsTrend: op.get('/ws/trend', {
-      access: { permission: 'system:monitor:view' },
+      access: { permission: 'system:monitor:view', platformOnly: 'multi-tenant' },
       response: monitorWsTrendSchema,
       summary: '获取 WebSocket 连接趋势（最近 1 小时，10 秒/点）',
       description:
@@ -723,7 +723,7 @@ export const monitorContract = defineContract(
         '计数器回退（节点重启）时丢弃该帧，因此趋势中不出现负值，但会出现断点。',
     }),
     wsTrendHistory: op.get('/ws/trend/history', {
-      access: { permission: 'system:monitor:view' },
+      access: { permission: 'system:monitor:view', platformOnly: 'multi-tenant' },
       query: monitorHistoryQuerySchema,
       response: monitorWsTrendHistorySchema,
       summary: '获取 WebSocket 连接趋势的持久化历史（按时间范围分桶聚合）',
@@ -732,7 +732,7 @@ export const monitorContract = defineContract(
         '失败列取桶内峰值，分桶窗口与系统指标历史一致；最长可回看 7 天，更早的采样由数据保留策略清理。',
     }),
     stream: op.get('/stream', {
-      access: { permission: 'system:monitor:view' },
+      access: { permission: 'system:monitor:view', platformOnly: 'multi-tenant' },
       kind: 'sse',
       response: z.string(),
       summary: '实时推送监控指标（SSE）',

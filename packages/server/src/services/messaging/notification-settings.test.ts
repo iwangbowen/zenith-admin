@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   readPreferences: vi.fn(),
   deletePreference: vi.fn(),
   savePreference: vi.fn(),
+  savePreferenceValues: vi.fn(),
   transaction: vi.fn(),
 }));
 vi.mock('./notification-overrides', () => ({ loadNotificationOverrides: mocks.loadOverrides }));
@@ -46,7 +47,12 @@ beforeEach(() => {
   mocks.transaction.mockImplementation(async (run) =>
     run({
       delete: () => ({ where: mocks.deletePreference }),
-      insert: () => ({ values: () => ({ onConflictDoUpdate: mocks.savePreference }) }),
+      insert: () => ({
+        values: (values: unknown) => {
+          mocks.savePreferenceValues(values);
+          return { onConflictDoUpdate: mocks.savePreference };
+        },
+      }),
     }),
   );
 });
@@ -101,6 +107,26 @@ describe('notification settings and policy', () => {
       await expect(saveMyNotificationPreferences({ items: [{ ...item, enabled: true }] })).resolves.toBeUndefined();
       expect(mocks.savePreference).toHaveBeenCalledOnce();
     });
+  });
+
+  it('writes preferences only for the current authenticated user recipient', async () => {
+    const userA = { userId: 101, username: 'user-a', roles: ['tenant_admin'], tenantId: 5 };
+    const userB = { userId: 202, username: 'user-b', roles: ['tenant_admin'], tenantId: 5 };
+    for (const user of [userA, userB]) {
+      mocks.savePreferenceValues.mockClear();
+      mocks.savePreference.mockClear();
+      await runWithCurrentUser(user, () => saveMyNotificationPreferences({ items: [{ ...item, enabled: true }] }));
+      expect(mocks.savePreferenceValues).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recipientType: 'user',
+          recipientId: user.userId,
+          eventKey,
+          channel: 'email',
+          enabled: true,
+        }),
+      );
+      expect(mocks.savePreference).toHaveBeenCalledOnce();
+    }
   });
 
   it('keeps member-only events in policy and excludes them from user preference writes', async () => {

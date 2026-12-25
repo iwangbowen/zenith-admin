@@ -92,15 +92,17 @@ Service、导出定义和后台任务应优先复用这些工具，避免手写 
 
 静态 RLS 策略的唯一来源是 Drizzle 原生 RLS DSL：`schema/rls.ts` 用 `pgPolicy` / `pgRole(...).existing()` 声明策略，`schema/pg-core.ts` 将 `drizzle-orm/pg-core` 的 `pgTable` 包装为按 `tenant_id` 自动 `enableRLS()` 的工厂（每次读取元数据都生成新的 `PgPolicy` 实例，不跨表共享可变对象）。`schema/` 下所有业务表文件都从 `./pg-core`（`payment/` 下为 `../pg-core`）导入 `pgTable`；分类以 `rls-table-classification.json` 为准，校验见 `src/db/rls-baseline.test.ts`。
 
-迁移链按依赖顺序为：`0000_security-bootstrap.sql`（`app_security` 函数、角色校验与授权、基础设施 schema，先于策略创建）→ `0001_baseline.sql`（drizzle-kit 从 schema 生成全量结构、384 张租户表的 `ENABLE ROW LEVEL SECURITY` 与全部静态策略）→ `0002_integrity-triggers.sql`（扩展、初始分区、触发器与租户一致性）→ `0003_rls-enforcement.sql`（custom migration，补齐 drizzle-kit 0.31.11 不支持的 `FORCE ROW LEVEL SECURITY`、分区子表动态策略与 `pg_stat_statements` 授权）。`0001_baseline.sql` 为 384 张带 `tenant_id` 的表生成共 419 条策略（384 条 `tenant_isolation` + 33 条 `tenant_isolation_read` + 1 条 `tenant_self_update` + 1 条 `tenant_platform_global_counter`；全量表均直接带 `tenant_id`，`tenantChildTables` 为空）：
+迁移链按依赖顺序为：`0000_security-bootstrap.sql`（`app_security` 函数、角色校验与授权、基础设施 schema，先于策略创建）→ `0001_baseline.sql`（drizzle-kit 从 schema 生成全量结构、390 张租户表的 `ENABLE ROW LEVEL SECURITY` 与全部静态策略）→ `0002_integrity-triggers.sql`（扩展、初始分区、触发器与租户一致性）→ `0003_rls-enforcement.sql`（custom migration，补齐 drizzle-kit 0.31.11 不支持的 `FORCE ROW LEVEL SECURITY`、分区子表动态策略与 `pg_stat_statements` 授权）。`0001_baseline.sql` 为 390 张带 `tenant_id` 的表生成共 425 条策略（390 条 `tenant_isolation` + 33 条 `tenant_isolation_read` + 1 条 `tenant_self_update` + 1 条 `tenant_platform_global_counter`；全量表均直接带 `tenant_id`，`tenantChildTables` 为空）：
 
 - 严格独占表：`is_exempt() OR tenant_id = tenant_id() OR (is_tenantless() AND tenant_id IS NULL)`；
 - 平台共享 / 默认值继承表（原有 `system_settings`、`dicts`、`sms_configs`、`sms_templates`、`workflow_forms`、`workflow_definitions`、`workflow_event_subscriptions`、`workflow_connectors`、`numbering_rules`、`numbering_bindings`、`identity_permission_policies`、`payment_risk_rules`、`coupons`、`notification_event_overrides`、`channels`、`roles`、`users`、`wiki_templates`、`wiki_tags`、`report_print_templates`、`rule_decision_tables`、`rule_decision_table_versions`、`rule_decision_flows`、`rule_scorecards`、`rule_lists`，以及补齐 `tenant_id` 的 `dict_items`、`role_menus`、`user_roles`、`identity_role_versions`、`numbering_versions`、`rule_list_items`、`system_settings_revisions`，共 33 张）：额外挂一条 `FOR SELECT` 的 `tenant_isolation_read` 策略允许租户读取 `tenant_id IS NULL` 的平台行，`FOR ALL` 的写入策略仍只允许自身租户；字典按「租户覆盖优先、平台默认回退」解析；`users` 另允许 `tenant` 作用域在 `app.actor_user_id` 与行 `id` 一致时更新自身平台账号行；`user_events` 仅允许租户额外读取 `tenant_id IS NULL AND properties->>'trustedCms' = 'true'` 的可信 CMS 事实；
 - `tenant_id = 0` 作为平台 / 无租户哨兵的聚合表（`analytics_daily_rollup`、`analytics_event_quality_daily`、`analytics_ingest_receipts`、`analytics_ingest_daily`、`analytics_ingest_rejection_daily`）：`tenantless` 访问 `tenant_id = 0` 行，`tenant` 只能访问自身 ID；
 - 全局事件字典 `analytics_event_meta`：任意已认证作用域共享读写，未设置 scope 仍 fail-closed；
 - `numbering_counters` 为平台级全局计数规则（`numbering_rules.tenant_id IS NULL` 且当前版本 `config.scope = 'global'`，如支付编号）增加 `tenant_platform_global_counter` 策略，使跨租户唯一号段使用同一平台计数行；租户规则 / 非全局平台默认规则的计数器由触发器归属实际使用租户；
-- 全部 129 张原租户子表通过 `0002_integrity-triggers.sql` 的 `tenant_consistency` 触发器从父表自动回填并校验 `tenant_id`：`user_roles` 按用户租户并校验角色租户一致，`member_coupons` 按会员租户并校验券模板租户兼容，其余多父表关联同时校验引用租户一致性；子表 `tenant_id` 均建独立索引；
-- 全局表（无 `tenant_id` 的 CMS、平台运维等 174 张，含 7 张平台级 `channel_*` 子表）不启用 RLS；三个分区父表（`drive_activities`、`drive_share_access_logs`、`iot_telemetry`）的子分区初始迁移与运行时建分区均同步启用策略；`db-admin` / 备份 / SQL 监控走特权或只读角色。
+- 全部 129 张原租户子表通过 `0002_integrity-triggers.sql` 的 `tenant_consistency` 触发器从父表自动回填并校验 `tenant_id`：`user_roles` 按用户租户并校验角色租户一致，`member_coupons` 按会员租户并校验券模板租户兼容，其余多父表关联同时校验引用租户一致性；子表 `tenant_id` 均建独立索引；`member_tag_bindings` 与 `member_checkin_milestone_awards` 同时校验标签 / 里程碑同租户引用；
+- 会员等级 / 标签 / 签到规则 / 签到设置 / 签到里程碑与流程远程数据源（`member_levels`、`member_tags`、`checkin_rules`、`checkin_settings`、`checkin_milestones`、`workflow_data_sources`）已改为租户级配置：带 `tenant_id`、严格租户 RLS、组合唯一约束；`members.level_id` 与 `checkin_milestones.coupon_id` 通过 `app_security.enforce_tenant_references()` 的 `tenant_reference_consistency` 触发器校验平台或同租户引用；平台默认行与每个租户默认副本由 seed / 租户创建流程初始化；
+- 全局表（无 `tenant_id` 的 CMS、平台运维、平台共享配置等 168 张，含 7 张平台级 `channel_*` 子表）不启用 RLS；三个分区父表（`drive_activities`、`drive_share_access_logs`、`iot_telemetry`）的子分区初始迁移与运行时建分区均同步启用策略；`db-admin` / 备份 / SQL 监控走特权或只读角色。
+- 平台级全局表的写接口必须具备平台专属门禁：`ai_provider_configs`、`ai_http_tools`、`channel_message_templates`、平台运维 / 基础设施 / 开放平台配置以及全局配置写接口统一声明 `platformOnly: 'multi-tenant'`；`notification_preferences` / `notification_recipient_settings` 是账户级个人偏好（不是平台共享配置），仅允许当前登录用户读写自己的 `recipientType + recipientId` 行；CMS 管理端按 `cms_site_users` / CMS 站点 ACL 做站点级授权，不强行归入租户隔离。
 
 静态策略修改流程：改动 `schema/rls.ts` 或分类清单后运行 `pnpm --filter @zenith/server run db:generate` 生成/核对迁移快照；全新基线重建时先以 `--custom` 生成 `0000_security-bootstrap.sql`，再生成 `0001_baseline.sql` 并完成 `pg_trgm` / 分区键 / 唯一索引先于外键三项结构补齐，最后以 `--custom` 恢复 `0002_integrity-triggers.sql` 与 `0003_rls-enforcement.sql`。完成后重跑 `db:generate` 必须报告无 schema 漂移。
 
@@ -125,12 +127,13 @@ Redis 不存在数据库层 RLS：租户隔离由 key 设计、全局 `REDIS_KEY
 
 ## 验证与门禁
 
-- 迁移基线分类、Drizzle schema 元数据与生成 SQL 策略一致性：`src/db/rls-baseline.test.ts`（常规测试自动运行，同时校验 384 张租户表、33 张继承只读分类、419 条策略、FORCE 覆盖与独立策略实例）。
-- 迁移顺序、安全基座、触发器与基线结构门禁：`src/db/migration-baseline.test.ts`（校验四条迁移链顺序、129 张子表的租户一致性触发器与索引、唯一索引先于外键、分区父表与 trigram 扩展）。
+- 迁移基线分类、Drizzle schema 元数据与生成 SQL 策略一致性：`src/db/rls-baseline.test.ts`（常规测试自动运行，同时校验 390 张租户表、33 张继承只读分类、425 条策略、FORCE 覆盖与独立策略实例）。
+- 迁移顺序、安全基座、触发器与基线结构门禁：`src/db/migration-baseline.test.ts`（校验四条迁移链顺序、129 张子表的租户一致性触发器与索引、2 张根配置表引用一致性触发器、唯一索引先于外键、分区父表与 trigram 扩展）。
 - 真实 PostgreSQL RLS 运行态：设置 `RLS_TEST_DATABASE_URL`（`zenith_app` 连接已迁移库）后运行
   `src/db/rls-isolation.integration.test.ts`，校验全部 `tenant_id` 表 `ENABLE + FORCE RLS`、分区子表策略与运行时隔离。
 - 文件下载 / 预览 / 导出链接租户隔离：同一 `RLS_TEST_DATABASE_URL` 下运行
   `src/services/files/file-link-tenant-isolation.integration.test.ts`，覆盖脱离登录态、跨租户、受控文件审计链路、业务附件与导出任务下载链接；公共文件按 `public` 可见性保持 UUID 能力链接语义。
+- 平台级全局表写门禁：`packages/shared/src/contract-rls-gates.test.ts` 校验 AI 服务商 / HTTP 工具、全局配置写接口、平台运维 / 基础设施 / 开放平台配置均声明 `platformOnly: 'multi-tenant'`，公开升级接口与账户级通知偏好不受平台门禁限制。
 - 服务层静态租户隔离扫描：`src/services/tenant-isolation.test.ts`（新增子表访问点须叠加租户条件或登记在基线并说明理由）。
 - 日志可观测性：`lib/logger.ts` 通过 `db/scope.ts` 自动为每条结构化日志附加 `tenantScope`、`tenantId`（租户作用域）与 `actorUserId`（存在时）。
 - 多租户真实 UI E2E：`pnpm --filter @zenith/web run e2e:multi-tenant`（使用运行中的开发服务器，

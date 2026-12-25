@@ -105,7 +105,7 @@ export const observabilityContract = defineContract(
   '/api/observability',
   {
     summary: op.get('/summary', {
-      access: { permission: 'system:monitor:view' },
+      access: { permission: 'system:monitor:view', platformOnly: 'multi-tenant' },
       response: observabilitySummarySchema,
       summary: '获取观测汇总、SLO 和容量状态',
       description: '返回聚合后的低基数观测数据；缺失数据通过 partial 和 sources 显式表达，不以零值代替。',

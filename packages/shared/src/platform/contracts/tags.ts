@@ -60,14 +60,14 @@ export const tagContract = defineContract(
       summary: '标签详情',
     }),
     create: op.post('/', {
-      access: { permission: 'system:tag:create' },
+      access: { permission: 'system:tag:create', platformOnly: 'multi-tenant' },
       audit: '创建标签',
       body: createTagSchema,
       response: tagSchema,
       summary: '创建标签',
     }),
     update: op.put('/{id}', {
-      access: { permission: 'system:tag:update' },
+      access: { permission: 'system:tag:update', platformOnly: 'multi-tenant' },
       audit: '更新标签',
       params: idParam,
       body: updateTagSchema,
@@ -75,13 +75,13 @@ export const tagContract = defineContract(
       summary: '更新标签',
     }),
     removeBatch: op.delete('/batch', {
-      access: { permission: 'system:tag:delete' },
+      access: { permission: 'system:tag:delete', platformOnly: 'multi-tenant' },
       audit: '批量删除标签',
       body: batchIdsBody,
       summary: '批量删除标签',
     }),
     remove: op.delete('/{id}', {
-      access: { permission: 'system:tag:delete' },
+      access: { permission: 'system:tag:delete', platformOnly: 'multi-tenant' },
       audit: '删除标签',
       params: idParam,
       summary: '删除标签',

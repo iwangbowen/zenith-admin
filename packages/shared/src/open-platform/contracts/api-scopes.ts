@@ -61,14 +61,14 @@ export const apiScopeContract = defineContract(
       summary: '获取 API Scope 详情',
     }),
     create: op.post('/', {
-      access: { permission: 'open:scope:manage' },
+      access: { permission: 'open:scope:manage', platformOnly: 'multi-tenant' },
       audit: '创建 API Scope',
       body: createApiScopeSchema,
       response: apiScopeSchema,
       summary: '创建 API Scope',
     }),
     update: op.put('/{id}', {
-      access: { permission: 'open:scope:manage' },
+      access: { permission: 'open:scope:manage', platformOnly: 'multi-tenant' },
       audit: '更新 API Scope',
       params: idParam,
       body: updateApiScopeSchema,
@@ -76,13 +76,13 @@ export const apiScopeContract = defineContract(
       summary: '更新 API Scope',
     }),
     removeBatch: op.delete('/batch', {
-      access: { permission: 'open:scope:manage' },
+      access: { permission: 'open:scope:manage', platformOnly: 'multi-tenant' },
       audit: '批量删除 API Scope',
       body: batchIdsBody,
       summary: '批量删除 API Scope',
     }),
     remove: op.delete('/{id}', {
-      access: { permission: 'open:scope:manage' },
+      access: { permission: 'open:scope:manage', platformOnly: 'multi-tenant' },
       audit: '删除 API Scope',
       params: idParam,
       summary: '删除 API Scope',

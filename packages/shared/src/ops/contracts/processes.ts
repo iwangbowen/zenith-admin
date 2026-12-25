@@ -67,27 +67,27 @@ export const processContract = defineContract(
   '/api/processes',
   {
     list: op.get('/', {
-      access: { permission: 'system:process:view' },
+      access: { permission: 'system:process:view', platformOnly: 'multi-tenant' },
       query: hostQuery,
       response: processListResponseSchema,
       summary: '获取进程列表',
     }),
     stream: op.get('/stream', {
-      access: { permission: 'system:process:view' },
+      access: { permission: 'system:process:view', platformOnly: 'multi-tenant' },
       query: hostQuery,
       kind: 'sse',
       response: z.string(),
       summary: '进程列表 SSE 实时推送（每 3 秒一帧）',
     }),
     detail: op.get('/{pid}', {
-      access: { permission: 'system:process:view' },
+      access: { permission: 'system:process:view', platformOnly: 'multi-tenant' },
       params: pidParam,
       query: hostQuery,
       response: processInfoSchema,
       summary: '获取进程详情',
     }),
     kill: op.delete('/{pid}', {
-      access: { permission: 'system:process:kill' },
+      access: { permission: 'system:process:kill', platformOnly: 'multi-tenant' },
       audit: '结束进程',
       params: pidParam,
       query: hostQuery,
@@ -95,7 +95,7 @@ export const processContract = defineContract(
       summary: '结束进程',
     }),
     setPriority: op.put('/{pid}/priority', {
-      access: { permission: 'system:process:priority' },
+      access: { permission: 'system:process:priority', platformOnly: 'multi-tenant' },
       audit: '调整进程优先级',
       params: pidParam,
       query: hostQuery,

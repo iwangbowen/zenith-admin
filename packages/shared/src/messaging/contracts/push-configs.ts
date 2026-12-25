@@ -58,26 +58,26 @@ export const pushConfigContract = defineContract(
   '/api/push-configs',
   {
     list: op.get('/', {
-      access: { permission: 'system:push:list' },
+      access: { permission: 'system:push:list', platformOnly: 'multi-tenant' },
       query: pushConfigListQuery,
       response: paginated(pushConfigSchema),
       summary: '推送配置列表',
     }),
     detail: op.get('/{id}', {
-      access: { permission: 'system:push:list' },
+      access: { permission: 'system:push:list', platformOnly: 'multi-tenant' },
       params: idParam,
       response: pushConfigSchema,
       summary: '推送配置详情（编辑回填，密钥不回传）',
     }),
     create: op.post('/', {
-      access: { permission: 'system:push:create' },
+      access: { permission: 'system:push:create', platformOnly: 'multi-tenant' },
       audit: { description: '创建推送配置', recordBody: false },
       body: createPushConfigSchema,
       response: pushConfigSchema,
       summary: '创建推送配置',
     }),
     update: op.put('/{id}', {
-      access: { permission: 'system:push:update' },
+      access: { permission: 'system:push:update', platformOnly: 'multi-tenant' },
       audit: { description: '更新推送配置', recordBody: false },
       params: idParam,
       body: updatePushConfigSchema,
@@ -85,13 +85,13 @@ export const pushConfigContract = defineContract(
       summary: '更新推送配置',
     }),
     remove: op.delete('/{id}', {
-      access: { permission: 'system:push:delete' },
+      access: { permission: 'system:push:delete', platformOnly: 'multi-tenant' },
       audit: '删除推送配置',
       params: idParam,
       summary: '删除推送配置',
     }),
     testSend: op.post('/{id}/test', {
-      access: { permission: 'system:push:send' },
+      access: { permission: 'system:push:send', platformOnly: 'multi-tenant' },
       audit: '测试推送',
       params: idParam,
       body: testPushSendSchema,

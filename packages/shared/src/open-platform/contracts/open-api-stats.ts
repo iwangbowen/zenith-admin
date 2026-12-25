@@ -116,31 +116,31 @@ export const openApiStatsContract = defineContract(
   '/api/open-api-stats',
   {
     overview: op.get('/overview', {
-      access: { permission: 'open:stats:view' },
+      access: { permission: 'open:stats:view', platformOnly: 'multi-tenant' },
       query: openApiStatsRangeQuery,
       response: openApiStatsOverviewSchema,
       summary: '调用统计总览',
     }),
     trend: op.get('/trend', {
-      access: { permission: 'open:stats:view' },
+      access: { permission: 'open:stats:view', platformOnly: 'multi-tenant' },
       query: openApiStatsTrendQuery,
       response: z.array(openApiStatsTrendPointSchema),
       summary: '调用趋势（按小时/天聚合）',
     }),
     byApp: op.get('/by-app', {
-      access: { permission: 'open:stats:view' },
+      access: { permission: 'open:stats:view', platformOnly: 'multi-tenant' },
       query: openApiStatsGroupQuery,
       response: z.array(openApiStatsGroupItemSchema),
       summary: '按应用聚合统计（Top N）',
     }),
     byEndpoint: op.get('/by-endpoint', {
-      access: { permission: 'open:stats:view' },
+      access: { permission: 'open:stats:view', platformOnly: 'multi-tenant' },
       query: openApiStatsGroupQuery,
       response: z.array(openApiStatsGroupItemSchema),
       summary: '按端点聚合统计（Top N）',
     }),
     logs: op.get('/logs', {
-      access: { permission: 'open:stats:view' },
+      access: { permission: 'open:stats:view', platformOnly: 'multi-tenant' },
       query: openApiCallLogListQuery,
       response: paginated(openApiCallLogSchema),
       summary: '调用日志列表',

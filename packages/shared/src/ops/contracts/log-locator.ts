@@ -62,7 +62,7 @@ export const logLocatorContract = defineContract(
   '/api/log-files',
   {
     locate: op.get('/locate', {
-      access: { permission: 'system:log:files' },
+      access: { permission: 'system:log:files', platformOnly: 'multi-tenant' },
       query: logLocatorQuery,
       response: logLocatorResultSchema,
       summary: '跨日志轮转文件定位业务关联 ID',

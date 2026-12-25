@@ -31,19 +31,19 @@ export const emailConfigContract = defineContract(
   '/api/email-config',
   {
     get: op.get('/', {
-      access: { permission: 'system:email-config:view' },
+      access: { permission: 'system:email-config:view', platformOnly: 'multi-tenant' },
       response: emailConfigSchema,
       summary: '获取邮件配置',
     }),
     save: op.put('/', {
-      access: { permission: 'system:email-config:update' },
+      access: { permission: 'system:email-config:update', platformOnly: 'multi-tenant' },
       audit: '更新邮件配置',
       body: saveEmailConfigSchema,
       response: emailConfigSchema,
       summary: '更新邮件配置',
     }),
     test: op.post('/test', {
-      access: { permission: 'system:email-config:update' },
+      access: { permission: 'system:email-config:update', platformOnly: 'multi-tenant' },
       audit: '发送测试邮件',
       body: testEmailConfigSchema,
       summary: '发送测试邮件',

@@ -36,25 +36,25 @@ export const sshProfileContract = defineContract(
   '/api/ssh-profiles',
   {
     list: op.get('/', {
-      access: { permission: 'system:terminal:execute' },
+      access: { permission: 'system:terminal:execute', platformOnly: 'multi-tenant' },
       response: z.array(sshProfileSchema),
       summary: '我的 SSH 配置列表',
     }),
     create: op.post('/', {
-      access: { permission: 'system:terminal:execute' },
+      access: { permission: 'system:terminal:execute', platformOnly: 'multi-tenant' },
       audit: '创建SSH 配置',
       body: createSshProfileSchema,
       response: sshProfileSchema,
       summary: '创建 SSH 配置',
     }),
     detail: op.get('/{id}', {
-      access: { permission: 'system:terminal:execute' },
+      access: { permission: 'system:terminal:execute', platformOnly: 'multi-tenant' },
       params: idParam,
       response: sshProfileSchema,
       summary: '获取 SSH 配置详情',
     }),
     update: op.put('/{id}', {
-      access: { permission: 'system:terminal:execute' },
+      access: { permission: 'system:terminal:execute', platformOnly: 'multi-tenant' },
       audit: '更新SSH 配置',
       params: idParam,
       body: updateSshProfileSchema,
@@ -62,7 +62,7 @@ export const sshProfileContract = defineContract(
       summary: '更新 SSH 配置',
     }),
     remove: op.delete('/{id}', {
-      access: { permission: 'system:terminal:execute' },
+      access: { permission: 'system:terminal:execute', platformOnly: 'multi-tenant' },
       audit: '删除SSH 配置',
       params: idParam,
       summary: '删除 SSH 配置',

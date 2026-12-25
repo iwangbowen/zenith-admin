@@ -25,13 +25,13 @@ export const portContract = defineContract(
   '/api/ports',
   {
     list: op.get('/', {
-      access: { permission: 'system:port:view' },
+      access: { permission: 'system:port:view', platformOnly: 'multi-tenant' },
       query: hostQuery,
       response: z.array(portEntrySchema),
       summary: '获取监听端口列表',
     }),
     kill: op.delete('/{pid}', {
-      access: { permission: 'system:process:kill' },
+      access: { permission: 'system:process:kill', platformOnly: 'multi-tenant' },
       audit: '结束端口占用进程',
       params: pidParam,
       query: hostQuery,

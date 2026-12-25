@@ -74,7 +74,7 @@ pnpm run db:seed
 
 不再保留历史迁移数据兼容；升级到该基准需要重建数据库后执行 `db:migrate` 与 `db:seed`。
 
-`drizzle-kit@0.31.11` 不能生成 `FORCE ROW LEVEL SECURITY`，也无法表达触发器、分区子表与动态分区策略。静态 `ENABLE ROW LEVEL SECURITY` 与全部策略由 Drizzle 原生 RLS DSL（`schema/pg-core.ts` 包装 `pgTable` + `schema/rls.ts` 的 `pgPolicy` / `pgRole(...).existing()`）驱动：安全基座必须先于基线执行，`pgRole(...).existing()` 避免 drizzle-kit 生成角色 DDL；`0001_baseline.sql` 的生成结构再补齐 `pg_trgm` 扩展、三张分区父表的 `PARTITION BY RANGE` 与唯一索引先于外键的顺序。`0003_rls-enforcement.sql` 仅保留 Drizzle 无法表达的部分：384 张租户表的 `FORCE ROW LEVEL SECURITY`、分区子表动态启用 / 强制 RLS 并挂载策略、`pg_stat_statements` 授权。
+`drizzle-kit@0.31.11` 不能生成 `FORCE ROW LEVEL SECURITY`，也无法表达触发器、分区子表与动态分区策略。静态 `ENABLE ROW LEVEL SECURITY` 与全部策略由 Drizzle 原生 RLS DSL（`schema/pg-core.ts` 包装 `pgTable` + `schema/rls.ts` 的 `pgPolicy` / `pgRole(...).existing()`）驱动：安全基座必须先于基线执行，`pgRole(...).existing()` 避免 drizzle-kit 生成角色 DDL；`0001_baseline.sql` 的生成结构再补齐 `pg_trgm` 扩展、三张分区父表的 `PARTITION BY RANGE` 与唯一索引先于外键的顺序。`0003_rls-enforcement.sql` 仅保留 Drizzle 无法表达的部分：390 张租户表的 `FORCE ROW LEVEL SECURITY`、分区子表动态启用 / 强制 RLS 并挂载策略、`pg_stat_statements` 授权。
 
 `0002_integrity-triggers.sql` 收口维护 Drizzle schema 无法表达的手写 DDL：
 

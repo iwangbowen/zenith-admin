@@ -83,7 +83,7 @@ export const opsOverviewContract = defineContract(
   '/api/ops-overview',
   {
     get: op.get('/', {
-      access: { permission: 'system:ops:overview' },
+      access: { permission: 'system:ops:overview', platformOnly: 'multi-tenant' },
       response: opsOverviewSchema,
       summary: '运维概览聚合快照',
     }),

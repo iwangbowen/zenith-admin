@@ -138,24 +138,24 @@ export const jobMonitorContract = defineContract(
   '/api/job-monitor',
   {
     overview: op.get('/overview', {
-      access: { permission: 'system:job-monitor:view' },
+      access: { permission: 'system:job-monitor:view', platformOnly: 'multi-tenant' },
       response: jobMonitorOverviewSchema,
       summary: '平台作业健康总览',
     }),
     dispatch: op.get('/dispatch', {
-      access: { permission: 'system:job-monitor:view' },
+      access: { permission: 'system:job-monitor:view', platformOnly: 'multi-tenant' },
       response: jobMonitorDispatchSchema,
       summary: '实时调度拓扑快照',
     }),
     stuck: op.get('/sources/{key}/stuck', {
-      access: { permission: 'system:job-monitor:view' },
+      access: { permission: 'system:job-monitor:view', platformOnly: 'multi-tenant' },
       params: z.object({ key: z.enum(JOB_SOURCE_KEYS) }),
       query: z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) }),
       response: z.array(jobStuckItemSchema),
       summary: '作业源卡死明细',
     }),
     trend: op.get('/trend', {
-      access: { permission: 'system:job-monitor:view' },
+      access: { permission: 'system:job-monitor:view', platformOnly: 'multi-tenant' },
       query: z.object({ range: z.enum(JOB_MONITOR_TREND_RANGES).default('24h') }),
       response: jobMonitorTrendSchema,
       summary: '作业监控历史趋势',

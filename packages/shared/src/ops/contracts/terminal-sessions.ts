@@ -47,13 +47,13 @@ export const terminalSessionContract = defineContract(
   '/api/terminal-sessions',
   {
     list: op.get('/', {
-      access: { permission: 'system:terminal:monitor' },
+      access: { permission: 'system:terminal:monitor', platformOnly: 'multi-tenant' },
       query: terminalSessionListQuery,
       response: paginated(terminalSessionSchema),
       summary: '活动终端会话列表',
     }),
     terminate: op.post('/{sessionId}/terminate', {
-      access: { permission: 'system:terminal:monitor' },
+      access: { permission: 'system:terminal:monitor', platformOnly: 'multi-tenant' },
       audit: '强制终止终端会话',
       params: terminalSessionIdParam,
       summary: '强制终止终端会话',

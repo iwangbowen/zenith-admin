@@ -165,12 +165,12 @@ export const oauth2AuthContract = defineContract(
       summary: '用户确认授权（OAuth 2.1 授权码模式）',
     }),
     signingKeys: op.get('/signing-keys', {
-      access: { permission: 'system:oauth2-apps:view' },
+      access: { permission: 'system:oauth2-apps:view', platformOnly: 'multi-tenant' },
       response: oidcSigningKeyListSchema,
       summary: '获取 OIDC Provider 签名密钥',
     }),
     rotateSigningKey: op.post('/signing-keys/rotate', {
-      access: { permission: 'system:oauth2-apps:manage' },
+      access: { permission: 'system:oauth2-apps:manage', platformOnly: 'multi-tenant' },
       audit: '轮换 OIDC 签名密钥',
       response: oidcSigningKeyListSchema,
       summary: '轮换 OIDC Provider 签名密钥',
