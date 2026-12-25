@@ -182,7 +182,7 @@ describe('HttpClient unauthorized handling', () => {
 describe.each(['request', 'fetchRaw'] as const)('HttpClient.%s headers', (method) => {
   it.each(headerForms)('accepts $name headers without mutating the input', async ({ create }) => {
     localStorage.setItem('access-token', 'current-token');
-    const headers = create({ 'X-Idempotency-Key': 'intent-0001', 'X-Trace': 'trace-1' });
+    const headers = create({ 'Idempotency-Key': 'intent-0001', 'X-Trace': 'trace-1' });
     const original = Array.from(new Headers(headers));
 
     await createClient()[method]('/resource', { method: 'POST', body: '{}', headers });
@@ -190,7 +190,7 @@ describe.each(['request', 'fetchRaw'] as const)('HttpClient.%s headers', (method
     expect(Object.fromEntries(new Headers(sentOptions().headers))).toEqual({
       authorization: 'Bearer current-token',
       'content-type': 'application/json',
-      'x-idempotency-key': 'intent-0001',
+      'idempotency-key': 'intent-0001',
       'x-trace': 'trace-1',
     });
     expect(Array.from(new Headers(headers))).toEqual(original);
@@ -227,7 +227,7 @@ describe.each(['request', 'fetchRaw'] as const)('HttpClient.%s headers', (method
       .mockResolvedValueOnce(
         Response.json({ code: 0, data: { accessToken: 'new-token', refreshToken: 'new-refresh' } }),
       );
-    const headers = new Headers({ authorization: 'Bearer caller-snapshot', 'X-Idempotency-Key': 'intent-0001' });
+    const headers = new Headers({ authorization: 'Bearer caller-snapshot', 'Idempotency-Key': 'intent-0001' });
     const body = JSON.stringify({ amount: 100 });
 
     await createClient()[method]('/resource', { method: 'POST', body, headers });
@@ -236,7 +236,7 @@ describe.each(['request', 'fetchRaw'] as const)('HttpClient.%s headers', (method
     expect(new Headers(sentOptions(0).headers).get('authorization')).toBe('Bearer old-token');
     expect(new Headers(sentOptions(2).headers).get('authorization')).toBe('Bearer new-token');
     for (const index of [0, 2]) {
-      expect(new Headers(sentOptions(index).headers).get('x-idempotency-key')).toBe('intent-0001');
+      expect(new Headers(sentOptions(index).headers).get('idempotency-key')).toBe('intent-0001');
       expect(sentOptions(index).body).toBe(body);
     }
     expect(headers.get('authorization')).toBe('Bearer caller-snapshot');

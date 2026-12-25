@@ -5,22 +5,15 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { paymentDisputeContract } from '@zenith/shared/payment';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { idempotencyGuard } from '../../middleware/idempotency';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
+import { captureCommandActor } from '../../lib/command-kernel/effects/actor';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const {
-  ensureDispute,
-  getDisputeDetail,
-  getDisputeStats,
-  listDisputes,
-  refundDispute,
-  replyDispute,
-  resolveDispute,
-  simulateDispute,
-} = lazyService(() => import('../../services/payment/payment-dispute.service'));
+const { ensureDispute, getDisputeDetail, getDisputeStats, listDisputes, simulateDispute } = lazyService(
+  () => import('../../services/payment/payment-dispute.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -28,28 +21,51 @@ const statsRoute = defineContractRoute(paymentDisputeContract.stats, {
   handler: async (c) => c.json(okBody(await getDisputeStats()), 200),
 });
 
-const replyRoute = defineContractRoute(paymentDisputeContract.reply, {
-  handler: async (c) => {
+const replyRoute = defineDurableContractRoute(paymentDisputeContract.reply, {
+  accept: async (c) => {
     const { id } = c.req.valid('param');
     setAuditBeforeData(c, await ensureDispute(id));
-    return c.json(okBody(await replyDispute(id, c.req.valid('json').content), '回复成功'), 200);
+    return {
+      effects: [
+        {
+          effectKey: 'reply',
+          effectType: 'payment.dispute.reply',
+          payload: { id, content: c.req.valid('json').content, actor: captureCommandActor() },
+        },
+      ],
+    };
   },
 });
 
-const resolveRoute = defineContractRoute(paymentDisputeContract.resolve, {
-  handler: async (c) => {
+const resolveRoute = defineDurableContractRoute(paymentDisputeContract.resolve, {
+  accept: async (c) => {
     const { id } = c.req.valid('param');
     setAuditBeforeData(c, await ensureDispute(id));
-    return c.json(okBody(await resolveDispute(id, c.req.valid('json').remark), '已完结'), 200);
+    return {
+      effects: [
+        {
+          effectKey: 'resolve',
+          effectType: 'payment.dispute.resolve',
+          payload: { id, remark: c.req.valid('json').remark, actor: captureCommandActor() },
+        },
+      ],
+    };
   },
 });
 
-const refundRoute = defineContractRoute(paymentDisputeContract.refund, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
-  handler: async (c) => {
+const refundRoute = defineDurableContractRoute(paymentDisputeContract.refund, {
+  accept: async (c) => {
     const { id } = c.req.valid('param');
     setAuditBeforeData(c, await ensureDispute(id));
-    return c.json(okBody(await refundDispute(id, c.req.valid('json')), '退款已发起'), 200);
+    return {
+      effects: [
+        {
+          effectKey: 'refund',
+          effectType: 'payment.dispute.refund',
+          payload: { id, input: c.req.valid('json'), actor: captureCommandActor() },
+        },
+      ],
+    };
   },
 });
 

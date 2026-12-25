@@ -158,28 +158,6 @@ export type PaymentOrderRow = typeof paymentOrders.$inferSelect;
 
 export type NewPaymentOrder = typeof paymentOrders.$inferInsert;
 
-/** 每个已接受的下单请求都绑定一次渠道尝试，包括复用进行中尝试的请求。 */
-export const paymentAttemptRequests = pgTable(
-  'payment_attempt_requests',
-  {
-    id: idColumn(),
-    appId: integer()
-      .notNull()
-      .references(() => paymentApps.id, { onDelete: 'restrict' }),
-    attemptId: integer()
-      .notNull()
-      .references(() => paymentOrders.id, { onDelete: 'restrict' }),
-    idempotencyKey: varchar({ length: 128 }).notNull(),
-    requestHash: varchar({ length: 64 }).notNull(),
-    tenantId: tenantIdColumn('restrict'),
-    createdAt: timestamptz().defaultNow().notNull(),
-  },
-  (t) => [
-    uniqueIndex('payment_attempt_requests_scope_uq').on(sql`coalesce(${t.tenantId}, 0)`, t.appId, t.idempotencyKey),
-    index('payment_attempt_requests_attempt_idx').on(t.attemptId),
-  ],
-);
-
 // ─── 支付退款表 ───────────────────────────────────────────────────────────────
 export const paymentRefunds = pgTable(
   'payment_refunds',
@@ -216,8 +194,6 @@ export const paymentRefunds = pgTable(
     refundedAt: timestamptz(),
     notifyData: text(),
     errorMessage: varchar({ length: 512 }),
-    idempotencyKey: varchar({ length: 128 }),
-    requestHash: varchar({ length: 64 }),
     version: integer().notNull().default(0),
     tenantId: tenantIdColumn(),
     ...auditColumns(),
@@ -232,9 +208,6 @@ export const paymentRefunds = pgTable(
     index('payment_refunds_status_created_idx').on(t.status, t.createdAt),
     index('payment_refunds_tenant_created_idx').on(t.tenantId, t.createdAt),
     uniqueIndex('payment_refunds_out_refund_no_uq').on(t.outRefundNo),
-    uniqueIndex('payment_refunds_idempotency_scope_uq')
-      .on(sql`coalesce(${t.tenantId}, 0)`, t.orderId, t.idempotencyKey)
-      .where(sql`${t.idempotencyKey} is not null`),
   ],
 );
 

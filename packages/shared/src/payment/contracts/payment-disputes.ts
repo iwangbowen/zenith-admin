@@ -149,6 +149,7 @@ export const paymentDisputeContract = defineContract(
       body: replyPaymentDisputeSchema,
       response: paymentDisputeDetailSchema,
       summary: '商户回复投诉',
+      command: { type: 'payment.dispute.reply', execution: 'durable', idempotency: 'required' },
     }),
     resolve: op.post('/{id}/resolve', {
       access: { permission: 'payment:dispute:handle' },
@@ -157,6 +158,7 @@ export const paymentDisputeContract = defineContract(
       body: resolvePaymentDisputeSchema,
       response: paymentDisputeDetailSchema,
       summary: '完结投诉（协商解决）',
+      command: { type: 'payment.dispute.resolve', execution: 'durable', idempotency: 'required' },
     }),
     refund: op.post('/{id}/refund', {
       access: { permission: 'payment:dispute:handle' },
@@ -165,7 +167,8 @@ export const paymentDisputeContract = defineContract(
       body: refundPaymentDisputeSchema,
       response: paymentDisputeDetailSchema,
       summary: '投诉退款（复用退款审批链路）',
-      description: '资金流出接口，挂幂等防重复提交；大额退款自动进入退款审批。',
+      description: '资金流出接口，通过 durable 命令调度；大额退款自动进入退款审批。',
+      command: { type: 'payment.dispute.refund', execution: 'durable', idempotency: 'required' },
     }),
     simulate: op.post('/simulate', {
       access: { permission: 'payment:dispute:handle' },

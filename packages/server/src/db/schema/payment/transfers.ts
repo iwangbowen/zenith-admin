@@ -127,8 +127,6 @@ export const paymentTransfers = pgTable(
     failReason: varchar({ length: 512 }),
     /** 渠道调用已尝试次数（仅渠道未受理的失败单可人工重试） */
     attempts: integer().notNull().default(0),
-    idempotencyKey: varchar({ length: 128 }).notNull(),
-    requestHash: varchar({ length: 64 }).notNull(),
     fundReservationId: integer()
       .notNull()
       .references((): AnyPgColumn => paymentFundReservations.id, { onDelete: 'restrict' }),
@@ -145,11 +143,6 @@ export const paymentTransfers = pgTable(
     index('payment_transfers_operator_idx').on(t.operatorId),
     index('payment_transfers_tenant_idx').on(t.tenantId),
     unique('payment_transfers_config_out_no_uq').on(t.channelConfigId, t.outTransferNo),
-    uniqueIndex('payment_transfers_idempotency_scope_uq').on(
-      sql`coalesce(${t.tenantId}, 0)`,
-      t.appId,
-      t.idempotencyKey,
-    ),
     index('payment_transfers_status_idx').on(t.status),
     index('payment_transfers_biz_idx').on(t.bizType, t.bizId),
   ],

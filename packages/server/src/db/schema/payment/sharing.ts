@@ -1,8 +1,7 @@
 /** 分账接收方与订单（原 payment.ts）。 */
 import { timestampColumns, idColumn, statusColumn, remarkColumn, timestamptz } from '../common';
 import { auditColumns, tenantIdColumn } from '../core';
-import { sql } from 'drizzle-orm';
-import { pgTable, varchar, pgEnum, integer, boolean, unique, uniqueIndex, index } from '../pg-core';
+import { pgTable, varchar, pgEnum, integer, boolean, unique, index } from '../pg-core';
 
 // ─── 分账接收方 + 分账单 ─────────────────────────────────────────────────────
 export const paymentSharingReceiverTypeEnum = pgEnum('payment_sharing_receiver_type', ['merchant', 'personal']);
@@ -89,8 +88,6 @@ export const paymentSharingReversals = pgTable(
     amount: integer().notNull(),
     status: paymentSharingReversalStatusEnum().notNull().default('processing'),
     channelReversalNo: varchar({ length: 128 }),
-    idempotencyKey: varchar({ length: 128 }).notNull(),
-    requestHash: varchar({ length: 64 }).notNull(),
     reason: varchar({ length: 256 }).notNull(),
     attempts: integer().notNull().default(0),
     queryAttempts: integer().notNull().default(0),
@@ -103,11 +100,6 @@ export const paymentSharingReversals = pgTable(
   },
   (t) => [
     unique('payment_sharing_reversals_sharing_order_unique').on(t.sharingOrderId),
-    uniqueIndex('payment_sharing_reversals_idempotency_scope_uq').on(
-      sql`coalesce(${t.tenantId}, 0)`,
-      t.sharingOrderId,
-      t.idempotencyKey,
-    ),
     index('payment_sharing_reversals_tenant_status_idx').on(t.tenantId, t.status),
   ],
 );

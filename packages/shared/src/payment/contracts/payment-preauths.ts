@@ -78,7 +78,8 @@ export const paymentPreauthContract = defineContract(
       body: createPaymentPreauthSchema,
       response: paymentPreauthSchema,
       summary: '发起预授权冻结（沙箱即时生效）',
-      description: '资金冻结接口，挂幂等防重复提交；真实渠道需商户开通资金授权产品权限。',
+      description: '资金冻结接口，通过 durable 命令调度渠道冻结；真实渠道需商户开通资金授权产品权限。',
+      command: { type: 'payment.preauth.create', execution: 'durable', idempotency: 'required' },
     }),
     capture: op.post('/{id}/capture', {
       access: { permission: 'payment:preauth:manage' },
@@ -88,7 +89,8 @@ export const paymentPreauthContract = defineContract(
       body: capturePaymentPreauthSchema,
       response: paymentPreauthSchema,
       summary: '转支付（冻结资金转正式交易，剩余自动解冻）',
-      description: '资金操作接口，挂幂等防重复提交；生成支付订单并走完整履约链。',
+      description: '资金操作接口，通过 durable 命令调度渠道转支付；生成支付订单并走完整履约链。',
+      command: { type: 'payment.preauth.capture', execution: 'durable', idempotency: 'required' },
     }),
     release: op.post('/{id}/release', {
       access: { permission: 'payment:preauth:manage' },
@@ -97,6 +99,7 @@ export const paymentPreauthContract = defineContract(
       query: paymentApplicationQuery,
       response: paymentPreauthSchema,
       summary: '解冻（全额释放冻结资金）',
+      command: { type: 'payment.preauth.release', execution: 'durable', idempotency: 'required' },
     }),
     recover: op.post('/{id}/recover', {
       access: { permission: 'payment:preauth:manage' },
@@ -106,6 +109,7 @@ export const paymentPreauthContract = defineContract(
       response: paymentPreauthSchema,
       summary: '查询并恢复未知预授权状态',
       description: '仅当渠道适配器明确声明 preauth.query 能力时收敛；否则保持原状态并记录原因。',
+      command: { type: 'payment.preauth.recover', execution: 'durable', idempotency: 'required' },
     }),
   },
   { auditModule: '支付中心', tags: ['支付中心-预授权'] },

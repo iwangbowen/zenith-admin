@@ -147,7 +147,7 @@ export default function PaymentTransfersPage() {
     mutateAsync: async ({ values }: { id?: number; values: CreatePaymentTransferInput }) => {
       const idempotencyKey = transferIdempotencyKey.current ?? (transferIdempotencyKey.current = crypto.randomUUID());
       const transfer = await createMutation.mutateAsync({
-        headers: { 'x-idempotency-key': idempotencyKey },
+        headers: { 'idempotency-key': idempotencyKey },
         body: values,
       });
       latestTransfer.current = transfer;

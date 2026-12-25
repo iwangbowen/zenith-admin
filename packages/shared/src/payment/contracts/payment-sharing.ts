@@ -20,7 +20,6 @@ import {
   createPaymentSharingReceiverSchema,
   createPaymentSharingReversalSchema,
   dispatchPaymentSharingSchema,
-  idempotencyKeyHeaders,
   updatePaymentSharingReceiverSchema,
 } from '../validation';
 
@@ -179,10 +178,10 @@ export const paymentSharingContract = defineContract(
       access: { permission: 'payment:sharing:dispatch' },
       audit: '发起支付分账冲正',
       params: idParam,
-      headers: idempotencyKeyHeaders,
       body: createPaymentSharingReversalSchema,
       response: paymentSharingReversalSchema,
       summary: '发起分账冲正',
+      command: { type: 'payment.sharing.reversal.create', execution: 'durable', idempotency: 'required' },
     }),
     queryReversal: op.post('/reversals/{id}/query', {
       access: { permission: 'payment:sharing:dispatch' },

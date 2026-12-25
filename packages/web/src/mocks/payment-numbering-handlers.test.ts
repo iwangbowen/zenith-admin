@@ -84,7 +84,7 @@ async function call(
     'content-type': 'application/json',
     authorization: `Bearer ${mockAccessToken('admin')}`,
   });
-  if (options.key) headers.set('x-idempotency-key', options.key);
+  if (options.key) headers.set('idempotency-key', options.key);
   const request = new Request(url, {
     method: operation.method.toUpperCase(),
     headers,

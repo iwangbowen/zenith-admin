@@ -170,6 +170,7 @@ export const memberSelfContract = defineContract(
       body: memberWalletRechargeSchema,
       response: memberWalletRechargeResultSchema,
       summary: '发起钱包充值',
+      command: { type: 'member.self.recharge', execution: 'durable', idempotency: 'required' },
     }),
     rechargeQuote: op.get('/wallet/recharge-quote', {
       query: z.object({ amount: z.coerce.number().int().positive().max(100_000_000) }),

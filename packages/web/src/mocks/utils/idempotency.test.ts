@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { resolveIdempotent } from './idempotency';
 
 describe('resolveIdempotent', () => {
-  it('replays cached payloads for the same X-Idempotency-Key', async () => {
+  it('replays cached payloads for the same Idempotency-Key', async () => {
     const cache = new Map<string, { data: { count: number }; message: string }>();
     let runs = 0;
-    const request = new Request('https://example.test/batch', { headers: { 'X-Idempotency-Key': 'k1' } });
+    const request = new Request('https://example.test/batch', { headers: { 'Idempotency-Key': 'k1' } });
 
     const first = await resolveIdempotent({ request, cache, run: () => ({ data: { count: ++runs }, message: 'ok' }) });
     const second = await resolveIdempotent({ request, cache, run: () => ({ data: { count: ++runs }, message: 'ok' }) });

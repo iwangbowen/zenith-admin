@@ -2,7 +2,7 @@ import * as z from 'zod';
 import { dateRangeQuery, idParam, keywordQuery, paginated, paginationQuery, queryEnum } from '../../core/api-schemas';
 import { defineContract, op } from '../../core/contract';
 import { PAYMENT_CHANNELS, PAYMENT_TRANSFER_APPROVAL_STATUSES, PAYMENT_TRANSFER_STATUSES } from '../constants';
-import { approvePaymentTransferSchema, createPaymentTransferSchema, idempotencyKeyHeaders } from '../validation';
+import { approvePaymentTransferSchema, createPaymentTransferSchema } from '../validation';
 
 // ─── 实体 ────────────────────────────────────────────────────────────────────
 
@@ -95,12 +95,12 @@ export const paymentTransferContract = defineContract(
     create: op.post('/', {
       access: { permission: 'payment:transfer:create' },
       audit: '发起转账',
-      headers: idempotencyKeyHeaders,
       body: createPaymentTransferSchema,
       response: paymentTransferSchema,
       summary: '发起转账（微信零钱 / 支付宝账户）',
       description:
-        '低于审批阈值时落单后同步调渠道执行；达到阈值时仅冻结资金并等待四眼审批，审批前不会调用渠道。资金流出接口，使用业务幂等键防止重复提交。',
+        '低于审批阈值时由 durable 命令异步调用渠道执行；达到阈值时仅冻结资金并等待四眼审批，审批前不会调用渠道。',
+      command: { type: 'payment.transfer.create', execution: 'durable', idempotency: 'required' },
     }),
     approve: op.post('/{id}/approve', {
       access: { permission: 'payment:transfer:approve' },
@@ -110,6 +110,7 @@ export const paymentTransferContract = defineContract(
       response: paymentTransferSchema,
       summary: '审批通过待审批转账',
       description: '申请人与审批人必须为不同用户。审批状态通过 CAS 抢占，只有审批成功的一方会触发渠道转账。',
+      command: { type: 'payment.transfer.approve', execution: 'durable', idempotency: 'required' },
     }),
     reject: op.post('/{id}/reject', {
       access: { permission: 'payment:transfer:approve' },
@@ -119,6 +120,7 @@ export const paymentTransferContract = defineContract(
       response: paymentTransferSchema,
       summary: '驳回待审批转账',
       description: '驳回转账并在同一事务内释放对应的资金预占。',
+      command: { type: 'payment.transfer.reject', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     query: op.post('/{id}/query', {
       access: { permission: 'payment:transfer:sync' },

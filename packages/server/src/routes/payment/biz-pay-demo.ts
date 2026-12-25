@@ -1,20 +1,32 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { bizPayDemoContract } from '@zenith/shared/biz';
-import { idempotencyGuard } from '../../middleware/idempotency';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { getClientIp } from '../../lib/request-helpers';
+import { captureCommandActor } from '../../lib/command-kernel/effects/actor';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listBizPayDemos, getBizPayDemo, createBizPayDemo, deleteBizPayDemo, payBizPayDemo, simulateBizPayDemoPaid } =
-  lazyService(() => import('../../services/payment/biz-pay-demo.service'));
+const { listBizPayDemos, getBizPayDemo, createBizPayDemo, deleteBizPayDemo, simulateBizPayDemoPaid } = lazyService(
+  () => import('../../services/payment/biz-pay-demo.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
-const payRoute = defineContractRoute(bizPayDemoContract.pay, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10, message: '下单处理中，请勿重复提交' })],
-  handler: async (c) =>
-    c.json(okBody(await payBizPayDemo(c.req.valid('param').id, c.req.valid('json'), getClientIp(c)), '下单成功'), 200),
+const payRoute = defineDurableContractRoute(bizPayDemoContract.pay, {
+  accept: async (c) => ({
+    effects: [
+      {
+        effectKey: 'pay',
+        effectType: 'biz.pay-demo.pay',
+        payload: {
+          id: c.req.valid('param').id,
+          input: c.req.valid('json'),
+          clientIp: getClientIp(c),
+          actor: captureCommandActor(),
+        },
+      },
+    ],
+  }),
 });
 
 const simulateRoute = defineContractRoute(bizPayDemoContract.simulatePaid, {

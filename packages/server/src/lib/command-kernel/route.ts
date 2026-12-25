@@ -10,6 +10,7 @@ import {
 import { okBody } from '../openapi-schemas';
 import { CommandKernelError, commandKeyInvalidError, commandKeyRequiredError } from './errors';
 import type { CommandRunContext, DurableCommandAcceptResult } from './execute';
+import type { CommandActorContext } from './context';
 
 type RouteHandler = (c: Context) => Response | Promise<Response>;
 export type DurableCommandAcceptHandler = (c: Context, ctx: CommandRunContext) => Promise<DurableCommandAcceptResult>;
@@ -168,7 +169,11 @@ export function wrapSyncCommandRoute(op: AnyOperation, handler: RouteHandler): R
  * - 只调用 `accept` 写入命令账本、领域初始状态与 `command_effects`，随后返回 202 Accepted；
  * - 同名 key 重放返回命令当前状态（不重复执行）；真实外部副作用由 Worker 执行。
  */
-export function wrapDurableCommandRoute(op: AnyOperation, accept: DurableCommandAcceptHandler): RouteHandler {
+export function wrapDurableCommandRoute(
+  op: AnyOperation,
+  accept: DurableCommandAcceptHandler,
+  resolveContext?: (c: Context) => Promise<CommandActorContext> | CommandActorContext,
+): RouteHandler {
   const command = op.command;
   if (!command || command.execution !== 'durable') {
     throw new Error(`wrapDurableCommandRoute 只支持 durable Command：${op.method.toUpperCase()} ${op.fullPath}`);
@@ -187,8 +192,9 @@ export function wrapDurableCommandRoute(op: AnyOperation, accept: DurableCommand
         import('./execute'),
         import('./context'),
       ]);
+      const context = resolveContext ? await resolveContext(c) : resolveCommandContext(c);
       const outcome = await createDurableCommand({
-        context: resolveCommandContext(c),
+        context,
         commandType: command.type,
         idempotencyKey,
         idempotencyMode,

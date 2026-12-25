@@ -9,7 +9,7 @@ import {
   PAYMENT_REFUND_APPROVAL_STATUSES,
   PAYMENT_REFUND_STATUSES,
 } from '../constants';
-import { createOpenPaymentIntentSchema, createOpenPaymentRefundSchema, idempotencyKeyHeaders } from '../validation';
+import { createOpenPaymentIntentSchema, createOpenPaymentRefundSchema } from '../validation';
 import { paymentCapabilityLimitsSchema } from './payment-capabilities';
 import { createPaymentResultSchema } from './payment-orders';
 
@@ -110,11 +110,11 @@ export const openPaymentContract = defineContract(
   {
     createIntent: op.post('/v1/payments/intents', {
       security: 'open-gateway',
-      headers: idempotencyKeyHeaders,
       body: createOpenPaymentIntentSchema,
       response: openPaymentIntentCreatedSchema,
       summary: '创建支付意图',
       description: '所需 scope：payment:intent:create；仅签名通道可调用。',
+      command: { type: 'open.payment.intent.create', execution: 'durable', idempotency: 'required' },
     }),
     intentByBusiness: op.get('/v1/payments/intents/by-business', {
       security: 'open-gateway',
@@ -138,11 +138,11 @@ export const openPaymentContract = defineContract(
     }),
     createRefund: op.post('/v1/payments/refunds', {
       security: 'open-gateway',
-      headers: idempotencyKeyHeaders,
       body: createOpenPaymentRefundSchema,
       response: openPaymentRefundSchema,
       summary: '创建退款',
       description: '所需 scope：payment:refund:create；仅签名通道可调用。',
+      command: { type: 'open.payment.refund.create', execution: 'durable', idempotency: 'required' },
     }),
     refundDetail: op.get('/v1/payments/refunds/{refundNo}', {
       security: 'open-gateway',

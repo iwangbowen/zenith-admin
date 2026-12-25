@@ -245,7 +245,12 @@ export async function adjustWallet(memberId: number, delta: number, operatorId: 
 }
 
 // ─── 充值（接入支付中心）──────────────────────────────────────────────────────
-export async function rechargeWallet(memberId: number, input: MemberWalletRechargeInput, clientIp?: string) {
+export async function rechargeWallet(
+  memberId: number,
+  input: MemberWalletRechargeInput,
+  clientIp?: string,
+  options?: { allocationKey?: string },
+) {
   const { rechargeNo, applicationId, amount, payMethod, memberCouponId } = input;
   if (amount <= 0) throw new HTTPException(400, { message: '充值金额必须大于 0' });
   await ensureWallet(memberId);
@@ -262,6 +267,7 @@ export async function rechargeWallet(memberId: number, input: MemberWalletRechar
     tenantId: currentMemberOrNull()?.tenantId ?? null,
     expireMinutes: 30,
     clientIp,
+    allocationKey: options?.allocationKey,
     // 充值满减：实付=充值额-立减，到账按原充值额（平台补贴），券由支付事件核销/释放
     memberCouponId,
     couponMemberId: memberCouponId != null ? memberId : undefined,

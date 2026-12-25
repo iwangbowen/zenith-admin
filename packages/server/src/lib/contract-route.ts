@@ -47,6 +47,7 @@ import {
   wrapSyncCommandRoute,
   type DurableCommandAcceptHandler,
 } from './command-kernel/route';
+import type { CommandActorContext } from './command-kernel/context';
 import type { CommandRunContext, DurableCommandAcceptResult } from './command-kernel/execute';
 import { licenseFeatureGate } from './licensing';
 import { tenantFeatureGate } from '../middleware/tenant-feature';
@@ -388,6 +389,10 @@ export type DurableRouteDefinition<
     c: Parameters<HandlerFor<RouteOf<Op, M, Extra>>>[0],
     ctx: CommandRunContext,
   ) => Promise<DurableCommandAcceptResult>;
+  /** 公开 / Webhook 等无登录路由显式解析可信租户与调用方作用域，避免命令落入默认 system/tenantless。 */
+  readonly resolveContext?: (
+    c: Parameters<HandlerFor<RouteOf<Op, M, Extra>>>[0],
+  ) => Promise<CommandActorContext> | CommandActorContext;
 };
 
 /**
@@ -399,12 +404,16 @@ export function defineDurableContractRoute<
   const M extends readonly MiddlewareHandler[] = readonly [],
   const Extra extends ExtraResponses = Record<never, never>,
 >(op: Op, def: DurableRouteDefinition<Op, M, Extra>): Registered<RouteOf<Op, M, Extra>> {
-  const { middleware, preAuth, responses, hide, accept, hook } = def;
+  const { middleware, preAuth, responses, hide, accept, resolveContext, hook } = def;
   if (op.command?.execution !== 'durable') {
     throw new Error(`durable 路由必须声明 execution: 'durable'：${op.method.toUpperCase()} ${op.fullPath}`);
   }
   const route = toRoute(op, { middleware, preAuth, responses, hide });
-  const commandHandler = wrapDurableCommandRoute(op, accept as unknown as DurableCommandAcceptHandler);
+  const commandHandler = wrapDurableCommandRoute(
+    op,
+    accept as unknown as DurableCommandAcceptHandler,
+    resolveContext as never,
+  );
   const masked = withDataMasking(op, commandHandler);
   return defineOpenAPIRoute({
     route: route as RouteConfig,

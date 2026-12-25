@@ -30,10 +30,8 @@ import type { MemberVipPaymentTerms } from '../../db/schema/payment';
 import { resolveApplicationChannelConfig } from './payment-apps.service';
 import { assertPaymentEngineConfig, resolvePaymentChannelConfig } from './payment-channel-config-resolver';
 import {
-  bindPaymentAttemptRequest,
   ensurePaymentIntentWithin,
   findActiveAttempt,
-  findPaymentAttemptRequest,
   findSuccessfulAttempt,
   paymentIntentBusinessScope,
 } from './payment-intent.service';
@@ -60,6 +58,7 @@ interface InternalCreatePaymentInput extends CreatePaymentInput {
   clientIp?: string;
   tenantId?: number | null;
   idempotencyKey?: string;
+  allocationKey?: string;
   receivableKey?: string;
   memberVipTerms?: MemberVipPaymentTerms;
   /** 服务端构造的同步回跳地址，仅允许与 PAYMENT_CASHIER_BASE_URL 同源。 */
@@ -127,7 +126,22 @@ function assertInternalReturnUrl(returnUrl?: string): void {
   }
 }
 
-export async function createPayment(input: InternalCreatePaymentInput): Promise<CreatePaymentResponse> {
+export interface PreparedPayment {
+  readonly orderNo: string;
+  readonly paymentNo: string;
+  readonly attemptId: number;
+  readonly replayed: boolean;
+  readonly payParams?: CreatePaymentResponse['payParams'];
+  readonly reviewNo?: string;
+}
+
+/**
+ * 支付下单落库阶段（纯数据库）：校验支付方式/配置/风控，复用或创建渠道尝试并锁定优惠券，
+ * 不调用支付渠道。HTTP durable Command 的 accept 与内部同步下单共用此阶段。
+ */
+export async function preparePaymentAttempt(
+  input: InternalCreatePaymentInput & { allocationKey?: string },
+): Promise<PreparedPayment> {
   assertInternalReturnUrl(input.returnUrl);
   const channel = PAYMENT_METHOD_CHANNEL[input.payMethod];
   if (input.payMethod === 'wechat_jsapi' && !input.openId?.trim()) {
@@ -146,9 +160,6 @@ export async function createPayment(input: InternalCreatePaymentInput): Promise<
   assertNotifyUrl(resolveNotifyUrl(channel, channelConfig), channelConfig.sandbox);
   await assertMethodEnabled(input.payMethod, tenantId);
   const userId = input.userId ?? user?.userId ?? null;
-  const idempotencyKey = input.idempotencyKey?.trim() || null;
-  if (idempotencyKey && idempotencyKey.length > 128)
-    throw new HTTPException(400, { message: '幂等键不能超过 128 字符' });
   const requestHash = hashPaymentRequest(input, userId);
   const intentInput = {
     ...scope,
@@ -161,26 +172,18 @@ export async function createPayment(input: InternalCreatePaymentInput): Promise<
   };
 
   const [intent] = await db.select().from(paymentIntents).where(paymentIntentBusinessScope(intentInput)).limit(1);
-  const previousRequest = await findPaymentAttemptRequest(db, scope, idempotencyKey);
-  if (previousRequest && (previousRequest.requestHash !== requestHash || !intent)) {
-    throw new HTTPException(409, { message: '同一幂等键对应的支付参数不一致' });
-  }
   if (intent) {
     if (intent.amount !== input.amount || intent.cancelledAt)
       throw new HTTPException(409, { message: '应收金额已固定或支付单已取消' });
     if (await findSuccessfulAttempt(db, intent))
       throw new HTTPException(409, { message: '该业务应收已支付', cause: { paymentNo: intent.paymentNo } });
     const active = await findActiveAttempt(db, intent);
-    if (previousRequest && previousRequest.attemptId !== active?.id) {
-      throw new HTTPException(409, { message: '原支付尝试已结束，请使用新的请求标识重新发起' });
-    }
     if (
       active &&
       (active.requestHash !== requestHash ||
         (active.expiredAt && active.expiredAt <= new Date()) ||
         (active.status === 'paying' && !active.payParams))
     ) {
-      if (previousRequest) throw new HTTPException(409, { message: '支付参数已失效，请使用新的请求标识' });
       if (active.memberCouponId !== (input.memberCouponId ?? null)) {
         throw new HTTPException(409, { message: '同一支付单的优惠券不可变更' });
       }
@@ -218,22 +221,16 @@ export async function createPayment(input: InternalCreatePaymentInput): Promise<
     if (await findSuccessfulAttempt(tx, lockedIntent)) throw new HTTPException(409, { message: '该业务应收已支付' });
     await assertNoPendingRiskReview({ ...scope, bizType: input.bizType, bizId: input.bizId }, tx);
     const active = await findActiveAttempt(tx, lockedIntent);
-    const existingRequest = await findPaymentAttemptRequest(tx, scope, idempotencyKey);
-    if (existingRequest && (existingRequest.attemptId !== active?.id || existingRequest.requestHash !== requestHash)) {
-      throw new HTTPException(409, { message: '幂等请求已对应另一次渠道尝试' });
-    }
     if (active) {
       if (active.requestHash !== requestHash || (active.expiredAt && active.expiredAt <= new Date())) {
         throw new HTTPException(409, { message: '支付尝试已变化，请刷新后重试' });
       }
       if (active.status === 'paying' && active.payParams) {
-        await bindPaymentAttemptRequest(tx, active, idempotencyKey, requestHash);
         return { intent: lockedIntent, attempt: active, replayed: true as const };
       }
       if (active.submittedAt || active.status !== 'pending') {
         throw new HTTPException(409, { message: '正在确认渠道受理结果，请先查单' });
       }
-      await bindPaymentAttemptRequest(tx, active, idempotencyKey, requestHash);
       const [claimedAttempt] = await tx
         .update(paymentOrders)
         .set({
@@ -250,7 +247,7 @@ export async function createPayment(input: InternalCreatePaymentInput): Promise<
     const orderNo = await allocateBusinessNumber(tx, {
       scene: 'payment.order',
       tenantId,
-      allocationKey: `request:${randomUUID()}`,
+      allocationKey: input.allocationKey ?? `request:${randomUUID()}`,
       context: { requestHash },
     });
     let coupon: CouponLockResult | null = null;
@@ -293,7 +290,6 @@ export async function createPayment(input: InternalCreatePaymentInput): Promise<
       .onConflictDoNothing()
       .returning();
     if (!attempt) throw new HTTPException(409, { message: '渠道尝试发生冲突，请重新查询支付单' });
-    await bindPaymentAttemptRequest(tx, attempt, idempotencyKey, requestHash);
     await attachBusinessNumber(tx, {
       scene: 'payment.order',
       tenantId,
@@ -306,14 +302,43 @@ export async function createPayment(input: InternalCreatePaymentInput): Promise<
   });
 
   const { attempt, intent: paymentIntent } = claimed;
-  const orderNo = attempt.orderNo;
   setAuditSubjects([{ type: 'payment.order', key: String(attempt.id), role: 'primary' }], attempt.tenantId);
-  if (claimed.review)
-    throw new HTTPException(400, {
-      message: `交易已触发风控人工审核（审核单 ${claimed.review.reviewNo}），审核通过后请重新发起支付`,
-    });
-  if (claimed.replayed && attempt.payParams)
-    return { orderNo, paymentNo: paymentIntent.paymentNo, payParams: attempt.payParams };
+  if ('review' in claimed && claimed.review) {
+    return {
+      orderNo: attempt.orderNo,
+      paymentNo: paymentIntent.paymentNo,
+      attemptId: attempt.id,
+      replayed: false,
+      reviewNo: claimed.review.reviewNo,
+    };
+  }
+  return {
+    orderNo: attempt.orderNo,
+    paymentNo: paymentIntent.paymentNo,
+    attemptId: attempt.id,
+    replayed: claimed.replayed,
+    ...(attempt.payParams ? { payParams: attempt.payParams } : {}),
+  };
+}
+
+/** 渠道下单阶段：按已落库尝试调用支付渠道并持久化 payParams，供 durable effect 重试。 */
+export async function submitPaymentAttempt(attemptId: number): Promise<CreatePaymentResponse> {
+  const [attempt] = await db.select().from(paymentOrders).where(eq(paymentOrders.id, attemptId)).limit(1);
+  requireRow(attempt, '渠道尝试不存在', 404);
+  const [intent] = await db
+    .select()
+    .from(paymentIntents)
+    .where(
+      and(eq(paymentIntents.id, attempt.intentId), exactTenantCondition(paymentIntents.tenantId, attempt.tenantId)),
+    )
+    .limit(1);
+  requireRow(intent, '支付意图不存在', 404);
+  if (attempt.status === 'paying' && attempt.payParams) {
+    return { orderNo: attempt.orderNo, paymentNo: intent.paymentNo, payParams: attempt.payParams };
+  }
+  if (attempt.paidAt || attempt.status !== 'pending') {
+    throw new HTTPException(409, { message: `支付尝试当前状态为 ${attempt.status}，无法发起渠道下单` });
+  }
   const bound = await loadOrderConfig(attempt);
   if (!bound) throw new HTTPException(409, { message: '渠道尝试绑定的商户凭证不可用' });
   try {
@@ -332,11 +357,25 @@ export async function createPayment(input: InternalCreatePaymentInput): Promise<
           eq(paymentOrders.status, 'pending'),
         ),
       );
-    return { orderNo, paymentNo: paymentIntent.paymentNo, payParams };
+    return { orderNo: attempt.orderNo, paymentNo: intent.paymentNo, payParams };
   } catch (err) {
     await markOrderUnknown(attempt, err);
-    throw new HTTPException(502, { message: `支付请求结果待确认，请通过订单号 ${orderNo} 查单` });
+    throw new HTTPException(502, { message: `支付请求结果待确认，请通过订单号 ${attempt.orderNo} 查单` });
   }
+}
+
+/** 同步内部入口：落库并立即执行渠道下单。HTTP 路由走 durable Command。 */
+export async function createPayment(input: InternalCreatePaymentInput): Promise<CreatePaymentResponse> {
+  const prepared = await preparePaymentAttempt(input);
+  if (prepared.reviewNo) {
+    throw new HTTPException(400, {
+      message: `交易已触发风控人工审核（审核单 ${prepared.reviewNo}），审核通过后请重新发起支付`,
+    });
+  }
+  if (prepared.replayed && prepared.payParams) {
+    return { orderNo: prepared.orderNo, paymentNo: prepared.paymentNo, payParams: prepared.payParams };
+  }
+  return submitPaymentAttempt(prepared.attemptId);
 }
 
 // ─── 标记支付成功 / 状态同步 ───────────────────────────────────────────────────

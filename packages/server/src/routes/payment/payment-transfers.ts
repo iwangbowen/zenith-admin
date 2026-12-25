@@ -4,15 +4,14 @@
  */
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { paymentTransferContract } from '@zenith/shared/payment';
-import { idempotencyGuard } from '../../middleware/idempotency';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
 const {
-  createTransfer,
-  approveTransfer,
+  prepareTransfer,
+  prepareApproveTransfer,
   getTransfer,
   getTransferSummary,
   listTransfers,
@@ -24,24 +23,43 @@ const router = new OpenAPIHono({ defaultHook: validationHook });
 const summaryRoute = defineContractRoute(paymentTransferContract.summary, {
   handler: async (c) => c.json(okBody(await getTransferSummary(c.req.valid('query'))), 200),
 });
-const createTransferRoute = defineContractRoute(paymentTransferContract.create, {
-  middleware: [idempotencyGuard({ ttlSeconds: 15 })],
-  handler: async (c) =>
-    c.json(
-      okBody(
-        await createTransfer({
-          ...c.req.valid('json'),
-          idempotencyKey: c.req.valid('header')['x-idempotency-key'],
-        }),
-        '转账已受理',
-      ),
-      200,
-    ),
+const createTransferRoute = defineDurableContractRoute(paymentTransferContract.create, {
+  accept: async (c, ctx) => {
+    const prepared = await prepareTransfer({
+      ...c.req.valid('json'),
+      allocationKey: `command:${ctx.commandId}`,
+    });
+    const resourceRef = { type: 'payment.transfer', id: prepared.row.id };
+    if (prepared.needApproval) return { resourceRef };
+    return {
+      resourceRef,
+      effects: [
+        {
+          effectKey: `channel:${prepared.row.id}`,
+          effectType: 'payment.transfer.channel',
+          payload: { transferId: prepared.row.id },
+          maxAttempts: 3,
+        },
+      ],
+    };
+  },
 });
 
-const approveRoute = defineContractRoute(paymentTransferContract.approve, {
-  handler: async (c) =>
-    c.json(okBody(await approveTransfer(c.req.valid('param').id, c.req.valid('json')), '转账审批通过并已受理'), 200),
+const approveRoute = defineDurableContractRoute(paymentTransferContract.approve, {
+  accept: async (c) => {
+    const prepared = await prepareApproveTransfer(c.req.valid('param').id, c.req.valid('json'));
+    return {
+      resourceRef: { type: 'payment.transfer', id: prepared.row.id },
+      effects: [
+        {
+          effectKey: `channel:${prepared.row.id}`,
+          effectType: 'payment.transfer.channel',
+          payload: { transferId: prepared.row.id },
+          maxAttempts: 3,
+        },
+      ],
+    };
+  },
 });
 
 const rejectRoute = defineContractRoute(paymentTransferContract.reject, {

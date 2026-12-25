@@ -701,11 +701,11 @@ const sharingHandlers = [
     const reversal = requireItem(sharingReversals, params.id, '分账冲正单不存在');
     return ok(reversal);
   }),
-  mock(paymentSharingContract.reverse, ({ params, headers, body, ok }) => {
+  mock(paymentSharingContract.reverse, ({ params, request, body, ok }) => {
     const sharingOrderId = params.id;
     const sharingOrder = requireItem(sharingOrders, sharingOrderId, '分账单不存在', { status: 404 });
     if (sharingOrder.status !== 'success') return badRequest('仅分账成功的分账单可冲正', { status: 400 });
-    const idempotencyKey = headers['x-idempotency-key'];
+    const idempotencyKey = request.headers.get('idempotency-key') ?? undefined;
     const reason = body.reason;
     const requestHash = JSON.stringify({ sharingOrderId, reason });
     const mapKey = `${sharingOrderId}:${idempotencyKey}`;
@@ -1583,8 +1583,8 @@ const transferHandlers = [
     const t = requireItem(transfers, params.id, '转账单不存在');
     return ok(t);
   }),
-  mock(paymentTransferContract.create, ({ headers, body, ok }) => {
-    const idempotencyKey = headers['x-idempotency-key'];
+  mock(paymentTransferContract.create, ({ request, body, ok }) => {
+    const idempotencyKey = request.headers.get('idempotency-key') ?? undefined;
     const remark = body.remark;
     const requestHash = JSON.stringify({
       applicationId: body.applicationId,

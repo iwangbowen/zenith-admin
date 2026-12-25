@@ -1,14 +1,13 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { paymentSharingContract } from '@zenith/shared/payment';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { idempotencyGuard } from '../../middleware/idempotency';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import {
-  createSharingReversal,
   getSharingReversal,
   listSharingReversals,
+  prepareSharingReversal,
   querySharingReversal,
 } from '../../services/payment/payment-sharing-reversal.service';
 import { lazyService } from '../../lib/lazy-service';
@@ -75,20 +74,24 @@ const reversalDetailRoute = defineContractRoute(paymentSharingContract.reversalD
   handler: async (c) => c.json(okBody(await getSharingReversal(c.req.valid('param').id)), 200),
 });
 
-const reversalCreateRoute = defineContractRoute(paymentSharingContract.reverse, {
-  middleware: [idempotencyGuard({ ttlSeconds: 15, message: '分账冲正处理中，请勿重复提交' })],
-  handler: async (c) =>
-    c.json(
-      okBody(
-        await createSharingReversal({
-          sharingOrderId: c.req.valid('param').id,
-          idempotencyKey: c.req.valid('header')['x-idempotency-key'],
-          reason: c.req.valid('json').reason,
-        }),
-        '冲正已受理',
-      ),
-      200,
-    ),
+const reversalCreateRoute = defineDurableContractRoute(paymentSharingContract.reverse, {
+  accept: async (c) => {
+    const prepared = await prepareSharingReversal({
+      sharingOrderId: c.req.valid('param').id,
+      reason: c.req.valid('json').reason,
+    });
+    return {
+      resourceRef: { type: 'payment.sharing_reversal', id: prepared.reversal.id },
+      effects: [
+        {
+          effectKey: `channel:${prepared.reversal.id}`,
+          effectType: 'payment.sharing.reversal.channel',
+          payload: { reversalId: prepared.reversal.id },
+          maxAttempts: 3,
+        },
+      ],
+    };
+  },
 });
 
 const reversalQueryRoute = defineContractRoute(paymentSharingContract.queryReversal, {

@@ -1,19 +1,26 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { mpQrcodeContract } from '@zenith/shared/mp';
-import { idempotencyGuard } from '../../middleware/idempotency';
-import { defineContractRoute } from '../../lib/contract-route';
-import { okBody, validationHook } from '../../lib/openapi-schemas';
+import { defineDurableContractRoute } from '../../lib/contract-route';
+import { validationHook } from '../../lib/openapi-schemas';
+import { captureCommandActor } from '../../lib/command-kernel/effects/actor';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listMpQrcodes, createMpQrcode, deleteMpQrcode, getMpQrcodeBeforeAudit } = lazyService(
+const { listMpQrcodes, deleteMpQrcode, getMpQrcodeBeforeAudit } = lazyService(
   () => import('../../services/mp/mp-qrcode.service'),
 );
 
 const mpQrcodesRouter = new OpenAPIHono({ defaultHook: validationHook });
-const createRouteDef = defineContractRoute(mpQrcodeContract.create, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
-  handler: async (c) => c.json(okBody(await createMpQrcode(c.req.valid('json')), '生成成功'), 200),
+const createRouteDef = defineDurableContractRoute(mpQrcodeContract.create, {
+  accept: async (c) => ({
+    effects: [
+      {
+        effectKey: 'create',
+        effectType: 'mp.qrcode.create',
+        payload: { input: c.req.valid('json'), actor: captureCommandActor() },
+      },
+    ],
+  }),
 });
 
 mountCrud(

@@ -1,13 +1,13 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { memberSelfContract } from '@zenith/shared/member';
 import { memberAuthMiddleware } from '../../middleware/member-auth';
-import { idempotencyGuard } from '../../middleware/idempotency';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { currentMemberId } from '../../lib/member-context';
+import { currentMember } from '../../lib/member-context';
 import { getClientInfo } from '../../lib/request-helpers';
+import { captureCommandActor } from '../../lib/command-kernel/effects/actor';
 import { getMyPointAccount, listMyPointTransactions } from '../../services/member/member-points.service';
-import { getMyWallet, listMyWalletTransactions, rechargeWallet } from '../../services/member/member-wallet.service';
+import { getMyWallet, listMyWalletTransactions } from '../../services/member/member-wallet.service';
 
 import { listMyMemberPaymentOrders } from '../../services/member/member-payment-orders.service';
 import { lazyService } from '../../lib/lazy-service';
@@ -66,13 +66,26 @@ const walletTxRoute = defineContractRoute(memberSelfContract.walletTransactions,
   handler: async (c) => c.json(okBody(await listMyWalletTransactions(c.req.valid('query'))), 200),
 });
 
-const rechargeRoute = defineContractRoute(memberSelfContract.recharge, {
-  middleware: [memberAuthMiddleware, idempotencyGuard({ ttlSeconds: 10 })],
-  handler: async (c) => {
+const rechargeRoute = defineDurableContractRoute(memberSelfContract.recharge, {
+  middleware: [memberAuthMiddleware],
+  accept: async (c) => {
     const input = c.req.valid('json');
     const { ip } = getClientInfo(c);
-    const result = await rechargeWallet(currentMemberId(), input, ip);
-    return c.json(okBody(result, '已创建充值订单'), 200);
+    const memberInfo = currentMember();
+    return {
+      effects: [
+        {
+          effectKey: 'recharge',
+          effectType: 'member.self.recharge',
+          payload: {
+            memberId: memberInfo.memberId,
+            input,
+            clientIp: ip,
+            actor: captureCommandActor(),
+          },
+        },
+      ],
+    };
   },
 });
 

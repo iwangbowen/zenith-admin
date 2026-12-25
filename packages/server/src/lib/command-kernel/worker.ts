@@ -32,7 +32,19 @@ export interface CommandEffectContext {
   readonly payload: unknown;
 }
 
+/** Effect handler 可返回该结构，把最终业务结果、消息与资源引用写入命令快照。 */
+export interface CommandEffectResult<T = unknown> {
+  readonly data: T;
+  readonly message?: string;
+  readonly status?: number;
+  readonly resourceRef?: { type: string; id: string | number } | null;
+}
+
 export type CommandEffectHandler = (context: CommandEffectContext) => Promise<unknown>;
+
+function isCommandEffectResult(value: unknown): value is CommandEffectResult {
+  return Boolean(value && typeof value === 'object' && 'data' in (value as Record<string, unknown>));
+}
 
 const effectHandlers = new Map<string, CommandEffectHandler>();
 
@@ -177,7 +189,11 @@ async function markEffectFailed(claimed: ClaimedCommandEffect, error: unknown, p
   });
 }
 
-async function confirmEffectSuccess(claimed: ClaimedCommandEffect, command: CommandRow): Promise<void> {
+async function confirmEffectSuccess(
+  claimed: ClaimedCommandEffect,
+  command: CommandRow,
+  outcome: unknown,
+): Promise<void> {
   const scope = dbScopeForStoredCommand(command.tenantId, command.scopeKey);
   await withDbScope(scope, async () => {
     await db.transaction(async (tx) => {
@@ -199,6 +215,35 @@ async function confirmEffectSuccess(claimed: ClaimedCommandEffect, command: Comm
         )
         .returning({ id: commandEffects.id });
       if (updated.length === 0) return;
+      if (isCommandEffectResult(outcome)) {
+        const resultPayload = encryptJsonPayload(outcome.data, '结果');
+        const [payload] = await tx
+          .select({ commandId: commandPayloads.commandId })
+          .from(commandPayloads)
+          .where(eq(commandPayloads.commandId, claimed.commandId))
+          .limit(1);
+        if (payload) {
+          await tx
+            .update(commandPayloads)
+            .set({ resultEncrypted: resultPayload.encrypted, resultBytes: resultPayload.bytes })
+            .where(eq(commandPayloads.commandId, claimed.commandId));
+        } else {
+          await tx.insert(commandPayloads).values({
+            commandId: claimed.commandId,
+            tenantId: command.tenantId,
+            resultEncrypted: resultPayload.encrypted,
+            resultBytes: resultPayload.bytes,
+          });
+        }
+        await tx
+          .update(commands)
+          .set({
+            resultStatus: outcome.status ?? 200,
+            resultMessage: (outcome.message ?? 'success').slice(0, 256),
+            ...(outcome.resourceRef !== undefined ? { resourceRef: outcome.resourceRef } : {}),
+          })
+          .where(eq(commands.id, claimed.commandId));
+      }
       if (command.executionMode !== 'durable') return;
       const remaining = await tx
         .select({ id: commandEffects.id })
@@ -230,7 +275,7 @@ export async function executeClaimedCommandEffect(claimed: ClaimedCommandEffect)
   const scope = dbScopeForStoredCommand(command.tenantId, command.scopeKey);
   const payload = decryptJsonPayload(claimed.payloadEncrypted);
   try {
-    await withDbScope(scope, () =>
+    const outcome = await withDbScope(scope, () =>
       handler({
         commandId: command.id,
         commandType: command.commandType,
@@ -241,7 +286,7 @@ export async function executeClaimedCommandEffect(claimed: ClaimedCommandEffect)
         payload,
       }),
     );
-    await confirmEffectSuccess(claimed, command);
+    await confirmEffectSuccess(claimed, command, outcome);
   } catch (error) {
     await markEffectFailed(claimed, error, error instanceof PermanentCommandEffectError);
   }

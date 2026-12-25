@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { createHash } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { allocateBusinessNumber, attachBusinessNumber } from '../platform/numbering-runtime';
 import { db } from '../../db';
 import {
@@ -149,51 +149,30 @@ async function refundApprovalThreshold(tenantId: number | null): Promise<number>
   return Number.isFinite(v) && v > 0 ? Math.trunc(v) : 0;
 }
 
-function hashRefundRequest(input: CreateRefundInput): string {
-  return createHash('sha256')
-    .update(
-      JSON.stringify({
-        orderNo: input.orderNo,
-        refundAmount: input.refundAmount,
-        reason: input.reason?.trim() || null,
-      }),
-    )
-    .digest('hex');
+export interface PreparedRefund {
+  readonly order: PaymentOrderRow;
+  readonly row: PaymentRefundRow;
+  readonly config: PaymentChannelConfigRow;
+  readonly needApproval: boolean;
 }
 
-async function findIdempotentRefund(order: PaymentOrderRow, idempotencyKey: string): Promise<PaymentRefundRow | null> {
-  const exactTenant = exactTenantCondition(paymentRefunds.tenantId, order.tenantId);
-  const [row] = await db
-    .select()
-    .from(paymentRefunds)
-    .where(and(eq(paymentRefunds.orderId, order.id), eq(paymentRefunds.idempotencyKey, idempotencyKey), exactTenant))
-    .limit(1);
-  return row ?? null;
-}
-
-export async function refund(
+/**
+ * 退款申请落库阶段（纯数据库）：校验可退余额、分配退款单号、占用可退额度并写入退款单。
+ * 不调用渠道；审批阈值命中时只落 pending 审批单。HTTP 命令 accept 与内部退款复用此阶段。
+ */
+export async function prepareRefund(
   input: CreateRefundInput & {
-    idempotencyKey: string;
+    /** 业务幂等/分号锚点；HTTP durable 命令传入 commandId 派生的稳定值。 */
+    allocationKey?: string;
+    /** 兼容内部调用方的旧字段名，仅作为 allocationKey 使用，不再落库。 */
+    idempotencyKey?: string;
     operatorId?: number;
     /** Internal domain linkage, committed with the refund before calling the payment provider. */
     onPersisted?: (tx: DbTransaction, row: PaymentRefundRow) => Promise<void>;
   },
-): Promise<{ refundNo: string; status: string }> {
+): Promise<PreparedRefund> {
   const order = await getOrderRowByNo(input.orderNo);
   setAuditSubjects([{ type: 'payment.order', key: String(order.id), role: 'primary' }], order.tenantId);
-  const idempotencyKey = input.idempotencyKey.trim();
-  if (!idempotencyKey) throw new HTTPException(400, { message: '退款请求必须提供 Idempotency-Key' });
-  const requestHash = hashRefundRequest(input);
-  const existingIdempotent = await findIdempotentRefund(order, idempotencyKey);
-  if (existingIdempotent) {
-    auditRefundSubjects(existingIdempotent);
-    if (existingIdempotent.requestHash !== requestHash) {
-      throw new HTTPException(409, { message: '同一 Idempotency-Key 不可用于不同退款请求' });
-    }
-    if (input.onPersisted) await db.transaction((tx) => input.onPersisted!(tx, existingIdempotent));
-    return { refundNo: existingIdempotent.refundNo, status: existingIdempotent.status };
-  }
-
   if (order.status !== 'success' && order.status !== 'refunding') {
     throw new HTTPException(400, { message: '订单未支付成功，无法退款' });
   }
@@ -221,6 +200,7 @@ export async function refund(
   const operatorId = input.operatorId ?? currentUserOrNull()?.userId ?? null;
   const threshold = await refundApprovalThreshold(order.tenantId ?? null);
   const needApproval = threshold > 0 && input.refundAmount >= threshold;
+  const allocationToken = (input.allocationKey ?? input.idempotencyKey ?? randomUUID()).trim() || randomUUID();
 
   // ── 原子校验 + 插入（事务内 SELECT FOR UPDATE 防并发超退） ──────────────────
   const refundResult = await db.transaction(async (tx) => {
@@ -228,19 +208,6 @@ export async function refund(
       await lockPaymentMemberForActivityWithin(tx, order.bizId, order.tenantId, { allowClosing: true });
     }
     await tx.execute(sql`SELECT id FROM payment_orders WHERE id = ${order.id} FOR UPDATE`);
-    const exactTenant = exactTenantCondition(paymentRefunds.tenantId, order.tenantId);
-    const [raced] = await tx
-      .select()
-      .from(paymentRefunds)
-      .where(and(eq(paymentRefunds.orderId, order.id), eq(paymentRefunds.idempotencyKey, idempotencyKey), exactTenant))
-      .limit(1);
-    if (raced) {
-      if (raced.requestHash !== requestHash) {
-        throw new HTTPException(409, { message: '同一 Idempotency-Key 不可用于不同退款请求' });
-      }
-      await input.onPersisted?.(tx, raced);
-      return { row: raced, reused: true };
-    }
     const existing = await tx
       .select({ amount: paymentRefunds.refundAmount, status: paymentRefunds.status })
       .from(paymentRefunds)
@@ -252,8 +219,8 @@ export async function refund(
     const refundNo = await allocateBusinessNumber(tx, {
       scene: 'payment.refund',
       tenantId: order.tenantId,
-      allocationKey: `order:${order.id}:request:${idempotencyKey}`,
-      context: { requestHash },
+      allocationKey: `order:${order.id}:request:${allocationToken}`,
+      context: { refundAmount: input.refundAmount },
     });
     const [row] = await tx
       .insert(paymentRefunds)
@@ -272,8 +239,6 @@ export async function refund(
         approvalStatus: needApproval ? 'pending' : 'none',
         appliedById: operatorId,
         operatorId,
-        idempotencyKey,
-        requestHash,
         tenantId: order.tenantId,
       })
       .returning();
@@ -286,15 +251,47 @@ export async function refund(
     // 退款申请一经落库即占用可退额度，订单状态统一由全部退款操作重算。
     await recomputeOrderRefundState(tx, order.id);
     await input.onPersisted?.(tx, row);
-    return { row, reused: false };
+    return row;
   });
 
-  const refundRow = refundResult.row;
-  auditRefundSubjects(refundRow);
-  if (refundResult.reused) return { refundNo: refundRow.refundNo, status: refundRow.status };
+  auditRefundSubjects(refundResult);
+  return { order, row: refundResult, config, needApproval };
+}
 
-  if (needApproval) return { refundNo: refundRow.refundNo, status: 'pending' };
-  return executeChannelRefund(order, refundRow, config);
+/** 渠道退款阶段：按退款单重新加载订单与配置后执行渠道退款，供 Worker effect 幂等重试。 */
+export async function executeRefundChannelById(refundId: number): Promise<{ refundNo: string; status: string }> {
+  const [row] = await db.select().from(paymentRefunds).where(eq(paymentRefunds.id, refundId)).limit(1);
+  requireRow(row, '退款记录不存在', 404);
+  auditRefundSubjects(row);
+  if (row.status === 'success' || row.status === 'failed' || row.status === 'unknown') {
+    return { refundNo: row.refundNo, status: row.status };
+  }
+  if (row.approvalStatus === 'pending' || row.approvalStatus === 'rejected') {
+    return { refundNo: row.refundNo, status: row.status };
+  }
+  const [order] = await db
+    .select()
+    .from(paymentOrders)
+    .where(and(eq(paymentOrders.id, row.orderId), exactTenantCondition(paymentOrders.tenantId, row.tenantId)))
+    .limit(1);
+  requireRow(order, '原支付订单不存在', 404);
+  const config = await loadOrderConfig(order);
+  if (!config) throw new HTTPException(400, { message: '支付渠道配置不存在，无法退款' });
+  return executeChannelRefund(order, row, config);
+}
+
+/** 同步内部入口：落库并（免审批时）立即执行渠道退款。HTTP 路由走 durable Command。 */
+export async function refund(
+  input: CreateRefundInput & {
+    allocationKey?: string;
+    idempotencyKey?: string;
+    operatorId?: number;
+    onPersisted?: (tx: DbTransaction, row: PaymentRefundRow) => Promise<void>;
+  },
+): Promise<{ refundNo: string; status: string }> {
+  const prepared = await prepareRefund(input);
+  if (prepared.needApproval) return { refundNo: prepared.row.refundNo, status: prepared.row.status };
+  return executeChannelRefund(prepared.order, prepared.row, prepared.config);
 }
 
 function auditRefundSubjects(row: Pick<PaymentRefundRow, 'id' | 'orderId' | 'tenantId'>): void {
@@ -323,8 +320,11 @@ async function loadPendingRefundForApproval(id: number) {
   return { user, refundRow, order };
 }
 
-/** 审批通过待审批退款单并执行渠道退款。 */
-export async function approveRefund(id: number, remark?: string): Promise<{ refundNo: string; status: string }> {
+/** 退款审批落库阶段（纯数据库）：校验审批人并占位为 processing。 */
+export async function prepareApproveRefund(
+  id: number,
+  remark?: string,
+): Promise<{ order: PaymentOrderRow; row: PaymentRefundRow; config: PaymentChannelConfigRow }> {
   const { user, refundRow, order } = await loadPendingRefundForApproval(id);
   const applicantId = refundRow.appliedById ?? refundRow.operatorId;
   if (applicantId != null && applicantId === user.userId) {
@@ -356,7 +356,13 @@ export async function approveRefund(id: number, remark?: string): Promise<{ refu
     .update(paymentOrders)
     .set({ status: 'refunding', version: sql`${paymentOrders.version} + 1` })
     .where(and(eq(paymentOrders.id, order.id), eq(paymentOrders.status, 'success')));
-  return executeChannelRefund(order, approved, config);
+  return { order, row: approved, config };
+}
+
+/** 审批通过待审批退款单并执行渠道退款（内部同步入口）。 */
+export async function approveRefund(id: number, remark?: string): Promise<{ refundNo: string; status: string }> {
+  const prepared = await prepareApproveRefund(id, remark);
+  return executeChannelRefund(prepared.order, prepared.row, prepared.config);
 }
 
 /** 驳回待审批退款单（退款单置失败，订单不变）。 */

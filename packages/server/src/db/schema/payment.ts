@@ -14,7 +14,6 @@ export type { PaymentChannelAccountRow, PaymentChannelConfigRow, NewPaymentChann
 export {
   paymentIntents,
   paymentOrders,
-  paymentAttemptRequests,
   paymentRefunds,
   paymentNotifyLogs,
   paymentExceptionStatusEnum,

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button, Modal, Select, Space } from '@douyinfe/semi-ui';
 import { QRCodeSVG } from 'qrcode.react';
 import type { PaymentCashierMethod } from '@zenith/shared/payment';
@@ -9,18 +9,15 @@ export default function MemberVipPurchase() {
   const offer = useVipPurchaseOffer();
   const purchase = usePurchaseVip();
   const [method, setMethod] = useState<PaymentCashierMethod>();
-  const requestId = useRef<string | null>(null);
   if (!offer.data) return null;
   const { name, amount, days, methods } = offer.data;
   const payMethod = methods.find((entry) => entry.method === method)?.method ?? methods[0]?.method;
   const handlePurchase = async () => {
     if (!payMethod) return;
-    requestId.current ??= crypto.randomUUID();
     try {
       const { payParams, orderNo } = await purchase.mutateAsync({
-        body: { payMethod, idempotencyKey: requestId.current },
+        body: { payMethod },
       });
-      requestId.current = null;
       if (payParams.payUrl) {
         globalThis.location.assign(payParams.payUrl);
       } else if (payParams.formHtml) {
@@ -57,7 +54,6 @@ export default function MemberVipPurchase() {
           }))}
           onChange={(value) => {
             setMethod(value as PaymentCashierMethod);
-            requestId.current = null;
           }}
         />
         <Button

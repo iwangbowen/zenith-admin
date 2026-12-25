@@ -9,7 +9,7 @@ vi.mock('@/config', () => ({ config: { apiBaseUrl: '' } }));
 vi.mock('./request-toast', () => ({ showRequestErrorToast: vi.fn(), showRequestWarningToast: vi.fn() }));
 
 const fetchMock = vi.fn<typeof fetch>();
-const intentHeaders = { 'x-idempotency-key': 'payment-intent-0001' };
+const intentHeaders = { 'Idempotency-Key': 'payment-intent-0001' };
 
 class UploadXhr extends EventTarget {
   static instances: UploadXhr[] = [];
@@ -93,7 +93,7 @@ describe('payment contracts through the real request client', () => {
     },
   ])('sends valid $name headers and lets contract values override request options', async ({ contract, url, send }) => {
     const headers = new Headers({
-      'X-Idempotency-Key': 'request-option-intent',
+      'Idempotency-Key': 'request-option-intent',
       'X-Trace': 'trace-1',
       Authorization: 'Bearer snapshot',
     });
@@ -106,14 +106,15 @@ describe('payment contracts through the real request client', () => {
     expect(options?.method).toBe('POST');
     const actualHeaders = Object.fromEntries(new Headers(options?.headers));
     expect(actualHeaders).toEqual({
-      ...intentHeaders,
+      'idempotency-key': 'payment-intent-0001',
       authorization: 'Bearer admin-token',
       'content-type': 'application/json',
       'x-trace': 'trace-1',
       'x-zenith-client': 'web',
     });
-    expect(contract.headers.safeParse(actualHeaders).success).toBe(true);
-    expect(headers.get('x-idempotency-key')).toBe('request-option-intent');
+    expect(contract.command?.execution).toBe('durable');
+    expect(contract.command?.idempotency).toBe('required');
+    expect(headers.get('idempotency-key')).toBe('request-option-intent');
     expect(headers.get('authorization')).toBe('Bearer snapshot');
   });
 });

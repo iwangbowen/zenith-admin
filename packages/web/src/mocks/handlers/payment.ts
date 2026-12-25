@@ -320,7 +320,7 @@ export const paymentHandlers = [
     return ok(paginate(filtered));
   }),
   mock(paymentOrderContract.createOrder, ({ body, request, ok }) => {
-    const idempotencyKey = request.headers.get('x-idempotency-key')?.trim();
+    const idempotencyKey = request.headers.get('idempotency-key')?.trim();
     const allocationKey = `app:${body.applicationId}:request:${idempotencyKey ?? crypto.randomUUID()}`;
     const requestHash = JSON.stringify(body);
     const existing = idempotencyKey ? orderIdempotencyRecords.get(allocationKey) : undefined;
@@ -442,8 +442,8 @@ export const paymentHandlers = [
   }),
 
   // ── 退款 ──
-  mock(paymentRefundContract.createRefund, ({ headers, body, ok }) => {
-    const idempotencyKey = headers['x-idempotency-key'];
+  mock(paymentRefundContract.createRefund, ({ request, body, ok }) => {
+    const idempotencyKey = request.headers.get('idempotency-key') ?? undefined;
     const order = mockPaymentOrders.find((o) => o.orderNo === body.orderNo);
     if (!order) return notFound('订单不存在');
     const cacheKey = `${order.orderNo}:${idempotencyKey}`;

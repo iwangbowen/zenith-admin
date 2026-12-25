@@ -81,12 +81,14 @@ export const mpBroadcastContract = defineContract(
       params: idParam,
       response: mpBroadcastSchema,
       summary: '发送群发',
+      command: { type: 'mp.broadcast.send', execution: 'durable', idempotency: 'required' },
     }),
     preview: op.post('/{id}/preview', {
       access: { permission: 'mp:broadcast:send' },
       audit: '群发预览',
       params: idParam,
       body: previewMpBroadcastSchema,
+      command: { type: 'mp.broadcast.preview', execution: 'durable', idempotency: 'required' },
       summary: '群发预览（发给指定 openid）',
     }),
     result: op.get('/{id}/result', {

@@ -36,7 +36,6 @@ import { isIndeterminateProviderError } from '../../lib/payment/provider-http';
 import type { ApprovePaymentTransferInput, CreatePaymentTransferInput, PaymentTransfer } from '@zenith/shared/payment';
 import { assertPaymentEngineConfig, resolvePaymentChannelConfig } from './payment-channel-config-resolver';
 import { resolveApplicationChannelConfig } from './payment-apps.service';
-import { isPgUniqueViolation } from '../../lib/db-errors';
 import { assertEffectivePaymentOperation } from './payment-capability-evaluator';
 import { getSettings } from '../../lib/settings';
 import { pickEntity } from '../../lib/entity-map';
@@ -138,7 +137,19 @@ async function reserveTransferFunds(input: {
         ),
       )
       .limit(1);
-    if (existing) return existing;
+    if (existing) {
+      const expected = input.transferValues;
+      if (
+        existing.amount !== expected.amount ||
+        existing.receiverAccount !== expected.receiverAccount ||
+        (existing.receiverName ?? null) !== (expected.receiverName ?? null) ||
+        existing.channel !== expected.channel ||
+        existing.appId !== expected.appId
+      ) {
+        throw new HTTPException(409, { message: '同一 Idempotency-Key 不可用于不同转账请求' });
+      }
+      return existing;
+    }
     await tx.execute(sql`SELECT id FROM payment_ledger_accounts WHERE id = ${account.id} FOR UPDATE`);
     const available = await computeAccountAvailable(tx, account.id);
     if (available < BigInt(input.amount)) {
@@ -327,10 +338,17 @@ async function executeTransferAtChannel(
   return updated ?? claimed;
 }
 
-/** 发起转账：落单（pending）→ 调渠道 → 状态落地。渠道失败不抛错，返回 failed 单据供列表重试。 */
-export async function createTransfer(
-  input: CreatePaymentTransferInput & { idempotencyKey: string; operatorId?: number },
-): Promise<PaymentTransfer> {
+/**
+ * 转账落库阶段（纯数据库）：校验能力/限额/审批阈值，分配转账单号并资金预占。
+ * 不调用渠道；HTTP durable Command 的 accept 与内部同步转账共用此阶段。
+ */
+export async function prepareTransfer(
+  input: CreatePaymentTransferInput & {
+    idempotencyKey?: string;
+    allocationKey?: string;
+    operatorId?: number;
+  },
+): Promise<{ row: PaymentTransferRow; needApproval: boolean }> {
   const user = currentUser();
   const tenantId = requireTenantScopeId(user);
   const applicationRoute = await resolveApplicationChannelConfig(input.applicationId, input.channel, tenantId);
@@ -345,8 +363,7 @@ export async function createTransfer(
     currency: input.currency,
   });
   assertTransferLimits(capability, input.amount, input.receiverName);
-  const idempotencyKey = input.idempotencyKey.trim();
-  if (!idempotencyKey) throw new HTTPException(400, { message: '转账请求必须提供 Idempotency-Key' });
+  const allocationToken = (input.allocationKey ?? input.idempotencyKey ?? randomUUID()).trim() || randomUUID();
   const requestHash = createHash('sha256')
     .update(
       JSON.stringify({
@@ -362,86 +379,81 @@ export async function createTransfer(
       }),
     )
     .digest('hex');
-  const exactTenant = exactTenantCondition(paymentTransfers.tenantId, tenantId);
-  const [existing] = await db
-    .select()
-    .from(paymentTransfers)
-    .where(
-      and(
-        exactTenant,
-        eq(paymentTransfers.appId, applicationRoute.appId),
-        eq(paymentTransfers.idempotencyKey, idempotencyKey),
-      ),
-    )
-    .limit(1);
-  if (existing) {
-    if (existing.requestHash !== requestHash)
-      throw new HTTPException(409, { message: '同一 Idempotency-Key 不可用于不同转账请求' });
-    return mapTransfer(existing);
-  }
   const approvalThreshold = await transferApprovalThreshold(tenantId);
   const needApproval = approvalThreshold > 0 && input.amount >= approvalThreshold;
-  let created: PaymentTransferRow;
-  try {
-    created = await reserveTransferFunds({
-      tenantId,
+  const created = await reserveTransferFunds({
+    tenantId,
+    appId: applicationRoute.appId,
+    channelConfigId: config.id,
+    currency: input.currency,
+    allocationKey: `app:${applicationRoute.appId}:request:${allocationToken}`,
+    requestHash,
+    amount: input.amount,
+    reason: input.remark?.trim() || '转账资金预占',
+    transferValues: {
+      channel: input.channel,
       appId: applicationRoute.appId,
       channelConfigId: config.id,
+      channelAccountId: config.channelAccountId,
+      credentialVersion: config.credentialVersion,
       currency: input.currency,
-      allocationKey: `app:${applicationRoute.appId}:request:${idempotencyKey}`,
-      requestHash,
+      receiverAccount: input.receiverAccount,
+      receiverName: input.receiverName ?? null,
       amount: input.amount,
-      reason: input.remark?.trim() || '转账资金预占',
-      transferValues: {
-        channel: input.channel,
-        appId: applicationRoute.appId,
-        channelConfigId: config.id,
-        channelAccountId: config.channelAccountId,
-        credentialVersion: config.credentialVersion,
-        currency: input.currency,
-        receiverAccount: input.receiverAccount,
-        receiverName: input.receiverName ?? null,
-        amount: input.amount,
-        remark: input.remark ?? null,
-        status: 'pending',
-        approvalStatus: needApproval ? 'pending' : 'none',
-        appliedById: input.operatorId ?? user.userId,
-        idempotencyKey,
-        requestHash,
-        bizType: input.bizType ?? null,
-        bizId: input.bizId ?? null,
-        operatorId: input.operatorId ?? user.userId,
-        tenantId,
-      },
-    });
-  } catch (err) {
-    if (!isPgUniqueViolation(err)) throw err;
-    const [raced] = await db
-      .select()
-      .from(paymentTransfers)
-      .where(
-        and(
-          exactTenant,
-          eq(paymentTransfers.appId, applicationRoute.appId),
-          eq(paymentTransfers.idempotencyKey, idempotencyKey),
-        ),
-      )
-      .limit(1);
-    if (!raced || raced.requestHash !== requestHash) throw new HTTPException(409, { message: '转账幂等冲突' });
-    return mapTransfer(raced);
-  }
-  if (needApproval) return mapTransfer(created);
-  const updated = await executeTransferAtChannel(created, config);
-  return mapTransfer(updated);
+      remark: input.remark ?? null,
+      status: 'pending',
+      approvalStatus: needApproval ? 'pending' : 'none',
+      appliedById: input.operatorId ?? user.userId,
+      bizType: input.bizType ?? null,
+      bizId: input.bizId ?? null,
+      operatorId: input.operatorId ?? user.userId,
+      tenantId,
+    },
+  });
+  return { row: created, needApproval };
 }
 
-/**
- * 审批通过转账。
- *
- * 渠道配置与能力在状态抢占前重新校验；审批状态通过 version CAS 抢占。审批写入提交后才调用渠道，
- * 即使进程恰好中断，后台同步任务也会继续执行 approval=approved 且 status=pending 的单据。
- */
-export async function approveTransfer(id: number, input: ApprovePaymentTransferInput): Promise<PaymentTransfer> {
+/** 渠道转账阶段：按已落库转账单重新解析配置并执行渠道转账，供 durable effect 幂等重试。 */
+export async function executeTransferById(id: number): Promise<PaymentTransfer> {
+  const [row] = await db.select().from(paymentTransfers).where(eq(paymentTransfers.id, id)).limit(1);
+  requireRow(row, '转账单不存在', 404);
+  if (row.status !== 'pending' || row.approvalStatus === 'pending' || row.approvalStatus === 'rejected') {
+    return mapTransfer(row);
+  }
+  const config = await resolvePaymentChannelConfig({
+    channel: row.channel,
+    channelConfigId: row.channelConfigId,
+    tenantId: row.tenantId,
+  });
+  return mapTransfer(await executeTransferAtChannel(row, config));
+}
+
+/** 同步内部入口：落库并（免审批时）立即执行渠道转账。HTTP 路由走 durable Command。 */
+export async function createTransfer(
+  input: CreatePaymentTransferInput & {
+    idempotencyKey?: string;
+    allocationKey?: string;
+    operatorId?: number;
+  },
+): Promise<PaymentTransfer> {
+  const prepared = await prepareTransfer(input);
+  if (prepared.needApproval) return mapTransfer(prepared.row);
+  return mapTransfer(
+    await executeTransferAtChannel(
+      prepared.row,
+      await resolvePaymentChannelConfig({
+        channel: prepared.row.channel,
+        channelConfigId: prepared.row.channelConfigId,
+        tenantId: prepared.row.tenantId,
+      }),
+    ),
+  );
+}
+
+export async function prepareApproveTransfer(
+  id: number,
+  input: ApprovePaymentTransferInput,
+): Promise<{ row: PaymentTransferRow; config: PaymentChannelConfigRow }> {
   const user = currentUser();
   requireTenantScopeId(user);
   const row = await ensureTransfer(id);
@@ -478,7 +490,18 @@ export async function approveTransfer(id: number, input: ApprovePaymentTransferI
   );
   const approved = requireRow(maybeApproved, '转账审批状态已变化，请刷新后重试', 409);
 
-  return mapTransfer(await executeTransferAtChannel(approved, config));
+  return { row: approved, config };
+}
+
+/** 审批通过并执行渠道转账（同步内部入口）。 */
+export async function approveTransfer(id: number, input: ApprovePaymentTransferInput): Promise<PaymentTransfer> {
+  const prepared = await prepareApproveTransfer(id, input);
+  return mapTransfer(await executeTransferAtChannel(prepared.row, prepared.config));
+}
+
+/** 审批通过后的渠道执行阶段（durable effect）。 */
+export async function executeApprovedTransfer(id: number): Promise<PaymentTransfer> {
+  return executeTransferById(id);
 }
 
 /** 驳回待审批转账，并在同一事务内释放资金预占。 */

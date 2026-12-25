@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-query';
 import {
   fillPath,
+  isCommandTerminal,
   resourceKeyOf,
   type AnyOperation,
   type ApiResponse,
@@ -22,6 +23,12 @@ import {
   type QueryOf,
   type ShapeInput,
 } from '@zenith/shared/core';
+import {
+  commandContract,
+  isCommandAccepted,
+  type CommandAccepted,
+  type CommandStatusView,
+} from '@zenith/shared/platform';
 import { request, type RequestOptions } from '@/utils/request';
 import { LOOKUP_STALE_TIME, toQueryString, unwrap } from '@/lib/query';
 import {
@@ -122,9 +129,77 @@ export async function apiRaw<Op extends AnyOperation>(
   }
   const url = urlOf(op, ...([rawInput] as unknown as UrlInputArgs<Op>));
   const body = (rawInput as LooseInput)?.body;
-  return op.method === 'get'
-    ? client.get<OutputOf<Op>>(url, requestOptions)
-    : client[op.method]<OutputOf<Op>>(url, body, requestOptions);
+  const response =
+    op.method === 'get'
+      ? await client.get<OutputOf<Op>>(url, requestOptions)
+      : await client[op.method]<OutputOf<Op>>(url, body, requestOptions);
+  if (op.command?.execution === 'durable' && response.code === 0 && isCommandAccepted(response.data as unknown)) {
+    return await awaitDurableCommand<OutputOf<Op>>(response.data as unknown as CommandAccepted, client, requestOptions);
+  }
+  return response;
+}
+
+function abortableDelay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason ?? new DOMException('Aborted', 'AbortError'));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+const DURABLE_COMMAND_POLL_MS = 500;
+const DURABLE_COMMAND_MAX_WAIT_MS = 180_000;
+
+/**
+ * durable 提交返回 202 Accepted 后，有限轮询命令状态直到终态：
+ * 成功返回与同步接口一致的 data，失败返回结构化 ApiResponse 错误，调用方接口保持不变。
+ */
+async function awaitDurableCommand<T>(
+  accepted: CommandAccepted,
+  client: ApiClient,
+  options: RequestOptions,
+): Promise<ApiResponse<T>> {
+  const deadline = Date.now() + DURABLE_COMMAND_MAX_WAIT_MS;
+  const statusUrl = fillPath(commandContract.detail.fullPath, { id: accepted.commandId });
+  for (;;) {
+    const res = await client.get<CommandStatusView>(statusUrl, { ...options, silent: true });
+    if (res.code !== 0) {
+      return { code: res.code, message: res.message, data: null as unknown as T };
+    }
+    const status = res.data;
+    if (isCommandTerminal(status.status)) {
+      if (status.status === 'succeeded') {
+        return {
+          code: 0,
+          message: status.message ?? 'success',
+          data: status.result as T,
+        };
+      }
+      return {
+        code: status.resultStatus && status.resultStatus >= 400 ? status.resultStatus : 500,
+        message: status.error ?? status.message ?? '命令执行失败',
+        data: null as unknown as T,
+      };
+    }
+    if (Date.now() >= deadline) {
+      return {
+        code: 504,
+        message: '命令仍在处理中，请稍后在命令状态中查看结果',
+        data: null as unknown as T,
+      };
+    }
+    await abortableDelay(DURABLE_COMMAND_POLL_MS, options.signal ?? undefined);
+  }
 }
 
 /** 调用契约操作并解包 `data`；`code !== 0` 抛 `ApiError` */

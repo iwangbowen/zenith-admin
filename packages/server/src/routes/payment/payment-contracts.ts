@@ -5,14 +5,12 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { paymentDeductPlanContract, paymentSigningContract } from '@zenith/shared/payment';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { idempotencyGuard } from '../../middleware/idempotency';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
+import { captureCommandActor } from '../../lib/command-kernel/effects/actor';
 import { lazyService } from '../../lib/lazy-service';
 const {
-  adminCreateContract,
   createDeductPlan,
-  deductContractById,
   deleteDeductPlan,
   ensureWritableContract,
   ensureDeductPlan,
@@ -21,9 +19,7 @@ const {
   listContracts,
   listDeductPlans,
   pauseContract,
-  recoverContract,
   resumeContract,
-  terminateContract,
   updateDeductPlan,
 } = lazyService(() => import('../../services/payment/payment-contract.service'));
 
@@ -71,16 +67,33 @@ const contractDetailRoute = defineContractRoute(paymentSigningContract.contractD
     c.json(okBody(await getContract(c.req.valid('param').id, c.req.valid('query').applicationId)), 200),
 });
 
-const createContractRoute = defineContractRoute(paymentSigningContract.createContract, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
-  handler: async (c) => c.json(okBody(await adminCreateContract(c.req.valid('json')), '签约完成'), 200),
+const createContractRoute = defineDurableContractRoute(paymentSigningContract.createContract, {
+  accept: async (c) => ({
+    effects: [
+      {
+        effectKey: 'sign',
+        effectType: 'payment.contract.create',
+        payload: { input: c.req.valid('json'), actor: captureCommandActor() },
+      },
+    ],
+  }),
 });
 
-const terminateRoute = defineContractRoute(paymentSigningContract.terminateContract, {
-  handler: async (c) => {
-    const row = await ensureWritableContract(c.req.valid('param').id, c.req.valid('query').applicationId);
+const terminateRoute = defineDurableContractRoute(paymentSigningContract.terminateContract, {
+  accept: async (c) => {
+    const { id } = c.req.valid('param');
+    const { applicationId } = c.req.valid('query');
+    const row = await ensureWritableContract(id, applicationId);
     setAuditBeforeData(c, row);
-    return c.json(okBody(await terminateContract(row), '解约成功'), 200);
+    return {
+      effects: [
+        {
+          effectKey: 'terminate',
+          effectType: 'payment.contract.terminate',
+          payload: { id, applicationId, actor: captureCommandActor() },
+        },
+      ],
+    };
   },
 });
 
@@ -94,18 +107,36 @@ const resumeRoute = defineContractRoute(paymentSigningContract.resumeContract, {
     c.json(okBody(await resumeContract(c.req.valid('param').id, c.req.valid('query').applicationId), '已恢复'), 200),
 });
 
-const deductNowRoute = defineContractRoute(paymentSigningContract.deductContract, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
-  handler: async (c) =>
-    c.json(
-      okBody(await deductContractById(c.req.valid('param').id, c.req.valid('query').applicationId), '扣款执行完成'),
-      200,
-    ),
+const deductNowRoute = defineDurableContractRoute(paymentSigningContract.deductContract, {
+  accept: async (c) => ({
+    effects: [
+      {
+        effectKey: 'deduct',
+        effectType: 'payment.contract.deduct',
+        payload: {
+          id: c.req.valid('param').id,
+          applicationId: c.req.valid('query').applicationId,
+          actor: captureCommandActor(),
+        },
+      },
+    ],
+  }),
 });
 
-const recoverContractRoute = defineContractRoute(paymentSigningContract.recoverContract, {
-  handler: async (c) =>
-    c.json(okBody(await recoverContract(c.req.valid('param').id, c.req.valid('query').applicationId), '查询完成'), 200),
+const recoverContractRoute = defineDurableContractRoute(paymentSigningContract.recoverContract, {
+  accept: async (c) => ({
+    effects: [
+      {
+        effectKey: 'recover',
+        effectType: 'payment.contract.recover',
+        payload: {
+          id: c.req.valid('param').id,
+          applicationId: c.req.valid('query').applicationId,
+          actor: captureCommandActor(),
+        },
+      },
+    ],
+  }),
 });
 
 router.openapiRoutes([

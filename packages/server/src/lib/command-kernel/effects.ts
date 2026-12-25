@@ -7,7 +7,13 @@
 let loaded: Promise<void> | null = null;
 
 export function ensureCommandEffectHandlersRegistered(): Promise<void> {
-  loaded ??= Promise.resolve().catch((error) => {
+  loaded ??= (async () => {
+    const [{ registerPaymentCommandEffects }, { registerPaymentOpsCommandEffects }, { registerMpCommandEffects }] =
+      await Promise.all([import('./effects/payment'), import('./effects/payment-ops'), import('./effects/mp')]);
+    registerPaymentCommandEffects();
+    registerPaymentOpsCommandEffects();
+    registerMpCommandEffects();
+  })().catch((error) => {
     loaded = null;
     throw error;
   });

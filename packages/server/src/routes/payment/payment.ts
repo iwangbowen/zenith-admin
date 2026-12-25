@@ -13,8 +13,7 @@ import {
   paymentStatsContract,
 } from '@zenith/shared/payment';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
-import { idempotencyGuard } from '../../middleware/idempotency';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { getClientIp } from '../../lib/request-helpers';
 
@@ -26,15 +25,15 @@ const {
   getOrderAttempts,
   getOrderWebhookDeliveries,
   getOrderDetailByNo,
-  createPayment,
+  preparePaymentAttempt,
   refreshOrderById,
   closeOrderById,
   listOrderRefunds,
-  refund,
+  prepareRefund,
+  prepareApproveRefund,
   listRefunds,
   getRefundDetail,
   refreshRefundById,
-  approveRefund,
   rejectRefund,
   listNotifyLogs,
   getNotifyLog,
@@ -127,21 +126,37 @@ const ordersListRoute = defineContractRoute(paymentOrderContract.orders, {
   handler: async (c) => c.json(okBody(await listOrders(c.req.valid('query'))), 200),
 });
 
-const orderCreateRoute = defineContractRoute(paymentOrderContract.createOrder, {
-  middleware: [idempotencyGuard({ ttlSeconds: 15, message: '下单处理中，请勿重复提交' })],
-  handler: async (c) => {
+const orderCreateRoute = defineDurableContractRoute(paymentOrderContract.createOrder, {
+  accept: async (c, ctx) => {
     const body = c.req.valid('json');
     if (
       [MEMBER_WALLET_RECHARGE_BIZ_TYPE, MEMBER_RENEWAL_BIZ_TYPE, MEMBER_VIP_PURCHASE_BIZ_TYPE].includes(body.bizType)
     ) {
       throw new HTTPException(400, { message: '请从会员业务入口发起该类型支付' });
     }
-    const result = await createPayment({
+    const prepared = await preparePaymentAttempt({
       ...body,
       clientIp: getClientIp(c),
-      idempotencyKey: c.req.header('x-idempotency-key'),
+      allocationKey: `command:${ctx.commandId}`,
     });
-    return c.json(okBody(result, '下单成功'), 200);
+    if (prepared.reviewNo) {
+      throw new HTTPException(400, {
+        message: `交易已触发风控人工审核（审核单 ${prepared.reviewNo}），审核通过后请重新发起支付`,
+      });
+    }
+    const resourceRef = { type: 'payment.order', id: prepared.attemptId };
+    if (prepared.replayed && prepared.payParams) return { resourceRef };
+    return {
+      resourceRef,
+      effects: [
+        {
+          effectKey: `channel:${prepared.attemptId}`,
+          effectType: 'payment.order.channel',
+          payload: { attemptId: prepared.attemptId },
+          maxAttempts: 3,
+        },
+      ],
+    };
   },
 });
 
@@ -184,16 +199,27 @@ const orderCloseRoute = defineContractRoute(paymentOrderContract.closeOrder, {
 });
 
 // ─── 退款 ───────────────────────────────────────────────────────────────────────
-const refundCreateRoute = defineContractRoute(paymentRefundContract.createRefund, {
-  middleware: [idempotencyGuard({ ttlSeconds: 15, message: '退款处理中，请勿重复提交' })],
-  handler: async (c) => {
+const refundCreateRoute = defineDurableContractRoute(paymentRefundContract.createRefund, {
+  accept: async (c, ctx) => {
     // 退款按订单数据权限收敛，避免仅凭订单号越过部门/创建人范围。
     await getOrderDetailByNo(c.req.valid('json').orderNo);
-    const result = await refund({
+    const prepared = await prepareRefund({
       ...c.req.valid('json'),
-      idempotencyKey: c.req.valid('header')['x-idempotency-key'],
+      allocationKey: `command:${ctx.commandId}`,
     });
-    return c.json(okBody(result, '退款已发起'), 200);
+    const resourceRef = { type: 'payment.refund', id: prepared.row.id };
+    if (prepared.needApproval) return { resourceRef };
+    return {
+      resourceRef,
+      effects: [
+        {
+          effectKey: `channel:${prepared.row.id}`,
+          effectType: 'payment.refund.channel',
+          payload: { refundId: prepared.row.id },
+          maxAttempts: 3,
+        },
+      ],
+    };
   },
 });
 
@@ -214,14 +240,23 @@ const refundQueryRoute = defineContractRoute(paymentRefundContract.queryRefund, 
   },
 });
 
-const refundApproveRoute = defineContractRoute(paymentRefundContract.approveRefund, {
-  handler: async (c) => {
+const refundApproveRoute = defineDurableContractRoute(paymentRefundContract.approveRefund, {
+  accept: async (c) => {
     const { id } = c.req.valid('param');
     const refundRow = await getRefundDetail(id);
     setAuditBeforeData(c, refundRow);
-    const result = await approveRefund(id, c.req.valid('json').remark);
-    setAuditAfterData(c, await getRefundDetail(id));
-    return c.json(okBody(result, '已审批通过'), 200);
+    const prepared = await prepareApproveRefund(id, c.req.valid('json').remark);
+    return {
+      resourceRef: { type: 'payment.refund', id: prepared.row.id },
+      effects: [
+        {
+          effectKey: `channel:${prepared.row.id}`,
+          effectType: 'payment.refund.channel',
+          payload: { refundId: prepared.row.id },
+          maxAttempts: 3,
+        },
+      ],
+    };
   },
 });
 

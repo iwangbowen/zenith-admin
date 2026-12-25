@@ -30,6 +30,11 @@ import { findActiveAttempt, findLatestAttempt, findSuccessfulAttempt } from './p
 import { resolvePaymentApplicationByOpenClient } from './payment-apps.service';
 import { decidePaymentCapability } from './payment-capability-evaluator';
 
+/** 轻量开放应用支付主体快照；可安全放入加密命令载荷，不携带签名密钥。 */
+export type OpenPaymentPrincipal = Pick<OpenPrincipal, 'tenantId' | 'channel' | 'userId'> & {
+  app: Pick<OpenPrincipal['app'], 'id' | 'environment' | 'clientId'>;
+};
+
 function mapOpenIntent(intent: PaymentIntentRow, row?: PaymentOrderRow): OpenPaymentIntent {
   return {
     paymentNo: intent.paymentNo,
@@ -63,7 +68,7 @@ function mapOpenRefund(row: typeof paymentRefunds.$inferSelect, paymentNo: strin
   };
 }
 
-async function applicationContext(principal: OpenPrincipal) {
+async function applicationContext(principal: OpenPaymentPrincipal) {
   const tenantId = principal.tenantId;
   const app = await resolvePaymentApplicationByOpenClient(principal.app.id, tenantId);
   if (app.openClient.environment !== principal.app.environment) {
@@ -72,7 +77,7 @@ async function applicationContext(principal: OpenPrincipal) {
   return { app, tenantId };
 }
 
-async function scopedIntent(principal: OpenPrincipal, filter: string | { bizType: string; bizId: string }) {
+async function scopedIntent(principal: OpenPaymentPrincipal, filter: string | { bizType: string; bizId: string }) {
   const { app, tenantId } = await applicationContext(principal);
   const [intent] = await db
     .select()
@@ -92,7 +97,7 @@ async function scopedIntent(principal: OpenPrincipal, filter: string | { bizType
   return requireRow(intent, '支付单不存在');
 }
 
-async function readIntent(principal: OpenPrincipal, filter: Parameters<typeof scopedIntent>[1]) {
+async function readIntent(principal: OpenPaymentPrincipal, filter: Parameters<typeof scopedIntent>[1]) {
   const intent = await scopedIntent(principal, filter);
   const order =
     (await findSuccessfulAttempt(db, intent)) ??
@@ -102,10 +107,11 @@ async function readIntent(principal: OpenPrincipal, filter: Parameters<typeof sc
 }
 
 export async function createOpenPaymentIntent(input: {
-  principal: OpenPrincipal;
+  principal: OpenPaymentPrincipal;
   data: CreateOpenPaymentIntentInput;
-  idempotencyKey: string;
-  clientIp: string;
+  idempotencyKey?: string;
+  allocationKey?: string;
+  clientIp?: string;
 }): Promise<OpenPaymentIntentCreated> {
   if (
     new Set(['member_recharge', 'member_renewal', 'member_vip_purchase', 'biz_pay_demo', 'payment_link']).has(
@@ -119,21 +125,24 @@ export async function createOpenPaymentIntent(input: {
     ...input.data,
     applicationId: app.id,
     tenantId,
-    idempotencyKey: input.idempotencyKey,
+    allocationKey: input.allocationKey ?? input.idempotencyKey,
     clientIp: input.clientIp,
   });
   return { intent: await readIntent(input.principal, created.paymentNo), payParams: created.payParams };
 }
 
-export function getOpenPaymentIntent(principal: OpenPrincipal, paymentNo: string): Promise<OpenPaymentIntent> {
+export function getOpenPaymentIntent(principal: OpenPaymentPrincipal, paymentNo: string): Promise<OpenPaymentIntent> {
   return readIntent(principal, paymentNo);
 }
 
-export function getOpenPaymentIntentByBusiness(principal: OpenPrincipal, query: { bizType: string; bizId: string }) {
+export function getOpenPaymentIntentByBusiness(
+  principal: OpenPaymentPrincipal,
+  query: { bizType: string; bizId: string },
+) {
   return readIntent(principal, query);
 }
 
-export async function cancelOpenPaymentIntent(principal: OpenPrincipal, paymentNo: string) {
+export async function cancelOpenPaymentIntent(principal: OpenPaymentPrincipal, paymentNo: string) {
   const intent = await scopedIntent(principal, paymentNo);
   if (!intent.cancelledAt) {
     if (await findSuccessfulAttempt(db, intent)) throw new HTTPException(409, { message: '已支付的订单无法取消' });
@@ -144,13 +153,18 @@ export async function cancelOpenPaymentIntent(principal: OpenPrincipal, paymentN
 }
 
 export async function createOpenPaymentRefund(input: {
-  principal: OpenPrincipal;
+  principal: OpenPaymentPrincipal;
   data: CreateOpenPaymentRefundInput;
-  idempotencyKey: string;
+  idempotencyKey?: string;
+  allocationKey?: string;
 }): Promise<OpenPaymentRefund> {
   const intent = await scopedIntent(input.principal, input.data.paymentNo);
   const order = requireRow(await findSuccessfulAttempt(db, intent), '支付单尚无成功收款', 409);
-  const result = await refund({ ...input.data, orderNo: order.orderNo, idempotencyKey: input.idempotencyKey });
+  const result = await refund({
+    ...input.data,
+    orderNo: order.orderNo,
+    allocationKey: input.allocationKey ?? input.idempotencyKey,
+  });
   const [row] = await db
     .select()
     .from(paymentRefunds)
@@ -166,7 +180,10 @@ export async function createOpenPaymentRefund(input: {
   return mapOpenRefund(row, intent.paymentNo);
 }
 
-export async function getOpenPaymentRefund(principal: OpenPrincipal, refundNo: string): Promise<OpenPaymentRefund> {
+export async function getOpenPaymentRefund(
+  principal: OpenPaymentPrincipal,
+  refundNo: string,
+): Promise<OpenPaymentRefund> {
   const { app, tenantId } = await applicationContext(principal);
   const [row] = await db
     .select({ refund: paymentRefunds, paymentNo: paymentIntents.paymentNo })
@@ -190,7 +207,7 @@ export async function getOpenPaymentRefund(principal: OpenPrincipal, refundNo: s
 }
 
 export async function getOpenPaymentCapabilities(
-  principal: OpenPrincipal,
+  principal: OpenPaymentPrincipal,
 ): Promise<OpenPaymentApplicationCapabilities> {
   initPaymentAdapters();
   const { app, tenantId } = await applicationContext(principal);

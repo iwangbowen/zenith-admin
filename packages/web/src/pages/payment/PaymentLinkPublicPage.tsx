@@ -159,7 +159,7 @@ export default function PaymentLinkPublicPage() {
     try {
       const res = await payMutation.mutateAsync({
         params: { token },
-        headers: { 'x-idempotency-key': payIdempotencyKey.current },
+        headers: { 'idempotency-key': payIdempotencyKey.current },
         body: {
           amount: link.amount == null ? amount : undefined,
           payMethod: link.payMethod == null ? enumValueOf(PAYMENT_LINK_PAY_METHODS, payMethod) : undefined,

@@ -143,6 +143,7 @@ export const paymentOrderContract = defineContract(
       body: createPaymentSchema,
       response: createPaymentResponseSchema,
       summary: '发起支付下单',
+      command: { type: 'payment.order.create', execution: 'durable', idempotency: 'required' },
     }),
     orderByNo: op.get('/orders/by-no/{orderNo}', {
       access: { permission: 'payment:order:list' },

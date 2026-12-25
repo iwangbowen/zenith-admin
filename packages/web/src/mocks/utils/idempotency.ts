@@ -12,7 +12,7 @@ export async function resolveIdempotent<T>({
   cache: Map<string, IdempotentPayload<T>>;
   run: () => IdempotentPayload<T> | Promise<IdempotentPayload<T>>;
 }): Promise<IdempotentPayload<T>> {
-  const idempotencyKey = request.headers.get('X-Idempotency-Key');
+  const idempotencyKey = request.headers.get('Idempotency-Key');
   const cached = idempotencyKey ? cache.get(idempotencyKey) : undefined;
   if (cached) return cached;
   const payload = await run();

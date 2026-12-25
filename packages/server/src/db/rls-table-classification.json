@@ -199,7 +199,6 @@
     "operation_logs",
     "password_reset_tokens",
     "payment_apps",
-    "payment_attempt_requests",
     "payment_bank_matches",
     "payment_cashier_sessions",
     "payment_channel_accounts",

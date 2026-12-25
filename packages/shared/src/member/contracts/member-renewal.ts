@@ -23,7 +23,6 @@ export type MemberVipPurchaseOffer = z.infer<typeof memberVipPurchaseOfferSchema
 
 export const memberVipPurchaseSchema = z.object({
   payMethod: z.enum(PAYMENT_CASHIER_METHODS),
-  idempotencyKey: z.uuid(),
 });
 
 // ─── 实体 ────────────────────────────────────────────────────────────────────
@@ -123,6 +122,7 @@ export const memberRenewalContract = defineContract(
       body: memberVipPurchaseSchema,
       response: createPaymentResponseSchema,
       summary: '单次购买 VIP',
+      command: { type: 'member.vip.purchase', execution: 'durable', idempotency: 'required' },
     }),
     status: op.get('/status', { response: memberVipStatusSchema, summary: '我的 VIP 有效状态' }),
     plans: op.get('/plans', {
@@ -139,12 +139,18 @@ export const memberRenewalContract = defineContract(
       body: memberSignRenewalSchema,
       response: memberRenewalSignResultSchema,
       summary: '开通自动续费（签约并首期扣款）',
+      command: { type: 'member.renewal.sign', execution: 'durable', idempotency: 'required' },
     }),
-    terminate: op.post('/terminate', { query: memberRenewalApplicationQuery, summary: '关闭自动续费（解约）' }),
+    terminate: op.post('/terminate', {
+      query: memberRenewalApplicationQuery,
+      summary: '关闭自动续费（解约）',
+      command: { type: 'member.renewal.terminate', execution: 'durable', idempotency: 'required' },
+    }),
     deduct: op.post('/deduct', {
       query: memberRenewalApplicationQuery,
       response: memberRenewalDeductResultSchema,
       summary: '立即续费一期（手动扣款）',
+      command: { type: 'member.renewal.deduct', execution: 'durable', idempotency: 'required' },
     }),
   },
   { tags: ['MemberSelf'], security: 'member-bearer' },

@@ -59,6 +59,7 @@ export const mpQrcodeContract = defineContract(
       body: createMpQrcodeSchema,
       response: mpQrcodeSchema,
       summary: '创建带参二维码',
+      command: { type: 'mp.qrcode.create', execution: 'durable', idempotency: 'required' },
     }),
     remove: op.delete('/{id}', {
       access: { permission: 'mp:qrcode:delete' },

@@ -141,6 +141,7 @@ export const paymentSigningContract = defineContract(
       response: paymentContractSignResultSchema,
       summary: '创建签约协议（演示/测试，沙箱即时生效）',
       description: '管理端手工签约，可选签约后立即执行首期扣款；真实渠道需商户开通代扣产品权限。',
+      command: { type: 'payment.contract.create', execution: 'durable', idempotency: 'required' },
     }),
     terminateContract: op.post('/contracts/{id}/terminate', {
       access: { permission: 'payment:contract:manage' },
@@ -149,6 +150,7 @@ export const paymentSigningContract = defineContract(
       query: paymentApplicationQuery,
       response: paymentContractSchema,
       summary: '解约',
+      command: { type: 'payment.contract.terminate', execution: 'durable', idempotency: 'required' },
     }),
     pauseContract: op.post('/contracts/{id}/pause', {
       access: { permission: 'payment:contract:manage' },
@@ -157,6 +159,7 @@ export const paymentSigningContract = defineContract(
       query: paymentApplicationQuery,
       response: paymentContractSchema,
       summary: '暂停扣款',
+      command: { type: 'payment.contract.pause', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     resumeContract: op.post('/contracts/{id}/resume', {
       access: { permission: 'payment:contract:manage' },
@@ -165,6 +168,7 @@ export const paymentSigningContract = defineContract(
       query: paymentApplicationQuery,
       response: paymentContractSchema,
       summary: '恢复扣款（重置失败计数并尽快补扣）',
+      command: { type: 'payment.contract.resume', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     deductContract: op.post('/contracts/{id}/deduct', {
       access: { permission: 'payment:contract:manage' },
@@ -173,7 +177,8 @@ export const paymentSigningContract = defineContract(
       query: paymentApplicationQuery,
       response: paymentDeductResultSchema,
       summary: '手动补扣一期',
-      description: '资金扣款接口，挂幂等防重复提交；并发下由活跃业务单唯一索引兜底。',
+      description: '资金扣款接口，通过 durable 命令调度；并发下由活跃业务单唯一索引兜底。',
+      command: { type: 'payment.contract.deduct', execution: 'durable', idempotency: 'required' },
     }),
     recoverContract: op.post('/contracts/{id}/recover', {
       access: { permission: 'payment:contract:manage' },
@@ -183,6 +188,7 @@ export const paymentSigningContract = defineContract(
       response: paymentContractSchema,
       summary: '查询并恢复未知协议状态',
       description: '仅当渠道适配器明确声明 contract.query 能力时收敛；否则保持原状态并记录原因。',
+      command: { type: 'payment.contract.recover', execution: 'durable', idempotency: 'required' },
     }),
   },
   { auditModule: '支付中心', tags: ['支付中心-签约代扣'] },

@@ -2,7 +2,7 @@ import * as z from 'zod';
 import { dateRangeQuery, idParam, keywordQuery, paginated, paginationQuery, queryEnum } from '../../core/api-schemas';
 import { defineContract, op } from '../../core/contract';
 import { PAYMENT_CHANNELS, PAYMENT_REFUND_APPROVAL_STATUSES, PAYMENT_REFUND_STATUSES } from '../constants';
-import { approveRefundSchema, createRefundSchema, idempotencyKeyHeaders, rejectRefundSchema } from '../validation';
+import { approveRefundSchema, createRefundSchema, rejectRefundSchema } from '../validation';
 
 // ─── 实体 ────────────────────────────────────────────────────────────────────
 
@@ -74,10 +74,10 @@ export const paymentRefundContract = defineContract(
     createRefund: op.post('/refunds', {
       access: { permission: 'payment:order:refund' },
       audit: '发起退款',
-      headers: idempotencyKeyHeaders,
       body: createRefundSchema,
       response: paymentRefundResultSchema,
       summary: '发起退款',
+      command: { type: 'payment.refund.create', execution: 'durable', idempotency: 'required' },
     }),
     refunds: op.get('/refunds', {
       access: { permission: 'payment:refund:list' },
@@ -106,6 +106,7 @@ export const paymentRefundContract = defineContract(
       body: approveRefundSchema,
       response: paymentRefundResultSchema,
       summary: '审批通过退款并执行',
+      command: { type: 'payment.refund.approve', execution: 'durable', idempotency: 'required' },
     }),
     rejectRefund: op.post('/refunds/{id}/reject', {
       access: { permission: 'payment:refund:approve' },
@@ -113,6 +114,7 @@ export const paymentRefundContract = defineContract(
       params: idParam,
       body: rejectRefundSchema,
       summary: '驳回退款',
+      command: { type: 'payment.refund.reject', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '支付中心', tags: ['支付中心'] },

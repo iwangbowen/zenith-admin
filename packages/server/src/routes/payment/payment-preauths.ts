@@ -5,45 +5,75 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { paymentPreauthContract } from '@zenith/shared/payment';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { idempotencyGuard } from '../../middleware/idempotency';
-import { defineContractRoute } from '../../lib/contract-route';
-import { okBody, validationHook } from '../../lib/openapi-schemas';
+import { defineDurableContractRoute } from '../../lib/contract-route';
+import { validationHook } from '../../lib/openapi-schemas';
+import { captureCommandActor } from '../../lib/command-kernel/effects/actor';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { capturePreauth, createPreauth, ensurePreauth, listPreauths, recoverPreauth, releasePreauth } = lazyService(
-  () => import('../../services/payment/payment-preauth.service'),
-);
+const { ensurePreauth, listPreauths } = lazyService(() => import('../../services/payment/payment-preauth.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
-const createPreauthRoute = defineContractRoute(paymentPreauthContract.create, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
-  handler: async (c) => c.json(okBody(await createPreauth(c.req.valid('json')), '冻结完成'), 200),
+const createPreauthRoute = defineDurableContractRoute(paymentPreauthContract.create, {
+  accept: async (c) => ({
+    effects: [
+      {
+        effectKey: 'freeze',
+        effectType: 'payment.preauth.create',
+        payload: { input: c.req.valid('json'), actor: captureCommandActor() },
+      },
+    ],
+  }),
 });
 
-const captureRoute = defineContractRoute(paymentPreauthContract.capture, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
-  handler: async (c) => {
+const captureRoute = defineDurableContractRoute(paymentPreauthContract.capture, {
+  accept: async (c) => {
     const { id } = c.req.valid('param');
     const { applicationId } = c.req.valid('query');
     setAuditBeforeData(c, await ensurePreauth(id, applicationId));
-    return c.json(okBody(await capturePreauth(id, applicationId, c.req.valid('json')), '转支付完成'), 200);
+    return {
+      effects: [
+        {
+          effectKey: 'capture',
+          effectType: 'payment.preauth.capture',
+          payload: { id, applicationId, input: c.req.valid('json'), actor: captureCommandActor() },
+        },
+      ],
+    };
   },
 });
 
-const releaseRoute = defineContractRoute(paymentPreauthContract.release, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
-  handler: async (c) => {
+const releaseRoute = defineDurableContractRoute(paymentPreauthContract.release, {
+  accept: async (c) => {
     const { id } = c.req.valid('param');
     const { applicationId } = c.req.valid('query');
     setAuditBeforeData(c, await ensurePreauth(id, applicationId));
-    return c.json(okBody(await releasePreauth(id, applicationId), '已解冻'), 200);
+    return {
+      effects: [
+        {
+          effectKey: 'release',
+          effectType: 'payment.preauth.release',
+          payload: { id, applicationId, actor: captureCommandActor() },
+        },
+      ],
+    };
   },
 });
 
-const recoverRoute = defineContractRoute(paymentPreauthContract.recover, {
-  handler: async (c) =>
-    c.json(okBody(await recoverPreauth(c.req.valid('param').id, c.req.valid('query').applicationId), '查询完成'), 200),
+const recoverRoute = defineDurableContractRoute(paymentPreauthContract.recover, {
+  accept: async (c) => ({
+    effects: [
+      {
+        effectKey: 'recover',
+        effectType: 'payment.preauth.recover',
+        payload: {
+          id: c.req.valid('param').id,
+          applicationId: c.req.valid('query').applicationId,
+          actor: captureCommandActor(),
+        },
+      },
+    ],
+  }),
 });
 
 mountCrud(router, paymentPreauthContract, { list: listPreauths }, { exclude: ['create'] }, [

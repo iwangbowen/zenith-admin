@@ -288,7 +288,7 @@ export default function PaymentSharingPage() {
       onOk: async () => {
         await reverseOrderMutation.mutateAsync({
           params: { id: reverseTarget.id },
-          headers: { 'x-idempotency-key': reverseIdempotencyKey },
+          headers: { 'idempotency-key': reverseIdempotencyKey },
           body: { reason },
         });
         Toast.success('冲正已受理');

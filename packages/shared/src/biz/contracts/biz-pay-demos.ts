@@ -72,6 +72,7 @@ export const bizPayDemoContract = defineContract(
       body: payBizPayDemoSchema,
       response: bizPayDemoPayResultSchema,
       summary: '发起支付（调用统一支付门面下单）',
+      command: { type: 'biz.pay-demo.pay', execution: 'durable', idempotency: 'required' },
     }),
     simulatePaid: op.post('/{id}/simulate-paid', {
       access: 'authenticated',

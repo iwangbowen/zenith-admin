@@ -5,32 +5,44 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { memberRenewalContract } from '@zenith/shared/member';
 import { memberAuthMiddleware } from '../../middleware/member-auth';
-import { idempotencyGuard } from '../../middleware/idempotency';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { currentMemberId } from '../../lib/member-context';
+import { currentMember, currentMemberId } from '../../lib/member-context';
 import { getClientIp } from '../../lib/request-helpers';
+import { captureCommandActor } from '../../lib/command-kernel/effects/actor';
 import { lazyService } from '../../lib/lazy-service';
-const { getMyVipStatus, getVipPurchaseOffer, purchaseVip } = lazyService(
+const { getMyVipStatus, getVipPurchaseOffer } = lazyService(
   () => import('../../services/member/member-vip-purchase.service'),
 );
-const { deductMyRenewalNow, getMyRenewal, listRenewalPlans, signRenewal, terminateMyRenewal } = lazyService(
-  () => import('../../services/member/member-renewal.service'),
-);
+const { getMyRenewal, listRenewalPlans } = lazyService(() => import('../../services/member/member-renewal.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
 const member = [memberAuthMiddleware] as const;
-const memberIdempotent = [memberAuthMiddleware, idempotencyGuard({ ttlSeconds: 10 })] as const;
 
 const purchaseOfferRoute = defineContractRoute(memberRenewalContract.purchaseOffer, {
   middleware: member,
   handler: async (c) => c.json(okBody(await getVipPurchaseOffer()), 200),
 });
 
-const purchaseRoute = defineContractRoute(memberRenewalContract.purchase, {
+const purchaseRoute = defineDurableContractRoute(memberRenewalContract.purchase, {
   middleware: member,
-  handler: async (c) => c.json(okBody(await purchaseVip(c.req.valid('json'), getClientIp(c))), 200),
+  accept: async (c) => {
+    const input = c.req.valid('json');
+    return {
+      effects: [
+        {
+          effectKey: 'purchase',
+          effectType: 'member.vip.purchase',
+          payload: {
+            input,
+            clientIp: getClientIp(c),
+            actor: captureCommandActor(),
+          },
+        },
+      ],
+    };
+  },
 });
 
 const vipStatusRoute = defineContractRoute(memberRenewalContract.status, {
@@ -63,26 +75,64 @@ const myRenewalRoute = defineContractRoute(memberRenewalContract.info, {
   handler: async (c) => c.json(okBody(await getMyRenewal(currentMemberId(), c.req.valid('query').applicationId)), 200),
 });
 
-const signRoute = defineContractRoute(memberRenewalContract.sign, {
-  middleware: memberIdempotent,
-  handler: async (c) => c.json(okBody(await signRenewal(currentMemberId(), c.req.valid('json')), '签约完成'), 200),
-});
-
-const terminateRoute = defineContractRoute(memberRenewalContract.terminate, {
-  middleware: memberIdempotent,
-  handler: async (c) => {
-    await terminateMyRenewal(currentMemberId(), c.req.valid('query').applicationId);
-    return c.json(okBody(null, '已关闭自动续费'), 200);
+const signRoute = defineDurableContractRoute(memberRenewalContract.sign, {
+  middleware: member,
+  accept: async (c) => {
+    const memberInfo = currentMember();
+    return {
+      effects: [
+        {
+          effectKey: 'sign',
+          effectType: 'member.renewal.sign',
+          payload: {
+            memberId: memberInfo.memberId,
+            input: c.req.valid('json'),
+            actor: captureCommandActor(),
+          },
+        },
+      ],
+    };
   },
 });
 
-const deductNowRoute = defineContractRoute(memberRenewalContract.deduct, {
-  middleware: memberIdempotent,
-  handler: async (c) =>
-    c.json(
-      okBody(await deductMyRenewalNow(currentMemberId(), c.req.valid('query').applicationId), '扣款执行完成'),
-      200,
-    ),
+const terminateRoute = defineDurableContractRoute(memberRenewalContract.terminate, {
+  middleware: member,
+  accept: async (c) => {
+    const memberInfo = currentMember();
+    return {
+      effects: [
+        {
+          effectKey: 'terminate',
+          effectType: 'member.renewal.terminate',
+          payload: {
+            memberId: memberInfo.memberId,
+            applicationId: c.req.valid('query').applicationId,
+            actor: captureCommandActor(),
+          },
+        },
+      ],
+    };
+  },
+});
+
+const deductNowRoute = defineDurableContractRoute(memberRenewalContract.deduct, {
+  middleware: member,
+  accept: async (c) => {
+    const memberInfo = currentMember();
+    return {
+      effects: [
+        {
+          effectKey: 'deduct',
+          effectType: 'member.renewal.deduct',
+          payload: {
+            memberId: memberInfo.memberId,
+            applicationId: c.req.valid('query').applicationId,
+            actor: captureCommandActor(),
+          },
+        },
+      ],
+    };
+  },
 });
 
 router.openapiRoutes([

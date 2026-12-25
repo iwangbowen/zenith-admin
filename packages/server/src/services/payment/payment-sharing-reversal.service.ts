@@ -1,6 +1,6 @@
 import { paymentSharingContract } from '@zenith/shared/payment';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { PaymentSharingReversal } from '@zenith/shared/payment';
@@ -166,19 +166,6 @@ function providerInput(reversal: PaymentSharingReversalRow, sharing: PaymentShar
   };
 }
 
-function requestHash(sharing: PaymentSharingOrderRow, reason: string): string {
-  return createHash('sha256')
-    .update(
-      JSON.stringify({
-        sharingOrderId: sharing.id,
-        sharingNo: sharing.sharingNo,
-        amount: sharing.amount,
-        reason,
-      }),
-    )
-    .digest('hex');
-}
-
 async function loadReversalBySharingOrder(sharingOrderId: number): Promise<PaymentSharingReversalRow | null> {
   const [row] = await db
     .select()
@@ -288,14 +275,33 @@ async function applyProviderResult(
   );
 }
 
-export async function createSharingReversal(input: {
+export async function getSharingReversalInternal(id: number): Promise<PaymentSharingReversal> {
+  return loadSharingReversalResult(id);
+}
+
+async function loadSharingReversalResult(id: number): Promise<PaymentSharingReversal> {
+  const [row] = await db
+    .select({
+      reversal: paymentSharingReversals,
+      sharingNo: paymentSharingOrders.sharingNo,
+      orderNo: paymentSharingOrders.orderNo,
+    })
+    .from(paymentSharingReversals)
+    .innerJoin(paymentSharingOrders, eq(paymentSharingOrders.id, paymentSharingReversals.sharingOrderId))
+    .where(eq(paymentSharingReversals.id, id))
+    .limit(1);
+  requireRow(row, '分账冲正记录不存在');
+  return mapSharingReversal({ ...row.reversal, sharingNo: row.sharingNo, orderNo: row.orderNo });
+}
+
+/**
+ * 分账冲正落库阶段（纯数据库）：校验原分账单状态与渠道能力，创建唯一冲正记录。
+ * 不调用渠道；HTTP durable Command 的 accept 与内部同步冲正共用此阶段。
+ */
+export async function prepareSharingReversal(input: {
   sharingOrderId: number;
-  idempotencyKey: string;
   reason: string;
-}): Promise<PaymentSharingReversal> {
-  const idempotencyKey = input.idempotencyKey.trim();
-  if (!idempotencyKey) throw new HTTPException(400, { message: '分账冲正必须提供 Idempotency-Key' });
-  if (idempotencyKey.length > 128) throw new HTTPException(400, { message: 'Idempotency-Key 最长 128 个字符' });
+}): Promise<{ reversal: PaymentSharingReversalRow; sharing: PaymentSharingOrderRow }> {
   const reason = input.reason.trim();
   const user = currentUser();
   const sharingTenant = tenantCondition(paymentSharingOrders, user);
@@ -304,19 +310,15 @@ export async function createSharingReversal(input: {
     .from(paymentSharingOrders)
     .where(and(eq(paymentSharingOrders.id, input.sharingOrderId), sharingTenant))
     .limit(1);
-  requireRow(initialSharing, '分账单不存在');
+  requireRow(initialSharing, '分账订单不存在');
   if (initialSharing.status !== 'success' && initialSharing.status !== 'reversed') {
-    throw new HTTPException(400, { message: '只有成功分账可以发起冲正' });
+    throw new HTTPException(400, { message: '只有成功分账才可以发起冲正' });
   }
-  const hash = requestHash(initialSharing, reason);
   const preexisting = await loadReversalBySharingOrder(initialSharing.id);
   if (preexisting) {
-    if (preexisting.idempotencyKey !== idempotencyKey || preexisting.requestHash !== hash) {
-      throw new HTTPException(409, { message: '该分账单已存在不同的冲正请求' });
-    }
-    return getSharingReversal(preexisting.id);
+    throw new HTTPException(409, { message: '该分账单已存在冲正记录' });
   }
-  const context = await resolveReversalContext(initialSharing);
+  await resolveReversalContext(initialSharing);
 
   const created = await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT id FROM payment_sharing_orders WHERE id = ${initialSharing.id} FOR UPDATE`);
@@ -325,18 +327,13 @@ export async function createSharingReversal(input: {
       .from(paymentSharingOrders)
       .where(eq(paymentSharingOrders.id, initialSharing.id))
       .limit(1);
-    requireRow(sharing, '分账单不存在');
+    requireRow(sharing, '分账订单不存在');
     const [existing] = await tx
       .select()
       .from(paymentSharingReversals)
       .where(eq(paymentSharingReversals.sharingOrderId, sharing.id))
       .limit(1);
-    if (existing) {
-      if (existing.idempotencyKey !== idempotencyKey || existing.requestHash !== hash) {
-        throw new HTTPException(409, { message: '该分账单已存在不同的冲正请求' });
-      }
-      return { reversal: existing, sharing, reused: true };
-    }
+    if (existing) throw new HTTPException(409, { message: '该分账单已存在冲正记录' });
     if (sharing.status !== 'success') throw new HTTPException(409, { message: '原分账单状态已变化，无法发起冲正' });
     const [reversal] = await tx
       .insert(paymentSharingReversals)
@@ -345,41 +342,68 @@ export async function createSharingReversal(input: {
         sharingOrderId: sharing.id,
         amount: sharing.amount,
         status: 'processing',
-        idempotencyKey,
-        requestHash: hash,
         reason,
         tenantId: sharing.tenantId,
       })
       .returning();
-    return { reversal, sharing, reused: false };
+    return { reversal, sharing };
   });
+  return created;
+}
 
-  if (created.reused) return getSharingReversal(created.reversal.id);
+/** 渠道冲正阶段：按冲正记录重新解析渠道上下文并调用分账冲正接口，供 durable effect 重试。 */
+export async function executeSharingReversalById(reversalId: number): Promise<PaymentSharingReversal> {
+  const [reversal] = await db
+    .select()
+    .from(paymentSharingReversals)
+    .where(eq(paymentSharingReversals.id, reversalId))
+    .limit(1);
+  requireRow(reversal, '分账冲正记录不存在', 404);
+  if (reversal.status === 'success' || reversal.status === 'failed') {
+    return loadSharingReversalResult(reversalId);
+  }
+  const [sharing] = await db
+    .select()
+    .from(paymentSharingOrders)
+    .where(eq(paymentSharingOrders.id, reversal.sharingOrderId))
+    .limit(1);
+  const sharingRow = requireRow(sharing, '原分账订单不存在', 404);
+  const context = await resolveReversalContext(sharingRow);
   try {
     const result = await context.adapter.reverseProfitShare!(
       context.adapterContext,
       context.order,
-      providerInput(created.reversal, created.sharing),
+      providerInput(reversal, sharingRow),
     );
-    await applyProviderResult(created.reversal, created.sharing, context.order, result, true);
+    await applyProviderResult(reversal, sharingRow, context.order, result, true);
   } catch (err) {
     await db
       .update(paymentSharingReversals)
       .set({
         status: 'unknown',
-        attempts: created.reversal.attempts + 1,
-        errorMessage: `渠道结果待确认：${err instanceof Error ? err.message : '未知错误'}`.slice(0, 500),
+        attempts: reversal.attempts + 1,
+        errorMessage: `渠道冲正结果待确认：${err instanceof Error ? err.message : '未知错误'}`.slice(0, 500),
         version: sql`${paymentSharingReversals.version} + 1`,
       })
       .where(
         and(
-          eq(paymentSharingReversals.id, created.reversal.id),
-          eq(paymentSharingReversals.version, created.reversal.version),
+          eq(paymentSharingReversals.id, reversal.id),
+          eq(paymentSharingReversals.version, reversal.version),
           eq(paymentSharingReversals.status, 'processing'),
         ),
       );
   }
-  return getSharingReversal(created.reversal.id);
+  return loadSharingReversalResult(reversalId);
+}
+
+/** 同步内部入口：落库并调用渠道冲正。HTTP 路由走 durable Command。 */
+export async function createSharingReversal(input: {
+  sharingOrderId: number;
+  idempotencyKey?: string;
+  reason: string;
+}): Promise<PaymentSharingReversal> {
+  const prepared = await prepareSharingReversal(input);
+  return executeSharingReversalById(prepared.reversal.id);
 }
 
 export async function querySharingReversal(id: number): Promise<PaymentSharingReversal> {

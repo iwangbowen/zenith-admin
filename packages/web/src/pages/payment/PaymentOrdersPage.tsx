@@ -228,7 +228,7 @@ export default function PaymentOrdersPage() {
       const { idempotencyKey, ...body } = values;
       latestRefundResult.current = null;
       latestRefundResult.current = await createRefundMutation.mutateAsync({
-        headers: { 'x-idempotency-key': idempotencyKey },
+        headers: { 'idempotency-key': idempotencyKey },
         body,
       });
       return { id: 0 } as PaymentOrder;

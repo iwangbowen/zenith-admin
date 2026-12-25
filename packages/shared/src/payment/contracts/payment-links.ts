@@ -10,12 +10,7 @@ import {
   PAYMENT_METHODS,
   PAYMENT_LINK_STATUS_OPTIONS,
 } from '../constants';
-import {
-  createPaymentLinkSchema,
-  optionalIdempotencyKeyHeaders,
-  payPaymentLinkSchema,
-  updatePaymentLinkSchema,
-} from '../validation';
+import { createPaymentLinkSchema, payPaymentLinkSchema, updatePaymentLinkSchema } from '../validation';
 import { createPaymentResultSchema } from './payment-orders';
 
 // ─── 实体 ────────────────────────────────────────────────────────────────────
@@ -174,12 +169,11 @@ export const paymentLinkPublicContract = defineContract(
     pay: op.post('/{token}/pay', {
       public: true,
       params: paymentLinkTokenParam,
-      headers: optionalIdempotencyKeyHeaders,
       body: payPaymentLinkSchema,
       response: paymentCashierSessionSchema,
       summary: '通过支付链接下单（公开，无需登录）',
-      description:
-        '建议携带 x-idempotency-key；同一 key 在 5 分钟内重复提交会回放首次收银台会话，避免双击产生多笔订单。',
+      description: '使用标准 Idempotency-Key；同一意图重复提交由 durable 命令回放，避免双击产生多笔订单。',
+      command: { type: 'payment.link.pay', execution: 'durable', idempotency: 'required' },
     }),
     session: op.get('/{token}/sessions/{sessionToken}', {
       public: true,

@@ -139,11 +139,11 @@ describe('transfer allocation and fund reservation', () => {
     expect(mocks.channel).not.toHaveBeenCalled();
   });
 
-  it('replays a transfer request without allocating or reserving funds again', async () => {
+  it('replays a same-allocation transfer without reserving funds again', async () => {
     const f = fixture();
     await createTransfer(input);
     await createTransfer(input);
-    expect(mocks.allocate).toHaveBeenCalledTimes(1);
+    expect(mocks.allocate).toHaveBeenCalledTimes(2);
     expect(mocks.available).toHaveBeenCalledTimes(1);
     expect(f.stages.filter((stage) => stage === 'reserve')).toHaveLength(1);
   });
@@ -168,13 +168,13 @@ describe('transfer allocation and fund reservation', () => {
     expect(mocks.channel).not.toHaveBeenCalled();
   });
 
-  it('rejects a changed amount under the same transfer idempotency key', async () => {
+  it('rejects a changed amount under the same transfer allocation key', async () => {
     fixture();
     await createTransfer(input);
     await expect(createTransfer({ ...input, amount: 600 })).rejects.toThrow(
       '同一 Idempotency-Key 不可用于不同转账请求',
     );
-    expect(mocks.allocate).toHaveBeenCalledTimes(1);
+    expect(mocks.allocate).toHaveBeenCalledTimes(2);
     expect(mocks.available).toHaveBeenCalledTimes(1);
   });
 });

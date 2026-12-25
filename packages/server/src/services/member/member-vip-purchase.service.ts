@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import { HTTPException } from 'hono/http-exception';
 import {
@@ -41,7 +42,11 @@ export async function getMyVipStatus() {
   };
 }
 
-export async function purchaseVip(input: z.output<typeof memberVipPurchaseSchema>, clientIp?: string) {
+export async function purchaseVip(
+  input: z.output<typeof memberVipPurchaseSchema>,
+  clientIp?: string,
+  allocationKey?: string,
+) {
   const { memberId, tenantId } = currentMember();
   const configuration = await resolveOffer();
   if (!configuration?.offer.methods.some(({ method }) => method === input.payMethod)) {
@@ -49,16 +54,17 @@ export async function purchaseVip(input: z.output<typeof memberVipPurchaseSchema
   }
   const { offer, applicationId } = configuration;
   const returnUrl = new URL('/member.html#/payment-orders', config.payment.cashierBaseUrl).toString();
+  const receivableToken = allocationKey ?? randomUUID();
   return createPayment({
     bizType: MEMBER_VIP_PURCHASE_BIZ_TYPE,
     bizId: String(memberId),
-    receivableKey: `${memberId}:${input.idempotencyKey}`,
+    receivableKey: `${memberId}:${receivableToken}`,
     subject: `${offer.name} · ${offer.days} 天`,
     applicationId,
     amount: offer.amount,
     currency: 'CNY',
     payMethod: input.payMethod,
-    idempotencyKey: `member-vip:${memberId}:${input.idempotencyKey}`,
+    allocationKey: `member-vip:${memberId}:${receivableToken}`,
     expireMinutes: 30,
     returnUrl,
     tenantId: tenantId ?? null,

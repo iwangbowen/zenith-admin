@@ -421,9 +421,10 @@ export async function finalizeDurableCommand(
   if (!command || command.status === 'succeeded' || command.status === 'failed') return;
   const finalizer = finalizers.get(command.commandType);
   let resultData: unknown = null;
-  let resultStatus = 200;
-  let resultMessage = 'success';
-  let finalResourceRef = resourceRef;
+  let resultStatus = command.resultStatus ?? 200;
+  let resultMessage = command.resultMessage ?? 'success';
+  let finalResourceRef = resourceRef ?? command.resourceRef ?? null;
+  let shouldWriteResult = true;
   if (finalizer) {
     const result = await withDbExecutor(tx, () =>
       finalizer({
@@ -440,24 +441,33 @@ export async function finalizeDurableCommand(
       if (result.resourceRef !== undefined) finalResourceRef = result.resourceRef;
     }
   }
-  const payload = encryptJsonPayload(resultData, '结果');
   const [existingPayload] = await tx
-    .select({ commandId: commandPayloads.commandId })
+    .select({
+      commandId: commandPayloads.commandId,
+      resultEncrypted: commandPayloads.resultEncrypted,
+    })
     .from(commandPayloads)
     .where(eq(commandPayloads.commandId, commandId))
     .limit(1);
-  if (existingPayload) {
-    await tx
-      .update(commandPayloads)
-      .set({ resultEncrypted: payload.encrypted, resultBytes: payload.bytes })
-      .where(eq(commandPayloads.commandId, commandId));
-  } else {
-    await tx.insert(commandPayloads).values({
-      commandId,
-      tenantId: command.tenantId,
-      resultEncrypted: payload.encrypted,
-      resultBytes: payload.bytes,
-    });
+  // Effect handler 已通过 CommandEffectResult 写入结果时，没有 finalizer 就保留该快照。
+  if (!finalizer && existingPayload?.resultEncrypted) {
+    shouldWriteResult = false;
+  }
+  if (shouldWriteResult) {
+    const payload = encryptJsonPayload(resultData, '结果');
+    if (existingPayload) {
+      await tx
+        .update(commandPayloads)
+        .set({ resultEncrypted: payload.encrypted, resultBytes: payload.bytes })
+        .where(eq(commandPayloads.commandId, commandId));
+    } else {
+      await tx.insert(commandPayloads).values({
+        commandId,
+        tenantId: command.tenantId,
+        resultEncrypted: payload.encrypted,
+        resultBytes: payload.bytes,
+      });
+    }
   }
   await tx
     .update(commands)
