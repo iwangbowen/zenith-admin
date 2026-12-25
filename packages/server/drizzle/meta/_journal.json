@@ -5,78 +5,29 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1798177307901,
+      "when": 1798231866602,
       "tag": "0000_security-bootstrap",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1798177317112,
+      "when": 1798231874740,
       "tag": "0001_baseline",
       "breakpoints": true
     },
     {
       "idx": 2,
       "version": "7",
-      "when": 1798177339357,
+      "when": 1798231897815,
       "tag": "0002_integrity-triggers",
       "breakpoints": true
     },
     {
       "idx": 3,
       "version": "7",
-      "when": 1798177344711,
+      "when": 1798231900714,
       "tag": "0003_rls-enforcement",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1798185954046,
-      "tag": "0004_perpetual_sentinels",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1798188241116,
-      "tag": "0005_lethal_loki",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1798189032946,
-      "tag": "0006_shallow_sersi",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1798199590545,
-      "tag": "0007_payment_idempotency_cleanup",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "7",
-      "when": 1798200027055,
-      "tag": "0008_cms_interaction_request_key_cleanup",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1798200418116,
-      "tag": "0009_async_task_command_link",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "7",
-      "when": 1798200436533,
-      "tag": "0010_drop_async_task_idempotency_key",
       "breakpoints": true
     }
   ]

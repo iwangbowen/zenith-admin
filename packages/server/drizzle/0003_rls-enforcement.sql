@@ -60,6 +60,9 @@ ALTER TABLE "public"."chat_webhooks" FORCE ROW LEVEL SECURITY;--> statement-brea
 ALTER TABLE "public"."checkin_milestones" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."checkin_rules" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."checkin_settings" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."command_effects" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."command_payloads" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."commands" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."coupons" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."departments" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."dict_items" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -208,7 +211,6 @@ ALTER TABLE "public"."operation_log_subjects" FORCE ROW LEVEL SECURITY;--> state
 ALTER TABLE "public"."operation_logs" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."password_reset_tokens" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."payment_apps" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
-ALTER TABLE "public"."payment_attempt_requests" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."payment_bank_matches" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."payment_cashier_sessions" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."payment_channel_accounts" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -379,7 +381,6 @@ ALTER TABLE "public"."workflow_instances" FORCE ROW LEVEL SECURITY;--> statement
 ALTER TABLE "public"."workflow_job_effects" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."workflow_job_executions" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."workflow_jobs" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
-ALTER TABLE "public"."workflow_launch_receipts" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."workflow_node_activations" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."workflow_quick_phrases" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."workflow_saved_views" FORCE ROW LEVEL SECURITY;--> statement-breakpoint

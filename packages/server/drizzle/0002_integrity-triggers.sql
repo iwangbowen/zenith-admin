@@ -765,8 +765,6 @@ CREATE INDEX "wiki_space_members_tenant_idx" ON "public"."wiki_space_members" US
 --> statement-breakpoint
 CREATE INDEX "workflow_job_effects_tenant_idx" ON "public"."workflow_job_effects" USING btree ("tenant_id");
 --> statement-breakpoint
-CREATE INDEX "workflow_launch_receipts_tenant_idx" ON "public"."workflow_launch_receipts" USING btree ("tenant_id");
---> statement-breakpoint
 CREATE INDEX "workflow_task_urges_tenant_idx" ON "public"."workflow_task_urges" USING btree ("tenant_id");
 --> statement-breakpoint
 CREATE INDEX "workflow_tasks_tenant_idx" ON "public"."workflow_tasks" USING btree ("tenant_id");
@@ -1024,8 +1022,6 @@ CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."wiki_revi
 CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."wiki_space_members" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('wiki_spaces', 'id', 'space_id', 'int', 'users', 'id', 'user_id', 'inherited', 'int');
 --> statement-breakpoint
 CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."workflow_job_effects" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('workflow_jobs', 'id', 'job_id', 'int');
---> statement-breakpoint
-CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."workflow_launch_receipts" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('workflow_instances', 'id', 'instance_id', 'int');
 --> statement-breakpoint
 CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."workflow_task_urges" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('workflow_instances', 'id', 'instance_id', 'int', 'workflow_tasks', 'id', 'task_id', 'exact', 'int', 'users', 'id', 'urger_id', 'inherited', 'int', 'users', 'id', 'assignee_id', 'inherited', 'int');
 --> statement-breakpoint

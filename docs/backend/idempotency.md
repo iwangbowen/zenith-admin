@@ -79,15 +79,15 @@ command: {
 - 同步命令提交后的通知、WebSocket 推送、任务入队、领域事件唤醒、CMS 缓存失效与后台任务启动等后续动作统一通过 `deferTransactionEffectIfActive` 延后到事务提交之后，避免事务回滚后仍触发外部副作用。
 - multipart 协议型接口不进入通用 durable 输入快照，而是保留路由处理器并声明 `natural` 幂等；仅提交异步任务且本身只做数据库写入的接口使用 `sync` 命令。
 - Command 状态查询 `GET /api/commands/{id}` 按凭证自动解析作用域（管理端 / 会员 / 开放平台 / public）；公开页面刷新后可凭 sessionStorage 中保存的 commandId 恢复轮询；日志自动携带 `commandId` 与 `correlationId`，Prometheus 暴露命令吞吐、冲突、超时、时延与 backlog / effect 指标。
-- 已迁移示例：`POST /api/workflows/instances` 使用同步命令 `workflow.instance.create`，原 `workflow_launch_receipts` 表已由 `0005_lethal_loki.sql` 删除；命令回放返回发起瞬间的实例快照。
-- 已迁移示例：`POST /api/export-jobs` 使用同步命令 `export.job.create` 与标准 `Idempotency-Key`，原 `export_jobs.request_key` 列及请求体 `idempotencyKey` 已由 `0006_shallow_sersi.sql` 删除；定时模板调度通过内部派生键复用同一命令。
+- 已迁移示例：`POST /api/workflows/instances` 使用同步命令 `workflow.instance.create`，原 `workflow_launch_receipts` 表已移除（迁移基线不再创建）；命令回放返回发起瞬间的实例快照。
+- 已迁移示例：`POST /api/export-jobs` 使用同步命令 `export.job.create` 与标准 `Idempotency-Key`，原 `export_jobs.request_key` 列及请求体 `idempotencyKey` 已移除（迁移基线不再包含）；定时模板调度通过内部派生键复用同一命令。
 - 已迁移示例：工作流审批动作 `approve` / `reject` / `transfer` / `delegate` / `add-sign` / `reduce-sign` / `return`、批量审批与离职交接均迁移为 `workflow.task.*` 同步命令，统一使用标准 `Idempotency-Key` 并移除 Redis `idempotencyGuard`。
 - 已迁移示例：意见反馈提交、演示请假提交与权限治理（授权撤销、复核批次 / 条目、策略更新）迁移为同步命令，统一经 Command Kernel 处理幂等与事务。
 - 已迁移示例：CMS 静态化 / 发布 / 站群重建 / 内容分发与会员营销抽奖迁移为同步命令，统一使用标准 `Idempotency-Key` 并移除旧 Redis `idempotencyGuard`。
 - 已迁移示例：会员积分 / 钱包人工调整与退款、优惠券发放 / 核销、签到 / 补签 / 领券 / 兑换券、会员成长值调整、会员 CMS 投稿 / 订阅 / 评论 / 问卷提交迁移为同步命令。
-- 已迁移示例：支付下单 / 退款（申请与审批）/ 转账（发起与审批）/ 分账冲正、签约代扣 / 预授权 / 投诉处理、开放平台支付意图与退款、会员钱包充值 / VIP 购买 / 自动续费签约·解约·扣款、支付链接公开下单、公众号二维码与群发迁移为 `durable` 命令；HTTP accept 只落库并写 `command_effects`，渠道调用由效果 Worker 执行，前端 `api()` 在 202 后自动轮询命令状态获取最终结果。旧 Redis `idempotencyGuard`、`payment_attempt_requests` 以及支付退款 / 转账 / 分账冲正表上的 `idempotency_key`、`request_hash` 字段已由迁移 `0007_payment_idempotency_cleanup.sql` 删除。
+- 已迁移示例：支付下单 / 退款（申请与审批）/ 转账（发起与审批）/ 分账冲正、签约代扣 / 预授权 / 投诉处理、开放平台支付意图与退款、会员钱包充值 / VIP 购买 / 自动续费签约·解约·扣款、支付链接公开下单、公众号二维码与群发迁移为 `durable` 命令；HTTP accept 只落库并写 `command_effects`，渠道调用由效果 Worker 执行，前端 `api()` 在 202 后自动轮询命令状态获取最终结果。旧 Redis `idempotencyGuard`、`payment_attempt_requests` 以及支付退款 / 转账 / 分账冲正表上的 `idempotency_key`、`request_hash` 字段已移除（迁移基线不再包含）。
 - 公开支付链接命令通过链接 token 解析可信租户并写入租户级 `scope_key`，避免公开路由命令落入默认 system scope。
-- 公开 CMS 互动问卷提交迁移为同步命令并使用标准 `Idempotency-Key`；`cms_interaction_responses.request_key` 列及请求体 `idempotencyKey` 已由迁移 `0008_cms_interaction_request_key_cleanup.sql` 删除，重复参与约束继续由 `repeat_key` 唯一索引和命令回放共同保证。
-- 任务中心迁移为 `async_tasks.command_id` 关联触发命令，并以 `dedupe_key` 仅承载内部事件 / 定时任务的业务去重；`async_tasks.idempotency_key` 与 `async_tasks_idem_*` 索引已由迁移 `0009` / `0010` 删除，`POST /api/task-demo/submit` 也迁移为同步命令。
+- 公开 CMS 互动问卷提交迁移为同步命令并使用标准 `Idempotency-Key`；`cms_interaction_responses.request_key` 列及请求体 `idempotencyKey` 已移除（迁移基线不再包含），重复参与约束继续由 `repeat_key` 唯一索引和命令回放共同保证。
+- 任务中心迁移为 `async_tasks.command_id` 关联触发命令，并以 `dedupe_key` 仅承载内部事件 / 定时任务的业务去重；`async_tasks.idempotency_key` 与 `async_tasks_idem_*` 索引已移除（迁移基线直接采用 `command_id` / `dedupe_key` 结构），`POST /api/task-demo/submit` 也迁移为同步命令。
 - 领域业务唯一约束、状态机与编号分配仍是长期正确性的权威；命令账本的 TTL 清理不替代领域唯一约束。
 - 相关实现位于 `packages/shared/src/core/command.ts`、`packages/server/src/lib/command-kernel/`、`packages/server/src/db/schema/commands.ts`；验证入口包括 `core/command.test.ts`、`lib/command-kernel/*.test.ts`、`lib/data-mask/boundary.test.ts` 与 RLS 迁移门禁。
