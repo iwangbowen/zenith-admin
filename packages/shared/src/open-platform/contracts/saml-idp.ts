@@ -84,6 +84,12 @@ export const samlIdpContract = defineContract(
       summary: '获取 SAML 服务提供方详情',
     }),
     create: op.post('/service-providers', {
+      command: {
+        type: 'open-platform.saml.idp.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:oauth2-apps:manage' },
       audit: '创建 SAML 服务提供方',
       body: createSamlServiceProviderSchema,
@@ -91,6 +97,12 @@ export const samlIdpContract = defineContract(
       summary: '创建 SAML 服务提供方',
     }),
     importMetadata: op.post('/service-providers/import-metadata', {
+      command: {
+        type: 'open-platform.saml.idp.import-metadata',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:oauth2-apps:manage' },
       audit: '导入 SAML SP Metadata',
       body: importSamlSpMetadataSchema,
@@ -98,6 +110,12 @@ export const samlIdpContract = defineContract(
       summary: '从 SP Metadata XML 导入 SAML 服务提供方',
     }),
     update: op.put('/service-providers/{id}', {
+      command: {
+        type: 'open-platform.saml.idp.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:oauth2-apps:manage' },
       audit: '更新 SAML 服务提供方',
       params: idParam,
@@ -106,6 +124,12 @@ export const samlIdpContract = defineContract(
       summary: '更新 SAML 服务提供方',
     }),
     remove: op.delete('/service-providers/{id}', {
+      command: {
+        type: 'open-platform.saml.idp.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:oauth2-apps:manage' },
       audit: '删除 SAML 服务提供方',
       params: idParam,

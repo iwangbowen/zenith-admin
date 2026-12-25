@@ -170,6 +170,12 @@ export const oauth2AuthContract = defineContract(
       summary: '获取 OIDC Provider 签名密钥',
     }),
     rotateSigningKey: op.post('/signing-keys/rotate', {
+      command: {
+        type: 'open-platform.oauth2.rotate-signing-key',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:oauth2-apps:manage', platformOnly: 'multi-tenant' },
       audit: '轮换 OIDC 签名密钥',
       response: oidcSigningKeyListSchema,

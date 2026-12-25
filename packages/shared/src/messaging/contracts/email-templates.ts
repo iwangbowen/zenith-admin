@@ -56,6 +56,12 @@ export const emailTemplateContract = defineContract(
       summary: '获取邮件模板详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'messaging.email-templates.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:email-template:create' },
       audit: '创建邮件模板',
       body: createEmailTemplateSchema,
@@ -63,6 +69,12 @@ export const emailTemplateContract = defineContract(
       summary: '创建邮件模板',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'messaging.email-templates.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:email-template:update' },
       audit: '更新邮件模板',
       params: idParam,
@@ -71,6 +83,12 @@ export const emailTemplateContract = defineContract(
       summary: '更新邮件模板',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'messaging.email-templates.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:email-template:delete' },
       audit: '删除邮件模板',
       params: idParam,

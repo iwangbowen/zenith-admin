@@ -36,6 +36,12 @@ export const emailConfigContract = defineContract(
       summary: '获取邮件配置',
     }),
     save: op.put('/', {
+      command: {
+        type: 'messaging.email-config.save',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:email-config:update', platformOnly: 'multi-tenant' },
       audit: '更新邮件配置',
       body: saveEmailConfigSchema,

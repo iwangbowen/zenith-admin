@@ -28,7 +28,11 @@ afterEach(() => {
 async function call(method: string, url: string, body?: unknown, token = mockAccessToken('admin')) {
   const request = new Request(`${MOCK_ORIGIN}${url}`, {
     method,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      ...(method !== 'GET' ? { 'Idempotency-Key': crypto.randomUUID() } : {}),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   for (const handler of numberingHandlers) {

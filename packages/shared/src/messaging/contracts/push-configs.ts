@@ -70,6 +70,12 @@ export const pushConfigContract = defineContract(
       summary: '推送配置详情（编辑回填，密钥不回传）',
     }),
     create: op.post('/', {
+      command: {
+        type: 'messaging.push-configs.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:push:create', platformOnly: 'multi-tenant' },
       audit: { description: '创建推送配置', recordBody: false },
       body: createPushConfigSchema,
@@ -77,6 +83,12 @@ export const pushConfigContract = defineContract(
       summary: '创建推送配置',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'messaging.push-configs.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:push:update', platformOnly: 'multi-tenant' },
       audit: { description: '更新推送配置', recordBody: false },
       params: idParam,
@@ -85,6 +97,12 @@ export const pushConfigContract = defineContract(
       summary: '更新推送配置',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'messaging.push-configs.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:push:delete', platformOnly: 'multi-tenant' },
       audit: '删除推送配置',
       params: idParam,

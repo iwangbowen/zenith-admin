@@ -117,6 +117,7 @@ export const openGatewayContract = defineContract(
       description: '所需 scope：data:read。',
     }),
     echoBody: op.post('/v1/echo', {
+      command: { type: 'open-platform.open.echo-body', execution: 'sync', idempotency: 'natural' },
       security: 'open-gateway',
       body: z.unknown().meta({ description: '任意 JSON 请求体' }),
       response: openGatewayBodyEchoSchema,
@@ -130,6 +131,7 @@ export const openGatewayContract = defineContract(
       description: '所需 scope：user:read。',
     }),
     evaluateRule: op.post('/v1/rules/evaluate', {
+      command: { type: 'open-platform.open.evaluate-rule', execution: 'sync', idempotency: 'natural' },
       security: 'open-gateway',
       body: openRuleEvaluateSchema,
       response: openRuleDecisionSchema,
@@ -138,6 +140,12 @@ export const openGatewayContract = defineContract(
         '所需 scope：rules:evaluate。只允许求值已发布的平台级资产；kind=list 需传 subjects（待检测主体值集合）。',
     }),
     createShortLink: op.post('/v1/short-links', {
+      command: {
+        type: 'open-platform.open.create-short-link',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       security: 'open-gateway',
       body: openShortLinkCreateSchema,
       response: openShortLinkSchema,

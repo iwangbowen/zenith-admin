@@ -128,12 +128,24 @@ export const notificationPolicyContract = defineContract(
       summary: '通知事件目录与当前作用域覆盖',
     }),
     saveOverride: op.put('/overrides', {
+      command: {
+        type: 'messaging.notification-policies.save-override',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:notify-policy:save' },
       audit: '保存通知策略覆盖',
       body: saveNotificationOverrideSchema,
       summary: '保存事件渠道覆盖',
     }),
     resetOverride: op.post('/overrides/reset', {
+      command: {
+        type: 'messaging.notification-policies.reset-override',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:notify-policy:save' },
       audit: '重置通知策略覆盖',
       body: resetNotificationOverrideSchema,

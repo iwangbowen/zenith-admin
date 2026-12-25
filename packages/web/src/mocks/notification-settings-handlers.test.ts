@@ -20,7 +20,11 @@ const tenant = mockAccessToken('admin', 2);
 async function call(op: { fullPath: string; method: string }, token: string, body?: unknown) {
   const request = new Request(`${MOCK_ORIGIN}${op.fullPath}`, {
     method: op.method,
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      ...(op.method !== 'get' ? { 'Idempotency-Key': crypto.randomUUID() } : {}),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   for (const handler of [...notificationPoliciesHandlers, ...notificationPreferencesHandlers]) {

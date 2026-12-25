@@ -75,6 +75,12 @@ export const smsSendLogContract = defineContract(
       summary: '测试发送短信',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'messaging.sms-send-logs.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:sms-send-log:delete' },
       audit: '删除短信发送记录',
       params: idParam,

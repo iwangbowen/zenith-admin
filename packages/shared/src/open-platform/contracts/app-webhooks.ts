@@ -171,6 +171,12 @@ export function defineAppWebhookContract(
         summary: '获取投递日志列表',
       }),
       batchRetryDeliveries: op.post('/deliveries/batch-retry', {
+        command: {
+          type: 'open-platform.app-webhooks.batch-retry-deliveries',
+          execution: 'sync',
+          idempotency: 'required',
+          maxExecutionMs: 2000,
+        },
         access: manage,
         audit: '批量重试 Webhook 投递',
         body: batchIdsBody,
@@ -184,6 +190,12 @@ export function defineAppWebhookContract(
         summary: '获取投递详情',
       }),
       retryDelivery: op.post('/deliveries/{id}/retry', {
+        command: {
+          type: 'open-platform.app-webhooks.retry-delivery',
+          execution: 'sync',
+          idempotency: 'required',
+          maxExecutionMs: 2000,
+        },
         access: manage,
         audit: '重试 Webhook 投递',
         params: idParam,
@@ -191,6 +203,12 @@ export function defineAppWebhookContract(
         summary: '重试投递',
       }),
       create: op.post('/', {
+        command: {
+          type: 'open-platform.app-webhooks.create',
+          execution: 'sync',
+          idempotency: 'required',
+          maxExecutionMs: 2000,
+        },
         access: manage,
         audit: { description: '创建 Webhook 订阅', recordResponseBody: false },
         body: createAppWebhookSchema,
@@ -204,6 +222,12 @@ export function defineAppWebhookContract(
         summary: '获取 Webhook 订阅详情',
       }),
       update: op.put('/{id}', {
+        command: {
+          type: 'open-platform.app-webhooks.update',
+          execution: 'sync',
+          idempotency: 'required',
+          maxExecutionMs: 2000,
+        },
         access: manage,
         audit: '更新Webhook 订阅',
         params: idParam,
@@ -212,6 +236,12 @@ export function defineAppWebhookContract(
         summary: '更新 Webhook 订阅',
       }),
       regenerateSecret: op.post('/{id}/regenerate-secret', {
+        command: {
+          type: 'open-platform.app-webhooks.regenerate-secret',
+          execution: 'sync',
+          idempotency: 'required',
+          maxExecutionMs: 2000,
+        },
         access: manage,
         audit: { description: '重置 Webhook 密钥', recordResponseBody: false },
         params: idParam,
@@ -226,6 +256,12 @@ export function defineAppWebhookContract(
         summary: '发送测试投递',
       }),
       remove: op.delete('/{id}', {
+        command: {
+          type: 'open-platform.app-webhooks.remove',
+          execution: 'sync',
+          idempotency: 'required',
+          maxExecutionMs: 2000,
+        },
         access: manage,
         audit: '删除Webhook 订阅',
         params: idParam,

@@ -61,6 +61,12 @@ export const apiScopeContract = defineContract(
       summary: '获取 API Scope 详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'open-platform.api-scopes.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'open:scope:manage', platformOnly: 'multi-tenant' },
       audit: '创建 API Scope',
       body: createApiScopeSchema,
@@ -68,6 +74,12 @@ export const apiScopeContract = defineContract(
       summary: '创建 API Scope',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'open-platform.api-scopes.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'open:scope:manage', platformOnly: 'multi-tenant' },
       audit: '更新 API Scope',
       params: idParam,
@@ -76,12 +88,24 @@ export const apiScopeContract = defineContract(
       summary: '更新 API Scope',
     }),
     removeBatch: op.delete('/batch', {
+      command: {
+        type: 'open-platform.api-scopes.remove-batch',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'open:scope:manage', platformOnly: 'multi-tenant' },
       audit: '批量删除 API Scope',
       body: batchIdsBody,
       summary: '批量删除 API Scope',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'open-platform.api-scopes.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'open:scope:manage', platformOnly: 'multi-tenant' },
       audit: '删除 API Scope',
       params: idParam,

@@ -31,7 +31,10 @@ describe('Demo log clear-all keeps lists and derived statistics consistent', () 
     ['operation', operationLogContract.clean, mockOperationLogs],
   ] as const)('clears recent and old %s records when days is explicitly zero', async (_name, clean, store) => {
     expect(store.length).toBeGreaterThan(0);
-    const response = await fetch(url(`${clean.fullPath}?days=0`), { method: 'DELETE' });
+    const response = await fetch(url(`${clean.fullPath}?days=0`), {
+      method: 'DELETE',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+    });
     expect(response.status).toBe(200);
     expect(store).toHaveLength(0);
   });
@@ -39,13 +42,19 @@ describe('Demo log clear-all keeps lists and derived statistics consistent', () 
     const jobId = mockCronJobLogs[0].jobId;
     const others = mockCronJobLogs.filter((log) => log.jobId !== jobId);
     const path = cronJobContract.clearJobLogs.fullPath.replace('{id}', String(jobId));
-    const response = await fetch(url(`${path}?days=0`), { method: 'DELETE' });
+    const response = await fetch(url(`${path}?days=0`), {
+      method: 'DELETE',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+    });
     expect(response.status).toBe(200);
     expect(mockCronJobLogs).toEqual(others);
     expect(others.length).toBeGreaterThan(0);
   });
   it('clears all tasks logs and returns empty list/statistics', async () => {
-    const response = await fetch(url(`${cronJobContract.clearLogs.fullPath}?days=0`), { method: 'DELETE' });
+    const response = await fetch(url(`${cronJobContract.clearLogs.fullPath}?days=0`), {
+      method: 'DELETE',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+    });
     expect(response.status).toBe(200);
     expect(mockCronJobLogs).toHaveLength(0);
     const listed = await (await fetch(url(cronJobContract.logs.fullPath))).json();
@@ -53,7 +62,10 @@ describe('Demo log clear-all keeps lists and derived statistics consistent', () 
   });
   it('does not treat blank days as all', async () => {
     const count = mockLoginLogs.length;
-    const response = await fetch(url(`${loginLogContract.clean.fullPath}?days=`), { method: 'DELETE' });
+    const response = await fetch(url(`${loginLogContract.clean.fullPath}?days=`), {
+      method: 'DELETE',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+    });
     expect(response.status).toBe(400);
     expect(mockLoginLogs).toHaveLength(count);
   });

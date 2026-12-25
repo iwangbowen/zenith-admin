@@ -18,7 +18,10 @@ afterEach(() => {
 async function call(path: string, method = 'GET', token: string | null = mockAccessToken('admin')) {
   const request = new Request(`${MOCK_ORIGIN}${apiAccessLogContract.basePath}${path}`, {
     method,
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(method !== 'GET' ? { 'Idempotency-Key': crypto.randomUUID() } : {}),
+    },
   });
   for (const handler of apiAccessLogsHandlers) {
     const result = await (handler as unknown as { run(args: unknown): Promise<{ response?: Response } | null> }).run({

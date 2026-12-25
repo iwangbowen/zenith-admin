@@ -180,6 +180,12 @@ export const oauth2ClientContract = defineContract(
       summary: '获取应用令牌列表',
     }),
     revokeToken: op.delete('/tokens/{id}', {
+      command: {
+        type: 'open-platform.oauth2.clients.revoke-token',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:oauth2-apps:manage' },
       audit: '撤销 OAuth2 令牌',
       params: idParam,
@@ -192,12 +198,24 @@ export const oauth2ClientContract = defineContract(
       summary: '获取我已授权的第三方应用',
     }),
     revokeMyGrant: op.delete('/my-grants/{id}', {
+      command: {
+        type: 'open-platform.oauth2.clients.revoke-my-grant',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       audit: '撤销第三方应用授权',
       params: idParam,
       summary: '撤销我对某个应用的授权',
     }),
     create: op.post('/', {
+      command: {
+        type: 'open-platform.oauth2.clients.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:oauth2-apps:manage' },
       audit: { description: '创建 OAuth2 应用', recordResponseBody: false },
       body: createOAuth2ClientSchema,
@@ -226,6 +244,12 @@ export const oauth2ClientContract = defineContract(
       summary: '获取 OAuth2 应用详情',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'open-platform.oauth2.clients.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:oauth2-apps:manage' },
       audit: '更新 OAuth2 应用',
       params: idParam,
@@ -234,12 +258,24 @@ export const oauth2ClientContract = defineContract(
       summary: '更新 OAuth2 应用',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'open-platform.oauth2.clients.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:oauth2-apps:manage' },
       audit: '删除 OAuth2 应用',
       params: idParam,
       summary: '删除 OAuth2 应用',
     }),
     regenerateSecret: op.post('/{id}/regenerate-secret', {
+      command: {
+        type: 'open-platform.oauth2.clients.regenerate-secret',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:oauth2-apps:manage' },
       audit: { description: '重置 OAuth2 应用密钥', recordResponseBody: false },
       params: idParam,

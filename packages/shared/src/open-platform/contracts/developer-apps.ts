@@ -79,6 +79,12 @@ export const developerAppContract = defineContract(
       summary: '获取我的开放平台应用',
     }),
     create: op.post('/', {
+      command: {
+        type: 'open-platform.developer-apps.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       audit: { description: '创建开发者应用', recordResponseBody: false },
       body: createDeveloperOAuth2ClientSchema,
@@ -93,6 +99,12 @@ export const developerAppContract = defineContract(
       summary: '提交应用审核',
     }),
     regenerateSecret: op.post('/{id}/regenerate-secret', {
+      command: {
+        type: 'open-platform.developer-apps.regenerate-secret',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       audit: { description: '轮换开发者应用密钥', recordResponseBody: false },
       params: idParam,
@@ -125,6 +137,12 @@ export const developerAppContract = defineContract(
       summary: '获取我的应用详情',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'open-platform.developer-apps.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       audit: { description: '更新开发者应用', recordResponseBody: false },
       params: idParam,
@@ -133,6 +151,12 @@ export const developerAppContract = defineContract(
       summary: '更新我的开放平台应用',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'open-platform.developer-apps.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       audit: { description: '删除开发者应用', recordResponseBody: false },
       params: idParam,

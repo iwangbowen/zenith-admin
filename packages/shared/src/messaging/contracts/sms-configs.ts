@@ -58,6 +58,12 @@ export const smsConfigContract = defineContract(
       summary: '获取短信配置详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'messaging.sms-configs.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:sms-config:create' },
       audit: '创建短信配置',
       body: createSmsConfigSchema,
@@ -65,6 +71,12 @@ export const smsConfigContract = defineContract(
       summary: '创建短信配置',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'messaging.sms-configs.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:sms-config:update' },
       audit: '更新短信配置',
       params: idParam,
@@ -73,6 +85,12 @@ export const smsConfigContract = defineContract(
       summary: '更新短信配置',
     }),
     setDefault: op.post('/{id}/default', {
+      command: {
+        type: 'messaging.sms-configs.set-default',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:sms-config:default' },
       audit: '设为默认短信配置',
       params: idParam,
@@ -80,6 +98,12 @@ export const smsConfigContract = defineContract(
       summary: '设为默认短信配置',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'messaging.sms-configs.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:sms-config:delete' },
       audit: '删除短信配置',
       params: idParam,

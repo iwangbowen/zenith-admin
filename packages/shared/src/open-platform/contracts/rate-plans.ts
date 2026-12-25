@@ -61,6 +61,12 @@ export const ratePlanContract = defineContract(
       summary: '获取限流套餐详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'open-platform.rate-plans.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'open:rate-plan:manage', platformOnly: 'multi-tenant' },
       audit: '创建限流套餐',
       body: createRatePlanSchema,
@@ -68,6 +74,12 @@ export const ratePlanContract = defineContract(
       summary: '创建限流套餐',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'open-platform.rate-plans.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'open:rate-plan:manage', platformOnly: 'multi-tenant' },
       audit: '更新限流套餐',
       params: idParam,
@@ -76,6 +88,12 @@ export const ratePlanContract = defineContract(
       summary: '更新限流套餐',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'open-platform.rate-plans.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'open:rate-plan:manage', platformOnly: 'multi-tenant' },
       audit: '删除限流套餐',
       params: idParam,

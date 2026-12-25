@@ -68,6 +68,12 @@ export const emailSendLogContract = defineContract(
       summary: '测试发送邮件',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'messaging.email-send-logs.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:email-send-log:delete' },
       audit: '删除邮件发送记录',
       params: idParam,

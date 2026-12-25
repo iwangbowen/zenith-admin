@@ -76,6 +76,12 @@ export const notificationPreferenceContract = defineContract(
       summary: '我的通知偏好矩阵',
     }),
     saveMatrix: op.put('/matrix', {
+      command: {
+        type: 'messaging.notification-preferences.save-matrix',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       body: saveNotificationPreferencesSchema,
       summary: '保存我的通知偏好',
@@ -86,6 +92,12 @@ export const notificationPreferenceContract = defineContract(
       summary: '我的通知全局设置',
     }),
     saveSettings: op.put('/settings', {
+      command: {
+        type: 'messaging.notification-preferences.save-settings',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       body: saveNotificationSettingsSchema,
       response: notificationRecipientSettingsSchema,

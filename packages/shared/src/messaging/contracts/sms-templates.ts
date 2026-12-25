@@ -61,6 +61,12 @@ export const smsTemplateContract = defineContract(
       summary: '获取短信模板详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'messaging.sms-templates.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:sms-template:create' },
       audit: '创建短信模板',
       body: createSmsTemplateSchema,
@@ -68,6 +74,12 @@ export const smsTemplateContract = defineContract(
       summary: '创建短信模板',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'messaging.sms-templates.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:sms-template:update' },
       audit: '更新短信模板',
       params: idParam,
@@ -76,6 +88,12 @@ export const smsTemplateContract = defineContract(
       summary: '更新短信模板',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'messaging.sms-templates.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:sms-template:delete' },
       audit: '删除短信模板',
       params: idParam,

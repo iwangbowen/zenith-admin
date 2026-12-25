@@ -44,6 +44,7 @@ export const openSignatureContract = defineContract(
       summary: '获取签名算法说明',
     }),
     verify: op.post('/verify', {
+      command: { type: 'open-platform.open-signature.verify', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'open:signature:use' },
       body: openSignatureVerifySchema,
       response: openSignatureResultSchema,

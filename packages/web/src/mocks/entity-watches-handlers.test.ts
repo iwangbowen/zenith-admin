@@ -20,7 +20,10 @@ async function call(
         : entityWatchContract.unfollow;
   const request = new Request(`${MOCK_ORIGIN}${urlOf(operation, { params })}`, {
     method,
-    headers: { Authorization: `Bearer ${mockAccessToken('admin')}` },
+    headers: {
+      Authorization: `Bearer ${mockAccessToken('admin')}`,
+      ...(method !== 'GET' ? { 'Idempotency-Key': crypto.randomUUID() } : {}),
+    },
   });
   for (const handler of entityWatchesHandlers) {
     const result = await (handler as HttpHandler).run({ request, requestId: 'watch-test' });

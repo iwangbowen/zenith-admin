@@ -56,6 +56,12 @@ export const inAppTemplateContract = defineContract(
       summary: '获取站内信模板详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'messaging.in-app-templates.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:in-app-template:create' },
       audit: '创建站内信模板',
       body: createInAppTemplateSchema,
@@ -63,6 +69,12 @@ export const inAppTemplateContract = defineContract(
       summary: '创建站内信模板',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'messaging.in-app-templates.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:in-app-template:update' },
       audit: '更新站内信模板',
       params: idParam,
@@ -71,6 +83,12 @@ export const inAppTemplateContract = defineContract(
       summary: '更新站内信模板',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'messaging.in-app-templates.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:in-app-template:delete' },
       audit: '删除站内信模板',
       params: idParam,
