@@ -599,6 +599,13 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
   // ─── Header actions (reused in both topbar and vertical header) ────────────
   const headerActions = (
     <div className="admin-header__actions">
+      {isPlatformAdmin && tenantList.length > 0 && (
+        <TenantSwitcher
+          tenantList={tenantList}
+          viewingTenantId={viewingTenantId}
+          handleSwitchTenant={handleSwitchTenant}
+        />
+      )}
       {(preferences.showMenuSearch ?? true) && (
         <div className="admin-menu-search">
           <MenuSearchInput
@@ -616,13 +623,6 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
           flatMenus={flatMenus}
           navigate={navigate}
           toggleFavorite={toggleFavorite}
-        />
-      )}
-      {isPlatformAdmin && tenantList.length > 0 && (
-        <TenantSwitcher
-          tenantList={tenantList}
-          viewingTenantId={viewingTenantId}
-          handleSwitchTenant={handleSwitchTenant}
         />
       )}
       {preferences.topbarClock !== 'off' && (
