@@ -25,6 +25,11 @@ export const tenantSchema = z
     status: entityStatusSchema,
     expireAt: z.string().nullable().optional(),
     maxUsers: z.int().nullable().optional(),
+    effectiveMaxUsers: z
+      .int()
+      .nullable()
+      .optional()
+      .meta({ description: '生效用户上限：租户 maxUsers 与套餐 quotas.maxUsers 取最小值；null 表示不限制' }),
     packageId: z.int().nullable().optional(),
     packageName: z.string().nullable().optional(),
     userCount: z.int().optional().meta({ description: '租户当前用户数（列表返回）' }),
@@ -61,6 +66,10 @@ export const tenantStatsSchema = z
     status: entityStatusSchema,
     userCount: z.int(),
     maxUsers: z.int().nullable(),
+    effectiveMaxUsers: z
+      .int()
+      .nullable()
+      .meta({ description: '生效用户上限：租户 maxUsers 与套餐 quotas.maxUsers 取最小值；null 表示不限制' }),
     departmentCount: z.int(),
     roleCount: z.int(),
     positionCount: z.int(),

@@ -7,6 +7,15 @@ import { HTTPException } from 'hono/http-exception';
 import { getLicenseSnapshot } from './licensing';
 import logger from './logger';
 
+/** 计算租户生效席位上限：租户 maxUsers 与套餐 quotas.maxUsers 取最小值；都为 null 表示不限制。 */
+export function resolveTenantUserLimit(
+  tenantMaxUsers: number | null | undefined,
+  packageMaxUsers: number | null | undefined,
+): number | null {
+  const limits = [tenantMaxUsers, packageMaxUsers].filter((v): v is number => v != null);
+  return limits.length > 0 ? Math.min(...limits) : null;
+}
+
 /**
  * 返回租户的「最大用户数」有效上限（租户 maxUsers 与套餐 quotas.maxUsers 取最小值）。
  * 返回 `null` 表示**不限制**：
@@ -33,8 +42,7 @@ export async function getTenantUserLimit(tenantId: number | null | undefined): P
     packageLimit = pkg?.quotas?.maxUsers ?? null;
   }
 
-  const limits = [tenant.maxUsers, packageLimit].filter((v): v is number => v != null);
-  return limits.length > 0 ? Math.min(...limits) : null;
+  return resolveTenantUserLimit(tenant.maxUsers, packageLimit);
 }
 
 // warn 模式席位超限事件限流（每小时最多记一条）

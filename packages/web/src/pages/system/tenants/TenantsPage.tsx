@@ -1,7 +1,6 @@
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useRef, useState } from 'react';
-import { Button, Modal, Form, Row, Col, SideSheet, Descriptions, Tag, Divider } from '@douyinfe/semi-ui';
-import PageLoading from '@/components/PageLoading';
+import { Button, Modal, Form, Row, Col, Divider } from '@douyinfe/semi-ui';
 import { tenantContract, type CreateTenantInput, type Tenant } from '@zenith/shared/identity';
 import ExportButton from '@/components/ExportButton';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -13,20 +12,14 @@ import { SensitiveFormInput, SensitiveText } from '@/components/sensitive';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { createdAtColumn, dateTimeColumn, renderEllipsis } from '../../../utils/table-columns';
 import { useDictItems } from '@/hooks/useDictItems';
-import { MetricMeter } from '@/components/data-viz/MetricMeter';
 import { useAllTenantPackages } from '@/hooks/queries/tenant-packages';
-import {
-  useDeleteTenants,
-  useSaveTenant,
-  useTenantDetail,
-  useTenantList,
-  useTenantStats,
-} from '@/hooks/queries/tenants';
+import { useDeleteTenants, useSaveTenant, useTenantDetail, useTenantList } from '@/hooks/queries/tenants';
 import { CreateButton } from '@/components/toolbar-controls';
 import { ListSearchToolbar, useStatusToggle, useCrudOperationColumn } from '@/components/list-page';
 import { copyTextWithToast } from '@/utils/clipboard';
 import { useListPage } from '@/hooks/useListPage';
 import { EditFormSheet } from '@/components/EditFormModal';
+import TenantOverviewSheet from './TenantOverviewSheet';
 
 /** 租户表单值：`expireAt` 在表单里是 Date，提交前由 beforeSave 转成接口格式；记录里的 null 在提交时归一为未填 */
 interface TenantFormValues extends Partial<
@@ -87,10 +80,6 @@ export default function TenantsPage() {
   const packageOptions = (packageOptionsQuery.data ?? []).map((p) => ({ value: p.id, label: p.name }));
   const [statsVisible, setStatsVisible] = useState(false);
   const [statsTenant, setStatsTenant] = useState<Tenant | null>(null);
-  const statsQuery = useTenantStats(statsTenant?.id, statsVisible);
-  const stats = statsQuery.data ?? null;
-  const statsUserPercent =
-    stats?.maxUsers && stats.maxUsers > 0 ? Math.min(100, Math.round((stats.userCount / stats.maxUsers) * 100)) : 0;
 
   const toggleStatusMutation = useSaveTenant();
   const deleteMutation = useDeleteTenants();
@@ -146,17 +135,6 @@ export default function TenantsPage() {
     setStatsVisible(true);
   };
 
-  function renderExpiry(days: number | null, expireAt: string | null) {
-    if (days === null) return '永不过期';
-    if (days < 0) return <Tag color="red">已过期 {-days} 天</Tag>;
-    if (days <= 7) return <Tag color="orange">剩 {days} 天</Tag>;
-    return (
-      <span>
-        剩 {days} 天{expireAt ? `（${expireAt}）` : ''}
-      </span>
-    );
-  }
-
   const operationColumn = useCrudOperationColumn<Tenant>({
     permission: 'system:tenant',
     edit: (row) => {
@@ -170,7 +148,7 @@ export default function TenantsPage() {
         key: 'stats',
         label: '概览',
         onClick: () => {
-          void openStats(row);
+          openStats(row);
         },
       },
     ],
@@ -197,7 +175,7 @@ export default function TenantsPage() {
       align: 'right',
       render: (v: number | undefined, record: Tenant) => {
         const used = v ?? 0;
-        const max = record.maxUsers;
+        const max = record.effectiveMaxUsers ?? record.maxUsers;
         if (max == null) return <span>{used} / 不限</span>;
         return (
           <span>
@@ -331,62 +309,7 @@ export default function TenantsPage() {
         )}
       </EditFormSheet>
 
-      <SideSheet
-        title={`租户概览 — ${statsTenant?.name ?? ''}`}
-        visible={statsVisible}
-        onCancel={() => setStatsVisible(false)}
-        width={420}
-      >
-        {statsQuery.isFetching && !stats ? (
-          <PageLoading inline />
-        ) : stats ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div>
-              <div style={{ marginBottom: 6, color: 'var(--semi-color-text-2)', fontSize: 13 }}>用户用量</div>
-              {stats.maxUsers == null ? (
-                <div style={{ fontSize: 20, fontWeight: 600 }}>
-                  {stats.userCount}
-                  <span style={{ fontSize: 13, color: 'var(--semi-color-text-2)', fontWeight: 400 }}> / 不限</span>
-                </div>
-              ) : (
-                <>
-                  <MetricMeter
-                    value={statsUserPercent}
-                    label="用户用量"
-                    valueText={`${stats.userCount} / ${stats.maxUsers}，${statsUserPercent}%`}
-                    tone={statsUserPercent >= 100 ? 'danger' : statsUserPercent >= 80 ? 'warning' : 'primary'}
-                  />
-                  <div style={{ marginTop: 4, fontSize: 13 }}>
-                    {stats.userCount} / {stats.maxUsers} · {statsUserPercent}%
-                  </div>
-                </>
-              )}
-            </div>
-            <Descriptions
-              row
-              size="small"
-              data={[
-                {
-                  key: '状态',
-                  value: (
-                    // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 租户状态文案为「正常 / 停用」，与通用启用 / 禁用语义不同
-                    <Tag color={stats.status === 'enabled' ? 'green' : 'grey'}>
-                      {stats.status === 'enabled' ? '正常' : '停用'}
-                    </Tag>
-                  ),
-                },
-                { key: '租户编码', value: stats.code },
-                { key: '所用套餐', value: stats.packageName ?? '未分配' },
-                { key: '套餐功能数', value: stats.packageFeatureCount },
-                { key: '部门数', value: stats.departmentCount },
-                { key: '角色数', value: stats.roleCount },
-                { key: '岗位数', value: stats.positionCount },
-                { key: '到期', value: renderExpiry(stats.daysToExpire, stats.expireAt) },
-              ]}
-            />
-          </div>
-        ) : null}
-      </SideSheet>
+      <TenantOverviewSheet tenant={statsTenant} visible={statsVisible} onClose={() => setStatsVisible(false)} />
     </div>
   );
 }

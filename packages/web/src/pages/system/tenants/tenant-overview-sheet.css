@@ -1,0 +1,79 @@
+.tenant-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tenant-overview__usage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tenant-overview__usage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tenant-overview__section-title {
+  color: var(--semi-color-text-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tenant-overview__usage-head .tenant-overview__section-title {
+  margin-bottom: 0;
+}
+
+.tenant-overview__usage-percent {
+  color: var(--semi-color-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tenant-overview__usage-percent--warning {
+  color: var(--semi-color-warning);
+}
+
+.tenant-overview__usage-percent--danger {
+  color: var(--semi-color-danger);
+}
+
+.tenant-overview__usage-count {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.tenant-overview__usage-used {
+  color: var(--semi-color-text-0);
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.tenant-overview__usage-limit {
+  color: var(--semi-color-text-2);
+  font-size: 14px;
+}
+
+.tenant-overview__usage-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--semi-color-text-2);
+  font-size: 12px;
+}
+
+.tenant-overview__statistics .tenant-overview__section-title,
+.tenant-overview__info .tenant-overview__section-title {
+  margin-bottom: 8px;
+}
+
+.tenant-overview__stats {
+  margin-bottom: -12px;
+}

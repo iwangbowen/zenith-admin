@@ -24,7 +24,7 @@ import {
   roleMenus,
   userSignatures,
 } from '../../db/schema';
-import { reserveTenantSeats } from '../../lib/tenant-quota';
+import { reserveTenantSeats, resolveTenantUserLimit } from '../../lib/tenant-quota';
 import type { DbTransaction } from '../../db/types';
 import { HTTPException } from 'hono/http-exception';
 import { notifyNavigationPermissionsChanged } from '../../lib/permissions';
@@ -38,10 +38,15 @@ import { formatNullableDateTime, formatTimestamps, parseDateTimeInput } from '..
 import { registerRevealSource } from '../../lib/data-mask/reveal';
 import { releaseIdentitySignatures } from './user-signature-lifecycle';
 
-export function mapTenant(row: typeof tenants.$inferSelect, packageName: string | null = null) {
+export function mapTenant(
+  row: typeof tenants.$inferSelect,
+  packageName: string | null = null,
+  packageMaxUsers: number | null = null,
+) {
   return {
     ...row,
     packageName,
+    effectiveMaxUsers: resolveTenantUserLimit(row.maxUsers, packageMaxUsers),
     expireAt: formatNullableDateTime(row.expireAt),
     ...formatTimestamps(row),
   };
@@ -67,7 +72,7 @@ export async function listTenants(q: QueryOutputOf<typeof tenantContract.list>) 
         orderBy: desc(tenants.id),
         limit: pageSize,
         offset: pageOffset(page, pageSize),
-        with: { package: { columns: { name: true } } },
+        with: { package: { columns: { name: true, quotas: true } } },
       });
       const tenantIds = rows.map((r) => r.id);
       const countRows = tenantIds.length
@@ -79,7 +84,7 @@ export async function listTenants(q: QueryOutputOf<typeof tenantContract.list>) 
         : [];
       const userCountMap = new Map(countRows.map((r) => [r.tenantId, r.n]));
       return rows.map(({ package: pkg, ...row }) => ({
-        ...mapTenant(row, pkg?.name ?? null),
+        ...mapTenant(row, pkg?.name ?? null, pkg?.quotas?.maxUsers ?? null),
         userCount: userCountMap.get(row.id) ?? 0,
       }));
     },
@@ -91,7 +96,7 @@ export async function getTenantStats(id: number) {
   const tenant = requireRow(
     await db.query.tenants.findFirst({
       where: eq(tenants.id, id),
-      with: { package: { columns: { name: true } } },
+      with: { package: { columns: { name: true, quotas: true } } },
     }),
     '租户不存在',
   );
@@ -115,6 +120,7 @@ export async function getTenantStats(id: number) {
     status: tenant.status,
     userCount,
     maxUsers: tenant.maxUsers ?? null,
+    effectiveMaxUsers: resolveTenantUserLimit(tenant.maxUsers, tenant.package?.quotas?.maxUsers ?? null),
     departmentCount,
     roleCount,
     positionCount,
@@ -137,12 +143,12 @@ export async function getTenant(id: number) {
   const row = requireRow(
     await db.query.tenants.findFirst({
       where: eq(tenants.id, id),
-      with: { package: { columns: { name: true } } },
+      with: { package: { columns: { name: true, quotas: true } } },
     }),
     '租户不存在',
   );
   const { package: pkg, ...rest } = row;
-  return mapTenant(rest, pkg?.name ?? null);
+  return mapTenant(rest, pkg?.name ?? null, pkg?.quotas?.maxUsers ?? null);
 }
 
 // 按需查看明文（联系电话）：租户数据是平台级元数据，只有平台管理员可查看，不能经由 reveal 绕过租户管理接口门禁
