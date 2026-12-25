@@ -20,7 +20,6 @@ import {
   parseCmsOpenQuery,
   parsePositiveInteger,
 } from '../../lib/open-query';
-import { idempotencyGuard } from '../../middleware/idempotency';
 
 import type { CmsSiteRow } from '../../db/schema';
 
@@ -190,7 +189,7 @@ const contentDetailRoute = defineContractRoute(openCmsContract.contentDetail, {
 // ─── 写入端点 ────────────────────────────────────────────────────────────────
 
 const createContentRoute = defineContractRoute(openCmsContract.createContent, {
-  middleware: [requireScope('cms:write'), idempotencyGuard({ ttlSeconds: 30 })],
+  middleware: [requireScope('cms:write')],
   responses: forbidden,
   handler: async (c) => {
     const site = await requireSite(c.req.valid('query').siteCode);

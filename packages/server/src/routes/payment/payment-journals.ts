@@ -1,6 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { paymentJournalContract } from '@zenith/shared/payment';
-import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import {
@@ -26,7 +25,6 @@ const accountListRoute = defineContractRoute(paymentJournalContract.accounts, {
 });
 
 const accountCreateRoute = defineContractRoute(paymentJournalContract.createAccount, {
-  middleware: [idempotencyGuard({ ttlSeconds: 30 })],
   handler: async (c) => c.json(okBody(await createLedgerAccount(c.req.valid('json')), '创建成功'), 200),
 });
 
@@ -43,27 +41,22 @@ const reservationListRoute = defineContractRoute(paymentJournalContract.reservat
 });
 
 const reservationCreateRoute = defineContractRoute(paymentJournalContract.createReservation, {
-  middleware: [idempotencyGuard({ ttlSeconds: 30 })],
   handler: async (c) => c.json(okBody(await createFundReservation(c.req.valid('json')), '预占成功'), 200),
 });
 
 const reservationCaptureRoute = defineContractRoute(paymentJournalContract.captureReservation, {
-  middleware: [idempotencyGuard({ ttlSeconds: 15 })],
   handler: async (c) =>
     c.json(okBody(await captureFundReservation(c.req.valid('param').id, c.req.valid('json')), '核销成功'), 200),
 });
 
 const reservationReleaseRoute = defineContractRoute(paymentJournalContract.releaseReservation, {
-  middleware: [idempotencyGuard({ ttlSeconds: 15 })],
   handler: async (c) =>
     c.json(okBody(await releaseFundReservation(c.req.valid('param').id, c.req.valid('json')), '释放成功'), 200),
 });
 const journalPostRoute = defineContractRoute(paymentJournalContract.post, {
-  middleware: [idempotencyGuard({ ttlSeconds: 60 })],
   handler: async (c) => c.json(okBody(await postJournal(c.req.valid('json')), '过账成功'), 200),
 });
 const journalReverseRoute = defineContractRoute(paymentJournalContract.reverse, {
-  middleware: [idempotencyGuard({ ttlSeconds: 30 })],
   handler: async (c) => {
     const { id } = c.req.valid('param');
     return c.json(okBody(await reverseJournal(id, c.req.valid('json').reason), '冲正成功'), 200);

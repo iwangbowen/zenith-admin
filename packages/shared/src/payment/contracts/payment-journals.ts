@@ -201,6 +201,12 @@ export const paymentJournalContract = defineContract(
       body: createPaymentLedgerAccountSchema,
       response: paymentLedgerAccountSchema,
       summary: '创建账本账户',
+      command: {
+        type: 'payment.journal.account.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     activeReservation: op.get('/accounts/{id}/active-reservation', {
       access: { permission: 'payment:ledger:list' },
@@ -226,6 +232,12 @@ export const paymentJournalContract = defineContract(
       body: createPaymentFundReservationSchema,
       response: paymentFundReservationSchema,
       summary: '创建资金预占',
+      command: {
+        type: 'payment.journal.reservation.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     captureReservation: op.post('/reservations/{id}/capture', {
       access: { permission: 'payment:ledger:reserve' },
@@ -234,6 +246,12 @@ export const paymentJournalContract = defineContract(
       body: transitionPaymentFundReservationSchema,
       response: paymentFundReservationSchema,
       summary: '核销资金预占',
+      command: {
+        type: 'payment.journal.reservation.capture',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     releaseReservation: op.post('/reservations/{id}/release', {
       access: { permission: 'payment:ledger:reserve' },
@@ -242,6 +260,12 @@ export const paymentJournalContract = defineContract(
       body: transitionPaymentFundReservationSchema,
       response: paymentFundReservationSchema,
       summary: '释放资金预占',
+      command: {
+        type: 'payment.journal.reservation.release',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     list: op.get('/', {
       access: { permission: 'payment:ledger:list' },
@@ -255,6 +279,7 @@ export const paymentJournalContract = defineContract(
       body: postPaymentJournalSchema,
       response: paymentJournalSchema,
       summary: '过账资金凭证',
+      command: { type: 'payment.journal.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     detail: op.get('/{id}', {
       access: { permission: 'payment:ledger:list' },
@@ -269,6 +294,7 @@ export const paymentJournalContract = defineContract(
       body: reversePaymentJournalSchema,
       response: paymentJournalSchema,
       summary: '冲正资金凭证',
+      command: { type: 'payment.journal.reverse', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '支付中心', tags: ['支付中心-双分录'] },

@@ -173,6 +173,7 @@ export const paymentDisputeContract = defineContract(
       body: simulatePaymentDisputeSchema,
       response: paymentDisputeSchema,
       summary: '模拟一条投诉（演示/联调）',
+      command: { type: 'payment.dispute.simulate', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '支付中心', tags: ['支付中心-交易投诉'] },

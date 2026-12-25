@@ -235,6 +235,7 @@ export const openCmsContract = defineContract(
       response: cmsContentSchema,
       summary: '创建内容（默认落草稿并提交审核）',
       description: '所需 scope：cms:write；直接发布还需 cms:publish + 授权行 canPublish + 站点开关。',
+      command: { type: 'open.cms.content.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     updateContent: op.patch('/v1/cms/contents/{id}', {
       security: 'open-gateway',
