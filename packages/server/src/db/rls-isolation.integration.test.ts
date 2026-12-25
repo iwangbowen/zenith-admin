@@ -319,6 +319,61 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
     }
   });
 
+  it('系统设置继承表：租户可读平台设置与自身覆盖，不可读写他租户或修改平台行', async () => {
+    if (!sql) return;
+    const module = `${label}-settings`;
+    let platformId: number;
+    let foreignId: number;
+    await sql.begin(async (tx) => {
+      await setScope(tx, 'system');
+      const rows = (await tx.unsafe(
+        `insert into system_settings (module, tenant_id) values ($1, null), ($1, $2), ($1, $3) returning id, tenant_id`,
+        [module, tenantA, tenantB],
+      )) as Array<{ id: number; tenant_id: number | null }>;
+      platformId = rows.find((row) => row.tenant_id === null)!.id;
+      foreignId = rows.find((row) => row.tenant_id === tenantB)!.id;
+    });
+    try {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantA);
+        const visible = (await tx.unsafe(
+          `select id, tenant_id from system_settings where module = $1 order by tenant_id nulls last`,
+          [module],
+        )) as Array<{ id: number; tenant_id: number | null }>;
+        expect(visible.map((row) => row.tenant_id)).toEqual([tenantA, null]);
+        const updatedPlatform = (await tx.unsafe(
+          `update system_settings set module = 'hacked' where id = $1 returning id`,
+          [platformId],
+        )) as unknown[];
+        expect(updatedPlatform).toHaveLength(0);
+        const updatedForeign = (await tx.unsafe(
+          `update system_settings set module = 'hacked' where id = $1 returning id`,
+          [foreignId],
+        )) as unknown[];
+        expect(updatedForeign).toHaveLength(0);
+        const own = (await tx.unsafe(
+          `insert into system_settings (module, tenant_id) values ($1, $2) on conflict (module, tenant_id) do nothing returning id`,
+          [`${module}-own`, tenantA],
+        )) as Array<{ id: number }>;
+        expect(own).toHaveLength(1);
+      });
+      await expect(
+        sql.begin(async (tx) => {
+          await setScope(tx, 'tenant', tenantA);
+          await tx.unsafe(`insert into system_settings (module, tenant_id) values ($1, $2)`, [
+            `${module}-forged`,
+            tenantB,
+          ]);
+        }),
+      ).rejects.toThrow(/row-level security/i);
+    } finally {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        await tx.unsafe(`delete from system_settings where module like $1`, [`${module}%`]);
+      });
+    }
+  });
+
   it('tenant_id=0 哨兵表：tenantless 可读写平台行，tenant 不可越权', async () => {
     if (!sql) return;
     const eventName = `${label}-sentinel`;
