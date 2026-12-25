@@ -238,6 +238,7 @@ export const openCmsContract = defineContract(
       command: { type: 'open.cms.content.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     updateContent: op.patch('/v1/cms/contents/{id}', {
+      command: { type: 'open.cms.content.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       security: 'open-gateway',
       params: idParam,
       query: openCmsSiteCodeQuery,
@@ -247,6 +248,7 @@ export const openCmsContract = defineContract(
       description: '所需 scope：cms:write。版本冲突返回 409。',
     }),
     submitContent: op.post('/v1/cms/contents/{id}/submit', {
+      command: { type: 'open.cms.content.submit', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       security: 'open-gateway',
       params: idParam,
       body: cmsContentCasSchema,
@@ -256,6 +258,7 @@ export const openCmsContract = defineContract(
       description: '所需 scope：cms:write。',
     }),
     publishContent: op.post('/v1/cms/contents/{id}/publish', {
+      command: { type: 'open.cms.content.publish', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       security: 'open-gateway',
       params: idParam,
       body: cmsContentCasSchema,
@@ -265,6 +268,7 @@ export const openCmsContract = defineContract(
       description: '所需 scope：cms:publish。',
     }),
     recycleContent: op.delete('/v1/cms/contents/{id}', {
+      command: { type: 'open.cms.content.recycle', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       security: 'open-gateway',
       params: idParam,
       body: cmsContentCasSchema,

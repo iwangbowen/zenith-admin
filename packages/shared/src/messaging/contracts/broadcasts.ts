@@ -61,6 +61,12 @@ export const broadcastContract = defineContract(
       summary: '群发活动详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'messaging.broadcasts.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:broadcast:create' },
       audit: '创建群发活动',
       body: createBroadcastSchema,
@@ -68,6 +74,12 @@ export const broadcastContract = defineContract(
       summary: '创建群发活动（草稿）',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'messaging.broadcasts.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:broadcast:update' },
       audit: '更新群发活动',
       params: idParam,
@@ -76,6 +88,12 @@ export const broadcastContract = defineContract(
       summary: '更新群发活动（仅草稿 / 失败 / 已取消）',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'messaging.broadcasts.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:broadcast:delete' },
       audit: '删除群发活动',
       params: idParam,

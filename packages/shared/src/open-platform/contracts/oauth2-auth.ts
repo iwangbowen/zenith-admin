@@ -159,6 +159,7 @@ export const oauth2AuthContract = defineContract(
       summary: '获取 OAuth2 应用授权信息（供同意页面展示）',
     }),
     authorize: op.post('/authorize', {
+      command: { type: 'open-platform.oauth2.authorize', execution: 'sync', idempotency: 'protocol' },
       access: 'authenticated',
       body: oauth2AuthorizeSchema,
       response: oauth2AuthorizeResponseSchema,
@@ -182,6 +183,7 @@ export const oauth2AuthContract = defineContract(
       summary: '轮换 OIDC Provider 签名密钥',
     }),
     logoutComplete: op.post('/logout/complete', {
+      command: { type: 'open-platform.oauth2.logout-complete', execution: 'sync', idempotency: 'protocol' },
       public: true,
       body: oauth2LogoutCompleteInput,
       response: oauth2LogoutCompleteSchema,

@@ -13,12 +13,14 @@ export const pushDeviceContract = defineContract(
   '/api/push/devices',
   {
     bind: op.post('/', {
+      command: { type: 'ops.push.devices.bind', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       body: bindPushDeviceSchema,
       response: clientDeviceSchema,
       summary: '绑定推送设备（登录后上报 RegistrationID）',
     }),
     unbind: op.delete('/{deviceId}', {
+      command: { type: 'ops.push.devices.unbind', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       params: deviceIdParam,
       summary: '解绑推送设备（登出时调用）',

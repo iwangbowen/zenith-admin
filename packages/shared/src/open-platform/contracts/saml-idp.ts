@@ -136,12 +136,14 @@ export const samlIdpContract = defineContract(
       summary: '删除 SAML 服务提供方',
     }),
     authorize: op.post('/authorize', {
+      command: { type: 'open-platform.saml.idp.authorize', execution: 'sync', idempotency: 'protocol' },
       access: 'authenticated',
       body: samlIdpAuthorizeInputSchema,
       response: samlIdpAuthorizeResponseSchema,
       summary: '基于已登录会话签发 SAML Response',
     }),
     logoutRespond: op.post('/slo/respond', {
+      command: { type: 'open-platform.saml.idp.logout-respond', execution: 'sync', idempotency: 'protocol' },
       public: true,
       body: samlIdpAuthorizeInputSchema,
       response: samlIdpLogoutRespondSchema,
