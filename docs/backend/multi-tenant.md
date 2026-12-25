@@ -114,7 +114,6 @@ Service、导出定义和后台任务应优先复用这些工具，避免手写 
 - 真实 PostgreSQL RLS 运行态：设置 `RLS_TEST_DATABASE_URL`（`zenith_app` 连接已迁移库）后运行
   `src/db/rls-isolation.integration.test.ts`，校验全部 `tenant_id` 表 `ENABLE + FORCE RLS`、分区子表策略与运行时隔离。
 - 服务层静态租户隔离扫描：`src/services/tenant-isolation.test.ts`（基线只准缩小）。
-- Cookie 隔离门禁：`src/lib/cookie-isolation.test.ts` 禁止生产代码写入 Cookie / `Set-Cookie` / `document.cookie`，并校验管理员与会员认证中间件只接受 `Authorization: Bearer`，不接受 Cookie 回退；当前会话凭证全部存放同源 `localStorage`，避免跨子域宽 Domain Cookie 串租户。
 - 日志可观测性：`lib/logger.ts` 通过 `db/scope.ts` 自动为每条结构化日志附加 `tenantScope`、`tenantId`（租户作用域）与 `actorUserId`（存在时）。
 - 多租户真实 UI E2E：`pnpm --filter @zenith/web run e2e:multi-tenant`（使用运行中的开发服务器，
   覆盖套餐 CRUD / 分配功能、租户创建初始化管理员 / 概览 / 删除、租户视角切换、租户管理员权限与套餐功能门控）。

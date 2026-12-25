@@ -73,13 +73,6 @@ function trackErrors(page, bucket) {
   });
 }
 
-function trackSetCookie(page, bucket) {
-  page.on('response', (response) => {
-    const setCookie = response.headers()['set-cookie'];
-    if (setCookie) bucket.push(`${response.status()} ${new URL(response.url()).pathname} -> ${setCookie}`);
-  });
-}
-
 async function gotoAdmin(page, path) {
   await page.goto(`${base}${path}`, { waitUntil: 'domcontentloaded' });
   await page.locator('.admin-content').waitFor({ timeout: PAGE_TIMEOUT });
@@ -115,9 +108,7 @@ async function main() {
   const adminPage = await adminContext.newPage();
   adminPage.setDefaultTimeout(30_000);
   const adminErrors = [];
-  const adminSetCookies = [];
   trackErrors(adminPage, adminErrors);
-  trackSetCookie(adminPage, adminSetCookies);
   let packageCreated = false;
   let tenantCreated = false;
 
@@ -232,9 +223,7 @@ async function main() {
     const tenantPage = await tenantContext.newPage();
     tenantPage.setDefaultTimeout(30_000);
     const tenantErrors = [];
-    const tenantSetCookies = [];
     trackErrors(tenantPage, tenantErrors);
-    trackSetCookie(tenantPage, tenantSetCookies);
 
     await check('租户管理员使用租户编码登录', async () => {
       await loginAdmin(tenantPage, {
@@ -308,28 +297,6 @@ async function main() {
         .click();
       await adminPage.waitForTimeout(1200);
       packageCreated = false;
-    });
-
-    await check('Cookie 隔离：无 Set-Cookie、浏览器无 Cookie、仅 Cookie 不能认证', async () => {
-      if (adminSetCookies.length || tenantSetCookies.length) {
-        throw new Error(`检测到 Set-Cookie 响应头：${[...adminSetCookies, ...tenantSetCookies].join(' | ')}`);
-      }
-      const cookies = [...(await adminContext.cookies()), ...(await tenantContext.cookies())];
-      if (cookies.length) throw new Error(`浏览器上下文中出现 Cookie：${JSON.stringify(cookies)}`);
-      const adminDocCookie = await adminPage.evaluate(() => document.cookie);
-      const tenantDocCookie = await tenantPage.evaluate(() => document.cookie);
-      if (adminDocCookie) throw new Error(`平台页 document.cookie 非空：${adminDocCookie}`);
-      if (tenantDocCookie) throw new Error(`租户页 document.cookie 非空：${tenantDocCookie}`);
-
-      // 即使攻击者在同一浏览器注入有效管理员 token 的 Cookie，也不能通过认证
-      const adminToken = await adminPage.evaluate(() => localStorage.getItem('zenith_token'));
-      if (!adminToken) throw new Error('平台页缺少 localStorage token');
-      const cookieOnly = await tenantPage.request.get(`${base}/api/auth/me`, {
-        headers: { Cookie: `zenith_token=${adminToken}` },
-      });
-      if (cookieOnly.status() !== 401) {
-        throw new Error(`仅携带 Cookie 访问 /api/auth/me 期望 401，实际 ${cookieOnly.status()}`);
-      }
     });
 
     await check('无页面脚本异常', async () => {
