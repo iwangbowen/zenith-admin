@@ -261,6 +261,12 @@ export const asyncTaskContract = defineContract(
       summary: '已注册的任务类型（含生效策略）',
     }),
     updateTypePolicy: op.put('/types/{taskType}/config', {
+      command: {
+        type: 'tasks.async-tasks.update-type-policy',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:async-task:config', platformOnly: 'multi-tenant' },
       audit: '更新任务类型策略',
       params: asyncTaskTypeParam,
@@ -299,6 +305,12 @@ export const asyncTaskContract = defineContract(
       summary: '批量取消任务',
     }),
     batchDelete: op.post('/batch-delete', {
+      command: {
+        type: 'tasks.async-tasks.batch-delete',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:async-task:manage' },
       audit: '批量删除异步任务',
       body: batchIdsBody,
@@ -340,6 +352,7 @@ export const asyncTaskContract = defineContract(
       summary: '重新开始（清空进度从头执行）',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'tasks.async-tasks.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:async-task:manage' },
       audit: '删除异步任务',
       params: idParam,

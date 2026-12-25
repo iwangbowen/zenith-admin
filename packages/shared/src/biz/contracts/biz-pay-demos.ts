@@ -60,12 +60,18 @@ export const bizPayDemoContract = defineContract(
       summary: '支付示例单详情',
     }),
     create: op.post('/', {
+      command: { type: 'biz.biz.pay-demos.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       body: createBizPayDemoSchema,
       response: bizPayDemoSchema,
       summary: '新建支付示例单',
     }),
-    remove: op.delete('/{id}', { access: 'authenticated', params: idParam, summary: '删除支付示例单' }),
+    remove: op.delete('/{id}', {
+      command: { type: 'biz.biz.pay-demos.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      access: 'authenticated',
+      params: idParam,
+      summary: '删除支付示例单',
+    }),
     pay: op.post('/{id}/pay', {
       access: 'authenticated',
       params: idParam,

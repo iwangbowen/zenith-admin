@@ -41,6 +41,7 @@ export const sshProfileContract = defineContract(
       summary: '我的 SSH 配置列表',
     }),
     create: op.post('/', {
+      command: { type: 'ops.ssh-profiles.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:terminal:execute', platformOnly: 'multi-tenant' },
       audit: '创建SSH 配置',
       body: createSshProfileSchema,
@@ -54,6 +55,7 @@ export const sshProfileContract = defineContract(
       summary: '获取 SSH 配置详情',
     }),
     update: op.put('/{id}', {
+      command: { type: 'ops.ssh-profiles.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:terminal:execute', platformOnly: 'multi-tenant' },
       audit: '更新SSH 配置',
       params: idParam,
@@ -62,6 +64,7 @@ export const sshProfileContract = defineContract(
       summary: '更新 SSH 配置',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'ops.ssh-profiles.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:terminal:execute', platformOnly: 'multi-tenant' },
       audit: '删除SSH 配置',
       params: idParam,

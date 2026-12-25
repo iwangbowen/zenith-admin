@@ -279,6 +279,7 @@ export const exportJobContract = defineContract(
       summary: '可导出实体列表',
     }),
     preview: op.post('/preview', {
+      command: { type: 'tasks.export-jobs.preview', execution: 'sync', idempotency: 'natural' },
       access: 'authenticated',
       body: createExportJobSchema,
       response: exportPreviewSchema,

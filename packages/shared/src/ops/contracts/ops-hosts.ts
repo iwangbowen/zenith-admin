@@ -95,6 +95,12 @@ export const opsHostContract = defineContract(
       summary: '探测全部启用主机',
     }),
     importSshProfile: op.post('/import-ssh-profile/{profileId}', {
+      command: {
+        type: 'ops.ops-hosts.import-ssh-profile',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:host:manage', platformOnly: 'multi-tenant' },
       audit: { description: '从 SSH 配置导入运维主机', recordBody: false },
       params: sshProfileIdParam,
@@ -108,6 +114,7 @@ export const opsHostContract = defineContract(
       summary: '主机详情',
     }),
     create: op.post('/', {
+      command: { type: 'ops.ops-hosts.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:host:manage', platformOnly: 'multi-tenant' },
       audit: { description: '新增运维主机', recordBody: false },
       body: createOpsHostSchema,
@@ -115,6 +122,7 @@ export const opsHostContract = defineContract(
       summary: '新增主机',
     }),
     update: op.put('/{id}', {
+      command: { type: 'ops.ops-hosts.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'system:host:manage', platformOnly: 'multi-tenant' },
       audit: { description: '更新运维主机', recordBody: false },
       params: idParam,

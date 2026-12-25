@@ -198,12 +198,14 @@ export const fileStorageConfigContract = defineContract(
       summary: '默认配置',
     }),
     test: op.post('/test', {
+      command: { type: 'platform.file-storage-configs.test', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:file:config:test', platformOnly: 'multi-tenant' },
       audit: { description: '测试文件存储连接', recordBody: false },
       body: createFileStorageConfigSchema,
       summary: '测试存储配置连接',
     }),
     testExisting: op.post('/{id}/test', {
+      command: { type: 'platform.file-storage-configs.test-existing', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:file:config:test', platformOnly: 'multi-tenant' },
       audit: { description: '测试文件存储连接', recordBody: false },
       params: idParam,
@@ -211,6 +213,11 @@ export const fileStorageConfigContract = defineContract(
       summary: '测试已保存存储配置连接',
     }),
     probeOssUploadCors: op.post('/test/oss-upload-cors', {
+      command: {
+        type: 'platform.file-storage-configs.probe-oss-upload-cors',
+        execution: 'sync',
+        idempotency: 'natural',
+      },
       access: {
         permission: [
           'system:file:config:create',
@@ -232,6 +239,7 @@ export const fileStorageConfigContract = defineContract(
       summary: '为当前网页来源配置 OSS 浏览器直传 CORS',
     }),
     probeUploadCors: op.post('/test/upload-cors', {
+      command: { type: 'platform.file-storage-configs.probe-upload-cors', execution: 'sync', idempotency: 'natural' },
       access: {
         permission: [
           'system:file:config:create',
@@ -253,6 +261,11 @@ export const fileStorageConfigContract = defineContract(
       summary: '为当前网页来源配置浏览器直传 CORS',
     }),
     readUploadCorsRules: op.post('/upload-cors/rules', {
+      command: {
+        type: 'platform.file-storage-configs.read-upload-cors-rules',
+        execution: 'sync',
+        idempotency: 'natural',
+      },
       access: { permission: 'system:file:config:bucket-access', platformOnly: 'multi-tenant' },
       body: configureUploadCorsSchema,
       response: uploadCorsRulesSchema,
@@ -272,6 +285,11 @@ export const fileStorageConfigContract = defineContract(
       summary: '存储配置详情',
     }),
     probeDraftBucketAccess: op.post('/test/bucket-access/probe', {
+      command: {
+        type: 'platform.file-storage-configs.probe-draft-bucket-access',
+        execution: 'sync',
+        idempotency: 'natural',
+      },
       access: { permission: 'system:file:config:create', platformOnly: 'multi-tenant' },
       body: createFileStorageConfigSchema,
       response: fileBucketAccessInfoSchema,
@@ -285,6 +303,7 @@ export const fileStorageConfigContract = defineContract(
       summary: '修改新配置的 Bucket 访问权限',
     }),
     probeBucketAccess: op.post('/{id}/bucket-access/probe', {
+      command: { type: 'platform.file-storage-configs.probe-bucket-access', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'system:file:config:test', platformOnly: 'multi-tenant' },
       params: idParam,
       response: fileBucketAccessInfoSchema,
@@ -314,6 +333,12 @@ export const fileStorageConfigContract = defineContract(
       summary: '更新配置',
     }),
     setDefault: op.put('/{id}/default', {
+      command: {
+        type: 'platform.file-storage-configs.set-default',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:file:config:default', platformOnly: 'multi-tenant' },
       audit: { description: '设置默认文件存储', recordBody: false },
       params: idParam,
@@ -321,6 +346,12 @@ export const fileStorageConfigContract = defineContract(
       summary: '设为默认',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'platform.file-storage-configs.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'system:file:config:delete', platformOnly: 'multi-tenant' },
       audit: '删除文件存储配置',
       params: idParam,

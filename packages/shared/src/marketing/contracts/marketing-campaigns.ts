@@ -122,6 +122,12 @@ export const marketingCampaignContract = defineContract(
       summary: '奖品列表',
     }),
     createPrize: op.post('/{campaignId}/prizes', {
+      command: {
+        type: 'marketing.marketing.campaigns.create-prize',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'marketing:campaign:update' },
       audit: '新增活动奖品',
       params: campaignIdParam,
@@ -130,6 +136,12 @@ export const marketingCampaignContract = defineContract(
       summary: '新增奖品',
     }),
     updatePrize: op.put('/{campaignId}/prizes/{prizeId}', {
+      command: {
+        type: 'marketing.marketing.campaigns.update-prize',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'marketing:campaign:update' },
       audit: '更新活动奖品',
       params: marketingPrizeParams,
@@ -138,6 +150,12 @@ export const marketingCampaignContract = defineContract(
       summary: '更新奖品（库存按增量调整剩余）',
     }),
     removePrize: op.delete('/{campaignId}/prizes/{prizeId}', {
+      command: {
+        type: 'marketing.marketing.campaigns.remove-prize',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'marketing:campaign:update' },
       audit: '删除活动奖品',
       params: marketingPrizeParams,
@@ -151,6 +169,12 @@ export const marketingCampaignContract = defineContract(
       summary: '参与/中奖记录',
     }),
     retryReward: op.post('/{campaignId}/participations/{participationId}/retry-reward', {
+      command: {
+        type: 'marketing.marketing.campaigns.retry-reward',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'marketing:campaign:update' },
       audit: '重试活动发奖',
       params: participationParams,
@@ -158,6 +182,12 @@ export const marketingCampaignContract = defineContract(
       summary: '重试未完成的活动奖励',
     }),
     publish: op.post('/{id}/publish', {
+      command: {
+        type: 'marketing.marketing.campaigns.publish',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'marketing:campaign:publish' },
       audit: '发布营销活动',
       params: idParam,
@@ -165,6 +195,12 @@ export const marketingCampaignContract = defineContract(
       summary: '发布活动（配置了落地页时自动生成分享短链）',
     }),
     end: op.post('/{id}/end', {
+      command: {
+        type: 'marketing.marketing.campaigns.end',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'marketing:campaign:publish' },
       audit: '结束营销活动',
       params: idParam,
@@ -178,6 +214,12 @@ export const marketingCampaignContract = defineContract(
       summary: '营销活动详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'marketing.marketing.campaigns.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'marketing:campaign:create' },
       audit: '创建营销活动',
       body: createMarketingCampaignSchema,
@@ -185,6 +227,12 @@ export const marketingCampaignContract = defineContract(
       summary: '创建营销活动',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'marketing.marketing.campaigns.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'marketing:campaign:update' },
       audit: '更新营销活动',
       params: idParam,
@@ -193,6 +241,12 @@ export const marketingCampaignContract = defineContract(
       summary: '更新营销活动',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'marketing.marketing.campaigns.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'marketing:campaign:delete' },
       audit: '删除营销活动',
       params: idParam,

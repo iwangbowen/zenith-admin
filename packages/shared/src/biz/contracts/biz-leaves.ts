@@ -76,6 +76,7 @@ export const bizLeaveContract = defineContract(
       summary: '指定审批轮次的当前请假资料',
     }),
     workflowPreview: op.post('/workflow-preview', {
+      command: { type: 'biz.biz.leaves.workflow-preview', execution: 'sync', idempotency: 'natural' },
       access: 'authenticated',
       body: previewBizLeaveWorkflowSchema,
       response: workflowBusinessPreviewSchema,
@@ -89,19 +90,26 @@ export const bizLeaveContract = defineContract(
       summary: '请假单审批流程与往次记录',
     }),
     create: op.post('/', {
+      command: { type: 'biz.biz.leaves.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       body: createBizLeaveSchema,
       response: bizLeaveSchema,
       summary: '新建请假单（草稿）',
     }),
     update: op.put('/{id}', {
+      command: { type: 'biz.biz.leaves.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       params: idParam,
       body: updateBizLeaveSchema,
       response: bizLeaveSchema,
       summary: '编辑请假单（仅草稿）',
     }),
-    remove: op.delete('/{id}', { access: 'authenticated', params: idParam, summary: '删除请假单（仅草稿）' }),
+    remove: op.delete('/{id}', {
+      command: { type: 'biz.biz.leaves.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      access: 'authenticated',
+      params: idParam,
+      summary: '删除请假单（仅草稿）',
+    }),
     submit: op.post('/{id}/submit', {
       access: 'authenticated',
       params: idParam,
@@ -110,6 +118,7 @@ export const bizLeaveContract = defineContract(
       command: { type: 'biz.leave.submit', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     reopen: op.post('/{id}/reopen', {
+      command: { type: 'biz.biz.leaves.reopen', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: 'authenticated',
       params: idParam,
       response: bizLeaveSchema,
