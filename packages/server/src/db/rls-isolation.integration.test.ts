@@ -71,6 +71,72 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
     }
   });
 
+  it('数据库现状：所有 tenant_id 表启用了 FORCE RLS 且策略与基线分类一致', async () => {
+    if (!sql) return;
+    const rows = (await sql.unsafe(`
+      select c.relname,
+             c.relispartition as is_partition,
+             c.relrowsecurity as rls_enabled,
+             c.relforcerowsecurity as rls_forced,
+             exists (
+               select 1 from pg_attribute a
+               where a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped
+             ) as has_tenant_id,
+             exists (
+               select 1 from pg_policies p
+               where p.schemaname = 'public' and p.tablename = c.relname and p.policyname = 'tenant_isolation'
+             ) as isolation_policy,
+             exists (
+               select 1 from pg_policies p
+               where p.schemaname = 'public' and p.tablename = c.relname and p.policyname = 'tenant_isolation_read'
+             ) as read_policy
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind in ('r', 'p')
+      order by c.relname
+    `)) as Array<{
+      relname: string;
+      is_partition: boolean;
+      rls_enabled: boolean;
+      rls_forced: boolean;
+      has_tenant_id: boolean;
+      isolation_policy: boolean;
+      read_policy: boolean;
+    }>;
+    const tenantTables = rows.filter((row) => row.has_tenant_id && !row.is_partition);
+    const partitionTables = rows.filter((row) => row.has_tenant_id && row.is_partition);
+    expect(tenantTables.length).toBe(255);
+    expect(partitionTables.length).toBeGreaterThan(0);
+    expect(
+      rows
+        .filter((row) => row.has_tenant_id && (!row.rls_enabled || !row.rls_forced || !row.isolation_policy))
+        .map((row) => row.relname),
+    ).toEqual([]);
+    const inherited = tenantTables
+      .filter((row) => row.read_policy)
+      .map((row) => row.relname)
+      .sort();
+    expect(inherited).toEqual(
+      expect.arrayContaining([
+        'channels',
+        'coupons',
+        'dicts',
+        'roles',
+        'system_settings',
+        'users',
+        'workflow_definitions',
+      ]),
+    );
+    expect(inherited).toHaveLength(26);
+    const dictItems = rows.find((row) => row.relname === 'dict_items');
+    expect(dictItems).toMatchObject({
+      rls_enabled: true,
+      rls_forced: true,
+      isolation_policy: true,
+      read_policy: true,
+    });
+  });
+
   it('tenant scope 只能看到并修改本租户行', async () => {
     if (!sql) return;
     await sql.begin(async (tx) => {
