@@ -1,5 +1,6 @@
 import { ALL_PERMISSIONS } from '@zenith/shared/permissions';
 import { isPageReadPermission, permissionFeatureKeys } from '@zenith/shared/permission-features';
+import { listPermissionCatalog } from '@zenith/shared/permission-catalog';
 import { SEED_MENUS } from '@zenith/shared/seed/menus';
 import { SETTINGS_MODULES } from '@zenith/shared/settings';
 import { config } from '../config';
@@ -33,9 +34,27 @@ const platformMenuNames = new Set(
   SEED_MENUS.flatMap((menu) => (menu.name && menu.path && platformPaths.has(menu.path) ? [menu.name] : [])),
 );
 
+/**
+ * 仅被平台限定接口引用的权限码（如菜单写操作、地区写操作、异步任务清理/策略配置）：
+ * 即便所属页面仍对租户开放（只读查看），这些操作权限也不应授予租户角色。
+ */
+const platformOnlyPermissionCodes = (() => {
+  const limitedByCode = new Map<string, boolean>();
+  for (const entry of listPermissionCatalog()) {
+    const limited = entry.platformOnly === true || entry.platformOnly === 'multi-tenant';
+    for (const code of entry.permissions) {
+      limitedByCode.set(code, (limitedByCode.get(code) ?? true) && limited);
+    }
+  }
+  // data-mask 写操作同样仅平台超管可执行；该码被权限目录只读接口作为备选权限引用，无法仅靠接口清单判定
+  limitedByCode.set('system:data-mask:update', true);
+  return new Set([...limitedByCode.entries()].filter(([, limited]) => limited).map(([code]) => code));
+})();
+
 export function isPermissionAvailable(code: string, features: ReadonlySet<string> | null, platform = true): boolean {
   if (!Object.hasOwn(ALL_PERMISSIONS, code)) return false;
   if (config.multiTenantMode && !platform) {
+    if (platformOnlyPermissionCodes.has(code)) return false;
     const meta = ALL_PERMISSIONS[code];
     const names = typeof meta.menu === 'string' ? [meta.menu] : (meta.menu ?? []);
     if (names.some((name) => platformMenuNames.has(name))) return false;

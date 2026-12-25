@@ -48,4 +48,25 @@ describe('platform-only pages and permissions', () => {
     expect(isPermissionAvailable('system:tenant:list', null, true)).toBe(true);
     expect(isPermissionAvailable('system:user:list', null, false)).toBe(true);
   });
+
+  it('rejects operation permissions that are only referenced by platform-limited endpoints', () => {
+    for (const code of [
+      'system:menu:create',
+      'system:menu:update',
+      'system:menu:delete',
+      'system:region:create',
+      'system:region:update',
+      'system:region:delete',
+      'system:async-task:config',
+      'system:async-task:cleanup',
+    ]) {
+      expect(isPermissionAvailable(code, null, false), code).toBe(false);
+      expect(isPermissionAvailable(code, null, true), code).toBe(true);
+    }
+    // 脱敏策略写操作同样仅平台超管可执行（即使权限目录只读接口也接受该权限码）
+    expect(isPermissionAvailable('system:data-mask:update', null, false)).toBe(false);
+    expect(isPermissionAvailable('system:data-mask:update', null, true)).toBe(true);
+    // 同一权限码同时被租户可用接口引用时仍应保留
+    expect(isPermissionAvailable('system:file:list', null, false)).toBe(true);
+  });
 });
