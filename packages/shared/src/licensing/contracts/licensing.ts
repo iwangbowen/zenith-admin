@@ -111,11 +111,13 @@ export const licensingContract = defineContract(
       body: activateLicenseSchema,
       response: licenseInfoSchema,
       summary: '激活 / 替换 License',
+      command: { type: 'licensing.activate.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     deactivate: op.post('/deactivate', {
       access: { permission: 'system:license:manage', platformOnly: true },
       audit: '停用 License',
       summary: '停用当前 License',
+      command: { type: 'licensing.deactivate.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     events: op.get('/events', {
       access: { permission: 'system:license:view', platformOnly: true },

@@ -28,6 +28,7 @@ export const aiGenerationContract = defineContract(
       access: 'authenticated',
       params: aiGenerationIdParam,
       summary: '停止生成（保存已生成部分）',
+      command: { type: 'ai.generations.genId.cancel.post', execution: 'sync', idempotency: 'natural' },
     }),
   },
   { tags: ['AI'] },

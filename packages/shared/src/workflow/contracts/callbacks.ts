@@ -39,6 +39,7 @@ export const workflowExternalCallbackContract = defineContract(
       summary: '外部审批回调（公开，无需登录）',
       description:
         '节点 externalApproval.signMode=hmacSha256 时须携带 X-Zenith-Signature: t={ts},v1={hex}（基于原始请求体）；回调 ID 在路由处理内校验。',
+      command: { type: 'public.workflow.external.callback.callbackId.post', execution: 'sync', idempotency: 'natural' },
     }),
   },
   { tags: ['WorkflowExternalCallback'] },
@@ -55,6 +56,7 @@ export const workflowTriggerCallbackContract = defineContract(
       summary: '触发器回调（公开，无需登录）',
       description:
         '节点 triggerConfig.callbackSignMode=hmacSha256（默认）时须携带 X-Zenith-Signature: t={ts},v1={hex}（基于原始请求体）；命中后推进等待中的 trigger 节点。',
+      command: { type: 'public.workflow.trigger.callback.callbackId.post', execution: 'sync', idempotency: 'natural' },
     }),
   },
   { tags: ['WorkflowTriggerCallback'] },

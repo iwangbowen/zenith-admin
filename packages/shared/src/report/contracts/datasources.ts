@@ -208,6 +208,7 @@ export const reportDatasourceContract = defineContract(
       body: reportDatasourceTestSchema,
       response: reportDatasourceTestResultSchema,
       summary: '测试数据源连接（外部库）',
+      command: { type: 'report.datasources.test.post', execution: 'sync', idempotency: 'natural' },
     }),
     testOne: op.post('/{id}/test', {
       access: { permission: 'report:datasource:update' },
@@ -215,6 +216,7 @@ export const reportDatasourceContract = defineContract(
       params: idParam,
       response: reportDatasourceTestResultSchema,
       summary: '测试并持久化数据源健康状态',
+      command: { type: 'report.datasources.id.test.post', execution: 'sync', idempotency: 'natural' },
     }),
     clone: op.post('/{id}/clone', {
       command: {
@@ -236,6 +238,7 @@ export const reportDatasourceContract = defineContract(
       body: batchIdsBody,
       response: asyncTaskSchema,
       summary: '批量健康检查',
+      command: { type: 'report.datasources.health.check.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '报表数据源', tags: ['报表数据源'] },

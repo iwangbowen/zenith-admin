@@ -65,12 +65,14 @@ export const terminalRecordingContract = defineContract(
       body: createTerminalRecordingSchema,
       response: terminalRecordingSchema,
       summary: '保存录屏',
+      command: { type: 'terminal.recordings.post', execution: 'sync', idempotency: 'natural' },
     }),
     clean: op.delete('/clean', {
       access: { permission: 'system:terminal:execute', platformOnly: 'multi-tenant' },
       audit: '清除终端录屏',
       query: terminalRecordingCleanQuery,
       summary: '清除录屏记录',
+      command: { type: 'terminal.recordings.clean.delete', execution: 'sync', idempotency: 'natural' },
     }),
     asciinema: op.get('/{id}/asciinema', {
       access: { permission: 'system:terminal:execute', platformOnly: 'multi-tenant' },
@@ -89,6 +91,7 @@ export const terminalRecordingContract = defineContract(
       audit: '删除终端录屏',
       params: idParam,
       summary: '删除录屏',
+      command: { type: 'terminal.recordings.id.delete', execution: 'sync', idempotency: 'natural' },
     }),
   },
   { auditModule: 'Web 终端', tags: ['TerminalRecordings'] },

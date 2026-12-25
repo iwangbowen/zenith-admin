@@ -323,6 +323,7 @@ export const fileStorageConfigContract = defineContract(
       body: createFileStorageConfigSchema,
       response: fileStorageConfigSchema,
       summary: '创建配置',
+      command: { type: 'file.storage.configs.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     update: op.put('/{id}', {
       access: { permission: 'system:file:config:update', platformOnly: 'multi-tenant' },
@@ -331,6 +332,7 @@ export const fileStorageConfigContract = defineContract(
       body: updateFileStorageConfigSchema,
       response: fileStorageConfigSchema,
       summary: '更新配置',
+      command: { type: 'file.storage.configs.id.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     setDefault: op.put('/{id}/default', {
       command: {

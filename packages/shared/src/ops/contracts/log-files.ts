@@ -100,6 +100,7 @@ export const logFileContract = defineContract(
       kind: 'file',
       summary: '批量下载日志文件（小批量同步 zip，大批量返回任务）',
       description: `文件数 / 总大小超过阈值（${LOG_SYNC_ZIP_MAX_FILES} 个 / ${LOG_SYNC_ZIP_MAX_BYTES / 1024 / 1024}MB）时转任务中心异步打包，完成后通知下载`,
+      command: { type: 'log.files.batch.download.post', execution: 'sync', idempotency: 'natural' },
     }),
     download: op.get('/{filename}/download', {
       access: { permission: 'system:log:files:download', platformOnly: 'multi-tenant' },

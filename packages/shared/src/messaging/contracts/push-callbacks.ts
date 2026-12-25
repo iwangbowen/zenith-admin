@@ -25,6 +25,7 @@ export const pushCallbackContract = defineContract(
       summary: '极光送达/点击回执回调（公开）',
       description:
         '极光在控制台配置回调地址后以 HTTP POST 推送送达 / 点击回执；未匹配到发送记录的事件静默忽略，对回调方始终返回 200。',
+      command: { type: 'public.push.callbacks.jpush.post', execution: 'sync', idempotency: 'natural' },
     }),
   },
   { tags: ['推送管理'] },

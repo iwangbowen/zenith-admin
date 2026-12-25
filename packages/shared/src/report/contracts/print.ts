@@ -204,6 +204,7 @@ export const reportPrintContract = defineContract(
       body: reportPrintRenderSchema,
       response: reportPrintRenderResultSchema,
       summary: '取数渲染打印报表',
+      command: { type: 'report.print.id.render.post', execution: 'sync', idempotency: 'natural' },
     }),
     clone: op.post('/{id}/clone', {
       command: { type: 'report.print.clone', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },

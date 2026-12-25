@@ -135,6 +135,7 @@ export const opsHostContract = defineContract(
       audit: '删除运维主机',
       params: idParam,
       summary: '删除主机',
+      command: { type: 'ops.hosts.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     test: op.post('/{id}/test', {
       access: { permission: 'system:host:manage', platformOnly: 'multi-tenant' },

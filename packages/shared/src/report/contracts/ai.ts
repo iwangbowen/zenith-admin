@@ -16,6 +16,7 @@ export const reportAiContract = defineContract(
       body: reportNl2SqlSchema,
       response: reportNl2SqlResultSchema,
       summary: 'AI 自然语言取数（生成只读 SQL）',
+      command: { type: 'report.ai.nl2sql.post', execution: 'sync', idempotency: 'natural' },
     }),
   },
   { tags: ['报表 AI'] },

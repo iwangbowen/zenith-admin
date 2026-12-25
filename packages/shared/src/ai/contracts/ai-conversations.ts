@@ -242,6 +242,7 @@ export const aiConversationContract = defineContract(
       kind: 'sse',
       response: z.string(),
       summary: 'SSE 流式对话（先下发 gen 事件携带 genId，随后透传生成事件）',
+      command: { type: 'ai.conversations.id.chat.post', execution: 'sync', idempotency: 'natural' },
     }),
 
     // 分享 / 知识库挂载 / 标签 / 分支 / 生成续传

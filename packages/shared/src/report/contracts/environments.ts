@@ -85,6 +85,7 @@ export const reportEnvironmentContract = defineContract(
       body: createReportEnvironmentPromotionSchema,
       response: reportEnvironmentPromotionSchema,
       summary: '创建资源发布',
+      command: { type: 'report.environments.promotions.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     transitionPromotion: op.post('/promotions/{id}/transition', {
       access: { permission: 'report:environment:promote' },
@@ -93,6 +94,7 @@ export const reportEnvironmentContract = defineContract(
       body: reportEnvironmentPromotionActionSchema,
       response: reportEnvironmentPromotionSchema,
       summary: '审批、部署、取消或回滚资源发布',
+      command: { type: 'report.environments.promotions.id.transition.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     list: op.get('/', {
       access: { permission: 'report:environment:list' },

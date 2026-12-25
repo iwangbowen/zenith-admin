@@ -140,6 +140,7 @@ export const cmsReleaseContract = defineContract(
       response: cmsReleaseSchema,
       audit: '重新准备 CMS 发布单',
       summary: '在确认当前基代后创建待重新审阅的发布单',
+      command: { type: 'cms.releases.id.recreate.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     resolveDependencies: op.post('/{id}/resolve-dependencies', {
       access: { permission: 'cms:publish:build' },
@@ -148,6 +149,7 @@ export const cmsReleaseContract = defineContract(
       response: cmsReleaseSchema,
       audit: '补充 CMS 发布单已批准依赖',
       summary: '明确选择已批准依赖，保留原固定配置并准备新发布单',
+      command: { type: 'cms.releases.id.resolve.dependencies.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     preview: op.get('/{id}/preview', {
       access: { permission: 'cms:publish:view' },
@@ -162,6 +164,7 @@ export const cmsReleaseContract = defineContract(
       body: createCmsReleaseSchema,
       response: cmsReleaseSchema,
       summary: '固定内容修订并创建发布单',
+      command: { type: 'cms.releases.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     build: op.post('/{id}/build', {
       access: { permission: 'cms:publish:build' },
@@ -169,6 +172,7 @@ export const cmsReleaseContract = defineContract(
       params: idParam,
       response: cmsReleaseSchema,
       summary: '构建候选部署，不影响当前公开版本',
+      command: { type: 'cms.releases.id.build.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     activate: op.post('/{id}/activate', {
       access: { permission: 'cms:publish:manage' },
@@ -184,6 +188,7 @@ export const cmsReleaseContract = defineContract(
       params: idParam,
       response: cmsReleaseSchema,
       summary: '取消未激活的发布单',
+      command: { type: 'cms.releases.id.cancel.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     rollback: op.post('/{id}/rollback', {
       access: { permission: 'cms:publish:manage' },
@@ -199,6 +204,7 @@ export const cmsReleaseContract = defineContract(
       params: idParam,
       body: suppressCmsContentSchema,
       summary: '即时收窄公开可见性',
+      command: { type: 'cms.releases.content.id.suppress.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     unsuppress: op.post('/content/{id}/unsuppress', {
       access: { permission: 'cms:content:publish' },
@@ -206,6 +212,7 @@ export const cmsReleaseContract = defineContract(
       params: idParam,
       body: suppressCmsContentSchema,
       summary: '恢复当前部署中的内容可见性',
+      command: { type: 'cms.releases.content.id.unsuppress.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: 'CMS内容管理', tags: ['CMS-发布单'] },

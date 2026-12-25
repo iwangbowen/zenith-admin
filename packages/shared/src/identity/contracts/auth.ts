@@ -357,6 +357,7 @@ export const authContract = defineContract(
       response: mySignatureSchema,
       audit: { description: '保存我的手写签名', module: '个人中心', recordBody: false, recordResponseBody: false },
       summary: '保存我的手写签名',
+      command: { type: 'auth.signature.put', execution: 'sync', idempotency: 'natural' },
     }),
     deleteMySignature: op.delete('/signature', {
       command: {

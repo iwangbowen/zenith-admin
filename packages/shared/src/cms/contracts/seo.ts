@@ -204,6 +204,7 @@ export const cmsSeoContract = defineContract(
       body: cmsSiteIdBodySchema,
       response: asyncTaskSchema,
       summary: '提交死链检测任务（站内链接查库 + 外链探测）',
+      command: { type: 'cms.seo.deadlink.check.post', execution: 'sync', idempotency: 'natural' },
     }),
   },
   { auditModule: 'CMS内容管理', tags: ['CMS-SEO'] },

@@ -273,6 +273,7 @@ export const reportDatasetContract = defineContract(
       body: multipart(z.object({ file: fileField('Excel（.xlsx）或 CSV 文件，最大 20MB') })),
       response: reportDataResultSchema,
       summary: '解析上传的文件数据集（Excel / CSV → 列与数据行）',
+      command: { type: 'report.datasets.parse.file.post', execution: 'sync', idempotency: 'natural' },
     }),
     data: op.post('/{id}/data', {
       command: { type: 'report.datasets.data', execution: 'sync', idempotency: 'natural' },
@@ -299,6 +300,7 @@ export const reportDatasetContract = defineContract(
       params: idParam,
       response: asyncTaskSchema,
       summary: '手动刷新物化快照',
+      command: { type: 'report.datasets.id.materialize.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     refs: op.get('/{id}/refs', {
       access: { permission: 'report:dataset:list' },

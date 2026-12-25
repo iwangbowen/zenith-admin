@@ -29,6 +29,7 @@ import type { DbExecutor } from '../../db/types';
 import { escapeHtml } from '@zenith/shared/core';
 import type { PaginationQuery, QueryOutputOf } from '@zenith/shared/core';
 import { pickEntity } from '../../lib/entity-map';
+import { deferTransactionEffectIfActive } from '../../lib/transaction-effects';
 
 export function mapRule(row: ErrorAlertRuleRow) {
   return {
@@ -304,7 +305,11 @@ export async function testAlertRule(id: number): Promise<void> {
   const rule = await ensureRuleExists(id);
   const detail = '这是一条测试告警消息，用于验证通知渠道配置是否可用';
   const outboxId = await db.transaction((tx) => recordAlert(tx, rule, detail, 'test'));
-  if (outboxId) await processNotificationOutbox(outboxId);
+  if (outboxId) {
+    if (!deferTransactionEffectIfActive(`error-alert-test:${outboxId}`, async () => processNotificationOutbox(outboxId))) {
+      await processNotificationOutbox(outboxId);
+    }
+  }
 }
 
 // ─── 告警触发历史 ─────────────────────────────────────────────────────────────

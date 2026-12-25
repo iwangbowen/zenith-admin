@@ -43,6 +43,7 @@ import { guard, type AuditLogOptions } from '../middleware/guard';
 import { platformAdminOnly } from '../middleware/platform-admin';
 import { withDataMasking } from './data-mask/boundary';
 import {
+  autoDurableCommandAccept,
   wrapDurableCommandRoute,
   wrapSyncCommandRoute,
   type DurableCommandAcceptHandler,
@@ -373,11 +374,14 @@ export function defineContractRoute<
 >(op: Op, def: ContractRouteDefinition<Op, M, Extra>): Registered<RouteOf<Op, M, Extra>> {
   const { middleware, preAuth, responses, hide, handler, resolveContext, hook } = def;
   const route = toRoute(op, { middleware, preAuth, responses, hide });
-  const commandHandler = wrapSyncCommandRoute(
-    op,
-    handler as unknown as (c: Context) => Response | Promise<Response>,
-    resolveContext as never,
-  );
+  const commandHandler =
+    op.command?.execution === 'durable'
+      ? wrapDurableCommandRoute(op, autoDurableCommandAccept(op), resolveContext as never)
+      : wrapSyncCommandRoute(
+          op,
+          handler as unknown as (c: Context) => Response | Promise<Response>,
+          resolveContext as never,
+        );
   const masked = withDataMasking(op, commandHandler);
   // 同 toRoute：泛型 Op 下 RouteOf 无法静态满足 RouteConfig 约束，具体实例的类型由返回类型给出
   return defineOpenAPIRoute({

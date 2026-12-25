@@ -171,6 +171,7 @@ export const driveAdminContract = defineContract(
       body: createDepartmentDriveSpaceSchema,
       response: driveSpaceSchema,
       summary: '创建部门空间',
+      command: { type: 'drive.admin.spaces.department.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     recalcUsage: op.post('/spaces/recalc', {
       access: { permission: 'drive:admin:space:edit' },
@@ -178,6 +179,7 @@ export const driveAdminContract = defineContract(
       body: driveAdminTaskScopeSchema,
       response: asyncTaskSchema,
       summary: '重算容量（任务中心；不传 spaceId 为全部）',
+      command: { type: 'drive.admin.spaces.recalc.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     updateSpace: op.put('/spaces/{id}', {
       access: { permission: 'drive:admin:space:edit' },
@@ -186,6 +188,7 @@ export const driveAdminContract = defineContract(
       body: adminUpdateDriveSpaceSchema,
       response: driveSpaceSchema,
       summary: '治理空间（配额 / 状态 / 所有者 / 外链开关）',
+      command: { type: 'drive.admin.spaces.id.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     handoff: op.post('/spaces/{id}/handoff', {
       access: { permission: 'drive:admin:space:edit' },
@@ -194,12 +197,14 @@ export const driveAdminContract = defineContract(
       body: handoffDriveSpaceSchema,
       response: driveSpaceSchema,
       summary: '个人或孤儿空间交接',
+      command: { type: 'drive.admin.spaces.id.handoff.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     removeSpace: op.delete('/spaces/{id}', {
       access: { permission: 'drive:admin:space:delete' },
       audit: '删除网盘空间',
       params: idParam,
       summary: '删除空空间',
+      command: { type: 'drive.admin.spaces.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     reindex: op.post('/reindex', {
       access: { permission: 'drive:admin:space:edit' },
@@ -207,6 +212,7 @@ export const driveAdminContract = defineContract(
       body: driveAdminTaskScopeSchema,
       response: asyncTaskSchema,
       summary: '补建缩略图 / 全文索引（任务中心）',
+      command: { type: 'drive.admin.reindex.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     shareLinks: op.get('/share-links', {
       access: { permission: 'drive:admin:link:list' },
@@ -219,6 +225,7 @@ export const driveAdminContract = defineContract(
       audit: '管理员撤销网盘外链',
       params: idParam,
       summary: '管理员撤销外链',
+      command: { type: 'drive.admin.share.links.id.revoke.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     shareAccessLogs: op.get('/share-access-logs', {
       access: { permission: 'drive:admin:link:list' },
@@ -244,6 +251,7 @@ export const driveAdminContract = defineContract(
       body: createDriveLegalHoldSchema,
       response: driveLegalHoldSchema,
       summary: '对文件或文件夹（含子树）设置法律保留：不可删除 / 彻底删除 / 删版本 / 跨空间移动',
+      command: { type: 'drive.admin.legal.holds.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     releaseLegalHold: op.post('/legal-holds/{id}/release', {
       access: { permission: 'drive:admin:legal-hold:edit' },
@@ -252,6 +260,7 @@ export const driveAdminContract = defineContract(
       body: releaseDriveLegalHoldSchema,
       response: driveLegalHoldSchema,
       summary: '解除法律保留',
+      command: { type: 'drive.admin.legal.holds.id.release.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     quotaRequests: op.get('/quota-requests', {
       access: { permission: 'drive:admin:space:list' },
@@ -266,6 +275,7 @@ export const driveAdminContract = defineContract(
       body: decideDriveQuotaRequestSchema,
       response: driveQuotaRequestSchema,
       summary: '审批扩容申请：通过即写入空间显式配额',
+      command: { type: 'drive.admin.quota.requests.id.decide.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     openGrants: op.get('/open-grants', {
       access: { permission: 'drive:admin:space:list' },
@@ -279,12 +289,14 @@ export const driveAdminContract = defineContract(
       body: createDriveOpenAppGrantSchema,
       response: driveOpenAppGrantSchema,
       summary: '授权开放应用访问某空间（同一应用 + 空间幂等覆盖）',
+      command: { type: 'drive.admin.open.grants.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     removeOpenGrant: op.delete('/open-grants/{id}', {
       access: { permission: 'drive:admin:open-grant:edit' },
       audit: '撤销开放应用的网盘空间授权',
       params: idParam,
       summary: '撤销开放应用的空间授权',
+      command: { type: 'drive.admin.open.grants.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '企业网盘', tags: ['企业网盘-管理'] },

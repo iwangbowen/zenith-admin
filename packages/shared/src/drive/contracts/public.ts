@@ -112,6 +112,7 @@ export const drivePublicShareContract = defineContract(
       response: drivePublicShareSessionSchema,
       public: true,
       summary: '校验密码并签发访问会话',
+      command: { type: 'drive.public.shares.token.access.post', execution: 'sync', idempotency: 'natural' },
     }),
     meta: op.get('/shares/{token}', {
       params: driveShareTokenParam,
@@ -139,6 +140,7 @@ export const drivePublicShareContract = defineContract(
       response: drivePublicUploadResultSchema,
       public: true,
       summary: '文件收集：向目标文件夹提交文件（需会话与 upload 能力）',
+      command: { type: 'drive.public.shares.token.upload.post', execution: 'sync', idempotency: 'natural' },
     }),
     save: op.post('/shares/{token}/save', {
       access: { permission: 'drive:node:upload' },

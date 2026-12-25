@@ -162,6 +162,7 @@ export const iotFirmwareContract = defineContract(
       body: uploadIotFirmwareBody,
       response: iotFirmwareSchema,
       summary: '上传固件包（单请求 multipart，服务端计算 SHA256；超过分片阈值用分片接口）',
+      command: { type: 'iot.firmwares.post', execution: 'sync', idempotency: 'natural' },
     }),
     uploadInit: op.post('/upload/init', {
       access: { permission: 'iot:ota:firmware:manage' },
@@ -169,12 +170,14 @@ export const iotFirmwareContract = defineContract(
       body: initIotFirmwareUploadSchema,
       response: uploadSessionInitSchema,
       summary: '初始化固件分片上传',
+      command: { type: 'iot.firmwares.upload.init.post', execution: 'sync', idempotency: 'natural' },
     }),
     uploadChunk: op.post('/upload/chunk', {
       access: { permission: 'iot:ota:firmware:manage' },
       body: uploadChunkBody,
       response: uploadChunkResultSchema,
       summary: '上传固件分片',
+      command: { type: 'iot.firmwares.upload.chunk.post', execution: 'sync', idempotency: 'natural' },
     }),
     uploadComplete: op.post('/upload/complete', {
       access: { permission: 'iot:ota:firmware:manage' },
@@ -182,6 +185,7 @@ export const iotFirmwareContract = defineContract(
       body: completeChunkUploadSchema,
       response: iotFirmwareSchema,
       summary: '完成固件分片上传并登记（服务端计算 SHA256）',
+      command: { type: 'iot.firmwares.upload.complete.post', execution: 'sync', idempotency: 'natural' },
     }),
     uploadStatus: op.get('/upload/{uploadId}/status', {
       access: 'authenticated',
@@ -194,6 +198,7 @@ export const iotFirmwareContract = defineContract(
       audit: '中止 IoT 固件分片上传',
       params: firmwareUploadIdParam,
       summary: '中止固件分片上传',
+      command: { type: 'iot.firmwares.upload.uploadId.delete', execution: 'sync', idempotency: 'natural' },
     }),
     update: op.put('/{id}', {
       access: { permission: 'iot:ota:firmware:manage' },

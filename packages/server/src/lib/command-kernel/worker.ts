@@ -1,5 +1,6 @@
 import { hostname } from 'node:os';
 import { randomUUID } from 'node:crypto';
+import { HTTPException } from 'hono/http-exception';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { COMMAND_EFFECT_LEASE_MS } from '@zenith/shared/core';
 import { db } from '../../db';
@@ -299,7 +300,9 @@ export async function executeClaimedCommandEffect(claimed: ClaimedCommandEffect)
     );
     await confirmEffectSuccess(claimed, command, outcome);
   } catch (error) {
-    await markEffectFailed(claimed, error, error instanceof PermanentCommandEffectError);
+    const permanent =
+      error instanceof PermanentCommandEffectError || (error instanceof HTTPException && error.status < 500);
+    await markEffectFailed(claimed, error, permanent);
   }
 }
 

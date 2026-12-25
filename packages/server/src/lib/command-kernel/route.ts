@@ -11,6 +11,8 @@ import { okBody } from '../openapi-schemas';
 import { CommandKernelError, commandKeyInvalidError, commandKeyRequiredError } from './errors';
 import type { CommandRunContext, DurableCommandAcceptResult } from './execute';
 import type { CommandActorContext } from './context';
+import { captureCommandActor } from './effects/actor';
+import { getClientIp } from '../request-helpers';
 
 type RouteHandler = (c: Context) => Response | Promise<Response>;
 export type DurableCommandAcceptHandler = (c: Context, ctx: CommandRunContext) => Promise<DurableCommandAcceptResult>;
@@ -89,6 +91,33 @@ function resolveRouteIdempotencyKey(
  * - Handler 在命令事务与所属 RLS scope 中执行，数据库写入与命令账本原子提交；
  * - 响应脱敏由外层 withDataMasking 执行，命令账本只保存原始业务结果。
  */
+/**
+ * 为声明 durable Command 但未手写 accept 的契约路由生成通用受理逻辑：
+ * 只把校验后的 params/query/body、操作者与客户端地址写入 command_effects，由 Worker 执行 effect handler。
+ */
+export function autoDurableCommandAccept(op: AnyOperation): DurableCommandAcceptHandler {
+  const command = op.command;
+  if (!command || command.execution !== 'durable') {
+    throw new Error(`autoDurableCommandAccept 只支持 durable Command：${op.method.toUpperCase()} ${op.fullPath}`);
+  }
+  return async (c) => {
+    const input = extractCommandInput(op, c);
+    return {
+      effects: [
+        {
+          effectKey: 'execute',
+          effectType: command.type,
+          payload: {
+            input,
+            actor: captureCommandActor(c),
+            clientIp: getClientIp(c),
+          },
+        },
+      ],
+    };
+  };
+}
+
 export function wrapSyncCommandRoute(
   op: AnyOperation,
   handler: RouteHandler,

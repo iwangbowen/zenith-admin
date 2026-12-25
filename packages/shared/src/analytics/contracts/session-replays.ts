@@ -203,6 +203,7 @@ export const sessionReplayContract = defineContract(
       body: replaySegmentUploadBody,
       public: true,
       summary: '上报回放分片（multipart：meta JSON + gzip 二进制）',
+      command: { type: 'session.replays.segments.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     list: op.get('/', {
       access: { permission: 'monitor:replay:list' },
@@ -237,6 +238,7 @@ export const sessionReplayContract = defineContract(
       access: { permission: 'monitor:replay:manage' },
       body: replayIdsBody,
       summary: '批量删除回放会话',
+      command: { type: 'session.replays.batch.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     detail: op.get('/{id}', {
       access: { permission: 'monitor:replay:list' },

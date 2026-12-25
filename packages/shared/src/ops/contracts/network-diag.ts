@@ -95,6 +95,7 @@ export const networkDiagContract = defineContract(
       body: networkPortCheckSchema,
       response: networkPortCheckResultSchema,
       summary: 'TCP 端口检测',
+      command: { type: 'network.diag.port.check.post', execution: 'sync', idempotency: 'natural' },
     }),
     dns: op.get('/dns', {
       access: { permission: 'system:network:diag', platformOnly: 'multi-tenant' },
@@ -113,6 +114,7 @@ export const networkDiagContract = defineContract(
       body: networkHttpProbeSchema,
       response: networkHttpProbeResultSchema,
       summary: 'HTTP(S) 探测',
+      command: { type: 'network.diag.http.probe.post', execution: 'sync', idempotency: 'natural' },
     }),
     interfaces: op.get('/interfaces', {
       access: { permission: 'system:network:diag', platformOnly: 'multi-tenant' },

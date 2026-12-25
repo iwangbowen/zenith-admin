@@ -121,6 +121,7 @@ export const reportSubscriptionContract = defineContract(
       params: idParam,
       response: asyncTaskSchema,
       summary: '立即推送',
+      command: { type: 'report.subscriptions.id.run.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '报表订阅', tags: ['报表订阅'] },

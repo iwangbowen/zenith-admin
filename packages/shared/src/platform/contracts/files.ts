@@ -440,6 +440,7 @@ export const fileContract = defineContract(
       body: registerStorageObjectSchema,
       response: managedFileSchema,
       summary: '将存储文件收录到文件列表',
+      command: { type: 'files.browse.storage.register.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     registerStorageObjects: op.post('/browse-storage/register-batch', {
       access: { permission: 'system:file:upload', platformOnly: true },
@@ -447,6 +448,7 @@ export const fileContract = defineContract(
       body: registerStorageObjectsSchema,
       response: storageObjectRegisterBatchResultSchema,
       summary: '批量收录存储文件',
+      command: { type: 'files.browse.storage.register.batch.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     removeStorageObject: op.delete('/browse-storage/object', {
       access: { permission: 'system:file:delete', platformOnly: true },
@@ -467,12 +469,14 @@ export const fileContract = defineContract(
       body: initChunkUploadSchema,
       response: uploadSessionInitSchema,
       summary: '初始化分片上传',
+      command: { type: 'files.upload.init.post', execution: 'sync', idempotency: 'natural' },
     }),
     uploadChunk: op.post('/upload/chunk', {
       access: { permission: 'system:file:upload' },
       body: uploadChunkBody,
       response: uploadChunkResultSchema,
       summary: '上传单个分片',
+      command: { type: 'files.upload.chunk.post', execution: 'sync', idempotency: 'natural' },
     }),
     uploadComplete: op.post('/upload/complete', {
       access: { permission: 'system:file:upload' },
@@ -480,6 +484,7 @@ export const fileContract = defineContract(
       body: completeChunkUploadSchema,
       response: managedFileSchema,
       summary: '完成分片上传',
+      command: { type: 'files.upload.complete.post', execution: 'sync', idempotency: 'natural' },
     }),
     uploadStatus: op.get('/upload/{uploadId}/status', {
       access: 'authenticated',
@@ -492,18 +497,21 @@ export const fileContract = defineContract(
       audit: '中止分片上传',
       params: uploadIdParam,
       summary: '中止分片上传',
+      command: { type: 'files.upload.uploadId.delete', execution: 'sync', idempotency: 'natural' },
     }),
     directUploadInit: op.post('/direct-uploads', {
       access: { permission: 'system:file:upload' },
       body: directUploadInitSchema,
       response: directUploadSessionSchema,
       summary: '创建浏览器直传会话',
+      command: { type: 'files.direct.uploads.post', execution: 'sync', idempotency: 'natural' },
     }),
     directUploadPartUrl: op.post('/direct-uploads/{uploadId}/parts/{partNumber}/url', {
       access: { permission: 'system:file:upload' },
       params: directUploadPartParams,
       response: directUploadPartUrlSchema,
       summary: '签发浏览器直传分片地址',
+      command: { type: 'files.direct.uploads.uploadId.parts.partNumber.url.post', execution: 'sync', idempotency: 'natural' },
     }),
     directUploadPartAck: op.post('/direct-uploads/{uploadId}/parts/{partNumber}/complete', {
       access: { permission: 'system:file:upload' },
@@ -511,6 +519,7 @@ export const fileContract = defineContract(
       body: directUploadPartAckSchema,
       response: uploadChunkResultSchema,
       summary: '确认浏览器直传分片',
+      command: { type: 'files.direct.uploads.uploadId.parts.partNumber.complete.post', execution: 'sync', idempotency: 'natural' },
     }),
     directUploadStatus: op.get('/direct-uploads/{uploadId}/status', {
       access: 'authenticated',
@@ -525,12 +534,14 @@ export const fileContract = defineContract(
       body: directUploadCompleteSchema,
       response: managedFileSchema,
       summary: '完成浏览器直传',
+      command: { type: 'files.direct.uploads.uploadId.complete.post', execution: 'sync', idempotency: 'natural' },
     }),
     directUploadAbort: op.delete('/direct-uploads/{uploadId}', {
       access: { permission: 'system:file:upload' },
       audit: { description: '中止浏览器直传', recordBody: false },
       params: uploadIdParam,
       summary: '中止浏览器直传',
+      command: { type: 'files.direct.uploads.uploadId.delete', execution: 'sync', idempotency: 'natural' },
     }),
     // ─── 业务上传会话的直传分片通道 ───────────────────────────────────────────
     // 会话由业务 init 创建并校验业务权限；这里只按「当前用户 + 会话归属」放行，
@@ -540,6 +551,7 @@ export const fileContract = defineContract(
       params: directUploadPartParams,
       response: directUploadPartUrlSchema,
       summary: '签发业务直传分片地址',
+      command: { type: 'files.business.uploads.uploadId.parts.partNumber.url.post', execution: 'sync', idempotency: 'natural' },
     }),
     businessUploadPartAck: op.post('/business-uploads/{uploadId}/parts/{partNumber}/complete', {
       access: 'authenticated',
@@ -547,6 +559,7 @@ export const fileContract = defineContract(
       body: directUploadPartAckSchema,
       response: uploadChunkResultSchema,
       summary: '确认业务直传分片',
+      command: { type: 'files.business.uploads.uploadId.parts.partNumber.complete.post', execution: 'sync', idempotency: 'natural' },
     }),
     businessUploadStatus: op.get('/business-uploads/{uploadId}', {
       access: 'authenticated',
@@ -558,6 +571,7 @@ export const fileContract = defineContract(
       access: 'authenticated',
       params: uploadIdParam,
       summary: '中止业务上传会话',
+      command: { type: 'files.business.uploads.uploadId.delete', execution: 'sync', idempotency: 'natural' },
     }),
     quickUpload: op.post('/quick-upload', {
       access: { permission: 'system:file:upload' },
@@ -565,6 +579,7 @@ export const fileContract = defineContract(
       body: quickUploadSchema,
       response: managedFileSchema.nullable(),
       summary: '按内容哈希秒传',
+      command: { type: 'files.quick.upload.post', execution: 'sync', idempotency: 'natural' },
     }),
     detail: op.get('/{id}', {
       access: { permission: 'system:file:list' },
@@ -578,6 +593,7 @@ export const fileContract = defineContract(
       body: uploadBody,
       response: z.array(managedFileSchema),
       summary: '上传文件',
+      command: { type: 'files.upload.post', execution: 'sync', idempotency: 'natural' },
     }),
     uploadOne: op.post('/upload-one', {
       access: { permission: 'system:file:upload' },
@@ -585,12 +601,14 @@ export const fileContract = defineContract(
       body: uploadOneBody,
       response: managedFileSchema,
       summary: '上传单个文件',
+      command: { type: 'files.upload.one.post', execution: 'sync', idempotency: 'natural' },
     }),
     batchDownload: op.post('/batch-download', {
       access: { permission: 'system:file:list' },
       body: batchDownloadBody,
       kind: 'file',
       summary: '批量下载文件（zip）',
+      command: { type: 'files.batch.download.post', execution: 'sync', idempotency: 'natural' },
     }),
     removeBatch: op.delete('/batch', {
       access: { permission: 'system:file:delete' },
@@ -639,6 +657,7 @@ export const fileAuditContract = defineContract(
       body: batchDownloadBody,
       kind: 'file',
       summary: '批量下载受控文件审计内容',
+      command: { type: 'file.audit.files.batch.download.post', execution: 'sync', idempotency: 'natural' },
     }),
   },
   { auditModule: '文件审计', tags: ['Files'] },

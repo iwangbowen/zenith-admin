@@ -120,6 +120,7 @@ export const publicCmsContract = defineContract(
       body: issueCmsAdEventTokensSchema,
       response: z.array(cmsAdEventTokensSchema),
       summary: '签发广告事件令牌（短期、一次性并绑定站点/广告/页面/访客）',
+      command: { type: 'public.cms.ads.tokens.siteCode.post', execution: 'sync', idempotency: 'natural' },
     }),
   },
   { tags: ['CMS-前台公开接口'] },

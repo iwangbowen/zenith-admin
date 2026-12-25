@@ -178,6 +178,7 @@ export const cmsResourceContract = defineContract(
       response: asyncTaskSchema,
       audit: '处理 CMS 媒体',
       summary: '提取媒体信息、生成海报和响应式图片、关联字幕',
+      command: { type: 'cms.resources.id.media.process.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     selection: op.get('/selection', {
       access: { permission: 'cms:resource:list' },
@@ -269,6 +270,7 @@ export const cmsResourceContract = defineContract(
       body: cmsResourceFileBody,
       response: cmsResourceSchema,
       summary: '上传素材（图片按站点配置压缩/水印/缩略图）',
+      command: { type: 'cms.resources.upload.post', execution: 'sync', idempotency: 'natural' },
     }),
     update: op.put('/{id}', {
       command: { type: 'cms.cms.resources.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
@@ -300,6 +302,7 @@ export const cmsResourceContract = defineContract(
       body: cmsResourceFileBody,
       response: cmsResourceSchema,
       summary: '创建素材新版本（已发布修订固定原文件）',
+      command: { type: 'cms.resources.id.replace.post', execution: 'sync', idempotency: 'natural' },
     }),
     batchDelete: op.post('/delete', {
       command: {
@@ -319,6 +322,7 @@ export const cmsResourceContract = defineContract(
       body: cmsResourceGovernanceSchema,
       response: asyncTaskSchema,
       summary: '提交孤立素材扫描/清理任务',
+      command: { type: 'cms.resources.governance.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     rebuildRefs: op.post('/rebuild-refs', {
       access: { permission: 'cms:resource:update' },
@@ -326,6 +330,7 @@ export const cmsResourceContract = defineContract(
       body: cmsSiteIdBodySchema,
       response: asyncTaskSchema,
       summary: '提交素材引用索引重建任务（存量回填 / 索引修复）',
+      command: { type: 'cms.resources.rebuild.refs.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     move: op.post('/move', {
       command: { type: 'cms.cms.resources.move', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
