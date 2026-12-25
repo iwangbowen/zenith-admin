@@ -98,6 +98,7 @@ export const paymentRefundContract = defineContract(
       response: paymentRefundSchema,
       summary: '主动查询并同步退款状态',
       description: '向支付渠道发起退款查单，纠正本地退款单状态（处理中→成功/失败），回调兜底。',
+      command: { type: 'payment.refunds.id.query.post', execution: 'durable', idempotency: 'required' },
     }),
     approveRefund: op.post('/refunds/{id}/approve', {
       access: { permission: 'payment:refund:approve' },

@@ -177,6 +177,7 @@ export const paymentChannelContract = defineContract(
       response: channelConnectivityResultSchema,
       summary: '测试渠道连通性',
       description: '向支付渠道发起轻量探测请求（查询一个不存在的订单号），验证商户凭据是否正确。',
+      command: { type: 'payment.channels.id.test.post', execution: 'sync', idempotency: 'natural' },
     }),
     setDefaultChannel: op.post('/channels/{id}/default', {
       command: {

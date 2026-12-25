@@ -185,6 +185,7 @@ export const paymentSharingContract = defineContract(
       body: dispatchPaymentSharingSchema,
       response: paymentSharingOrderSchema,
       summary: '发起分账',
+      command: { type: 'payment.sharing.orders.post', execution: 'durable', idempotency: 'required' },
     }),
     reversals: op.get('/reversals', {
       access: { permission: 'payment:sharing:list' },
@@ -207,6 +208,7 @@ export const paymentSharingContract = defineContract(
       params: idParam,
       response: paymentSharingReversalSchema,
       summary: '查询分账冲正结果',
+      command: { type: 'payment.sharing.reversals.id.query.post', execution: 'durable', idempotency: 'required' },
     }),
     reversalDetail: op.get('/reversals/{id}', {
       access: { permission: 'payment:sharing:list' },

@@ -203,6 +203,7 @@ export const paymentRiskOpsContract = defineContract(
       body: handlePaymentRiskReviewSchema,
       response: paymentRiskReviewSchema,
       summary: '审核放行（挂起订单可继续支付）',
+      command: { type: 'payment.risk.reviews.id.approve.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     rejectReview: op.post('/reviews/{id}/reject', {
       access: { permission: 'payment:risk:review' },
@@ -211,6 +212,7 @@ export const paymentRiskOpsContract = defineContract(
       body: handlePaymentRiskReviewSchema,
       response: paymentRiskReviewSchema,
       summary: '审核拒绝（关闭挂起订单）',
+      command: { type: 'payment.risk.reviews.id.reject.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '支付中心', tags: ['支付中心-风控'] },

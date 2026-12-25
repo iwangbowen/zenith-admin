@@ -153,6 +153,7 @@ export const paymentOpsContract = defineContract(
       params: idParam,
       response: paymentOutboxEventSchema,
       summary: '重试失败的支付事件消费者',
+      command: { type: 'payment.ops.events.id.redispatch.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     exceptions: op.get('/exceptions', {
       access: { permission: 'payment:ops:view' },
@@ -178,6 +179,7 @@ export const paymentOpsContract = defineContract(
       }),
       response: paymentExceptionSchema,
       summary: '分派、查单、挂账或退款处置',
+      command: { type: 'payment.ops.exceptions.id.handle.post', execution: 'durable', idempotency: 'required' },
     }),
     simulateOrderPaid: op.post('/orders/{id}/simulate-paid', {
       access: { permission: 'payment:ops:manage' },
@@ -187,6 +189,7 @@ export const paymentOpsContract = defineContract(
       summary: '模拟支付成功（演示/联调）',
       description:
         '构造沙箱回调报文送入 handleNotify，与真实渠道回调完全同径（验签/回调日志/幂等/事件/Webhook）。仅沙箱渠道配置可用。',
+      command: { type: 'payment.ops.orders.id.simulate.paid.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '支付中心', tags: ['支付中心-运营'] },

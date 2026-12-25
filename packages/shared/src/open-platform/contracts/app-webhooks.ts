@@ -150,6 +150,7 @@ export function defineAppWebhookContract(
 ) {
   const read = { permission: [access.view, access.manage] } as const;
   const manage = { permission: access.manage } as const;
+  const commandPrefix = basePath === '/api/payment/webhooks' ? 'payment.webhooks' : 'open-platform.app-webhooks';
   return defineContract(
     basePath,
     {
@@ -249,6 +250,7 @@ export function defineAppWebhookContract(
         summary: '重置签名密钥（仅返回一次）',
       }),
       test: op.post('/{id}/test', {
+        command: { type: `${commandPrefix}.test`, execution: 'durable', idempotency: 'required' },
         access: manage,
         audit: '发送 Webhook 测试',
         params: idParam,

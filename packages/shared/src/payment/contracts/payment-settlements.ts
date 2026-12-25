@@ -110,6 +110,7 @@ export const paymentSettlementContract = defineContract(
       body: createPaymentSettlementSchema,
       response: paymentSettlementBatchSchema,
       summary: '生成结算批次（聚合账期成功订单）',
+      command: { type: 'payment.settlements.generate.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     transition: op.post('/{id}/status', {
       access: { permission: 'payment:settlement:settle' },
@@ -118,6 +119,7 @@ export const paymentSettlementContract = defineContract(
       body: transitionPaymentSettlementSchema,
       response: paymentSettlementBatchSchema,
       summary: '开始结算或记录结算失败',
+      command: { type: 'payment.settlements.id.status.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     payoutCandidates: op.get('/{id}/payout-evidence', {
       access: { permission: 'payment:settlement:settle' },
@@ -132,12 +134,14 @@ export const paymentSettlementContract = defineContract(
       body: confirmPaymentSettlementPayoutSchema,
       response: paymentSettlementBatchSchema,
       summary: '凭渠道账单确认出款',
+      command: { type: 'payment.settlements.id.payout.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     remove: op.delete('/{id}', {
       access: { permission: 'payment:settlement:settle' },
       audit: '删除支付结算批次',
       params: idParam,
       summary: '删除结算批次',
+      command: { type: 'payment.settlements.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '支付中心', tags: ['支付中心-结算'] },

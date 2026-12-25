@@ -1,10 +1,12 @@
 import { registerPaymentCommandEffects } from './payment';
 import { registerPaymentOpsCommandEffects } from './payment-ops';
+import { registerPaymentExtraCommandEffects } from './payment-extra';
 import { registerMpCommandEffects } from './mp';
 
 /** 由 bootstrap 注册到 Command Kernel；Worker / API 仅在首次提交或执行 durable 命令时加载。 */
 export function loadCommandEffectHandlers(): void {
   registerPaymentCommandEffects();
   registerPaymentOpsCommandEffects();
+  registerPaymentExtraCommandEffects();
   registerMpCommandEffects();
 }

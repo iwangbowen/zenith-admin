@@ -127,6 +127,7 @@ export const paymentTransferContract = defineContract(
       params: idParam,
       response: paymentTransferSchema,
       summary: '主动查询渠道转账结果并同步本地状态',
+      command: { type: 'payment.transfers.id.query.post', execution: 'durable', idempotency: 'required' },
     }),
   },
   { auditModule: '支付中心', tags: ['支付中心-转账'] },
