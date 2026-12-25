@@ -15,6 +15,7 @@ export function useExportChat() {
       let result;
       try {
         result = await api(exportJobContract.create, {
+          headers: {},
           body: {
             entity: 'chat.messages',
             format: 'xlsx',

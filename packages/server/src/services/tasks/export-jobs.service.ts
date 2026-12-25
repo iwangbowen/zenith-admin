@@ -665,51 +665,6 @@ export async function createExportJob(input: CreateExportJobInput) {
     db.transaction(async (tx) => {
       const budgetKey = stableStringify(['export-daily-budget', getCreateTenantId(user), user.userId]);
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${budgetKey}, 0))`);
-      if (input.idempotencyKey) {
-        const lockKey = stableStringify([
-          'export-admission',
-          getCreateTenantId(user),
-          user.userId,
-          input.idempotencyKey,
-        ]);
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
-        const existing = await tx.query.exportJobs.findFirst({
-          where: buildWhere(
-            eq(exportJobs.createdBy, user.userId),
-            exactTenantCondition(exportJobs.tenantId, getCreateTenantId(user)),
-            eq(exportJobs.requestKey, input.idempotencyKey),
-          ),
-        });
-        if (existing) {
-          if (
-            stableStringify([
-              existing.entity,
-              existing.format,
-              existing.query,
-              existing.columns,
-              existing.rowIds,
-              existing.raw,
-              existing.scope,
-              existing.splitRows,
-              existing.watermark,
-            ]) !==
-            stableStringify([
-              input.entity,
-              format,
-              query,
-              selectedColumns,
-              rowIds,
-              raw,
-              scope,
-              input.splitRows ?? 0,
-              input.watermark ?? true,
-            ])
-          )
-            throw new HTTPException(409, { message: '相同幂等键不能用于不同导出规格' });
-          committed = tx;
-          return existing;
-        }
-      }
       const period = new Intl.DateTimeFormat('en-CA', {
         timeZone: 'Asia/Shanghai',
         year: 'numeric',
@@ -742,7 +697,6 @@ export async function createExportJob(input: CreateExportJobInput) {
           scope,
           rowIds,
           splitRows: input.splitRows ?? 0,
-          requestKey: input.idempotencyKey,
           rowCount,
           filename,
           raw,

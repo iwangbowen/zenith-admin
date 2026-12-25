@@ -43,6 +43,13 @@
       "when": 1798188241116,
       "tag": "0005_lethal_loki",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798189032946,
+      "tag": "0006_shallow_sersi",
+      "breakpoints": true
     }
   ]
 }

@@ -41,7 +41,8 @@ export function useExportJobRunner() {
       executionMode = 'auto',
     } = options;
     const { job, mode } = await exportMutation.mutateAsync({
-      body: { entity, format, query, columns, scope, rowIds, idempotencyKey, splitRows, raw, watermark, executionMode },
+      headers: idempotencyKey ? { 'idempotency-key': idempotencyKey } : {},
+      body: { entity, format, query, columns, scope, rowIds, splitRows, raw, watermark, executionMode },
     });
     if (job.status === 'failed' || job.status === 'cancelled' || job.status === 'expired')
       throw new Error(job.errorMessage ?? '该任务已结束，请重新配置导出');

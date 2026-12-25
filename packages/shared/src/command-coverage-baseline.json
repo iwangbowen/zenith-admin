@@ -715,7 +715,6 @@
     "POST /api/exception-logs/alerts",
     "POST /api/exception-logs/alerts/{id}/test",
     "POST /api/exception-logs/groups/batch-status",
-    "POST /api/export-jobs",
     "POST /api/export-jobs/presets",
     "POST /api/export-jobs/preview",
     "POST /api/export-jobs/{id}/cancel",

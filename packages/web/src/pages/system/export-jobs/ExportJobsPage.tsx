@@ -208,7 +208,11 @@ export default function ExportJobsPage() {
   };
 
   const handleRerun = async (record: ExportJob) => {
-    const data = await rerunMutation.mutateAsync({ body: rerunExportJobBody(record), sourceId: record.id });
+    const data = await rerunMutation.mutateAsync({
+      headers: {},
+      body: rerunExportJobBody(record),
+      sourceId: record.id,
+    });
     Toast.success(data.mode === 'async' ? '已重新提交导出任务' : '已重新导出');
   };
 

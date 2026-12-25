@@ -287,9 +287,17 @@ export const exportJobContract = defineContract(
     create: op.post('/', {
       access: 'authenticated',
       audit: { description: '创建导出任务', recordResponseBody: false },
+      headers: z.object({
+        'idempotency-key': z
+          .string()
+          .trim()
+          .optional()
+          .meta({ description: '标准幂等键（16–128 位 URL 安全字符），同一导出提交意图重试复用' }),
+      }),
       body: createExportJobSchema,
       response: exportJobCreateResultSchema,
       summary: '创建导出任务',
+      command: { type: 'export.job.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     stats: op.get('/stats', { access: 'authenticated', response: exportJobStatsSchema, summary: '导出中心统计概览' }),
     list: op.get('/', {

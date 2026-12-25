@@ -80,7 +80,7 @@
 
 异步任务与导出记录同事务创建，由任务中心负责派发、补投、租约、心跳、重试与取消。`data-export` 注册默认 3 次尝试；具体运行时策略由任务中心管理。生成、上传、文件引用和成功状态只由当前执行轮次结算，失去执行权的轮次不能发布文件。
 
-`idempotencyKey` 按租户/用户隔离：同键同规格返回已有任务，同键不同规格返回冲突。同一规格的请求重试保持原键；用户修改规格需要新键。重放不重复扣日配额。
+创建导出任务使用 Command Kernel 的同步命令 `export.job.create`，客户端在标准 `Idempotency-Key` Header 提供幂等键；同键同规格回放命令快照且不重复扣日配额，同键不同规格返回冲突。同一规格的请求重试保持原键；用户修改规格需要新键。定时模板调度使用内部派生键复用同一命令通道。
 
 运行中取消为协作式：请求后显示取消中，由取数/渲染进度检查中止；只有任务终态才显示已取消。失败的异步任务可重试；同步失败通过重新导出提交新任务。
 
@@ -209,6 +209,6 @@ export const positionsExportDefinition = defineExport({
 | GET / POST | `/api/export-jobs/presets` | 查询 / 保存模板 |
 | DELETE | `/api/export-jobs/presets/{id}` | 删除模板与后续调度 |
 
-请求字段以 `createExportJobSchema` 为准：`entity`、`format`、`query`、`columns`、`scope`、`rowIds`、`raw`、`watermark`、`executionMode`、`splitRows`、`idempotencyKey`。`rowIds` 最多 50000 个、`columns` 最多 512 个且受平台列预算限制、`splitRows` 为 0..50000。前端/hooks/Mock 使用契约操作，不手写同形请求 DTO。
+请求字段以 `createExportJobSchema` 为准：`entity`、`format`、`query`、`columns`、`scope`、`rowIds`、`raw`、`watermark`、`executionMode`、`splitRows`；幂等键通过标准 `Idempotency-Key` Header 传递。`rowIds` 最多 50000 个、`columns` 最多 512 个且受平台列预算限制、`splitRows` 为 0..50000。前端/hooks/Mock 使用契约操作，不手写同形请求 DTO。
 
 接入验收应覆盖筛选/顺序与列表一致、行数预算边界、分卷计数与哈希、敏感值全文件扫描、生成后撤权、跨租户、运行中取消、旧轮次/强杀恢复、存储与 GC 失败重试，以及桌面/窄屏配置。PDF/DOCX 需要渲染逐页检查；真实基础设施测试与替身测试分开报告，不能以 HTTP 200 或文件签名代替完整产物验收。

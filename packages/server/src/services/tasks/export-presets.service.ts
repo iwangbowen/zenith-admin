@@ -14,6 +14,7 @@ import type { JwtPayload } from '../../middleware/auth';
 import { listExportDefinitions } from '../../lib/export-center/registry';
 import { getUserPermissions, isSuperAdmin } from '../../lib/permissions';
 import { parseCronExpression } from '../../lib/lazy-cron-parser';
+import { buildCommandContext, executeSyncCommand } from '../../lib/command-kernel';
 
 export function nextExportRun(cron: string, after = new Date()) {
   if (cron.trim().split(/\s+/u).length !== 5)
@@ -161,16 +162,32 @@ export async function dispatchExportPresets() {
       else if (actor.tenantId !== preset.tenantId) throw new Error('模板所属租户已变更');
       const result = await runWithCurrentUser(actor, async () => {
         if (!(await hasPermission('system:export-preset:schedule'))) throw new Error('定时导出权限已撤回');
-        return createExportJob({
+        const input = {
           entity: preset.entity,
           format: preset.format,
           query: preset.query,
           columns: preset.columns ?? undefined,
           raw: false,
           watermark: true,
-          executionMode: 'async',
-          idempotencyKey: 'schedule:' + preset.id + ':' + preset.nextRunAt!.getTime(),
+          executionMode: 'async' as const,
+        };
+        const outcome = await executeSyncCommand({
+          context: buildCommandContext({
+            tenantId: actor.viewingTenantId ?? actor.tenantId ?? preset.tenantId,
+            kind: 'user',
+            actorId: actor.userId,
+            actorUserId: actor.userId,
+          }),
+          commandType: 'export.job.create',
+          idempotencyKey: `schedule:${preset.id}:${preset.nextRunAt!.getTime()}`,
+          idempotencyMode: 'derived',
+          input: { body: input },
+          run: async () => {
+            const created = await createExportJob(input);
+            return { data: created, message: '导出任务已创建' };
+          },
         });
+        return outcome.data;
       });
       await db
         .update(exportPresets)

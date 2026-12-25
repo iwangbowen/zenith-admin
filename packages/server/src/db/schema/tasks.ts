@@ -68,7 +68,6 @@ export const exportJobs = pgTable(
     columns: jsonb().$type<string[]>(),
     scope: varchar({ length: 16 }).notNull().default('filtered'),
     rowIds: jsonb().$type<Array<string | number>>(),
-    requestKey: varchar({ length: 128 }),
     splitRows: integer().notNull().default(0),
     manifest: jsonb().$type<Record<string, unknown>>(),
     authorization: jsonb().$type<{ version: 1; scopeFingerprint: string; rowKeys?: string[] }>(),

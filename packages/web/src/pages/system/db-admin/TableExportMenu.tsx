@@ -229,6 +229,7 @@ export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
     setBusy(scope === 'table' ? 'background-table' : 'background');
     try {
       const result = await api(exportJobContract.create, {
+        headers: {},
         body: {
           entity: 'ops.db-admin-table',
           format: 'xlsx',
