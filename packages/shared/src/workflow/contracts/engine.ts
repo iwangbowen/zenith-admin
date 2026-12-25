@@ -790,6 +790,7 @@ export const workflowEngineContract = defineContract(
       summary: '提交流程引擎恢复补投（支持按实例 / 入库时长 / 上限筛选）',
     }),
     previewAction: op.post('/actions/{action}/preview', {
+      command: { type: 'workflow.engine.preview-action', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'workflow:instance:monitor' },
       params: workflowEngineActionParam,
       body: workflowEngineActionFilterSchema,

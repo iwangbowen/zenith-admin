@@ -30,6 +30,12 @@ export const workflowQuickPhraseContract = defineContract(
       summary: '我的审批常用语',
     }),
     create: op.post('/', {
+      command: {
+        type: 'workflow.quick-phrases.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       audit: '新增审批常用语',
       body: createWorkflowQuickPhraseSchema,
@@ -37,6 +43,12 @@ export const workflowQuickPhraseContract = defineContract(
       summary: '新增常用语',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'workflow.quick-phrases.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       audit: '更新审批常用语',
       params: idParam,
@@ -45,6 +57,12 @@ export const workflowQuickPhraseContract = defineContract(
       summary: '更新常用语',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'workflow.quick-phrases.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: 'authenticated',
       audit: '删除审批常用语',
       params: idParam,

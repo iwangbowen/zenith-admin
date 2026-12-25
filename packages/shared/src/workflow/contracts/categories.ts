@@ -51,6 +51,12 @@ export const workflowCategoryContract = defineContract(
       summary: '获取流程分类',
     }),
     create: op.post('/', {
+      command: {
+        type: 'workflow.categories.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:edit' },
       audit: '创建流程分类',
       body: createWorkflowCategorySchema,
@@ -58,6 +64,12 @@ export const workflowCategoryContract = defineContract(
       summary: '创建流程分类',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'workflow.categories.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:edit' },
       audit: '更新流程分类',
       params: idParam,
@@ -66,6 +78,12 @@ export const workflowCategoryContract = defineContract(
       summary: '更新流程分类',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'workflow.categories.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:edit' },
       audit: '删除流程分类',
       params: idParam,

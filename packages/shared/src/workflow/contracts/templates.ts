@@ -44,6 +44,12 @@ export const workflowTemplateContract = defineContract(
       summary: '流程模板列表',
     }),
     create: op.post('/', {
+      command: {
+        type: 'workflow.templates.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:edit' },
       audit: '新增流程模板',
       body: createWorkflowTemplateSchema,
@@ -51,6 +57,12 @@ export const workflowTemplateContract = defineContract(
       summary: '新增模板',
     }),
     saveAs: op.post('/save-as', {
+      command: {
+        type: 'workflow.templates.save-as',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:edit' },
       audit: '流程另存为模板',
       body: saveAsTemplateSchema,
@@ -58,6 +70,12 @@ export const workflowTemplateContract = defineContract(
       summary: '将流程定义另存为模板',
     }),
     clone: op.post('/{id}/clone', {
+      command: {
+        type: 'workflow.templates.clone',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:create' },
       audit: '从模板创建流程',
       params: idParam,
@@ -66,6 +84,12 @@ export const workflowTemplateContract = defineContract(
       summary: '从模板创建流程',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'workflow.templates.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:edit' },
       audit: '更新流程模板',
       params: idParam,
@@ -74,6 +98,12 @@ export const workflowTemplateContract = defineContract(
       summary: '更新模板',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'workflow.templates.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:edit' },
       audit: '删除流程模板',
       params: idParam,

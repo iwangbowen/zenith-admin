@@ -132,6 +132,12 @@ export const workflowConnectorContract = defineContract(
       summary: '连接器详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'workflow.connectors.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:connector:create' },
       audit: '创建流程连接器',
       body: createWorkflowConnectorSchema,
@@ -139,6 +145,12 @@ export const workflowConnectorContract = defineContract(
       summary: '创建连接器',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'workflow.connectors.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:connector:update' },
       audit: '更新流程连接器',
       params: idParam,
@@ -147,6 +159,12 @@ export const workflowConnectorContract = defineContract(
       summary: '更新连接器',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'workflow.connectors.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:connector:delete' },
       audit: '删除流程连接器',
       params: idParam,

@@ -38,6 +38,12 @@ export const workflowSavedViewContract = defineContract(
       summary: '保存视图列表',
     }),
     create: op.post('/', {
+      command: {
+        type: 'workflow.saved-views.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:instance:collaborate' },
       audit: '保存工作流视图',
       body: createWorkflowSavedViewSchema,
@@ -45,6 +51,12 @@ export const workflowSavedViewContract = defineContract(
       summary: '保存视图',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'workflow.saved-views.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:instance:collaborate' },
       audit: '更新工作流视图',
       params: idParam,
@@ -53,6 +65,12 @@ export const workflowSavedViewContract = defineContract(
       summary: '更新视图',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'workflow.saved-views.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:instance:collaborate' },
       audit: '删除工作流视图',
       params: idParam,

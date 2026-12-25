@@ -52,6 +52,12 @@ export const workflowDelegationContract = defineContract(
       summary: '审批代理列表',
     }),
     create: op.post('/', {
+      command: {
+        type: 'workflow.delegations.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:delegation:manage' },
       audit: '新增审批代理',
       body: createWorkflowDelegationSchema,
@@ -59,6 +65,12 @@ export const workflowDelegationContract = defineContract(
       summary: '新增审批代理',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'workflow.delegations.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:delegation:manage' },
       audit: '更新审批代理',
       params: idParam,
@@ -67,6 +79,12 @@ export const workflowDelegationContract = defineContract(
       summary: '更新审批代理',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'workflow.delegations.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:delegation:manage' },
       audit: '删除审批代理',
       params: idParam,

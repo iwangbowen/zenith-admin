@@ -40,6 +40,12 @@ export const workflowSimulationCaseContract = defineContract(
       summary: '按定义列出仿真用例',
     }),
     save: op.post('/', {
+      command: {
+        type: 'workflow.simulation-cases.save',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:edit' },
       audit: '保存流程仿真用例',
       body: saveWorkflowSimulationCaseSchema,
@@ -47,6 +53,12 @@ export const workflowSimulationCaseContract = defineContract(
       summary: '保存仿真用例（同名覆盖）',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'workflow.simulation-cases.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:edit' },
       audit: '删除流程仿真用例',
       params: idParam,

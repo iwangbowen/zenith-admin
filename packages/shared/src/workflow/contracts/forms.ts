@@ -70,6 +70,12 @@ export const workflowFormContract = defineContract(
       summary: '获取表单详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'workflow.forms.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:form:create' },
       audit: '创建表单',
       body: createWorkflowFormSchema,
@@ -77,6 +83,12 @@ export const workflowFormContract = defineContract(
       summary: '创建表单',
     }),
     duplicate: op.post('/{id}/duplicate', {
+      command: {
+        type: 'workflow.forms.duplicate',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:form:create' },
       audit: '复制表单',
       params: idParam,
@@ -84,6 +96,12 @@ export const workflowFormContract = defineContract(
       summary: '复制表单',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'workflow.forms.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:form:edit' },
       audit: '更新表单',
       params: idParam,
@@ -92,6 +110,12 @@ export const workflowFormContract = defineContract(
       summary: '更新表单',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'workflow.forms.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:form:delete' },
       audit: '删除表单',
       params: idParam,

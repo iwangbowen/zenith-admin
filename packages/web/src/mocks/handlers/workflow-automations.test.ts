@@ -19,7 +19,7 @@ const createUrl = new URL(workflowAutomationContract.create.fullPath, MOCK_ORIGI
 const create = (actions: unknown[]) =>
   fetch(createUrl, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
     body: JSON.stringify({ definitionId: 1, name: 'Demo 自动化模板校验', trigger: 'approved', actions }),
   });
 

@@ -124,6 +124,12 @@ export const workflowAutomationContract = defineContract(
       summary: '获取自动化规则',
     }),
     create: op.post('/', {
+      command: {
+        type: 'workflow.automations.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:edit' },
       audit: '创建流程自动化规则',
       body: createWorkflowAutomationSchema,
@@ -131,6 +137,12 @@ export const workflowAutomationContract = defineContract(
       summary: '创建自动化规则',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'workflow.automations.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:edit' },
       audit: '更新流程自动化规则',
       params: idParam,
@@ -139,12 +151,24 @@ export const workflowAutomationContract = defineContract(
       summary: '更新自动化规则',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'workflow.automations.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:edit' },
       audit: '删除流程自动化规则',
       params: idParam,
       summary: '删除自动化规则',
     }),
     batchDelete: op.post('/batch-delete', {
+      command: {
+        type: 'workflow.automations.batch-delete',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:edit' },
       audit: '批量删除流程自动化规则',
       body: batchIdsBody,

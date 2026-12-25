@@ -99,6 +99,12 @@ export const workflowDataSourceContract = defineContract(
       summary: '数据源详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'workflow.data-sources.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:datasource:create' },
       audit: '创建远程数据源',
       body: createWorkflowDataSourceSchema,
@@ -106,6 +112,12 @@ export const workflowDataSourceContract = defineContract(
       summary: '创建数据源',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'workflow.data-sources.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:datasource:update' },
       audit: '更新远程数据源',
       params: idParam,
@@ -114,6 +126,12 @@ export const workflowDataSourceContract = defineContract(
       summary: '更新数据源',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'workflow.data-sources.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:datasource:delete' },
       audit: '删除远程数据源',
       params: idParam,

@@ -512,6 +512,12 @@ export const workflowDefinitionContract = defineContract(
       summary: '当前用户可发起的已发布流程（不含业务系统主导）',
     }),
     import: op.post('/import', {
+      command: {
+        type: 'workflow.definitions.import',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:create' },
       audit: '导入流程',
       body: importWorkflowDefinitionSchema,
@@ -525,6 +531,12 @@ export const workflowDefinitionContract = defineContract(
       summary: '流程定义详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'workflow.definitions.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:create' },
       audit: '创建流程定义',
       body: createWorkflowDefinitionSchema,
@@ -532,6 +544,12 @@ export const workflowDefinitionContract = defineContract(
       summary: '创建流程定义',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'workflow.definitions.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:edit' },
       audit: '更新流程定义',
       params: idParam,
@@ -540,6 +558,12 @@ export const workflowDefinitionContract = defineContract(
       summary: '更新流程定义',
     }),
     publish: op.post('/{id}/publish', {
+      command: {
+        type: 'workflow.definitions.publish',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:publish' },
       audit: '发布流程定义',
       params: idParam,
@@ -547,6 +571,12 @@ export const workflowDefinitionContract = defineContract(
       summary: '发布流程',
     }),
     disable: op.post('/{id}/disable', {
+      command: {
+        type: 'workflow.definitions.disable',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:publish' },
       audit: '禁用流程定义',
       params: idParam,
@@ -554,6 +584,12 @@ export const workflowDefinitionContract = defineContract(
       summary: '禁用流程',
     }),
     enable: op.post('/{id}/enable', {
+      command: {
+        type: 'workflow.definitions.enable',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:publish' },
       audit: '启用流程定义',
       params: idParam,
@@ -561,24 +597,48 @@ export const workflowDefinitionContract = defineContract(
       summary: '启用流程',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'workflow.definitions.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:delete' },
       audit: '删除流程定义',
       params: idParam,
       summary: '删除流程',
     }),
     batchDisable: op.post('/batch-disable', {
+      command: {
+        type: 'workflow.definitions.batch-disable',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:publish' },
       audit: '批量禁用流程定义',
       body: batchIdsBody,
       summary: '批量禁用流程',
     }),
     batchEnable: op.post('/batch-enable', {
+      command: {
+        type: 'workflow.definitions.batch-enable',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:publish' },
       audit: '批量启用流程定义',
       body: batchIdsBody,
       summary: '批量启用流程',
     }),
     batchDelete: op.post('/batch-delete', {
+      command: {
+        type: 'workflow.definitions.batch-delete',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:delete' },
       audit: '批量删除流程定义',
       body: batchIdsBody,
@@ -592,6 +652,12 @@ export const workflowDefinitionContract = defineContract(
       summary: '历史版本列表',
     }),
     restoreVersion: op.post('/{id}/versions/{versionId}/restore', {
+      command: {
+        type: 'workflow.definitions.restore-version',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:edit' },
       audit: '恢复历史版本',
       params: workflowDefinitionVersionParam,
@@ -599,6 +665,12 @@ export const workflowDefinitionContract = defineContract(
       summary: '恢复历史版本',
     }),
     duplicate: op.post('/{id}/duplicate', {
+      command: {
+        type: 'workflow.definitions.duplicate',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:definition:create' },
       audit: '复制流程',
       params: idParam,
@@ -619,6 +691,7 @@ export const workflowDefinitionContract = defineContract(
       summary: '版本对比',
     }),
     preview: op.post('/{id}/preview', {
+      command: { type: 'workflow.definitions.preview', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'workflow:instance:create' },
       params: idParam,
       body: previewWorkflowSchema,
@@ -626,12 +699,14 @@ export const workflowDefinitionContract = defineContract(
       summary: '提交前审批链路预览',
     }),
     simulate: op.post('/simulate', {
+      command: { type: 'workflow.definitions.simulate', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'workflow:definition:list' },
       body: simulateWorkflowSchema,
       response: workflowSimulationResultSchema,
       summary: '流程仿真',
     }),
     healthCheck: op.post('/health-check', {
+      command: { type: 'workflow.definitions.health-check', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'workflow:definition:list' },
       body: workflowHealthCheckSchema,
       response: workflowDefinitionHealthReportSchema,

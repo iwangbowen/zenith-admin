@@ -166,6 +166,12 @@ export const workflowEventSubscriptionContract = defineContract(
       summary: '查看订阅 secret 明文（敏感操作）',
     }),
     create: op.post('/', {
+      command: {
+        type: 'workflow.event-subscriptions.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:event-subscription:create' },
       audit: '创建事件订阅',
       body: createWorkflowEventSubscriptionSchema,
@@ -173,6 +179,12 @@ export const workflowEventSubscriptionContract = defineContract(
       summary: '创建事件订阅',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'workflow.event-subscriptions.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:event-subscription:edit' },
       audit: '更新事件订阅',
       params: idParam,
@@ -181,12 +193,24 @@ export const workflowEventSubscriptionContract = defineContract(
       summary: '更新事件订阅',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'workflow.event-subscriptions.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:event-subscription:delete' },
       audit: '删除事件订阅',
       params: idParam,
       summary: '删除事件订阅',
     }),
     toggle: op.patch('/{id}/toggle', {
+      command: {
+        type: 'workflow.event-subscriptions.toggle',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'workflow:event-subscription:edit' },
       audit: '切换事件订阅启用状态',
       params: idParam,
