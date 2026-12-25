@@ -946,7 +946,6 @@
     "POST /api/public/app-releases/events",
     "POST /api/public/chat/webhook/{token}",
     "POST /api/public/cms/ads/tokens/{siteCode}",
-    "POST /api/public/cms/interactions/{siteCode}/{code}/submit",
     "POST /api/public/cms/telemetry",
     "POST /api/public/push/callbacks/jpush",
     "POST /api/public/workflow/external-callback/{callbackId}",

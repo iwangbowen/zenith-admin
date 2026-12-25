@@ -17,11 +17,12 @@ import {
   type CommandStatus,
 } from '@zenith/shared/core';
 import { db, withDbExecutor } from '../../db';
+import { withDbScope } from '../../db/scope';
 import { commands, commandEffects, commandPayloads } from '../../db/schema';
 import type { DbTransaction } from '../../db/types';
 import { getPgErrorCode } from '../db-errors';
 import { flushTransactionEffects, runWithCommandTransaction } from '../transaction-effects';
-import type { CommandActorContext } from './context';
+import { dbScopeForStoredCommand, type CommandActorContext } from './context';
 import {
   CommandKernelError,
   CommandKernelTimeoutError,
@@ -216,96 +217,99 @@ export async function executeSyncCommand<T>(request: SyncCommandRequest<T>): Pro
 
   let committedTx: DbTransaction | undefined;
   try {
-    const outcome = await db.transaction<CommandOutcome<T>>(async (tx) => {
-      committedTx = tx;
-      await tx.execute(
-        sql`select set_config('statement_timeout', ${String(timeoutMs)}, true), set_config('lock_timeout', ${String(COMMAND_LOCK_TIMEOUT_MS)}, true), set_config('idle_in_transaction_session_timeout', '5000', true)`,
-      );
-      await lockCommandKey(tx, lockKey);
+    const commandScope = dbScopeForStoredCommand(request.context.tenantId, request.context.scopeKey);
+    const outcome = await withDbScope(commandScope, () =>
+      db.transaction<CommandOutcome<T>>(async (tx) => {
+        committedTx = tx;
+        await tx.execute(
+          sql`select set_config('statement_timeout', ${String(timeoutMs)}, true), set_config('lock_timeout', ${String(COMMAND_LOCK_TIMEOUT_MS)}, true), set_config('idle_in_transaction_session_timeout', '5000', true)`,
+        );
+        await lockCommandKey(tx, lockKey);
 
-      const existing = await findExistingCommand(tx, request.context.scopeKey, request.commandType, keyHash);
-      if (existing) {
-        assertSameRequest(existing, requestHash);
-        if (existing.status === 'pending' || existing.status === 'running') {
-          throw commandInProgressError();
+        const existing = await findExistingCommand(tx, request.context.scopeKey, request.commandType, keyHash);
+        if (existing) {
+          assertSameRequest(existing, requestHash);
+          if (existing.status === 'pending' || existing.status === 'running') {
+            throw commandInProgressError();
+          }
+          if (existing.status !== 'succeeded') {
+            throw new CommandKernelError(
+              existing.resultStatus ?? 409,
+              existing.resultMessage ?? '相同幂等键的原始请求已失败',
+              'idempotency_original_failed',
+            );
+          }
+          const payload = await loadPayload(tx, existing.id);
+          const data = decryptJsonPayload<T>(payload?.resultEncrypted) as T;
+          return {
+            commandId: existing.id,
+            replayed: true,
+            status: existing.resultStatus ?? 200,
+            message: existing.resultMessage ?? 'success',
+            data,
+            resourceRef: existing.resourceRef ?? null,
+          };
         }
-        if (existing.status !== 'succeeded') {
-          throw new CommandKernelError(
-            existing.resultStatus ?? 409,
-            existing.resultMessage ?? '相同幂等键的原始请求已失败',
-            'idempotency_original_failed',
-          );
-        }
-        const payload = await loadPayload(tx, existing.id);
-        const data = decryptJsonPayload<T>(payload?.resultEncrypted) as T;
+
+        await tx.insert(commands).values({
+          id: commandId,
+          tenantId: request.context.tenantId,
+          scopeKey: request.context.scopeKey,
+          commandType: request.commandType,
+          idempotencyKeyHash: keyHash,
+          requestHash,
+          requestHashVersion: COMMAND_REQUEST_HASH_VERSION,
+          executionMode: 'sync',
+          status: 'running',
+          attempts: 1,
+          correlationId: request.context.correlationId,
+          expiresAt: expiresAt(request.retentionSeconds, COMMAND_DEFAULT_RETENTION_SECONDS),
+        });
+        await tx.insert(commandPayloads).values({
+          commandId,
+          tenantId: request.context.tenantId,
+          inputEncrypted: inputPayload.encrypted,
+          inputBytes: inputPayload.bytes,
+        });
+
+        const result = await runWithCommandTransaction(tx, () =>
+          withDbExecutor(tx, () => request.run({ tx, commandId, context: request.context })),
+        );
+        const resultStatus = result.status ?? 200;
+        const message = result.message ?? 'success';
+        const resourceRef = result.resourceRef ?? null;
+        const resultPayload = encryptJsonPayload(result.data, '结果');
+
+        await insertEffects(tx, commandId, request.context.tenantId, result.effects);
+        await tx
+          .update(commandPayloads)
+          .set({
+            resultEncrypted: resultPayload.encrypted,
+            resultBytes: resultPayload.bytes,
+          })
+          .where(eq(commandPayloads.commandId, commandId));
+        await tx
+          .update(commands)
+          .set({
+            status: 'succeeded',
+            resultStatus,
+            resultMessage: message.slice(0, 256),
+            resourceRef,
+            completedAt: new Date(),
+            lastError: null,
+          })
+          .where(eq(commands.id, commandId));
+
         return {
-          commandId: existing.id,
-          replayed: true,
-          status: existing.resultStatus ?? 200,
-          message: existing.resultMessage ?? 'success',
-          data,
-          resourceRef: existing.resourceRef ?? null,
-        };
-      }
-
-      await tx.insert(commands).values({
-        id: commandId,
-        tenantId: request.context.tenantId,
-        scopeKey: request.context.scopeKey,
-        commandType: request.commandType,
-        idempotencyKeyHash: keyHash,
-        requestHash,
-        requestHashVersion: COMMAND_REQUEST_HASH_VERSION,
-        executionMode: 'sync',
-        status: 'running',
-        attempts: 1,
-        correlationId: request.context.correlationId,
-        expiresAt: expiresAt(request.retentionSeconds, COMMAND_DEFAULT_RETENTION_SECONDS),
-      });
-      await tx.insert(commandPayloads).values({
-        commandId,
-        tenantId: request.context.tenantId,
-        inputEncrypted: inputPayload.encrypted,
-        inputBytes: inputPayload.bytes,
-      });
-
-      const result = await runWithCommandTransaction(tx, () =>
-        withDbExecutor(tx, () => request.run({ tx, commandId, context: request.context })),
-      );
-      const resultStatus = result.status ?? 200;
-      const message = result.message ?? 'success';
-      const resourceRef = result.resourceRef ?? null;
-      const resultPayload = encryptJsonPayload(result.data, '结果');
-
-      await insertEffects(tx, commandId, request.context.tenantId, result.effects);
-      await tx
-        .update(commandPayloads)
-        .set({
-          resultEncrypted: resultPayload.encrypted,
-          resultBytes: resultPayload.bytes,
-        })
-        .where(eq(commandPayloads.commandId, commandId));
-      await tx
-        .update(commands)
-        .set({
-          status: 'succeeded',
-          resultStatus,
-          resultMessage: message.slice(0, 256),
+          commandId,
+          replayed: false,
+          status: resultStatus,
+          message,
+          data: result.data,
           resourceRef,
-          completedAt: new Date(),
-          lastError: null,
-        })
-        .where(eq(commands.id, commandId));
-
-      return {
-        commandId,
-        replayed: false,
-        status: resultStatus,
-        message,
-        data: result.data,
-        resourceRef,
-      };
-    });
+        };
+      }),
+    );
     if (committedTx) await flushTransactionEffects(committedTx);
     return outcome;
   } catch (error) {
@@ -329,68 +333,71 @@ export async function createDurableCommand(request: DurableCommandRequest): Prom
 
   let committedTx: DbTransaction | undefined;
   try {
-    const outcome = await db.transaction<DurableCommandOutcome>(async (tx) => {
-      committedTx = tx;
-      await tx.execute(
-        sql`select set_config('lock_timeout', ${String(COMMAND_LOCK_TIMEOUT_MS)}, true), set_config('idle_in_transaction_session_timeout', '5000', true)`,
-      );
-      await lockCommandKey(tx, lockKey);
+    const commandScope = dbScopeForStoredCommand(request.context.tenantId, request.context.scopeKey);
+    const outcome = await withDbScope(commandScope, () =>
+      db.transaction<DurableCommandOutcome>(async (tx) => {
+        committedTx = tx;
+        await tx.execute(
+          sql`select set_config('lock_timeout', ${String(COMMAND_LOCK_TIMEOUT_MS)}, true), set_config('idle_in_transaction_session_timeout', '5000', true)`,
+        );
+        await lockCommandKey(tx, lockKey);
 
-      const existing = await findExistingCommand(tx, request.context.scopeKey, request.commandType, keyHash);
-      if (existing) {
-        assertSameRequest(existing, requestHash);
-        const payload = await loadPayload(tx, existing.id);
+        const existing = await findExistingCommand(tx, request.context.scopeKey, request.commandType, keyHash);
+        if (existing) {
+          assertSameRequest(existing, requestHash);
+          const payload = await loadPayload(tx, existing.id);
+          return {
+            commandId: existing.id,
+            replayed: true,
+            status: existing.status,
+            resourceRef: existing.resourceRef ?? null,
+            result: decryptJsonPayload(payload?.resultEncrypted),
+          };
+        }
+
+        await tx.insert(commands).values({
+          id: commandId,
+          tenantId: request.context.tenantId,
+          scopeKey: request.context.scopeKey,
+          commandType: request.commandType,
+          idempotencyKeyHash: keyHash,
+          requestHash,
+          requestHashVersion: COMMAND_REQUEST_HASH_VERSION,
+          executionMode: 'durable',
+          status: 'pending',
+          maxAttempts: request.maxAttempts ?? 1,
+          nextRunAt: new Date(),
+          correlationId: request.context.correlationId,
+          expiresAt: expiresAt(request.retentionSeconds, COMMAND_DURABLE_DEFAULT_RETENTION_SECONDS),
+        });
+        await tx.insert(commandPayloads).values({
+          commandId,
+          tenantId: request.context.tenantId,
+          inputEncrypted: inputPayload.encrypted,
+          inputBytes: inputPayload.bytes,
+        });
+
+        const accepted = await runWithCommandTransaction(tx, () =>
+          withDbExecutor(tx, () => request.accept({ tx, commandId, context: request.context })),
+        );
+        const effects = accepted.effects ?? [];
+        await insertEffects(tx, commandId, request.context.tenantId, effects);
+        const resourceRef = accepted.resourceRef ?? null;
+        if (resourceRef) {
+          await tx.update(commands).set({ resourceRef }).where(eq(commands.id, commandId));
+        }
+        if (effects.length === 0) {
+          await finalizeDurableCommand(tx, commandId, resourceRef);
+        }
         return {
-          commandId: existing.id,
-          replayed: true,
-          status: existing.status,
-          resourceRef: existing.resourceRef ?? null,
-          result: decryptJsonPayload(payload?.resultEncrypted),
+          commandId,
+          replayed: false,
+          status: effects.length === 0 ? 'succeeded' : 'pending',
+          resourceRef,
+          result: null,
         };
-      }
-
-      await tx.insert(commands).values({
-        id: commandId,
-        tenantId: request.context.tenantId,
-        scopeKey: request.context.scopeKey,
-        commandType: request.commandType,
-        idempotencyKeyHash: keyHash,
-        requestHash,
-        requestHashVersion: COMMAND_REQUEST_HASH_VERSION,
-        executionMode: 'durable',
-        status: 'pending',
-        maxAttempts: request.maxAttempts ?? 1,
-        nextRunAt: new Date(),
-        correlationId: request.context.correlationId,
-        expiresAt: expiresAt(request.retentionSeconds, COMMAND_DURABLE_DEFAULT_RETENTION_SECONDS),
-      });
-      await tx.insert(commandPayloads).values({
-        commandId,
-        tenantId: request.context.tenantId,
-        inputEncrypted: inputPayload.encrypted,
-        inputBytes: inputPayload.bytes,
-      });
-
-      const accepted = await runWithCommandTransaction(tx, () =>
-        withDbExecutor(tx, () => request.accept({ tx, commandId, context: request.context })),
-      );
-      const effects = accepted.effects ?? [];
-      await insertEffects(tx, commandId, request.context.tenantId, effects);
-      const resourceRef = accepted.resourceRef ?? null;
-      if (resourceRef) {
-        await tx.update(commands).set({ resourceRef }).where(eq(commands.id, commandId));
-      }
-      if (effects.length === 0) {
-        await finalizeDurableCommand(tx, commandId, resourceRef);
-      }
-      return {
-        commandId,
-        replayed: false,
-        status: effects.length === 0 ? 'succeeded' : 'pending',
-        resourceRef,
-        result: null,
-      };
-    });
+      }),
+    );
     if (committedTx) await flushTransactionEffects(committedTx);
     return outcome;
   } catch (error) {

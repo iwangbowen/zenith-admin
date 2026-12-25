@@ -112,6 +112,7 @@ export const publicCmsContract = defineContract(
       body: submitCmsInteractionSchema,
       response: cmsInteractionSubmitResultSchema,
       summary: '提交互动问卷（游客或可选会员登录态）',
+      command: { type: 'cms.interaction.submit', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     issueAdTokens: op.post('/ads/tokens/{siteCode}', {
       public: true,

@@ -184,7 +184,6 @@ export const submitCmsInteractionSchema = z.object({
   captchaId: z.string().max(128).optional(),
   captchaAnswer: z.string().max(32).optional(),
   turnstileToken: z.string().max(4096).optional(),
-  idempotencyKey: z.string().trim().min(8).max(128).optional(),
 });
 
 export const batchCmsInteractionStatusSchema = z.object({

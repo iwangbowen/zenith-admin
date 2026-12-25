@@ -36,7 +36,6 @@ export function fetchState(box: SurveyContainer, token: string | null): Promise<
 export interface SubmitPayload {
   attribution?: CmsAttributionContext;
   answers: Record<string, string | string[]>;
-  idempotencyKey: string;
   captchaId?: string;
   captchaAnswer?: string;
   turnstileToken?: string;
@@ -55,10 +54,11 @@ export function submitAnswers(
   url: string,
   token: string | null,
   payload: SubmitPayload,
+  key: string,
 ): Promise<ApiResult<CmsInteractionSubmitResult>> {
   return apiJson<CmsInteractionSubmitResult>(url, {
     method: 'POST',
-    headers: apiHeaders(token, true),
+    headers: { ...apiHeaders(token, true), 'Idempotency-Key': key },
     body: JSON.stringify(payload),
   });
 }

@@ -272,6 +272,7 @@ function submitInteraction(
   body: InteractionSubmitInput,
   member: boolean,
   ok: SubmitOk,
+  idempotencyKey = '',
 ): Response {
   if (interaction.status !== 'published') return badRequest('互动问卷未开放', { status: 400 });
   if (interaction.participantScope === 'member' && !member) return unauthorized('该互动仅限会员参与', { status: 401 });
@@ -281,7 +282,6 @@ function submitInteraction(
   if (interaction.captchaPolicy === 'turnstile' && !body.turnstileToken?.trim()) {
     return badRequest('验证码验证失败，请重试', { status: 400 });
   }
-  const idempotencyKey = body.idempotencyKey ?? '';
   const requestKey = `${interaction.id}:${idempotencyKey}`;
   if (idempotencyKey && interactionRequestKeys.has(requestKey)) {
     const responseId = interactionRequestKeys.get(requestKey)!;
@@ -622,12 +622,18 @@ export const cmsStage4Handlers = [
     const interaction =
       site && mockCmsInteractions.find((item) => item.siteId === site.id && item.code === params.code);
     if (!interaction) return notFound('互动问卷不存在', { status: 404 });
-    return submitInteraction(interaction, body, request.headers.has('authorization'), ok);
+    return submitInteraction(
+      interaction,
+      body,
+      request.headers.has('authorization'),
+      ok,
+      request.headers.get('idempotency-key') ?? '',
+    );
   }),
-  mock(memberCmsContract.submitInteraction, ({ params, query, body, ok }) => {
+  mock(memberCmsContract.submitInteraction, ({ params, query, body, request, ok }) => {
     const interaction = mockCmsInteractions.find((item) => item.id === params.id);
     if (!interaction || query.siteId !== interaction.siteId) return notFound('互动问卷不存在', { status: 404 });
-    return submitInteraction(interaction, body, true, ok);
+    return submitInteraction(interaction, body, true, ok, request.headers.get('idempotency-key') ?? '');
   }),
 
   // ─── 广告事件明细/统计/清理与公开采集 ─────────────────────────────────────

@@ -1659,7 +1659,6 @@ export const SEED_CMS_INTERACTION_RESPONSES = [
     visitorHash: CMS_SEED_VISITOR_HASH,
     ipHash: CMS_SEED_IP_HASH,
     repeatKey: `i:${CMS_SEED_IP_HASH}`,
-    requestKey: 'seed-survey-response',
     createdAt: SEED_DATE,
   },
   {
@@ -1669,7 +1668,6 @@ export const SEED_CMS_INTERACTION_RESPONSES = [
     visitorHash: CMS_SEED_VISITOR_HASH,
     ipHash: CMS_SEED_IP_HASH,
     repeatKey: 'm:1',
-    requestKey: 'seed-poll-response',
     createdAt: SEED_DATE,
   },
 ];

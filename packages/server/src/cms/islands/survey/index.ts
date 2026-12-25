@@ -24,7 +24,7 @@ function showResults(el: HTMLElement, state: SurveyState): void {
 }
 
 function buildPayload(form: HTMLFormElement, state: FormState): SubmitPayload {
-  const payload: SubmitPayload = { answers: collect(form, state), idempotencyKey: idempotencyKey() };
+  const payload: SubmitPayload = { answers: collect(form, state) };
   const captchaId = form.querySelector<HTMLInputElement>('[name=captchaId]');
   const captchaAnswer = form.querySelector<HTMLInputElement>('[name=captchaAnswer]');
   const turnstile = form.querySelector<HTMLInputElement>('[name="cf-turnstile-response"]');
@@ -101,10 +101,16 @@ function renderForm(el: HTMLElement, box: SurveyContainer, token: string | null,
     }
     const submitButton = form.querySelector<HTMLButtonElement>('.survey-submit')!;
     submitButton.disabled = true;
-    submitAnswers(submitUrl(box, interaction.id, token), token, {
-      ...buildPayload(form, state),
-      attribution: getCmsAttributionContext(el.ownerDocument),
-    })
+    const submitKey = form.dataset.submitKey ?? (form.dataset.submitKey = idempotencyKey());
+    submitAnswers(
+      submitUrl(box, interaction.id, token),
+      token,
+      {
+        ...buildPayload(form, state),
+        attribution: getCmsAttributionContext(el.ownerDocument),
+      },
+      submitKey,
+    )
       .then((result) => {
         submitButton.disabled = false;
         if (!isOk(result)) {
@@ -119,6 +125,7 @@ function renderForm(el: HTMLElement, box: SurveyContainer, token: string | null,
           return;
         }
         clearDraft(box);
+        delete form.dataset.submitKey;
         // 感谢语位于 data.message（合同 CmsInteractionSubmitResult）；信封 message 恒为 'success'，
         // 原内联脚本误读信封导致后台配置的感谢语从未展示
         const message = result.data.message;

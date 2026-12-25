@@ -220,7 +220,6 @@ const interactionSubmitRoute = defineContractRoute(memberCmsContract.submitInter
       memberId: currentMemberId(),
       ip: getClientIp(c),
       userAgent: c.req.header('user-agent') ?? null,
-      idempotencyKey: c.req.header('idempotency-key') ?? null,
     });
     return c.json(okBody(result, result.message), 200);
   },

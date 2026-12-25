@@ -353,6 +353,10 @@ export type ContractRouteDefinition<
   /** `c.req.valid('param' | 'query' | 'json')` 与 `c.json(okBody(...), 200)` 均按契约类型检查 */
   readonly handler: NoInfer<HandlerFor<RouteOf<Op, M, Extra>>>;
   readonly hook?: NoInfer<HookFor<RouteOf<Op, M, Extra>>>;
+  /** 公开 / Webhook 等无登录路由显式解析可信租户与调用方作用域，避免命令落入默认 system/tenantless。 */
+  readonly resolveContext?: (
+    c: Parameters<HandlerFor<RouteOf<Op, M, Extra>>>[0],
+  ) => Promise<CommandActorContext> | CommandActorContext;
 };
 
 /**
@@ -367,9 +371,13 @@ export function defineContractRoute<
   const M extends readonly MiddlewareHandler[] = readonly [],
   const Extra extends ExtraResponses = Record<never, never>,
 >(op: Op, def: ContractRouteDefinition<Op, M, Extra>): Registered<RouteOf<Op, M, Extra>> {
-  const { middleware, preAuth, responses, hide, handler, hook } = def;
+  const { middleware, preAuth, responses, hide, handler, resolveContext, hook } = def;
   const route = toRoute(op, { middleware, preAuth, responses, hide });
-  const commandHandler = wrapSyncCommandRoute(op, handler as unknown as (c: Context) => Response | Promise<Response>);
+  const commandHandler = wrapSyncCommandRoute(
+    op,
+    handler as unknown as (c: Context) => Response | Promise<Response>,
+    resolveContext as never,
+  );
   const masked = withDataMasking(op, commandHandler);
   // 同 toRoute：泛型 Op 下 RouteOf 无法静态满足 RouteConfig 约束，具体实例的类型由返回类型给出
   return defineOpenAPIRoute({
@@ -389,10 +397,6 @@ export type DurableRouteDefinition<
     c: Parameters<HandlerFor<RouteOf<Op, M, Extra>>>[0],
     ctx: CommandRunContext,
   ) => Promise<DurableCommandAcceptResult>;
-  /** 公开 / Webhook 等无登录路由显式解析可信租户与调用方作用域，避免命令落入默认 system/tenantless。 */
-  readonly resolveContext?: (
-    c: Parameters<HandlerFor<RouteOf<Op, M, Extra>>>[0],
-  ) => Promise<CommandActorContext> | CommandActorContext;
 };
 
 /**

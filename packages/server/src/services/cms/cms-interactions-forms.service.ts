@@ -42,7 +42,7 @@ import { acquireCmsSitePublishLock } from './cms-site-publish-lock.service';
 import { resolveCmsSlug } from './cms-slug';
 import { isCaptchaEnabled } from './cms-captcha.service';
 import { type CmsResolvedCaptchaProvider, verifyCmsCaptchaAdapter } from './cms-captcha-adapter.service';
-import { hashCmsRequestKey, hashCmsVisitor, hashCmsIp } from './cms-visitor';
+import { hashCmsVisitor, hashCmsIp } from './cms-visitor';
 import { ensureCmsInteractionExists, isOtherAnswer, repeatKeyFor } from './cms-interactions-shared';
 import { getCmsInteractionStatsInternal, toCmsInteractionPublicStats } from './cms-interactions-stats.service';
 import { canExposeCmsInteractionResults } from './cms-interactions-responses.service';
@@ -650,7 +650,6 @@ export interface SubmitCmsInteractionMeta {
   memberId: number | null;
   ip: string | null;
   userAgent: string | null;
-  idempotencyKey?: string | null;
 }
 
 export async function submitCmsInteraction(
@@ -665,8 +664,6 @@ export async function submitCmsInteraction(
   const verifiedCaptcha = await assertInteractionCaptcha(interaction, input, meta.ip);
   const ipHash = hashCmsIp(meta.ip);
   const visitorHash = hashCmsVisitor(meta.ip, meta.userAgent);
-  const rawRequestKey = meta.idempotencyKey ?? input.idempotencyKey;
-  const requestKey = rawRequestKey ? hashCmsRequestKey(`${interaction.id}:${rawRequestKey}`) : null;
   const transactionResult = await db.transaction(async (tx) => {
     await acquireCmsSitePublishLock(tx, interaction.siteId);
     const [pointer] = await tx
@@ -715,7 +712,6 @@ export async function submitCmsInteraction(
         visitorHash,
         ipHash,
         repeatKey,
-        requestKey,
       })
       .onConflictDoNothing()
       .returning({ id: cmsInteractionResponses.id });
@@ -745,34 +741,17 @@ export async function submitCmsInteraction(
     }
     return { responseId: created?.id ?? null, repeatKey, interaction: published };
   });
-  let responseId = transactionResult.responseId;
-  let duplicate = false;
+  const responseId = transactionResult.responseId;
   if (!responseId) {
-    if (!requestKey && !transactionResult.repeatKey)
-      throw new HTTPException(409, { message: '请求已处理，请勿重复提交' });
-    const [existing] = await db
-      .select({ id: cmsInteractionResponses.id })
-      .from(cmsInteractionResponses)
-      .where(
-        buildWhere(
-          eq(cmsInteractionResponses.interactionId, transactionResult.interaction.id),
-          requestKey ? eq(cmsInteractionResponses.requestKey, requestKey) : undefined,
-          !requestKey && transactionResult.repeatKey
-            ? eq(cmsInteractionResponses.repeatKey, transactionResult.repeatKey)
-            : undefined,
-        ),
-      )
-      .limit(1);
-    requireRow(existing, '您已参与过本次互动', 409);
-    if (!requestKey) throw new HTTPException(409, { message: '您已参与过本次互动' });
-    responseId = existing.id;
-    duplicate = true;
+    // 同一提交意图的 HTTP 重放已由 Command Kernel 拦截；这里只剩重复参与约束冲突。
+    if (!transactionResult.repeatKey) throw new HTTPException(409, { message: '请求已处理，请勿重复提交' });
+    throw new HTTPException(409, { message: '您已参与过本次互动' });
   }
   const finalInteraction = transactionResult.interaction;
   const canSee = finalInteraction.resultVisibility === 'always' || finalInteraction.resultVisibility === 'after_submit';
   return {
     responseId,
-    duplicate,
+    duplicate: false,
     message: finalInteraction.thankYouMessage,
     results: canSee ? toCmsInteractionPublicStats(await getCmsInteractionStatsInternal(finalInteraction.id)) : null,
   };

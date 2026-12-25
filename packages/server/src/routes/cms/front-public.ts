@@ -2,6 +2,7 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
 import { publicCmsContract, publicCmsTelemetryContract, submitCmsCommentSchema } from '@zenith/shared/cms';
 import { defineContractRoute } from '../../lib/contract-route';
+import { buildCommandContext } from '../../lib/command-kernel/context';
 import { errBody, okBody, validationHook } from '../../lib/openapi-schemas';
 
 import {
@@ -111,6 +112,16 @@ export function createCmsFrontPublicRoutes() {
   // ─── 统一互动问卷：公开/可选会员提交 ─────────────────────────────────────────
   const submitInteractionRoute = defineContractRoute(publicCmsContract.submitInteraction, {
     middleware: [],
+    resolveContext: async (c) => {
+      const site = await resolveSiteByCode(c.req.valid('param').siteCode);
+      if (!site) throw new HTTPException(404, { message: '站点不存在' });
+      const memberId = c.get('member')?.memberId ?? null;
+      return buildCommandContext({
+        tenantId: null,
+        kind: 'public',
+        actorId: memberId ? `member:${memberId}` : `ip:${getClientIp(c)}`,
+      });
+    },
     handler: async (c) => {
       const { siteCode, code } = c.req.valid('param');
       const site = await resolveSiteByCode(siteCode);
@@ -124,7 +135,6 @@ export function createCmsFrontPublicRoutes() {
           memberId: c.get('member')?.memberId ?? null,
           ip,
           userAgent: c.req.header('user-agent') ?? null,
-          idempotencyKey: c.req.header('x-idempotency-key') ?? null,
         });
         return c.json(okBody(result, result.message), 200);
       } catch (err) {

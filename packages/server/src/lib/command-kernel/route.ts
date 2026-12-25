@@ -89,7 +89,11 @@ function resolveRouteIdempotencyKey(
  * - Handler 在命令事务与所属 RLS scope 中执行，数据库写入与命令账本原子提交；
  * - 响应脱敏由外层 withDataMasking 执行，命令账本只保存原始业务结果。
  */
-export function wrapSyncCommandRoute(op: AnyOperation, handler: RouteHandler): RouteHandler {
+export function wrapSyncCommandRoute(
+  op: AnyOperation,
+  handler: RouteHandler,
+  resolveContext?: (c: Context) => Promise<CommandActorContext> | CommandActorContext,
+): RouteHandler {
   const command = op.command;
   if (!command) return handler;
   if (command.execution !== 'sync') return handler;
@@ -110,8 +114,9 @@ export function wrapSyncCommandRoute(op: AnyOperation, handler: RouteHandler): R
         import('./context'),
         import('../../db'),
       ]);
+      const context = resolveContext ? await resolveContext(c) : resolveCommandContext(c);
       const outcome = await executeSyncCommand({
-        context: resolveCommandContext(c),
+        context,
         commandType: command.type,
         idempotencyKey,
         idempotencyMode,

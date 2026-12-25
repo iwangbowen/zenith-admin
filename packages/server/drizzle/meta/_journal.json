@@ -57,6 +57,13 @@
       "when": 1798199590545,
       "tag": "0007_payment_idempotency_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798200027055,
+      "tag": "0008_cms_interaction_request_key_cleanup",
+      "breakpoints": true
     }
   ]
 }

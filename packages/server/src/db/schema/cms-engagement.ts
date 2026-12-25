@@ -209,8 +209,6 @@ export const cmsInteractionResponses = pgTable(
     ipHash: varchar({ length: 64 }).notNull(),
     /** once_per_member / once_per_ip 的数据库去重键；multiple 为 null。 */
     repeatKey: varchar({ length: 80 }),
-    /** 显式请求幂等键的摘要；同一互动内唯一。 */
-    requestKey: varchar({ length: 64 }),
     createdAt: timestamptz().defaultNow().notNull(),
   },
   (t) => [
@@ -219,9 +217,6 @@ export const cmsInteractionResponses = pgTable(
     uniqueIndex('cms_interaction_responses_repeat_uq')
       .on(t.interactionId, t.repeatKey)
       .where(sql`${t.repeatKey} is not null`),
-    uniqueIndex('cms_interaction_responses_request_uq')
-      .on(t.interactionId, t.requestKey)
-      .where(sql`${t.requestKey} is not null`),
   ],
 );
 
