@@ -348,7 +348,7 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
     ? (tableSettings.striped ?? preferences.tableStriped ?? false)
     : preferences.tableStriped;
   const effectiveHeaderBackground = canOverridePreference('tableHeaderBackground')
-    ? (tableSettings.headerBackground ?? preferences.tableHeaderBackground ?? false)
+    ? (tableSettings.headerBackground ?? preferences.tableHeaderBackground ?? true)
     : preferences.tableHeaderBackground;
   const effectiveSize = canOverridePreference('tableSize')
     ? (tableSettings.size ?? preferences.tableSize ?? size)

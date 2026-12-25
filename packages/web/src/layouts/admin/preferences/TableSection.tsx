@@ -44,7 +44,7 @@ export function PrefsTableSection({ prefSection, matchesPref, preferences, setPr
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span>启用表头背景</span>
               <Switch
-                checked={preferences.tableHeaderBackground ?? false}
+                checked={preferences.tableHeaderBackground ?? true}
                 onChange={(v) => setPreferences({ tableHeaderBackground: v })}
               />
             </div>

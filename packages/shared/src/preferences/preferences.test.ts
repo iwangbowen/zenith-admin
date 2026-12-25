@@ -22,7 +22,7 @@ describe('偏好策略与个人覆盖', () => {
   it('保留全部现有默认值，111 项偏好目录覆盖全部字段', () => {
     const policy = preferencePolicySchema.parse({});
     expect(preferenceDefinitions).toHaveLength(111);
-    expect(defaultPreferences.tableHeaderBackground).toBe(false);
+    expect(defaultPreferences.tableHeaderBackground).toBe(true);
     expect(defaultPreferences.filesPreviewMode).toBe('sidebar');
     expect(defaultPreferences.enableCharacterShortcuts).toBe(true);
     expect(policy.defaults.enableCharacterShortcuts).toBe(true);
