@@ -24,6 +24,7 @@ const rows = [
   menu(3, '/system/tenant-packages'),
   menu(4, '/system/license'),
   menu(5, '/system/sql-monitor'),
+  menu(6, '/system/cache'),
 ];
 
 describe('platform-only pages and permissions', () => {
@@ -45,6 +46,10 @@ describe('platform-only pages and permissions', () => {
     expect(isPermissionAvailable('system:tenant:list', null, false)).toBe(false);
     expect(isPermissionAvailable('system:tenant-package:list', null, false)).toBe(false);
     expect(isPermissionAvailable('system:license:view', null, false)).toBe(false);
+    expect(isPermissionAvailable('system:cache:list', null, false)).toBe(false);
+    expect(isPermissionAvailable('system:cache:update', null, false)).toBe(false);
+    expect(isPermissionAvailable('system:cache:delete', null, false)).toBe(false);
+    expect(isPermissionAvailable('system:cache:list', null, true)).toBe(true);
     expect(isPermissionAvailable('system:tenant:list', null, true)).toBe(true);
     expect(isPermissionAvailable('system:user:list', null, false)).toBe(true);
   });

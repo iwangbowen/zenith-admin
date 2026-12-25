@@ -26,6 +26,7 @@ const platformPaths = new Set([
   '/system/exception-logs',
   '/system/api-access-logs',
   '/system/rate-limit',
+  '/system/cache',
   ...Object.values(SETTINGS_MODULES).flatMap((setting) => (setting.platformOnly && setting.page ? [setting.page] : [])),
 ]);
 

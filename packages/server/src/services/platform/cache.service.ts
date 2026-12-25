@@ -79,6 +79,7 @@ export async function getCacheList(keyword?: string) {
 
 // string 直接返回原值；hash/list/set/zset 序列化为 JSON 字符串（编辑仍仅支持 string）
 export async function getCacheFullValue(key: string): Promise<string | null> {
+  assertNamespace(key);
   const type = await redis.type(key);
   if (type === 'string') return redis.get(key);
   if (type === 'hash') return JSON.stringify(await redis.hgetall(key));
