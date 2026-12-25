@@ -452,7 +452,7 @@ export function useWorkflowHandover() {
       api(
         workflowTaskContract.handover,
         { body },
-        { headers: { 'X-Idempotency-Key': `workflow-handover-${body.fromUserId}-${body.toUserId}` } },
+        { headers: { 'Idempotency-Key': `workflow-handover-${body.fromUserId}-${body.toUserId}` } },
       ),
     onSuccess: (_result, { body }) => {
       invalidateInstanceRuntime(qc);

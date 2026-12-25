@@ -3,7 +3,6 @@ import { redactWorkflowSignatureImages } from '../../../services/workflow/instan
 // ─── 管理员强制操作与令牌运维 ───
 import { workflowInstanceOpsContract, workflowTaskContract } from '@zenith/shared/workflow';
 import { setAuditAfterData, setAuditBeforeData } from '../../../middleware/guard';
-import { idempotencyGuard } from '../../../middleware/idempotency';
 import { defineContractRoute } from '../../../lib/contract-route';
 import { okBody } from '../../../lib/openapi-schemas';
 import { lazyService } from '../../../lib/lazy-service';
@@ -123,7 +122,6 @@ export const handoverPreviewRoute = defineContractRoute(workflowTaskContract.han
 });
 
 export const handoverRoute = defineContractRoute(workflowTaskContract.handover, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
     const body = c.req.valid('json');
     const res = await handoverTasks(body);

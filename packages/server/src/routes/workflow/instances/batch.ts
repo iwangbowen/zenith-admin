@@ -1,6 +1,5 @@
 // ─── 批量操作（含审计快照聚合）───
 import { workflowInstanceContract, workflowTaskContract } from '@zenith/shared/workflow';
-import { idempotencyGuard } from '../../../middleware/idempotency';
 import { defineContractRoute } from '../../../lib/contract-route';
 
 import { runBatchWithAudit } from './_batch-audit';
@@ -17,7 +16,6 @@ const {
 export { compactAuditData } from './_batch-audit';
 
 export const batchApproveRoute = defineContractRoute(workflowTaskContract.batchApprove, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
     const { taskIds, comment, signature } = c.req.valid('json');
     return c.json(
@@ -33,7 +31,6 @@ export const batchApproveRoute = defineContractRoute(workflowTaskContract.batchA
 });
 
 export const batchRejectRoute = defineContractRoute(workflowTaskContract.batchReject, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
     const { taskIds, comment } = c.req.valid('json');
     return c.json(

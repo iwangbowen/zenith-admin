@@ -2,7 +2,6 @@ import { redactWorkflowSignatureImages } from '../../../services/workflow/instan
 // ─── 任务流转：转办/委派/加签/减签/退回 ───
 import { workflowTaskContract } from '@zenith/shared/workflow';
 import { setAuditAfterData, setAuditBeforeData } from '../../../middleware/guard';
-import { idempotencyGuard } from '../../../middleware/idempotency';
 import { defineContractRoute } from '../../../lib/contract-route';
 import { okBody } from '../../../lib/openapi-schemas';
 import { lazyService } from '../../../lib/lazy-service';
@@ -11,7 +10,6 @@ const { getWorkflowTaskBeforeAudit, transferTask, delegateTask, addSignTask, red
 );
 
 export const transferRoute = defineContractRoute(workflowTaskContract.transfer, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
     const { taskId } = c.req.valid('param');
     const { targetUserId, comment, attachments } = c.req.valid('json');
@@ -25,7 +23,6 @@ export const transferRoute = defineContractRoute(workflowTaskContract.transfer, 
 });
 
 export const delegateRoute = defineContractRoute(workflowTaskContract.delegate, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
     const { taskId } = c.req.valid('param');
     const { targetUserId, comment, attachments } = c.req.valid('json');
@@ -39,7 +36,6 @@ export const delegateRoute = defineContractRoute(workflowTaskContract.delegate, 
 });
 
 export const addSignRoute = defineContractRoute(workflowTaskContract.addSign, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
     const { taskId } = c.req.valid('param');
     const { targetUserIds, position, comment, signMode, attachments } = c.req.valid('json');
@@ -53,7 +49,6 @@ export const addSignRoute = defineContractRoute(workflowTaskContract.addSign, {
 });
 
 export const reduceSignRoute = defineContractRoute(workflowTaskContract.reduceSign, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
     const { groupId } = c.req.valid('param');
     const { targetSlotIds, comment } = c.req.valid('json');
@@ -64,7 +59,6 @@ export const reduceSignRoute = defineContractRoute(workflowTaskContract.reduceSi
 });
 
 export const returnRoute = defineContractRoute(workflowTaskContract.returnTask, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
     const { taskId } = c.req.valid('param');
     const { targetNodeKeys, comment, attachments } = c.req.valid('json');

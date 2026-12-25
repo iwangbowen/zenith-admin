@@ -2,7 +2,6 @@ import { redactWorkflowSignatureImages } from '../../../services/workflow/instan
 // ─── 审批动作：同意/拒绝/下一步审批人 ───
 import { workflowTaskContract } from '@zenith/shared/workflow';
 import { setAuditAfterData, setAuditBeforeData } from '../../../middleware/guard';
-import { idempotencyGuard } from '../../../middleware/idempotency';
 import { defineContractRoute } from '../../../lib/contract-route';
 import { okBody } from '../../../lib/openapi-schemas';
 import { lazyService } from '../../../lib/lazy-service';
@@ -13,7 +12,6 @@ const { approveTask, rejectTask, getWorkflowTaskBeforeAudit, listTaskSelectableN
 );
 
 export const approveRoute = defineContractRoute(workflowTaskContract.approve, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
     const { taskId } = c.req.valid('param');
     const { comment, attachments, selectedNextApprovers, signature, formUpdates, businessInput } = c.req.valid('json');
@@ -44,7 +42,6 @@ export const selectableNextApproversRoute = defineContractRoute(workflowTaskCont
 });
 
 export const rejectRoute = defineContractRoute(workflowTaskContract.reject, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
     const { taskId } = c.req.valid('param');
     const { comment, attachments } = c.req.valid('json');

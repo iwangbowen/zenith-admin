@@ -87,8 +87,7 @@ export function runWorkflowBatchApprove(
   options: ApiCallOptions = {},
 ) {
   const headers = new Headers(options.headers);
-  if (!headers.has('X-Idempotency-Key'))
-    headers.set('X-Idempotency-Key', `workflow-batch-approve-${crypto.randomUUID()}`);
+  if (!headers.has('Idempotency-Key')) headers.set('Idempotency-Key', `workflow-batch-approve-${crypto.randomUUID()}`);
   return api(workflowTaskContract.batchApprove, { body }, { ...options, headers });
 }
 
@@ -112,7 +111,7 @@ export function useBatchRejectWorkflowTasks() {
       api(
         workflowTaskContract.batchReject,
         { body },
-        { headers: { 'X-Idempotency-Key': `workflow-batch-reject-${body.taskIds.join('-')}` } },
+        { headers: { 'Idempotency-Key': `workflow-batch-reject-${body.taskIds.join('-')}` } },
       ),
     onSuccess: (res) => {
       removeSucceededFromPendingCaches(qc, res);
@@ -196,7 +195,7 @@ export function useWorkflowTaskAction() {
   return useMutation({
     mutationFn: (vars: WorkflowTaskActionVariables) =>
       runWorkflowTaskAction(vars, {
-        headers: { 'X-Idempotency-Key': `workflow-${vars.action}-${vars.taskId}-${crypto.randomUUID()}` },
+        headers: { 'Idempotency-Key': `workflow-${vars.action}-${vars.taskId}-${crypto.randomUUID()}` },
       }),
   });
 }
@@ -207,7 +206,7 @@ export function useReduceWorkflowSignGroup() {
   return useMutation({
     mutationFn: (input: InputOf<typeof workflowTaskContract.reduceSign>) =>
       api(workflowTaskContract.reduceSign, input, {
-        headers: { 'X-Idempotency-Key': `workflow-reduce-group-${crypto.randomUUID()}` },
+        headers: { 'Idempotency-Key': `workflow-reduce-group-${crypto.randomUUID()}` },
       }),
     onSuccess: (result) => invalidateAfterTaskAction(qc, result.instance.id),
   });

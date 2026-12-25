@@ -230,6 +230,13 @@ export const workflowHandoverPreviewQuery = z.object({
   fromUserId: z.coerce.number().int().positive().meta({ description: '交接人用户 ID', example: 1 }),
 });
 
+const workflowTaskCommand = (type: string) => ({
+  type,
+  execution: 'sync' as const,
+  idempotency: 'required' as const,
+  maxExecutionMs: 2000,
+});
+
 /** 审批任务动作 / 流转 / 协办 / 批量审批 / 任务监控 / 离职交接（与实例契约共用工作流资源根） */
 export const workflowTaskContract = defineContract(
   '/api/workflows',
@@ -264,6 +271,7 @@ export const workflowTaskContract = defineContract(
       body: workflowHandoverSchema,
       response: workflowHandoverResultSchema,
       summary: '离职交接（批量移交待办）',
+      command: workflowTaskCommand('workflow.task.handover'),
     }),
     batchApprove: op.post('/tasks/batch-approve', {
       access: { permission: 'workflow:task:handle' },
@@ -271,6 +279,7 @@ export const workflowTaskContract = defineContract(
       body: batchApproveWorkflowTaskSchema,
       response: workflowBatchActionResponseSchema,
       summary: '批量审批通过',
+      command: workflowTaskCommand('workflow.task.batch-approve'),
     }),
     batchReject: op.post('/tasks/batch-reject', {
       access: { permission: 'workflow:task:handle' },
@@ -278,6 +287,7 @@ export const workflowTaskContract = defineContract(
       body: batchRejectWorkflowTaskSchema,
       response: workflowBatchActionResponseSchema,
       summary: '批量审批驳回',
+      command: workflowTaskCommand('workflow.task.batch-reject'),
     }),
     approve: op.post('/tasks/{taskId}/approve', {
       access: { permission: 'workflow:task:handle' },
@@ -286,6 +296,7 @@ export const workflowTaskContract = defineContract(
       body: approveWorkflowTaskSchema,
       response: workflowInstanceSchema,
       summary: '审批通过',
+      command: workflowTaskCommand('workflow.task.approve'),
     }),
     selectableNextApprovers: op.get('/tasks/{taskId}/selectable-next-approvers', {
       access: { permission: 'workflow:task:handle' },
@@ -301,6 +312,7 @@ export const workflowTaskContract = defineContract(
       body: rejectWorkflowTaskSchema,
       response: workflowInstanceSchema,
       summary: '审批驳回',
+      command: workflowTaskCommand('workflow.task.reject'),
     }),
     transfer: op.post('/tasks/{taskId}/transfer', {
       access: { permission: 'workflow:task:handle' },
@@ -309,6 +321,7 @@ export const workflowTaskContract = defineContract(
       body: transferWorkflowTaskSchema,
       response: workflowTaskSchema,
       summary: '转办',
+      command: workflowTaskCommand('workflow.task.transfer'),
     }),
     reassign: op.post('/tasks/{taskId}/reassign', {
       access: { permission: 'workflow:instance:cancel' },
@@ -349,6 +362,7 @@ export const workflowTaskContract = defineContract(
       body: delegateWorkflowTaskSchema,
       response: workflowTaskSchema,
       summary: '委派',
+      command: workflowTaskCommand('workflow.task.delegate'),
     }),
     addSign: op.post('/tasks/{taskId}/add-sign', {
       access: { permission: 'workflow:task:handle' },
@@ -357,6 +371,7 @@ export const workflowTaskContract = defineContract(
       body: addSignWorkflowTaskSchema,
       response: workflowAddSignResultSchema,
       summary: '创建补充加签组',
+      command: workflowTaskCommand('workflow.task.add-sign'),
     }),
     reduceSign: op.post('/sign-groups/{groupId}/reduce', {
       access: { permission: ['workflow:task:handle', 'workflow:instance:cancel'] },
@@ -365,6 +380,7 @@ export const workflowTaskContract = defineContract(
       body: reduceSignWorkflowTaskSchema,
       response: workflowReduceSignResultSchema,
       summary: '组级减签',
+      command: workflowTaskCommand('workflow.task.reduce-sign'),
     }),
     returnTask: op.post('/tasks/{taskId}/return', {
       access: { permission: 'workflow:task:handle' },
@@ -373,6 +389,7 @@ export const workflowTaskContract = defineContract(
       body: returnWorkflowTaskSchema,
       response: workflowInstanceSchema,
       summary: '退回',
+      command: workflowTaskCommand('workflow.task.return'),
     }),
     urgeTask: op.post('/tasks/{taskId}/urge', {
       access: { permission: 'workflow:instance:create' },
