@@ -105,6 +105,7 @@ export const broadcastContract = defineContract(
       params: idParam,
       response: asyncTaskSchema,
       summary: '发送群发活动（提交任务中心分批派发）',
+      command: { type: 'broadcasts.id.send.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '运营群发', tags: ['运营群发'] },

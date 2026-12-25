@@ -45,6 +45,7 @@ export const mpTagContract = defineContract(
       body: mpAccountIdBody,
       response: mpSyncResultSchema,
       summary: '从微信同步标签',
+      command: { type: 'mp.tags.sync.post', execution: 'durable', idempotency: 'required' },
     }),
     create: op.post('/', {
       command: { type: 'mp.mp.tags.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },

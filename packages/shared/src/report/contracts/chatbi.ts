@@ -227,6 +227,7 @@ export const reportChatbiContract = defineContract(
       body: createReportChatbiMessageSchema,
       response: reportChatbiMessageSchema,
       summary: 'ChatBI 多轮提问',
+      command: { type: 'report.chatbi.sessions.id.ask.post', execution: 'durable', idempotency: 'required' },
     }),
     saveMessage: op.post('/messages/{id}/save', {
       command: {

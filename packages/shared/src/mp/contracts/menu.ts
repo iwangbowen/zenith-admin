@@ -46,6 +46,7 @@ export const mpMenuContract = defineContract(
       body: mpAccountIdBody,
       response: mpMenuSchema,
       summary: '发布菜单到微信',
+      command: { type: 'mp.menu.publish.post', execution: 'durable', idempotency: 'required' },
     }),
     pull: op.post('/pull', {
       access: { permission: 'mp:menu:pull' },
@@ -53,6 +54,7 @@ export const mpMenuContract = defineContract(
       body: mpAccountIdBody,
       response: mpMenuSchema,
       summary: '从微信拉取菜单',
+      command: { type: 'mp.menu.pull.post', execution: 'durable', idempotency: 'required' },
     }),
     remove: op.post('/delete', {
       access: { permission: 'mp:menu:delete' },
@@ -60,6 +62,7 @@ export const mpMenuContract = defineContract(
       body: mpAccountIdBody,
       response: mpMenuSchema,
       summary: '删除微信菜单',
+      command: { type: 'mp.menu.delete.post', execution: 'durable', idempotency: 'required' },
     }),
   },
   { auditModule: '公众号菜单', tags: ['公众号菜单'] },

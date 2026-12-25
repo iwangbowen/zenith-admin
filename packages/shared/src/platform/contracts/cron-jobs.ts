@@ -397,6 +397,7 @@ export const cronJobContract = defineContract(
       body: createCronJobSchema,
       response: cronJobSchema,
       summary: '新增任务',
+      command: { type: 'cron.jobs.post', execution: 'durable', idempotency: 'required' },
     }),
     detail: op.get('/{id}', {
       access: { permission: 'system:cronjob:list', platformOnly: 'multi-tenant' },
@@ -411,18 +412,21 @@ export const cronJobContract = defineContract(
       body: updateCronJobSchema,
       response: cronJobSchema,
       summary: '更新任务',
+      command: { type: 'cron.jobs.id.put', execution: 'durable', idempotency: 'required' },
     }),
     remove: op.delete('/{id}', {
       access: { permission: 'system:cronjob:delete', platformOnly: 'multi-tenant' },
       audit: '删除任务',
       params: idParam,
       summary: '删除任务',
+      command: { type: 'cron.jobs.id.delete', execution: 'durable', idempotency: 'required' },
     }),
     run: op.post('/{id}/run', {
       access: { permission: 'system:cronjob:execute', platformOnly: 'multi-tenant' },
       audit: '手动执行任务',
       params: idParam,
       summary: '手动执行',
+      command: { type: 'cron.jobs.id.run.post', execution: 'durable', idempotency: 'required' },
     }),
     setStatus: op.put('/{id}/status', {
       access: { permission: 'system:cronjob:update', platformOnly: 'multi-tenant' },
@@ -430,6 +434,7 @@ export const cronJobContract = defineContract(
       params: idParam,
       body: cronJobStatusSchema,
       summary: '切换状态',
+      command: { type: 'cron.jobs.id.status.put', execution: 'durable', idempotency: 'required' },
     }),
     jobLogs: op.get('/{id}/logs', {
       access: { permission: 'system:cronjob:list', platformOnly: 'multi-tenant' },

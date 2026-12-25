@@ -95,6 +95,7 @@ export const mpTemplateContract = defineContract(
       audit: '设置模板行业',
       body: setMpTemplateIndustrySchema,
       summary: '设置所属行业',
+      command: { type: 'mp.templates.industry.put', execution: 'durable', idempotency: 'required' },
     }),
     batchSend: op.post('/batch-send', {
       access: { permission: 'mp:template:send' },
@@ -102,6 +103,7 @@ export const mpTemplateContract = defineContract(
       body: batchSendMpTemplateSchema,
       response: mpBatchSendResultSchema,
       summary: '批量发送模板消息',
+      command: { type: 'mp.templates.batch.send.post', execution: 'durable', idempotency: 'required' },
     }),
     list: op.get('/', {
       access: { permission: 'mp:template:list' },
@@ -115,6 +117,7 @@ export const mpTemplateContract = defineContract(
       body: mpAccountIdBody,
       response: mpSyncResultSchema,
       summary: '从微信同步模板',
+      command: { type: 'mp.templates.sync.post', execution: 'durable', idempotency: 'required' },
     }),
     send: op.post('/send', {
       access: { permission: 'mp:template:send' },
@@ -122,12 +125,14 @@ export const mpTemplateContract = defineContract(
       body: sendMpTemplateSchema,
       response: mpTemplateSendLogSchema,
       summary: '发送模板消息',
+      command: { type: 'mp.templates.send.post', execution: 'durable', idempotency: 'required' },
     }),
     remove: op.delete('/{id}', {
       access: { permission: 'mp:template:delete' },
       audit: '删除模板',
       params: idParam,
       summary: '删除模板',
+      command: { type: 'mp.templates.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '公众号模板消息', tags: ['公众号模板消息'] },

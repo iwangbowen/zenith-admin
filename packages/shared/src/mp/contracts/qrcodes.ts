@@ -66,6 +66,7 @@ export const mpQrcodeContract = defineContract(
       audit: '删除带参二维码',
       params: idParam,
       summary: '删除二维码',
+      command: { type: 'mp.qrcodes.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '公众号二维码', tags: ['公众号二维码'] },

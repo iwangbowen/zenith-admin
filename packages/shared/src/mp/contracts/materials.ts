@@ -72,6 +72,7 @@ export const mpMaterialContract = defineContract(
       body: mpAccountIdBody,
       response: mpSyncResultSchema,
       summary: '从微信同步永久素材',
+      command: { type: 'mp.materials.sync.post', execution: 'durable', idempotency: 'required' },
     }),
     upload: op.post('/upload', {
       access: { permission: 'mp:material:create' },
@@ -80,6 +81,7 @@ export const mpMaterialContract = defineContract(
       response: mpMaterialSchema,
       summary: '上传二进制素材到微信',
       description: '上传图片/语音/视频/缩略图文件到微信永久素材库，成功后登记本地素材。',
+      command: { type: 'mp.materials.upload.post', execution: 'sync', idempotency: 'natural' },
     }),
     create: op.post('/', {
       command: { type: 'mp.mp.materials.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
@@ -103,6 +105,7 @@ export const mpMaterialContract = defineContract(
       audit: '删除公众号素材',
       params: idParam,
       summary: '删除素材',
+      command: { type: 'mp.materials.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '公众号素材', tags: ['公众号素材'] },

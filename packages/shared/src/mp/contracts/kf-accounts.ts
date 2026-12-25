@@ -56,6 +56,7 @@ export const mpKfAccountContract = defineContract(
       body: mpAccountIdBody,
       response: mpSyncResultSchema,
       summary: '从微信同步客服账号',
+      command: { type: 'mp.kf.accounts.sync.post', execution: 'durable', idempotency: 'required' },
     }),
     create: op.post('/', {
       command: { type: 'mp.kf-accounts.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },

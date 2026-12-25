@@ -115,6 +115,7 @@ export const pushConfigContract = defineContract(
       body: testPushSendSchema,
       response: pushTestSendResultSchema,
       summary: '测试发送（直发 RegistrationID）',
+      command: { type: 'push.configs.id.test.post', execution: 'durable', idempotency: 'required' },
     }),
   },
   { auditModule: '推送管理', tags: ['推送管理'] },

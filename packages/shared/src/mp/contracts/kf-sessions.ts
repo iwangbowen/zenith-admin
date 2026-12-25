@@ -211,6 +211,7 @@ export const mpKfSessionContract = defineContract(
       body: acceptMpKfSessionSchema,
       response: mpKfSessionSchema,
       summary: '接入会话',
+      command: { type: 'mp.kf.sessions.id.accept.post', execution: 'durable', idempotency: 'required' },
     }),
     transfer: op.post('/{id}/transfer', {
       access: { permission: 'mp:kf:session:transfer' },
@@ -219,6 +220,7 @@ export const mpKfSessionContract = defineContract(
       body: transferMpKfSessionSchema,
       response: mpKfSessionSchema,
       summary: '转接会话',
+      command: { type: 'mp.kf.sessions.id.transfer.post', execution: 'durable', idempotency: 'required' },
     }),
     close: op.post('/{id}/close', {
       access: { permission: 'mp:kf:session:close' },
@@ -227,6 +229,7 @@ export const mpKfSessionContract = defineContract(
       body: closeMpKfSessionSchema,
       response: mpKfSessionSchema,
       summary: '结束会话',
+      command: { type: 'mp.kf.sessions.id.close.post', execution: 'durable', idempotency: 'required' },
     }),
     reply: op.post('/{id}/reply', {
       access: { permission: 'mp:kf:session:reply' },
@@ -235,6 +238,7 @@ export const mpKfSessionContract = defineContract(
       body: replyMpKfSessionSchema,
       response: mpKfSessionSchema,
       summary: '会话内回复粉丝',
+      command: { type: 'mp.kf.sessions.id.reply.post', execution: 'durable', idempotency: 'required' },
     }),
     rate: op.post('/{id}/rate', {
       command: { type: 'mp.mp.kf-sessions.rate', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },

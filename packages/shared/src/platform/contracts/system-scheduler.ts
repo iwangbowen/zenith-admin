@@ -253,6 +253,7 @@ export const systemSchedulerContract = defineContract(
       params: systemSchedulerTaskNameParam,
       response: systemSchedulerRunResultSchema,
       summary: '手动执行系统周期任务',
+      command: { type: 'system.scheduler.tasks.name.run.post', execution: 'durable', idempotency: 'required' },
     }),
     updateTaskConfig: op.put('/tasks/{name}/config', {
       command: {

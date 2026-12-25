@@ -264,6 +264,7 @@ export const exceptionLogContract = defineContract(
       audit: '测试发送异常告警',
       params: idParam,
       summary: '测试发送告警通知',
+      command: { type: 'exception.logs.alerts.id.test.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     alertLogs: op.get('/alert-logs', {
       access: { permission: 'system:exception-log:list', platformOnly: 'multi-tenant' },

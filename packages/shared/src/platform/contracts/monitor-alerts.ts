@@ -276,6 +276,7 @@ export const monitorAlertContract = defineContract(
       params: idParam,
       response: monitorAlertTestResultSchema,
       summary: '试发告警通知',
+      command: { type: 'monitor.alerts.id.test.post', execution: 'durable', idempotency: 'required' },
     }),
     update: op.put('/{id}', {
       command: {

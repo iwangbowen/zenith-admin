@@ -158,6 +158,7 @@ export const aiEvalContract = defineContract(
       body: runAiExperimentSchema,
       response: aiEvalExperimentStartedSchema,
       summary: '发起实验(异步执行,经实验列表轮询状态)',
+      command: { type: 'ai.eval.id.experiments.post', execution: 'durable', idempotency: 'required' },
     }),
     experiments: op.get('/{id}/experiments', {
       access: { permission: 'ai:eval:list' },

@@ -70,6 +70,7 @@ export const mpDraftContract = defineContract(
       params: idParam,
       response: mpDraftSchema,
       summary: '推送到微信草稿箱',
+      command: { type: 'mp.drafts.id.push.post', execution: 'durable', idempotency: 'required' },
     }),
     remove: op.delete('/{id}', {
       command: { type: 'mp.drafts.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },

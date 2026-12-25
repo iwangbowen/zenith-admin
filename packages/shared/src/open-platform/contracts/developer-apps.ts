@@ -130,6 +130,7 @@ export const developerAppContract = defineContract(
       body: openApiDebugRequestSchema,
       response: openApiDebugResultSchema,
       summary: '在线调试开放 API',
+      command: { type: 'developer.apps.id.debug.post', execution: 'durable', idempotency: 'required' },
     }),
     detail: op.get('/{id}', {
       access: 'authenticated',

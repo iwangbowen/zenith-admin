@@ -154,6 +154,7 @@ export const identityProviderContract = defineContract(
       params: idParam,
       response: identityProviderConnectionTestResultSchema,
       summary: '测试身份源连接（LDAP/AD 目录、OIDC JWKS、SAML 配置与证书）',
+      command: { type: 'identity.providers.id.test.post', execution: 'sync', idempotency: 'natural' },
     }),
     ldapUsers: op.get('/{id}/ldap/users', {
       access: { permission: 'system:identity-provider:manage' },
@@ -169,6 +170,7 @@ export const identityProviderContract = defineContract(
       body: syncIdentityProviderUsersSchema,
       response: identityProviderSyncResultSchema,
       summary: '同步 LDAP/AD 目录用户',
+      command: { type: 'identity.providers.id.sync.post', execution: 'durable', idempotency: 'required' },
     }),
     samlMetadata: op.get('/{id}/saml/metadata', {
       access: { permission: 'system:identity-provider:manage' },

@@ -66,6 +66,7 @@ export const emailSendLogContract = defineContract(
       body: sendEmailSchema,
       response: emailSendResultSchema,
       summary: '测试发送邮件',
+      command: { type: 'email.send.logs.test.send.post', execution: 'durable', idempotency: 'required' },
     }),
     remove: op.delete('/{id}', {
       command: {

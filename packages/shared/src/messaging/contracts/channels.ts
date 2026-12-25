@@ -264,6 +264,7 @@ export const channelContract = defineContract(
       body: sendChannelMessageSchema,
       response: channelSendMessageResultSchema,
       summary: '用户向运营号发送消息',
+      command: { type: 'channels.id.send.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     rate: op.post('/{id}/rate', {
       command: { type: 'messaging.channels.rate', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },

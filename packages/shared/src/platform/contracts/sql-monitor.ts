@@ -164,11 +164,13 @@ export const sqlMonitorContract = defineContract(
       body: sqlMonitorSessionActionSchema,
       response: sqlMonitorActionResponseSchema,
       summary: '取消或终止数据库会话',
+      command: { type: 'sql.monitor.sessions.action.post', execution: 'durable', idempotency: 'required' },
     }),
     reset: op.post('/reset', {
       access: { permission: 'system:sql-monitor:manage', platformOnly: 'multi-tenant' },
       response: sqlMonitorActionResponseSchema,
       summary: '重置 SQL 统计',
+      command: { type: 'sql.monitor.reset.post', execution: 'durable', idempotency: 'required' },
     }),
   },
   { tags: ['SQL Monitor'] },

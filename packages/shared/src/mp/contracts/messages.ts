@@ -77,6 +77,7 @@ export const mpMessageContract = defineContract(
       response: mpMessageSchema,
       summary: '发送客服消息',
       description: '向粉丝下发客服文本消息（需用户最近 48 小时内有交互），成功后落库为出站消息。',
+      command: { type: 'mp.messages.send.post', execution: 'durable', idempotency: 'required' },
     }),
   },
   { auditModule: '公众号消息', tags: ['公众号消息'] },

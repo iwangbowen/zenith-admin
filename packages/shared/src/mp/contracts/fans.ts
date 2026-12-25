@@ -93,6 +93,7 @@ export const mpFanContract = defineContract(
       body: mpAccountIdBody,
       response: mpFanSyncResultSchema,
       summary: '从微信同步粉丝',
+      command: { type: 'mp.fans.sync.post', execution: 'durable', idempotency: 'required' },
     }),
     blacklist: op.post('/blacklist', {
       access: { permission: 'mp:fan:blacklist' },
@@ -100,6 +101,7 @@ export const mpFanContract = defineContract(
       body: blacklistMpFansSchema,
       response: mpFanBlacklistResultSchema,
       summary: '批量拉黑粉丝',
+      command: { type: 'mp.fans.blacklist.post', execution: 'durable', idempotency: 'required' },
     }),
     unblacklist: op.post('/unblacklist', {
       access: { permission: 'mp:fan:blacklist' },
@@ -107,6 +109,7 @@ export const mpFanContract = defineContract(
       body: blacklistMpFansSchema,
       response: mpFanBlacklistResultSchema,
       summary: '批量移出黑名单',
+      command: { type: 'mp.fans.unblacklist.post', execution: 'durable', idempotency: 'required' },
     }),
     syncBlacklist: op.post('/sync-blacklist', {
       access: { permission: 'mp:fan:blacklist' },
@@ -114,6 +117,7 @@ export const mpFanContract = defineContract(
       body: mpAccountIdBody,
       response: mpFanSyncResultSchema,
       summary: '从微信同步黑名单',
+      command: { type: 'mp.fans.sync.blacklist.post', execution: 'durable', idempotency: 'required' },
     }),
     update: op.put('/{id}', {
       command: { type: 'mp.fans.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },

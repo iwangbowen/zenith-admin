@@ -126,6 +126,7 @@ export const aiKnowledgeBaseContract = defineContract(
       body: addAiKbDocumentSchema,
       response: aiKbDocumentSchema,
       summary: '添加文档（纯文本，自动分块与向量化）',
+      command: { type: 'ai.knowledge.bases.id.documents.post', execution: 'durable', idempotency: 'required' },
     }),
     importUrl: op.post('/{id}/documents/import-url', {
       access: { permission: 'ai:kb:edit' },
@@ -133,6 +134,7 @@ export const aiKnowledgeBaseContract = defineContract(
       body: importAiKbUrlSchema,
       response: aiKbDocumentSchema,
       summary: '从 URL 抓取网页正文入库',
+      command: { type: 'ai.knowledge.bases.id.documents.import.url.post', execution: 'durable', idempotency: 'required' },
     }),
     chunks: op.get('/{id}/documents/{docId}/chunks', {
       access: { permission: 'ai:kb:list' },
@@ -144,6 +146,7 @@ export const aiKnowledgeBaseContract = defineContract(
       access: { permission: 'ai:kb:edit' },
       params: aiKbDocumentParams,
       summary: '删除知识库文档（级联删除分块）',
+      command: { type: 'ai.knowledge.bases.id.documents.docId.delete', execution: 'durable', idempotency: 'required' },
     }),
   },
   { auditModule: '智能助手', tags: ['AI'] },

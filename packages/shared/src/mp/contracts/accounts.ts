@@ -119,6 +119,7 @@ export const mpAccountContract = defineContract(
       response: mpConnectionTestSchema,
       summary: '测试公众号连接',
       description: '使用账号 AppID/AppSecret 向微信换取 access_token，验证配置有效性并缓存 token。',
+      command: { type: 'mp.accounts.id.test.post', execution: 'sync', idempotency: 'natural' },
     }),
     serverConfig: op.get('/{id}/server-config', {
       access: { permission: 'mp:account:token' },

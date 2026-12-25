@@ -91,6 +91,7 @@ export const mpConditionalMenuContract = defineContract(
       params: idParam,
       response: mpConditionalMenuSchema,
       summary: '发布个性化菜单',
+      command: { type: 'mp.conditional.menus.id.publish.post', execution: 'durable', idempotency: 'required' },
     }),
     remove: op.delete('/{id}', {
       command: {

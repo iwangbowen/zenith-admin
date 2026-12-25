@@ -51,6 +51,7 @@ export const channelMessageContract = defineContract(
       body: publishChannelSchema,
       response: channelMessageSchema,
       summary: '向频道群发消息',
+      command: { type: 'channels.id.publish.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     testSend: op.post('/{id}/test-send', {
       access: { platformOnly: 'multi-tenant', permission: 'channel:message:publish' },
@@ -59,6 +60,7 @@ export const channelMessageContract = defineContract(
       body: publishChannelSchema,
       response: channelMessageSchema,
       summary: '测试发送（仅发给本人）',
+      command: { type: 'channels.id.test.send.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     audienceEstimate: op.post('/audience-estimate', {
       command: { type: 'messaging.channels.audience-estimate', execution: 'sync', idempotency: 'natural' },
@@ -106,12 +108,14 @@ export const channelMessageContract = defineContract(
       params: idParam,
       response: channelMessageSchema,
       summary: '立即发送草稿 / 定时消息',
+      command: { type: 'channels.admin.messages.id.publish.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     retract: op.post('/admin/messages/{id}/retract', {
       access: { platformOnly: 'multi-tenant', permission: 'channel:message:publish' },
       audit: '撤回消息',
       params: idParam,
       summary: '撤回已发送的群发 / 客服消息',
+      command: { type: 'channels.admin.messages.id.retract.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     templates: op.get('/templates', {
       access: { platformOnly: 'multi-tenant', permission: 'channel:message:publish' },

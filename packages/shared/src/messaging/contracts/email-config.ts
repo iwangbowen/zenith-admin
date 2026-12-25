@@ -53,6 +53,7 @@ export const emailConfigContract = defineContract(
       audit: '发送测试邮件',
       body: testEmailConfigSchema,
       summary: '发送测试邮件',
+      command: { type: 'email.config.test.post', execution: 'durable', idempotency: 'required' },
     }),
   },
   { auditModule: '邮件配置', tags: ['EmailConfig'] },

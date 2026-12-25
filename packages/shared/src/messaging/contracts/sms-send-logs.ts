@@ -73,6 +73,7 @@ export const smsSendLogContract = defineContract(
       body: sendSmsSchema,
       response: smsSendResultSchema,
       summary: '测试发送短信',
+      command: { type: 'sms.send.logs.test.send.post', execution: 'durable', idempotency: 'required' },
     }),
     remove: op.delete('/{id}', {
       command: {

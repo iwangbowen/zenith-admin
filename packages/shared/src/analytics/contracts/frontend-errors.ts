@@ -336,11 +336,13 @@ export const frontendErrorContract = defineContract(
       body: sourceMapUploadSchema,
       response: sourceMapItemSchema,
       summary: '上传 Source Map',
+      command: { type: 'frontend.errors.source.maps.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     removeSourceMap: op.delete('/source-maps/{id}', {
       access: { permission: 'monitor:error:manage' },
       params: idParam,
       summary: '删除 Source Map',
+      command: { type: 'frontend.errors.source.maps.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
 
     alerts: op.get('/alerts', {

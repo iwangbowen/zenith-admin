@@ -47,7 +47,7 @@ import { currentUser } from '../../lib/context';
 import { exactTenantCondition, isPlatformAdmin } from '../../lib/tenant';
 import { config } from '../../config';
 import { formatDateTime, formatNullableDateTime, formatTimestamps, parseDateTimeInput } from '../../lib/datetime';
-import { broadcast, scheduleBroadcast, scheduleSendToUsers } from '../../lib/ws-manager';
+import { scheduleBroadcast, scheduleSendToUsers } from '../../lib/ws-manager';
 import { keywordCondition, withPagination, buildWhere } from '../../lib/where-helpers';
 import { sanitizeCmsHtml } from '../cms/cms-html-sanitizer';
 import logger from '../../lib/logger';
@@ -923,7 +923,7 @@ export async function retractMessage(messageId: number): Promise<void> {
   // 实时通知：广播全员 / 定向通知目标用户移除该消息
   const payload = { channelId: row.channelId, messageId };
   if (row.audienceType === 'broadcast') {
-    broadcast({ type: 'channel:message-retract', payload });
+    scheduleBroadcast({ type: 'channel:message-retract', payload });
   } else {
     const tg = await db
       .select({ userId: channelMessageTargets.userId })
