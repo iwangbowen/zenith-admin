@@ -666,6 +666,7 @@ export const dbAdminContract = defineContract(
       body: dbAdminBrowsePageSchema,
       response: dbAdminBrowseRowsSchema,
       summary: '按结构化条件浏览表数据',
+      command: { type: 'db.admin.tables.schema.name.browse.post', execution: 'sync', idempotency: 'natural' },
     }),
     countTableBrowse: op.post('/tables/{schema}/{name}/browse-count', {
       access: { permission: 'system:db-admin:view', platformOnly: 'multi-tenant' },
@@ -673,6 +674,7 @@ export const dbAdminContract = defineContract(
       body: dbAdminBrowseCriteriaSchema,
       response: z.object({ total: z.number() }),
       summary: '精确统计当前表筛选结果',
+      command: { type: 'db.admin.tables.schema.name.browse.count.post', execution: 'sync', idempotency: 'natural' },
     }),
     getTableCell: op.post('/tables/{schema}/{name}/cell', {
       access: { permission: 'system:db-admin:view', platformOnly: 'multi-tenant' },
@@ -680,6 +682,7 @@ export const dbAdminContract = defineContract(
       body: dbAdminCellInputSchema,
       response: z.object({ value: z.unknown() }),
       summary: '读取完整单元格值',
+      command: { type: 'db.admin.tables.schema.name.cell.post', execution: 'sync', idempotency: 'natural' },
     }),
     exportBrowseCsv: op.post('/tables/{schema}/{name}/browse-export.csv', {
       access: { permission: 'system:db-admin:export', platformOnly: 'multi-tenant' },
@@ -688,6 +691,7 @@ export const dbAdminContract = defineContract(
       body: dbAdminExportCsvBodySchema,
       kind: 'csv',
       summary: '导出全部筛选结果 CSV（Excel 安全 / 可回导）',
+      command: { type: 'db.admin.tables.schema.name.browse.export.csv.post', execution: 'sync', idempotency: 'natural' },
     }),
     tableBrowseSql: op.post('/tables/{schema}/{name}/browse-sql', {
       access: { permission: 'system:db-admin:query', platformOnly: 'multi-tenant' },
@@ -696,6 +700,7 @@ export const dbAdminContract = defineContract(
       body: dbAdminBrowseCriteriaSchema,
       response: z.object({ sql: z.string() }),
       summary: '从表数据筛选生成查询语句',
+      command: { type: 'db.admin.tables.schema.name.browse.sql.post', execution: 'sync', idempotency: 'natural' },
     }),
     insertRow: op.post('/tables/{schema}/{name}/rows', {
       access: { permission: 'system:db-admin:write', platformOnly: 'multi-tenant' },
@@ -704,6 +709,7 @@ export const dbAdminContract = defineContract(
       body: dbAdminInsertRowSchema,
       response: dbAdminRowSchema,
       summary: '插入行',
+      command: { type: 'db.admin.tables.schema.name.rows.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     updateRow: op.patch('/tables/{schema}/{name}/rows', {
       access: { permission: 'system:db-admin:write', platformOnly: 'multi-tenant' },
@@ -712,6 +718,7 @@ export const dbAdminContract = defineContract(
       body: dbAdminUpdateRowSchema,
       response: dbAdminRowSchema,
       summary: '更新行',
+      command: { type: 'db.admin.tables.schema.name.rows.patch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     deleteRow: op.delete('/tables/{schema}/{name}/rows', {
       access: { permission: 'system:db-admin:write', platformOnly: 'multi-tenant' },
@@ -719,6 +726,7 @@ export const dbAdminContract = defineContract(
       params: dbAdminTableParam,
       body: dbAdminDeleteRowSchema,
       summary: '删除行',
+      command: { type: 'db.admin.tables.schema.name.rows.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     batchMutate: op.post('/tables/{schema}/{name}/batch-mutate', {
       access: { permission: 'system:db-admin:write', platformOnly: 'multi-tenant' },
@@ -727,6 +735,7 @@ export const dbAdminContract = defineContract(
       body: dbAdminBatchMutateSchema,
       response: dbAdminBatchMutateResultSchema,
       summary: '批量变更行（事务：插入 / 更新 / 删除）',
+      command: { type: 'db.admin.tables.schema.name.batch.mutate.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     previewBatchMutate: op.post('/tables/{schema}/{name}/batch-preview', {
       access: { permission: 'system:db-admin:write', platformOnly: 'multi-tenant' },
@@ -735,6 +744,7 @@ export const dbAdminContract = defineContract(
       body: dbAdminBatchMutateSchema.extend({ inspectConflicts: z.boolean().optional() }),
       response: dbAdminBatchPreviewSchema,
       summary: '预览批量变更 SQL',
+      command: { type: 'db.admin.tables.schema.name.batch.preview.post', execution: 'sync', idempotency: 'natural' },
     }),
     importRows: op.post('/tables/{schema}/{name}/import', {
       access: { permission: 'system:db-admin:write', platformOnly: 'multi-tenant' },
@@ -743,6 +753,7 @@ export const dbAdminContract = defineContract(
       body: dbAdminImportRowsSchema,
       response: dbAdminImportResultSchema,
       summary: '批量导入数据（CSV / JSON）',
+      command: { type: 'db.admin.tables.schema.name.import.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     previewImportRows: op.post('/tables/{schema}/{name}/import-preview', {
       access: { permission: 'system:db-admin:write', platformOnly: 'multi-tenant' },
@@ -750,6 +761,7 @@ export const dbAdminContract = defineContract(
       body: dbAdminImportPreviewSchema,
       response: dbAdminImportPreviewResultSchema,
       summary: '预检表数据导入',
+      command: { type: 'db.admin.tables.schema.name.import.preview.post', execution: 'sync', idempotency: 'natural' },
     }),
     submitImportRows: op.post('/tables/{schema}/{name}/import-task', {
       access: { permission: 'system:db-admin:write', platformOnly: 'multi-tenant' },
@@ -758,12 +770,14 @@ export const dbAdminContract = defineContract(
       body: dbAdminImportTaskSchema,
       response: dbAdminImportTaskResultSchema,
       summary: '提交表数据导入任务',
+      command: { type: 'db.admin.tables.schema.name.import.task.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     truncateTable: op.post('/tables/{schema}/{name}/truncate', {
       access: { permission: 'system:db-admin:write', platformOnly: 'multi-tenant' },
       audit: '截断表 TRUNCATE',
       params: dbAdminTableParam,
       summary: '截断表（TRUNCATE）',
+      command: { type: 'db.admin.tables.schema.name.truncate.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     exportTableSql: op.get('/tables/{schema}/{name}/export.sql', {
       access: { permission: 'system:db-admin:export', platformOnly: 'multi-tenant' },
@@ -786,12 +800,14 @@ export const dbAdminContract = defineContract(
       params: dbAdminTableParam,
       body: dbAdminMaintenanceActionSchema,
       summary: '执行表维护（VACUUM / ANALYZE / REINDEX）',
+      command: { type: 'db.admin.tables.schema.name.maintenance.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     refreshMatview: op.post('/tables/{schema}/{name}/refresh', {
       access: { permission: 'system:db-admin:maintain', platformOnly: 'multi-tenant' },
       audit: '刷新物化视图',
       params: dbAdminTableParam,
       summary: '刷新物化视图',
+      command: { type: 'db.admin.tables.schema.name.refresh.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     query: op.post('/query', {
       access: { permission: 'system:db-admin:query', platformOnly: 'multi-tenant' },
@@ -799,6 +815,7 @@ export const dbAdminContract = defineContract(
       body: dbAdminQueryBodySchema,
       response: dbAdminQueryResultSchema,
       summary: '执行只读 SQL',
+      command: { type: 'db.admin.query.post', execution: 'sync', idempotency: 'natural' },
     }),
     cancelQuery: op.post('/query/cancel', {
       access: { permission: 'system:db-admin:query', platformOnly: 'multi-tenant' },
@@ -806,6 +823,7 @@ export const dbAdminContract = defineContract(
       body: dbAdminCancelQuerySchema,
       response: dbAdminOpResultSchema,
       summary: '取消正在执行的查询',
+      command: { type: 'db.admin.query.cancel.post', execution: 'sync', idempotency: 'natural' },
     }),
     exportQueryCsv: op.post('/query/export.csv', {
       access: { permission: 'system:db-admin:export', platformOnly: 'multi-tenant' },
@@ -813,6 +831,7 @@ export const dbAdminContract = defineContract(
       body: dbAdminExportQueryBodySchema,
       kind: 'csv',
       summary: '导出 SQL 结果 CSV',
+      command: { type: 'db.admin.query.export.csv.post', execution: 'sync', idempotency: 'natural' },
     }),
     exportQueryJson: op.post('/query/export.json', {
       access: { permission: 'system:db-admin:export', platformOnly: 'multi-tenant' },
@@ -820,6 +839,7 @@ export const dbAdminContract = defineContract(
       body: dbAdminExportQueryBodySchema,
       kind: 'file',
       summary: '导出 SQL 结果 JSON',
+      command: { type: 'db.admin.query.export.json.post', execution: 'sync', idempotency: 'natural' },
     }),
     explain: op.post('/explain', {
       access: { permission: 'system:db-admin:query', platformOnly: 'multi-tenant' },
@@ -827,6 +847,7 @@ export const dbAdminContract = defineContract(
       body: dbAdminExplainBodySchema,
       response: dbAdminExplainResultSchema,
       summary: 'EXPLAIN 查询计划',
+      command: { type: 'db.admin.explain.post', execution: 'sync', idempotency: 'natural' },
     }),
     history: op.get('/query/history', {
       access: { permission: 'system:db-admin:view', platformOnly: 'multi-tenant' },
@@ -839,11 +860,13 @@ export const dbAdminContract = defineContract(
       audit: '删除查询历史',
       params: idParam,
       summary: '删除一条查询历史',
+      command: { type: 'db.admin.query.history.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     clearHistory: op.delete('/query/history', {
       access: { permission: 'system:db-admin:workspace', platformOnly: 'multi-tenant' },
       audit: '清空查询历史',
       summary: '清空查询历史',
+      command: { type: 'db.admin.query.history.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     erDiagram: op.get('/er-diagram', {
       access: { permission: 'system:db-admin:view', platformOnly: 'multi-tenant' },
@@ -866,6 +889,7 @@ export const dbAdminContract = defineContract(
       body: createDbQueryFavoriteSchema,
       response: dbQueryFavoriteSchema,
       summary: '新增 SQL 收藏',
+      command: { type: 'db.admin.query.favorites.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     updateFavorite: op.put('/query-favorites/{id}', {
       access: { permission: 'system:db-admin:workspace', platformOnly: 'multi-tenant' },
@@ -874,12 +898,14 @@ export const dbAdminContract = defineContract(
       body: updateDbQueryFavoriteSchema,
       response: dbQueryFavoriteSchema,
       summary: '更新 SQL 收藏',
+      command: { type: 'db.admin.query.favorites.id.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     removeFavorite: op.delete('/query-favorites/{id}', {
       access: { permission: 'system:db-admin:workspace', platformOnly: 'multi-tenant' },
       audit: '删除 SQL 收藏',
       params: idParam,
       summary: '删除 SQL 收藏',
+      command: { type: 'db.admin.query.favorites.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     activity: op.get('/activity', {
       access: { permission: 'system:db-admin:view', platformOnly: 'multi-tenant' },
@@ -892,6 +918,7 @@ export const dbAdminContract = defineContract(
       params: dbAdminBackendPidParam,
       response: dbAdminOpResultSchema,
       summary: '取消查询',
+      command: { type: 'db.admin.activity.pid.cancel.post', execution: 'sync', idempotency: 'natural' },
     }),
     terminateBackend: op.post('/activity/{pid}/terminate', {
       access: { permission: 'system:db-admin:maintain', platformOnly: 'multi-tenant' },
@@ -899,6 +926,7 @@ export const dbAdminContract = defineContract(
       params: dbAdminBackendPidParam,
       response: dbAdminOpResultSchema,
       summary: '终止连接',
+      command: { type: 'db.admin.activity.pid.terminate.post', execution: 'sync', idempotency: 'natural' },
     }),
     maintenanceTables: op.get('/maintenance/tables', {
       access: { permission: 'system:db-admin:view', platformOnly: 'multi-tenant' },
@@ -943,12 +971,14 @@ export const dbAdminContract = defineContract(
       body: createDbBackupSchema,
       response: dbBackupCreatedSchema,
       summary: '创建数据库备份',
+      command: { type: 'db.admin.backups.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     removeBackup: op.delete('/backups/{id}', {
       access: { permission: 'system:db-admin:maintain', platformOnly: 'multi-tenant' },
       audit: '删除数据库备份',
       params: idParam,
       summary: '删除数据库备份记录',
+      command: { type: 'db.admin.backups.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     markBackupFailed: op.post('/backups/{id}/mark-failed', {
       access: { permission: 'system:db-admin:maintain', platformOnly: 'multi-tenant' },
@@ -956,6 +986,7 @@ export const dbAdminContract = defineContract(
       params: idParam,
       response: dbBackupSchema,
       summary: '人工结束卡死备份记录',
+      command: { type: 'db.admin.backups.id.mark.failed.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '数据库管理', tags: ['DbAdmin'] },

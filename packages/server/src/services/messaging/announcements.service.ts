@@ -22,6 +22,13 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { listBusinessFiles, saveBusinessFiles } from '../files/business-files.service';
 import { formatNullableDateTime, formatTimestamps, parseDateTimeInput } from '../../lib/datetime';
 import { sanitizeCmsHtml } from '../cms/cms-html-sanitizer';
+import { deferTransactionEffectIfActive } from '../../lib/transaction-effects';
+
+let announcementWsSeq = 0;
+function scheduleAfterCommandOrImmediate(run: () => void): void {
+  if (deferTransactionEffectIfActive(`announcement-ws:${++announcementWsSeq}`, async () => run())) return;
+  setImmediate(run);
+}
 
 // ─── 数据映射 ─────────────────────────────────────────────────────────────────
 
@@ -131,7 +138,7 @@ async function resolveAnnouncementAudience(
 }
 
 function dispatchToAudience(audience: 'all' | Set<number>, message: WsMessage, tenantId: number | null) {
-  setImmediate(() => {
+  scheduleAfterCommandOrImmediate(() => {
     if (audience === 'all') broadcastScoped(tenantId, message);
     else for (const uid of audience) sendToUser(uid, message);
   });
@@ -158,7 +165,7 @@ export async function listPublishedForUser() {
 export async function markAnnouncementRead(announcementId: number) {
   const userId = currentUser().userId;
   await db.insert(announcementReads).values({ announcementId, userId }).onConflictDoNothing();
-  setImmediate(() => sendToUser(userId, { type: 'announcement:read', payload: { id: announcementId } }));
+  scheduleAfterCommandOrImmediate(() => sendToUser(userId, { type: 'announcement:read', payload: { id: announcementId } }));
 }
 
 export async function markAllAnnouncementsRead() {
@@ -175,7 +182,7 @@ export async function markAllAnnouncementsRead() {
     .insert(announcementReads)
     .values(unreadIds.map((announcementId) => ({ announcementId, userId })))
     .onConflictDoNothing();
-  setImmediate(() => sendToUser(userId, { type: 'announcement:read-all', payload: {} }));
+  scheduleAfterCommandOrImmediate(() => sendToUser(userId, { type: 'announcement:read-all', payload: {} }));
 }
 
 export async function getUnreadAnnouncementCount(): Promise<number> {

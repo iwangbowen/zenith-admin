@@ -19,6 +19,7 @@ import logger from '../../lib/logger';
 import { pageOffset } from '../../lib/pagination';
 import { buildWhere } from '../../lib/where-helpers';
 import { entityMapper } from '../../lib/entity-map';
+import { deferTransactionEffectIfActive } from '../../lib/transaction-effects';
 import type { JobSourceRawSummary } from '../../lib/job-monitor/registry';
 
 type DbBackupWithCreator = typeof dbBackups.$inferSelect & { createdByUser: { nickname: string | null } | null };
@@ -175,9 +176,13 @@ export async function createDbBackup(input: CreateDbBackupInput) {
   const backupName = name || `${type}-${formatFileTimestamp()}`;
   const [backup] = await db.insert(dbBackups).values({ name: backupName, type, status: 'pending' }).returning();
   const runBackup = type === 'pg_dump' ? createPgDumpBackup : createDrizzleExportBackup;
-  runBackup(backup.id).catch((err) => {
-    logger.error(`备份任务 ${backup.id} 失败`, err);
-  });
+  const startBackup = () => {
+    runBackup(backup.id).catch((err) => {
+      logger.error(`备份任务 ${backup.id} 失败`, err);
+    });
+  };
+  const deferred = deferTransactionEffectIfActive(`db-backup:${backup.id}`, async () => startBackup());
+  if (!deferred) startBackup();
   return { id: backup.id, name: backupName, status: 'pending' as const };
 }
 

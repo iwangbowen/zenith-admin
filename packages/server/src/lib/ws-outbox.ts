@@ -18,6 +18,10 @@ import { db } from '../db';
 import { wsDeliveryOutbox } from '../db/schema';
 import logger from './logger';
 import { scheduleSendPerUser, scheduleSendToUsers, sendRawToSocket, sendToUser } from './ws-manager';
+import { deferTransactionEffectIfActive } from './transaction-effects';
+
+let wsOutboxDeferSeq = 0;
+const wsOutboxDeferKey = (): string => `ws-outbox:${++wsOutboxDeferSeq}`;
 
 /** 未 ack 行保留时长：超期由清理任务删除（重连补投窗口） */
 export const WS_OUTBOX_TTL_MS = 3 * 24 * 60 * 60 * 1000;
@@ -63,13 +67,15 @@ export async function sendToUserReliable(userId: number, message: WsMessage): Pr
 /** 批量落库 + 延后一拍批量推送（聊天群发等同载荷多收件人；schedule 语义与 ws-manager 的 scheduleSendToUsers 一致）。 */
 export function scheduleSendToUsersReliable(members: { userId: number }[], message: WsMessage): void {
   if (members.length === 0) return;
-  setImmediate(() => {
+  const run = () => {
     void scheduleSendToUsersReliableNow(members, message).catch((err) => {
       // 落库失败时回退旧的直推语义：在线用户至少能收到，离线用户靠重连后的 HTTP 刷新兜底
       logger.error('[ws-outbox] 批量可靠投递落库失败，回退直推', err);
       scheduleSendToUsers(members, message);
     });
-  });
+  };
+  if (deferTransactionEffectIfActive(wsOutboxDeferKey(), async () => run())) return;
+  setImmediate(run);
 }
 
 async function scheduleSendToUsersReliableNow(members: { userId: number }[], message: WsMessage): Promise<void> {
@@ -98,7 +104,7 @@ async function scheduleSendToUsersReliableNow(members: { userId: number }[], mes
 /** 每收件人一份专属载荷的可靠批量投递（站内信群发） */
 export function scheduleSendPerUserReliable(entries: Array<{ userId: number; message: WsMessage }>): void {
   if (entries.length === 0) return;
-  setImmediate(() => {
+  const run = () => {
     void (async () => {
       const expiresAt = new Date(Date.now() + WS_OUTBOX_TTL_MS);
       const rows = await db
@@ -136,7 +142,9 @@ export function scheduleSendPerUserReliable(entries: Array<{ userId: number; mes
       logger.error('[ws-outbox] 按人可靠投递落库失败，回退直推', err);
       scheduleSendPerUser(entries);
     });
-  });
+  };
+  if (deferTransactionEffectIfActive(wsOutboxDeferKey(), async () => run())) return;
+  setImmediate(run);
 }
 
 /** 客户端 ack：删除已处理行（幂等，重复 ack 无副作用） */

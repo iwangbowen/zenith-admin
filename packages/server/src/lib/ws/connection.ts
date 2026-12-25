@@ -21,9 +21,13 @@ import {
 } from './state';
 import { remoteWsNodes } from './stats';
 import { onWsFanout, publishWsFanout } from '../ws-fanout';
+import { deferTransactionEffectIfActive } from '../transaction-effects';
 import { config } from '../../config';
 import { type WsMessage } from '@zenith/shared/platform';
 import type { WSContext } from 'hono/ws';
+
+let wsDeferSeq = 0;
+const wsDeferKey = (): string => `ws-schedule:${++wsDeferSeq}`;
 
 export interface WsConnectionMeta {
   ip?: string | null;
@@ -284,11 +288,13 @@ export function closeUserConnections(userId: number, reason?: string) {
  */
 export function scheduleSendToUsers(members: { userId: number }[], message: WsMessage): void {
   if (members.length === 0) return;
-  setImmediate(() => {
+  const run = () => {
     const targets = [...new Set(members.map((m) => m.userId))];
     for (const userId of targets) deliverToUser(userId, message);
     publishWsFanout({ kind: 'users', targets, message });
-  });
+  };
+  if (deferTransactionEffectIfActive(`${wsDeferKey()}:users`, async () => run())) return;
+  setImmediate(run);
 }
 
 /**
@@ -297,14 +303,17 @@ export function scheduleSendToUsers(members: { userId: number }[], message: WsMe
  */
 export function scheduleSendPerUser(entries: Array<{ userId: number; message: WsMessage }>): void {
   if (entries.length === 0) return;
-  setImmediate(() => {
+  const run = () => {
     const wire = entries.map((e) => ({ target: e.userId, message: e.message }));
     for (const entry of wire) deliverToUser(entry.target, entry.message);
     publishWsFanout({ kind: 'perUser', entries: wire });
-  });
+  };
+  if (deferTransactionEffectIfActive(`${wsDeferKey()}:per-user`, async () => run())) return;
+  setImmediate(run);
 }
 
 /** 全量广播的延后版本：先让当前 HTTP 响应落盘，下一个 I/O tick 再推送 */
 export function scheduleBroadcast(message: WsMessage): void {
+  if (deferTransactionEffectIfActive(`${wsDeferKey()}:broadcast`, async () => broadcast(message))) return;
   setImmediate(() => broadcast(message));
 }

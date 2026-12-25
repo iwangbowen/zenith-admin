@@ -152,6 +152,7 @@ export const chatContract = defineContract(
       params: idParam,
       body: chatCallRecordSchema,
       summary: '写入通话记录（系统消息）',
+      command: { type: 'chat.conversations.id.call.record.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
 
     // 会话
@@ -171,6 +172,7 @@ export const chatContract = defineContract(
       body: createDirectConversationSchema,
       response: chatConversationSchema,
       summary: '创建或获取单聊会话',
+      command: { type: 'chat.conversations.direct.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     messages: op.get('/conversations/{id}/messages', {
       access: 'authenticated',
@@ -207,6 +209,7 @@ export const chatContract = defineContract(
       body: sendChatMessageSchema,
       response: chatMessageSchema,
       summary: '发送消息',
+      command: { type: 'chat.conversations.id.messages.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     pinnedMessages: op.get('/conversations/{id}/pinned-messages', {
       access: 'authenticated',
@@ -227,14 +230,17 @@ export const chatContract = defineContract(
       body: editChatMessageSchema,
       response: chatMessageSchema,
       summary: '编辑消息（24小时内，仅文本）',
+      command: { type: 'chat.messages.id.edit.patch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
-    recallMessage: op.patch('/messages/{id}/recall', { access: 'authenticated', params: idParam, summary: '撤回消息' }),
+    recallMessage: op.patch('/messages/{id}/recall', { access: 'authenticated', params: idParam, summary: '撤回消息',   command: { type: 'chat.messages.id.recall.patch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+}),
     favoriteMessage: op.patch('/messages/{id}/favorite', {
       access: 'authenticated',
       params: idParam,
       body: toggleChatMessageFavoriteSchema,
       response: chatMessageSchema,
       summary: '收藏或取消收藏消息',
+      command: { type: 'chat.messages.id.favorite.patch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     pinMessage: op.patch('/messages/{id}/pin', {
       access: 'authenticated',
@@ -242,11 +248,13 @@ export const chatContract = defineContract(
       body: toggleChatMessagePinSchema,
       response: chatMessageSchema,
       summary: '置顶或取消置顶消息',
+      command: { type: 'chat.messages.id.pin.patch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     markRead: op.post('/conversations/{id}/read', {
       access: 'authenticated',
       params: idParam,
       summary: '标记会话已读',
+      command: { type: 'chat.conversations.id.read.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     readStates: op.get('/conversations/{id}/read-states', {
       access: 'authenticated',
@@ -259,12 +267,14 @@ export const chatContract = defineContract(
       body: createGroupConversationSchema,
       response: chatConversationSchema,
       summary: '创建群聊',
+      command: { type: 'chat.conversations.group.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     archiveConversation: op.patch('/conversations/{id}/archive', {
       access: 'authenticated',
       params: idParam,
       body: archiveChatConversationSchema,
       summary: '归档或取消归档会话',
+      command: { type: 'chat.conversations.id.archive.patch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
 
     // 常用语（个人快捷回复）
@@ -317,6 +327,7 @@ export const chatContract = defineContract(
       body: createChatScheduledMessageSchema,
       response: chatScheduledMessageSchema,
       summary: '创建定时消息',
+      command: { type: 'chat.conversations.id.scheduled.messages.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     scheduledMessages: op.get('/scheduled-messages', {
       access: 'authenticated',
@@ -328,6 +339,7 @@ export const chatContract = defineContract(
       access: 'authenticated',
       params: idParam,
       summary: '取消定时消息',
+      command: { type: 'chat.scheduled.messages.id.cancel.patch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
 
     // 自定义表情
@@ -361,12 +373,14 @@ export const chatContract = defineContract(
       params: idParam,
       response: chatGroupInviteSchema,
       summary: '获取/生成群邀请链接（群主/管理员）',
+      command: { type: 'chat.conversations.id.invite.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     resetInvite: op.post('/conversations/{id}/invite/reset', {
       access: 'authenticated',
       params: idParam,
       response: chatGroupInviteSchema,
       summary: '重置群邀请链接（群主/管理员）',
+      command: { type: 'chat.conversations.id.invite.reset.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     inviteInfo: op.get('/invites/{token}', {
       access: 'authenticated',
@@ -380,6 +394,7 @@ export const chatContract = defineContract(
       body: joinChatByInviteSchema,
       response: chatJoinResultSchema,
       summary: '通过邀请链接加入群聊',
+      command: { type: 'chat.invites.token.join.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     joinRequests: op.get('/conversations/{id}/join-requests', {
       access: 'authenticated',
@@ -392,12 +407,14 @@ export const chatContract = defineContract(
       params: idParam,
       body: handleChatJoinRequestSchema,
       summary: '审批入群申请（群主/管理员）',
+      command: { type: 'chat.join.requests.id.patch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     setJoinApproval: op.patch('/conversations/{id}/join-approval', {
       access: 'authenticated',
       params: idParam,
       body: setChatJoinApprovalSchema,
       summary: '开启/关闭入群审批（群主/管理员）',
+      command: { type: 'chat.conversations.id.join.approval.patch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
 
     // 组织架构选人 / 群成员
@@ -417,69 +434,81 @@ export const chatContract = defineContract(
       params: idParam,
       body: addChatGroupMemberSchema,
       summary: '添加群成员',
+      command: { type: 'chat.conversations.id.members.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     pinConversation: op.patch('/conversations/{id}/pin', {
       access: 'authenticated',
       params: idParam,
       body: pinChatConversationSchema,
       summary: '置顶或取消置顶会话',
+      command: { type: 'chat.conversations.id.pin.patch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     starConversation: op.patch('/conversations/{id}/star', {
       access: 'authenticated',
       params: idParam,
       body: starChatConversationSchema,
       summary: '标记或取消星标会话',
+      command: { type: 'chat.conversations.id.star.patch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     muteConversation: op.patch('/conversations/{id}/mute', {
       access: 'authenticated',
       params: idParam,
       body: muteChatConversationSchema,
       summary: '免打扰或取消免打扰会话',
+      command: { type: 'chat.conversations.id.mute.patch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     disbandConversation: op.delete('/conversations/{id}/disband', {
       access: 'authenticated',
       params: idParam,
       summary: '解散群聊（群主专属）',
+      command: { type: 'chat.conversations.id.disband.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     removeConversation: op.delete('/conversations/{id}', {
       access: 'authenticated',
       params: idParam,
       summary: '删除（退出）会话',
+      command: { type: 'chat.conversations.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     removeGroupMember: op.delete('/conversations/{id}/members/{userId}', {
       access: 'authenticated',
       params: chatConversationMemberParams,
       summary: '移除群成员（群主/管理员）',
+      command: { type: 'chat.conversations.id.members.userId.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     updateGroupInfo: op.patch('/conversations/{id}/group-info', {
       access: 'authenticated',
       params: idParam,
       body: updateChatGroupInfoSchema,
       summary: '更新群聊名称或公告（群主/管理员）',
+      command: { type: 'chat.conversations.id.group.info.patch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     transferGroup: op.post('/conversations/{id}/transfer', {
       access: 'authenticated',
       params: idParam,
       body: transferChatGroupSchema,
       summary: '转让群主',
+      command: { type: 'chat.conversations.id.transfer.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     setMemberRole: op.patch('/conversations/{id}/members/{userId}/role', {
       access: 'authenticated',
       params: chatConversationMemberParams,
       body: setChatMemberRoleSchema,
       summary: '设置/取消群管理员（群主专属）',
+      command: { type: 'chat.conversations.id.members.userId.role.patch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     muteMember: op.patch('/conversations/{id}/members/{userId}/mute', {
       access: 'authenticated',
       params: chatConversationMemberParams,
       body: muteChatMemberSchema,
       summary: '禁言/解除禁言群成员（群主/管理员）',
+      command: { type: 'chat.conversations.id.members.userId.mute.patch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     setMuteAll: op.patch('/conversations/{id}/mute-all', {
       access: 'authenticated',
       params: idParam,
       body: setChatMuteAllSchema,
       summary: '开启/关闭全员禁言（群主/管理员）',
+      command: { type: 'chat.conversations.id.mute.all.patch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     announcementHistory: op.get('/conversations/{id}/announcement-history', {
       access: 'authenticated',
@@ -491,6 +520,7 @@ export const chatContract = defineContract(
       access: 'authenticated',
       params: chatConversationMessageParams,
       summary: '删除群公告历史（群主/管理员）',
+      command: { type: 'chat.conversations.id.announcement.history.messageId.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
 
     // 转发 / 删除 / 搜索 / 表情回应 / 投票
@@ -498,11 +528,13 @@ export const chatContract = defineContract(
       access: 'authenticated',
       body: forwardMessagesSchema,
       summary: '转发消息（逐条或合并）',
+      command: { type: 'chat.messages.forward.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     batchDeleteMessages: op.post('/messages/batch-delete', {
       access: 'authenticated',
       body: batchDeleteChatMessagesSchema,
       summary: '批量删除消息（仅对自己隐藏）',
+      command: { type: 'chat.messages.batch.delete.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     globalSearch: op.get('/messages/global-search', {
       access: 'authenticated',
@@ -516,6 +548,7 @@ export const chatContract = defineContract(
       body: toggleChatReactionSchema,
       response: z.array(chatReactionGroupSchema),
       summary: '切换消息表情回应（加/取消）',
+      command: { type: 'chat.messages.id.reactions.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     vote: op.post('/messages/{id}/vote', {
       access: 'authenticated',
@@ -523,6 +556,7 @@ export const chatContract = defineContract(
       body: submitChatVoteSchema,
       response: chatMessageSchema,
       summary: '参与投票',
+      command: { type: 'chat.messages.id.vote.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { tags: ['Chat'] },

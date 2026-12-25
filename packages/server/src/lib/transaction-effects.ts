@@ -23,6 +23,17 @@ export function rememberTransactionEffect(tx: DbExecutor, key: string, effect: (
 }
 
 /**
+ * 若当前处于 Command Kernel 事务中，把非持久化副作用（WS 推送、后台启动）延后到提交后执行；
+ * 成功接管返回 true，调用方在 false 时沿用原有调度路径。
+ */
+export function deferTransactionEffectIfActive(key: string, effect: () => Promise<unknown>): boolean {
+  const root = commandTransactionRoot.getStore();
+  if (!root) return false;
+  rememberTransactionEffect(root, key, effect);
+  return true;
+}
+
+/**
  * Only call after the owning transaction commits. A rolled back executor is never flushed.
  * 命令事务内的嵌套 savepoint 释放时只把提示转交给外层，不执行真实副作用。
  */

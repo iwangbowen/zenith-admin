@@ -157,8 +157,10 @@ export const announcementContract = defineContract(
       response: announcementUnreadCountSchema,
       summary: '未读公告数',
     }),
-    markRead: op.post('/{id}/read', { access: 'authenticated', params: idParam, summary: '标记已读' }),
-    markAllRead: op.post('/read-all', { access: 'authenticated', summary: '全部标记已读' }),
+    markRead: op.post('/{id}/read', { access: 'authenticated', params: idParam, summary: '标记已读',   command: { type: 'announcements.id.read.post', execution: 'sync', idempotency: 'natural' },
+}),
+    markAllRead: op.post('/read-all', { access: 'authenticated', summary: '全部标记已读',   command: { type: 'announcements.read.all.post', execution: 'sync', idempotency: 'natural' },
+}),
     inbox: op.get('/inbox', {
       access: 'authenticated',
       query: announcementInboxQuery,
@@ -176,6 +178,7 @@ export const announcementContract = defineContract(
       audit: '批量删除公告',
       body: batchIdsBody,
       summary: '批量删除',
+      command: { type: 'announcements.batch.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     readStats: op.get('/{id}/read-stats', {
       access: { permission: 'system:announcement:list' },
@@ -196,6 +199,7 @@ export const announcementContract = defineContract(
       body: createAnnouncementSchema,
       response: announcementSchema,
       summary: '创建公告',
+      command: { type: 'announcements.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     update: op.put('/{id}', {
       access: { permission: 'system:announcement:update' },
@@ -204,12 +208,14 @@ export const announcementContract = defineContract(
       body: updateAnnouncementSchema,
       response: announcementSchema,
       summary: '更新公告',
+      command: { type: 'announcements.id.put', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     remove: op.delete('/{id}', {
       access: { permission: 'system:announcement:delete' },
       audit: '删除公告',
       params: idParam,
       summary: '删除公告',
+      command: { type: 'announcements.id.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '公告', tags: ['Announcements'] },

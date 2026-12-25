@@ -297,6 +297,7 @@ export const analyticsContract = defineContract(
       response: analyticsIngestReceiptSchema,
       public: true,
       summary: '批量上报用户行为事件并返回逐条接收结果',
+      command: { type: 'analytics.events.post', execution: 'sync', idempotency: 'natural' },
     }),
     config: op.get('/config', {
       query: analyticsSiteKeyQuery,
@@ -495,6 +496,7 @@ export const analyticsContract = defineContract(
       audit: '清除埋点数据',
       query: analyticsCleanQuery,
       summary: '清除埋点数据',
+      command: { type: 'analytics.clean.delete', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
 
     // 事件字典（Tracking Plan）
@@ -645,6 +647,7 @@ export const analyticsContract = defineContract(
       query: analyticsRollupQuery,
       response: asyncTaskSchema,
       summary: '重建每日聚合（异步任务）',
+      command: { type: 'analytics.rollup.rebuild.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
 
     // 用户分群 CRUD + 成员物化
@@ -660,6 +663,7 @@ export const analyticsContract = defineContract(
       body: createFrozenSegmentSchema,
       response: analyticsUserSegmentSchema,
       summary: '从漏斗 / 留存分析结果冻结分群',
+      command: { type: 'analytics.segments.frozen.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     createSegment: op.post('/segments', {
       command: {
@@ -719,6 +723,7 @@ export const analyticsContract = defineContract(
       params: idParam,
       response: asyncTaskSchema,
       summary: '重算分群成员（异步任务）',
+      command: { type: 'analytics.segments.id.materialize.post', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '行为分析', tags: ['Analytics'] },
