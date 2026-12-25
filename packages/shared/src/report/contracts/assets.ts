@@ -256,6 +256,12 @@ export const reportAssetContract = defineContract(
       summary: '弃用公告列表',
     }),
     createDeprecation: op.post('/deprecations', {
+      command: {
+        type: 'report.assets.create-deprecation',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:deprecation:create' },
       audit: '创建弃用公告',
       body: createReportDeprecationNoticeSchema,
@@ -263,6 +269,12 @@ export const reportAssetContract = defineContract(
       summary: '创建弃用公告',
     }),
     updateDeprecation: op.put('/deprecations/{id}', {
+      command: {
+        type: 'report.assets.update-deprecation',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:deprecation:update' },
       audit: '更新弃用公告',
       params: idParam,
@@ -271,6 +283,12 @@ export const reportAssetContract = defineContract(
       summary: '更新弃用公告',
     }),
     publishDeprecation: op.post('/deprecations/{id}/publish', {
+      command: {
+        type: 'report.assets.publish-deprecation',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:deprecation:publish' },
       audit: '发布或撤销弃用公告',
       params: idParam,
@@ -279,6 +297,12 @@ export const reportAssetContract = defineContract(
       summary: '发布或撤销弃用公告',
     }),
     removeDeprecation: op.delete('/deprecations/{id}', {
+      command: {
+        type: 'report.assets.remove-deprecation',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:deprecation:delete' },
       audit: '删除弃用公告',
       params: idParam,
@@ -297,6 +321,12 @@ export const reportAssetContract = defineContract(
       summary: '资产模板详情',
     }),
     createTemplate: op.post('/templates', {
+      command: {
+        type: 'report.assets.create-template',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:asset-template:create' },
       audit: '创建资产模板',
       body: createReportAssetTemplateSchema,
@@ -304,6 +334,12 @@ export const reportAssetContract = defineContract(
       summary: '创建资产模板',
     }),
     updateTemplate: op.put('/templates/{id}', {
+      command: {
+        type: 'report.assets.update-template',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:asset-template:update' },
       audit: '更新资产模板',
       params: idParam,
@@ -312,6 +348,12 @@ export const reportAssetContract = defineContract(
       summary: '更新资产模板',
     }),
     cloneTemplate: op.post('/templates/{id}/clone', {
+      command: {
+        type: 'report.assets.clone-template',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:asset-template:create' },
       audit: '克隆资产模板',
       params: idParam,
@@ -320,6 +362,12 @@ export const reportAssetContract = defineContract(
       summary: '克隆资产模板',
     }),
     applyTemplate: op.post('/templates/{id}/apply', {
+      command: {
+        type: 'report.assets.apply-template',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:asset-template:apply' },
       audit: '应用资产模板',
       params: idParam,
@@ -328,6 +376,12 @@ export const reportAssetContract = defineContract(
       summary: '应用资产模板',
     }),
     removeTemplate: op.delete('/templates/{id}', {
+      command: {
+        type: 'report.assets.remove-template',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:asset-template:delete' },
       audit: '删除资产模板',
       params: idParam,

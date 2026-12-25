@@ -39,6 +39,12 @@ export const reportCategoryContract = defineContract(
       summary: '分类轻量下拉',
     }),
     create: op.post('/', {
+      command: {
+        type: 'report.categories.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:update' },
       audit: '创建报表分类',
       body: createReportCategorySchema,
@@ -46,6 +52,12 @@ export const reportCategoryContract = defineContract(
       summary: '创建分类',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'report.categories.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:update' },
       audit: '更新报表分类',
       params: idParam,
@@ -54,6 +66,12 @@ export const reportCategoryContract = defineContract(
       summary: '更新分类',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'report.categories.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:update' },
       audit: '删除报表分类',
       params: idParam,

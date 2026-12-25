@@ -131,6 +131,12 @@ export const reportMetricContract = defineContract(
       summary: '指标详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'report.metrics.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:metric:create' },
       audit: '创建指标',
       body: createReportMetricSchema,
@@ -138,6 +144,12 @@ export const reportMetricContract = defineContract(
       summary: '创建指标',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'report.metrics.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:metric:update' },
       audit: '更新指标',
       params: idParam,
@@ -146,6 +158,7 @@ export const reportMetricContract = defineContract(
       summary: '更新指标',
     }),
     evaluate: op.post('/{id}/evaluate', {
+      command: { type: 'report.metrics.evaluate', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'report:metric:evaluate' },
       params: idParam,
       body: reportMetricEvaluateSchema,
@@ -153,6 +166,12 @@ export const reportMetricContract = defineContract(
       summary: '计算指标',
     }),
     publish: op.post('/{id}/publish', {
+      command: {
+        type: 'report.metrics.publish',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:metric:publish' },
       audit: '发布指标',
       params: idParam,
@@ -161,6 +180,12 @@ export const reportMetricContract = defineContract(
       summary: '直接发布指标',
     }),
     deprecate: op.post('/{id}/deprecate', {
+      command: {
+        type: 'report.metrics.deprecate',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:metric:publish' },
       audit: '废弃指标',
       params: idParam,
@@ -175,6 +200,12 @@ export const reportMetricContract = defineContract(
       summary: '指标引用',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'report.metrics.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:metric:delete' },
       audit: '删除指标',
       params: idParam,

@@ -104,6 +104,12 @@ export const reportAlertContract = defineContract(
       summary: '预警规则列表',
     }),
     batchStatus: op.put('/batch-status', {
+      command: {
+        type: 'report.alerts.batch-status',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:alert:update' },
       audit: '批量更新报表预警状态',
       body: reportBatchEnabledSchema,
@@ -116,6 +122,12 @@ export const reportAlertContract = defineContract(
       summary: '预警规则详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'report.alerts.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:alert:create' },
       audit: '创建报表预警',
       body: createReportAlertSchema,
@@ -123,6 +135,12 @@ export const reportAlertContract = defineContract(
       summary: '创建预警规则',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'report.alerts.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:alert:update' },
       audit: '更新报表预警',
       params: idParam,
@@ -131,6 +149,12 @@ export const reportAlertContract = defineContract(
       summary: '更新预警规则',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'report.alerts.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:alert:delete' },
       audit: '删除报表预警',
       params: idParam,

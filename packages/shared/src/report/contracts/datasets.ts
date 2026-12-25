@@ -262,6 +262,7 @@ export const reportDatasetContract = defineContract(
       summary: '数据集轻量下拉',
     }),
     preview: op.post('/preview', {
+      command: { type: 'report.datasets.preview', execution: 'sync', idempotency: 'natural' },
       access: { permission: ['report:dataset:create', 'report:dataset:update'] },
       body: reportDatasetPreviewSchema,
       response: reportDataResultSchema,
@@ -274,6 +275,7 @@ export const reportDatasetContract = defineContract(
       summary: '解析上传的文件数据集（Excel / CSV → 列与数据行）',
     }),
     data: op.post('/{id}/data', {
+      command: { type: 'report.datasets.data', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'report:dataset:list' },
       params: idParam,
       body: reportDatasetDataBodySchema,
@@ -281,6 +283,12 @@ export const reportDatasetContract = defineContract(
       summary: '取数据集数据（带参数）',
     }),
     batchStatus: op.put('/batch-status', {
+      command: {
+        type: 'report.datasets.batch-status',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dataset:update' },
       audit: '批量更新报表数据集状态',
       body: reportBatchStatusSchema,
@@ -305,6 +313,12 @@ export const reportDatasetContract = defineContract(
       summary: '数据集详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'report.datasets.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dataset:create' },
       audit: '创建报表数据集',
       body: createReportDatasetSchema,
@@ -312,6 +326,12 @@ export const reportDatasetContract = defineContract(
       summary: '创建数据集',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'report.datasets.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dataset:update' },
       audit: '更新报表数据集',
       params: idParam,
@@ -320,12 +340,24 @@ export const reportDatasetContract = defineContract(
       summary: '更新数据集',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'report.datasets.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dataset:delete' },
       audit: '删除报表数据集',
       params: idParam,
       summary: '删除数据集',
     }),
     clone: op.post('/{id}/clone', {
+      command: {
+        type: 'report.datasets.clone',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dataset:create' },
       audit: '复制报表数据集',
       params: idParam,

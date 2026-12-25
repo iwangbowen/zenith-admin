@@ -286,18 +286,26 @@ export const reportDashboardContract = defineContract(
       summary: '仪表盘轻量下拉',
     }),
     batch: op.post('/batch', {
+      command: { type: 'report.dashboards.batch', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'report:dashboard:list' },
       body: reportDashboardBatchSchema,
       response: z.array(reportDashboardSchema),
       summary: '批量获取仪表盘详情',
     }),
     batchStatus: op.put('/batch-status', {
+      command: {
+        type: 'report.dashboards.batch-status',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:update' },
       audit: '批量更新报表仪表盘状态',
       body: reportBatchStatusSchema,
       summary: '批量启停仪表盘',
     }),
     data: op.post('/{id}/data', {
+      command: { type: 'report.dashboards.data', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'report:dashboard:list' },
       params: idParam,
       query: reportDashboardViewQuery,
@@ -313,6 +321,12 @@ export const reportDashboardContract = defineContract(
       summary: '仪表盘详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'report.dashboards.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:create' },
       audit: '创建报表仪表盘',
       body: createReportDashboardSchema,
@@ -320,6 +334,12 @@ export const reportDashboardContract = defineContract(
       summary: '创建仪表盘',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'report.dashboards.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:update' },
       audit: '保存仪表盘草稿',
       params: idParam,
@@ -328,6 +348,12 @@ export const reportDashboardContract = defineContract(
       summary: '保存仪表盘草稿',
     }),
     publish: op.post('/{id}/publish', {
+      command: {
+        type: 'report.dashboards.publish',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:update' },
       audit: '发布报表仪表盘',
       params: idParam,
@@ -336,6 +362,12 @@ export const reportDashboardContract = defineContract(
       summary: '发布仪表盘',
     }),
     offline: op.post('/{id}/offline', {
+      command: {
+        type: 'report.dashboards.offline',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:update' },
       audit: '下线报表仪表盘',
       params: idParam,
@@ -344,12 +376,24 @@ export const reportDashboardContract = defineContract(
       summary: '下线仪表盘',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'report.dashboards.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:delete' },
       audit: '删除报表仪表盘',
       params: idParam,
       summary: '删除仪表盘',
     }),
     clone: op.post('/{id}/clone', {
+      command: {
+        type: 'report.dashboards.clone',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:create' },
       audit: '复制报表仪表盘',
       params: idParam,

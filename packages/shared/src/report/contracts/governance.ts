@@ -143,6 +143,12 @@ export const reportGovernanceContract = defineContract(
       summary: '资源权限列表',
     }),
     grantAcl: op.post('/acls', {
+      command: {
+        type: 'report.governance.grant-acl',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:resource:acl' },
       audit: '授予资源权限',
       body: grantReportResourceAclSchema,
@@ -150,6 +156,12 @@ export const reportGovernanceContract = defineContract(
       summary: '授予资源权限',
     }),
     updateAcl: op.put('/acls/{id}', {
+      command: {
+        type: 'report.governance.update-acl',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:resource:acl' },
       audit: '更新资源权限',
       params: idParam,
@@ -158,12 +170,19 @@ export const reportGovernanceContract = defineContract(
       summary: '更新资源权限',
     }),
     revokeAcl: op.delete('/acls/{id}', {
+      command: {
+        type: 'report.governance.revoke-acl',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:resource:acl' },
       audit: '撤销资源权限',
       params: idParam,
       summary: '撤销资源权限',
     }),
     checkAccess: op.post('/access/check', {
+      command: { type: 'report.governance.check-access', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'report:resource:access' },
       body: checkReportResourceAccessSchema,
       response: reportResourceAccessResultSchema,

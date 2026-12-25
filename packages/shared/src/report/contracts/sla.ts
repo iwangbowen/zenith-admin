@@ -96,6 +96,12 @@ export const reportSlaContract = defineContract(
       summary: 'SLA 规则详情',
     }),
     createRule: op.post('/rules', {
+      command: {
+        type: 'report.sla.create-rule',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:sla:create' },
       audit: '创建 SLA 规则',
       body: createReportSlaRuleSchema,
@@ -103,6 +109,12 @@ export const reportSlaContract = defineContract(
       summary: '创建 SLA 规则',
     }),
     updateRule: op.put('/rules/{id}', {
+      command: {
+        type: 'report.sla.update-rule',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:sla:update' },
       audit: '更新 SLA 规则',
       params: idParam,
@@ -111,6 +123,12 @@ export const reportSlaContract = defineContract(
       summary: '更新 SLA 规则',
     }),
     removeRule: op.delete('/rules/{id}', {
+      command: {
+        type: 'report.sla.remove-rule',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:sla:delete' },
       audit: '删除 SLA 规则',
       params: idParam,
@@ -130,6 +148,12 @@ export const reportSlaContract = defineContract(
       summary: 'SLA 违规列表',
     }),
     updateViolationStatus: op.post('/violations/{id}/status', {
+      command: {
+        type: 'report.sla.update-violation-status',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:sla:update' },
       audit: '更新 SLA 违规状态',
       params: idParam,

@@ -67,6 +67,12 @@ export const reportFolderContract = defineContract(
       summary: '资源目录详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'report.folders.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:folder:create' },
       audit: '创建报表资源目录',
       body: createReportFolderSchema,
@@ -74,6 +80,12 @@ export const reportFolderContract = defineContract(
       summary: '创建资源目录',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'report.folders.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:folder:update' },
       audit: '更新报表资源目录',
       params: idParam,
@@ -82,6 +94,7 @@ export const reportFolderContract = defineContract(
       summary: '更新资源目录',
     }),
     move: op.post('/{id}/move', {
+      command: { type: 'report.folders.move', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'report:folder:update' },
       audit: '移动报表资源目录',
       params: idParam,
@@ -90,6 +103,12 @@ export const reportFolderContract = defineContract(
       summary: '移动资源目录',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'report.folders.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:folder:delete' },
       audit: '删除报表资源目录',
       params: idParam,

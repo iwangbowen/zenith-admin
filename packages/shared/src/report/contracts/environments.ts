@@ -100,6 +100,12 @@ export const reportEnvironmentContract = defineContract(
       summary: '环境列表',
     }),
     create: op.post('/', {
+      command: {
+        type: 'report.environments.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:environment:create' },
       audit: '创建报表环境',
       body: createReportEnvironmentSchema,
@@ -107,6 +113,12 @@ export const reportEnvironmentContract = defineContract(
       summary: '创建环境',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'report.environments.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:environment:update' },
       audit: '更新报表环境',
       params: idParam,
@@ -115,6 +127,12 @@ export const reportEnvironmentContract = defineContract(
       summary: '更新环境',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'report.environments.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:environment:delete' },
       audit: '删除报表环境',
       params: idParam,

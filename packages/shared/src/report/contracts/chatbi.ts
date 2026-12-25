@@ -163,6 +163,12 @@ export const reportChatbiContract = defineContract(
       summary: 'ChatBI 会话列表',
     }),
     createSession: op.post('/sessions', {
+      command: {
+        type: 'report.chatbi.create-session',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:chatbi:create' },
       audit: '创建 ChatBI 会话',
       body: createReportChatbiSessionSchema,
@@ -176,6 +182,12 @@ export const reportChatbiContract = defineContract(
       summary: 'ChatBI 会话详情与消息历史',
     }),
     updateSession: op.put('/sessions/{id}', {
+      command: {
+        type: 'report.chatbi.update-session',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:chatbi:update' },
       audit: '更新 ChatBI 会话',
       params: idParam,
@@ -184,6 +196,12 @@ export const reportChatbiContract = defineContract(
       summary: '更新 ChatBI 会话',
     }),
     archiveSession: op.post('/sessions/{id}/archive', {
+      command: {
+        type: 'report.chatbi.archive-session',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:chatbi:update' },
       audit: '归档 ChatBI 会话',
       params: idParam,
@@ -191,6 +209,12 @@ export const reportChatbiContract = defineContract(
       summary: '归档 ChatBI 会话',
     }),
     removeSession: op.delete('/sessions/{id}', {
+      command: {
+        type: 'report.chatbi.remove-session',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:chatbi:delete' },
       audit: '删除 ChatBI 会话',
       params: idParam,
@@ -205,6 +229,12 @@ export const reportChatbiContract = defineContract(
       summary: 'ChatBI 多轮提问',
     }),
     saveMessage: op.post('/messages/{id}/save', {
+      command: {
+        type: 'report.chatbi.save-message',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:chatbi:save' },
       audit: '保存 ChatBI 资源',
       params: idParam,

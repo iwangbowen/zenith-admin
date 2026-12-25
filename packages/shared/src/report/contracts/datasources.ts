@@ -147,6 +147,12 @@ export const reportDatasourceContract = defineContract(
       summary: '数据源轻量下拉',
     }),
     batchStatus: op.put('/batch-status', {
+      command: {
+        type: 'report.datasources.batch-status',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:datasource:update' },
       audit: '批量更新报表数据源状态',
       body: reportBatchStatusSchema,
@@ -159,6 +165,12 @@ export const reportDatasourceContract = defineContract(
       summary: '数据源详情',
     }),
     create: op.post('/', {
+      command: {
+        type: 'report.datasources.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:datasource:create' },
       audit: '创建报表数据源',
       body: createReportDatasourceSchema,
@@ -166,6 +178,12 @@ export const reportDatasourceContract = defineContract(
       summary: '创建数据源',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'report.datasources.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:datasource:update' },
       audit: '更新报表数据源',
       params: idParam,
@@ -174,6 +192,12 @@ export const reportDatasourceContract = defineContract(
       summary: '更新数据源',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'report.datasources.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:datasource:delete' },
       audit: '删除报表数据源',
       params: idParam,
@@ -193,6 +217,12 @@ export const reportDatasourceContract = defineContract(
       summary: '测试并持久化数据源健康状态',
     }),
     clone: op.post('/{id}/clone', {
+      command: {
+        type: 'report.datasources.clone',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:datasource:create' },
       audit: '复制报表数据源',
       params: idParam,

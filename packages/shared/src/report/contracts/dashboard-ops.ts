@@ -191,6 +191,12 @@ export const reportDashboardOpsContract = defineContract(
       summary: '版本列表',
     }),
     createVersion: op.post('/{id}/versions', {
+      command: {
+        type: 'report.dashboards.create-version',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:update' },
       audit: '保存仪表盘版本',
       params: idParam,
@@ -206,6 +212,12 @@ export const reportDashboardOpsContract = defineContract(
       summary: '版本差异比较',
     }),
     restoreVersion: op.post('/{id}/versions/{versionId}/restore', {
+      command: {
+        type: 'report.dashboards.restore-version',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:update' },
       audit: '恢复仪表盘版本',
       params: reportVersionRestoreParam,
@@ -213,6 +225,12 @@ export const reportDashboardOpsContract = defineContract(
       summary: '恢复版本',
     }),
     favorite: op.post('/{id}/favorite', {
+      command: {
+        type: 'report.dashboards.favorite',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:list' },
       params: idParam,
       response: reportFavoriteResultSchema,
@@ -225,6 +243,12 @@ export const reportDashboardOpsContract = defineContract(
       summary: '分享链接列表',
     }),
     createShare: op.post('/{id}/shares', {
+      command: {
+        type: 'report.dashboards.create-share',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:update' },
       audit: { description: '创建报表分享链接', recordResponseBody: false },
       params: idParam,
@@ -233,6 +257,12 @@ export const reportDashboardOpsContract = defineContract(
       summary: '创建分享链接',
     }),
     updateShare: op.put('/shares/{shareId}', {
+      command: {
+        type: 'report.dashboards.update-share',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:update' },
       audit: { description: '更新报表分享链接', recordResponseBody: false },
       params: reportShareIdParam,
@@ -241,6 +271,12 @@ export const reportDashboardOpsContract = defineContract(
       summary: '更新分享链接',
     }),
     removeShare: op.delete('/shares/{shareId}', {
+      command: {
+        type: 'report.dashboards.remove-share',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:update' },
       audit: '删除报表分享链接',
       params: reportShareIdParam,
@@ -253,6 +289,12 @@ export const reportDashboardOpsContract = defineContract(
       summary: '嵌入令牌列表',
     }),
     createEmbedToken: op.post('/{id}/embed-tokens', {
+      command: {
+        type: 'report.dashboards.create-embed-token',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:update' },
       audit: { description: '创建仪表盘嵌入令牌', recordResponseBody: false },
       params: idParam,
@@ -261,6 +303,12 @@ export const reportDashboardOpsContract = defineContract(
       summary: '创建嵌入令牌',
     }),
     revokeEmbedToken: op.post('/embed-tokens/{embedTokenId}/revoke', {
+      command: {
+        type: 'report.dashboards.revoke-embed-token',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:update' },
       audit: '撤销仪表盘嵌入令牌',
       params: reportEmbedTokenIdParam,
@@ -274,6 +322,12 @@ export const reportDashboardOpsContract = defineContract(
       summary: '评论列表',
     }),
     createComment: op.post('/{id}/comments', {
+      command: {
+        type: 'report.dashboards.create-comment',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:list' },
       params: idParam,
       body: createReportCommentSchema,
@@ -281,6 +335,12 @@ export const reportDashboardOpsContract = defineContract(
       summary: '发表评论',
     }),
     updateComment: op.put('/{id}/comments/{commentId}', {
+      command: {
+        type: 'report.dashboards.update-comment',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:list' },
       params: reportCommentIdParam,
       body: updateReportCommentSchema,
@@ -288,6 +348,12 @@ export const reportDashboardOpsContract = defineContract(
       summary: '编辑评论',
     }),
     resolveComment: op.post('/{id}/comments/{commentId}/resolve', {
+      command: {
+        type: 'report.dashboards.resolve-comment',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:list' },
       params: reportCommentIdParam,
       body: resolveReportCommentSchema,
@@ -295,6 +361,12 @@ export const reportDashboardOpsContract = defineContract(
       summary: '解决 / 重新打开评论',
     }),
     removeComment: op.delete('/{id}/comments/{commentId}', {
+      command: {
+        type: 'report.dashboards.remove-comment',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dashboard:list' },
       params: reportCommentIdParam,
       summary: '删除评论',

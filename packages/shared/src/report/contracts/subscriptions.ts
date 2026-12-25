@@ -65,12 +65,24 @@ export const reportSubscriptionContract = defineContract(
       summary: '订阅列表',
     }),
     batchStatus: op.put('/batch-status', {
+      command: {
+        type: 'report.subscriptions.batch-status',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:subscription:update' },
       audit: '批量更新报表订阅状态',
       body: reportBatchEnabledSchema,
       summary: '批量启停订阅',
     }),
     create: op.post('/', {
+      command: {
+        type: 'report.subscriptions.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:subscription:create' },
       audit: '创建报表订阅',
       body: createReportSubscriptionSchema,
@@ -78,6 +90,12 @@ export const reportSubscriptionContract = defineContract(
       summary: '创建订阅',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'report.subscriptions.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:subscription:update' },
       audit: '更新报表订阅',
       params: idParam,
@@ -86,6 +104,12 @@ export const reportSubscriptionContract = defineContract(
       summary: '更新订阅',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'report.subscriptions.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:subscription:delete' },
       audit: '删除报表订阅',
       params: idParam,

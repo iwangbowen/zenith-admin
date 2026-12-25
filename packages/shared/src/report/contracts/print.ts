@@ -157,6 +157,12 @@ export const reportPrintContract = defineContract(
       summary: '打印模板轻量下拉',
     }),
     batchStatus: op.put('/batch-status', {
+      command: {
+        type: 'report.print.batch-status',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:print:update' },
       audit: '批量更新打印模板状态',
       body: reportBatchStatusSchema,
@@ -169,6 +175,7 @@ export const reportPrintContract = defineContract(
       summary: '打印报表详情',
     }),
     create: op.post('/', {
+      command: { type: 'report.print.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'report:print:create' },
       audit: '创建打印报表',
       body: createReportPrintTemplateSchema,
@@ -176,6 +183,7 @@ export const reportPrintContract = defineContract(
       summary: '创建打印报表',
     }),
     update: op.put('/{id}', {
+      command: { type: 'report.print.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'report:print:update' },
       audit: '更新打印报表',
       params: idParam,
@@ -184,6 +192,7 @@ export const reportPrintContract = defineContract(
       summary: '更新打印报表',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'report.print.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'report:print:delete' },
       audit: '删除打印报表',
       params: idParam,
@@ -197,6 +206,7 @@ export const reportPrintContract = defineContract(
       summary: '取数渲染打印报表',
     }),
     clone: op.post('/{id}/clone', {
+      command: { type: 'report.print.clone', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'report:print:create' },
       audit: '复制打印模板',
       params: idParam,

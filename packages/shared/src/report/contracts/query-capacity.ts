@@ -141,6 +141,12 @@ export const reportQueryCapacityContract = defineContract(
       summary: '查询配额详情',
     }),
     createQuota: op.post('/quotas', {
+      command: {
+        type: 'report.query-capacity.create-quota',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:query-quota:create' },
       audit: '创建查询配额',
       body: createReportQueryQuotaSchema,
@@ -148,6 +154,12 @@ export const reportQueryCapacityContract = defineContract(
       summary: '创建查询配额',
     }),
     updateQuota: op.put('/quotas/{id}', {
+      command: {
+        type: 'report.query-capacity.update-quota',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:query-quota:update' },
       audit: '更新查询配额',
       params: idParam,
@@ -156,6 +168,12 @@ export const reportQueryCapacityContract = defineContract(
       summary: '更新查询配额',
     }),
     removeQuota: op.delete('/quotas/{id}', {
+      command: {
+        type: 'report.query-capacity.remove-quota',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:query-quota:delete' },
       audit: '删除查询配额',
       params: idParam,
@@ -169,6 +187,7 @@ export const reportQueryCapacityContract = defineContract(
       summary: '查询配额用量',
     }),
     resetQuota: op.post('/quotas/{id}/reset', {
+      command: { type: 'report.query-capacity.reset-quota', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'report:query-quota:update' },
       audit: '重置查询配额用量',
       params: idParam,

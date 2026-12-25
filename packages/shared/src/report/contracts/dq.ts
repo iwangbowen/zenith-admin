@@ -178,6 +178,12 @@ export const reportDqContract = defineContract(
       summary: '质量规则详情',
     }),
     createRule: op.post('/rules', {
+      command: {
+        type: 'report.dq.create-rule',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dq:create' },
       audit: '创建质量规则',
       body: createReportDqRuleSchema,
@@ -185,6 +191,12 @@ export const reportDqContract = defineContract(
       summary: '创建质量规则',
     }),
     updateRule: op.put('/rules/{id}', {
+      command: {
+        type: 'report.dq.update-rule',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dq:update' },
       audit: '更新质量规则',
       params: idParam,
@@ -193,12 +205,24 @@ export const reportDqContract = defineContract(
       summary: '更新质量规则',
     }),
     removeRule: op.delete('/rules/{id}', {
+      command: {
+        type: 'report.dq.remove-rule',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dq:delete' },
       audit: '删除质量规则',
       params: idParam,
       summary: '删除质量规则',
     }),
     toggleRule: op.post('/rules/{id}/toggle', {
+      command: {
+        type: 'report.dq.toggle-rule',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dq:update' },
       audit: '启停质量规则',
       params: idParam,
@@ -239,6 +263,12 @@ export const reportDqContract = defineContract(
       summary: '质量异常列表',
     }),
     updateAnomalyStatus: op.post('/anomalies/{id}/status', {
+      command: {
+        type: 'report.dq.update-anomaly-status',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:dq:update' },
       audit: '更新质量异常状态',
       params: idParam,

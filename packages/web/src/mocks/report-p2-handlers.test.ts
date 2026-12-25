@@ -36,7 +36,10 @@ async function call<T>(method: string, path: string, body?: unknown, rawBody?: s
   for (const handler of p2Handlers) {
     const request = new Request(`${ORIGIN}${path}`, {
       method,
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        ...(method !== 'GET' ? { 'idempotency-key': crypto.randomUUID() } : {}),
+      },
       body: rawBody ?? (body == null ? undefined : JSON.stringify(body)),
     });
     const result = await (

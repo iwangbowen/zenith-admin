@@ -101,6 +101,12 @@ export const reportDeliveryRunContract = defineContract(
       summary: '投递执行历史列表',
     }),
     acknowledge: op.post('/{id}/acknowledge', {
+      command: {
+        type: 'report.delivery-runs.acknowledge',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'report:alert:update' },
       params: idParam,
       body: acknowledgeReportDeliveryRunSchema,
