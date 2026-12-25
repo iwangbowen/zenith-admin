@@ -15,17 +15,22 @@ export function TenantSwitcher({
   return (
     <>
       <Select
+        className="admin-tenant-switcher"
         prefix={<Building2 size={14} />}
         placeholder="平台视角"
         value={viewingTenantId ?? undefined}
         onChange={(v) => handleSwitchTenant((v as number) ?? null)}
-        style={{ width: 180 }}
         showClear
         onClear={() => handleSwitchTenant(null)}
         optionList={tenantList.map((t) => ({ value: t.id, label: t.name }))}
         size="small"
       />
-      <Divider layout="vertical" margin="4px" style={{ height: 16, borderLeftColor: 'var(--color-border)' }} />
+      <Divider
+        className="admin-tenant-switcher__divider"
+        layout="vertical"
+        margin="4px"
+        style={{ height: 16, borderLeftColor: 'var(--color-border)' }}
+      />
     </>
   );
 }

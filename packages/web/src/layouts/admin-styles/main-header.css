@@ -71,6 +71,10 @@
   gap: 8px;
 }
 
+.admin-tenant-switcher {
+  width: 180px;
+}
+
 /* 移动端专用入口默认隐藏，仅窄屏显示 */
 .admin-header-action--pages,
 .admin-header-action--more {

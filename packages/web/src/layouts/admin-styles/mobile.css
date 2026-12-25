@@ -87,10 +87,26 @@
   .admin-mobile-header .admin-menu-search,
   .admin-mobile-header
     .admin-header__actions
-    > .admin-header-action:not(.admin-header-action--pages):not(.admin-header-action--more),
-  .admin-mobile-header .admin-header__actions > .semi-select,
-  .admin-mobile-header .admin-header__actions > div[style*='width: 1'] {
+    > .admin-header-action:not(.admin-header-action--pages):not(.admin-header-action--more) {
     display: none !important;
+  }
+
+  .admin-mobile-header .admin-tenant-switcher {
+    width: 116px;
+  }
+
+  .admin-mobile-header .admin-tenant-switcher .semi-select-prefix {
+    display: none;
+  }
+
+  .admin-mobile-header .admin-tenant-switcher__divider {
+    display: none !important;
+  }
+}
+
+@media (--xs-down) {
+  .admin-mobile-header .admin-tenant-switcher {
+    width: 100px;
   }
 }
 
