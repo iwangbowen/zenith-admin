@@ -52,7 +52,6 @@ import {
 } from './shared';
 import { requireRow } from '../../../lib/db-assert';
 import { assertWorkflowInitiatorScope } from '../workflow-launch-access';
-import { findWorkflowLaunch, lockWorkflowLaunch, recordWorkflowLaunch, workflowLaunchReceipt } from './launch-receipt';
 import { workflowLaunchPhase } from './launch-timing';
 import { launchNeedsStarter, validateLaunchDefinition } from './launch-definition';
 
@@ -96,10 +95,9 @@ interface WorkflowLaunchInput {
   selectedInitiatorApprovers?: SelectedApproverMap;
   bizType?: string | null;
   bizId?: string | null;
-  idempotencyKey?: string;
 }
 type WorkflowLaunchCaller = { userId: number; username: string; tenantId: number | null; roles?: string[] };
-type InsertWorkflow = (tx: DbTransaction) => Promise<{ instanceId: number; replayed?: true }>;
+type InsertWorkflow = (tx: DbTransaction) => Promise<{ instanceId: number }>;
 type BusinessLaunchCommit = (insert: InsertWorkflow) => ReturnType<InsertWorkflow>;
 const {
   definitionSnapshot: _definitionSnapshot,
@@ -145,14 +143,7 @@ async function launchInstance(
         tenantId: callerOverride.tenantId,
       }
     : currentUser();
-  const { idempotencyKey, ...request } = data;
   const tenantId = getCreateTenantId(user);
-  const receipt = idempotencyKey ? workflowLaunchReceipt(idempotencyKey, user.userId, tenantId, request) : undefined;
-  const replay = await findWorkflowLaunch(db, receipt);
-  if (replay !== undefined) {
-    const [row] = await db.select().from(workflowInstances).where(eq(workflowInstances.id, replay)).limit(1);
-    return mapInstance(requireRow(row, '该幂等键关联的流程实例已删除', 410));
-  }
   if (creationStepKey) {
     const receipt = await readWorkflowJobStepResult<{ instanceId: number }>(creationStepKey);
     if (receipt) {
@@ -246,15 +237,6 @@ async function launchInstance(
   // 草稿：仅保存表单，不进入流转、不生成业务编号、不触发事件
   if (data.asDraft) {
     const draft = await db.transaction(async (tx) => {
-      const existingId = await lockWorkflowLaunch(tx, receipt);
-      if (existingId !== undefined) {
-        const [existing] = await tx
-          .select()
-          .from(workflowInstances)
-          .where(eq(workflowInstances.id, existingId))
-          .limit(1);
-        return requireRow(existing, '该幂等键关联的流程实例已删除', 410);
-      }
       await requirePinnedWorkflowNumbering(tx, {
         id: def.id,
         tenantId: getCreateTenantId(user),
@@ -293,7 +275,6 @@ async function launchInstance(
         .set({ formData: bound })
         .where(eq(workflowInstances.id, created.id))
         .returning();
-      await recordWorkflowLaunch(tx, receipt, draft.id);
       return draft;
     });
     return mapInstance(draft);
@@ -313,15 +294,12 @@ async function launchInstance(
     formSnapshot,
   });
   let instanceId: number;
-  let replayed: true | undefined;
   let createdInstanceResult:
     | { row: typeof workflowInstances.$inferSelect; dto: ReturnType<typeof mapInstance> }
     | undefined;
   try {
     const create: InsertWorkflow = async (tx) => {
       workflowLaunchPhase('instance');
-      const existingId = await lockWorkflowLaunch(tx, receipt);
-      if (existingId !== undefined) return { instanceId: existingId, replayed: true };
       if (businessCommit) {
         const [published] = await tx
           .select({ id: workflowDefinitions.id })
@@ -431,7 +409,6 @@ async function launchInstance(
         { userId: user.userId, name: user.username },
         tx,
       );
-      await recordWorkflowLaunch(tx, receipt, updatedInstance.id);
       if (creationStepKey && jobContext?.job.jobType === 'schedule_launch') {
         await tx
           .update(workflowJobs)
@@ -450,7 +427,6 @@ async function launchInstance(
         ? await runWorkflowJobStep(creationStepKey, create)
         : await workflowTransaction(create);
     instanceId = created.instanceId;
-    replayed = created.replayed;
   } catch (err) {
     if (!businessCommit && normalizedBizType && normalizedBizId && isPgUniqueViolation(err)) {
       const existing = await findInstanceByBusinessKey(normalizedBizType, normalizedBizId, tenantId);
@@ -468,9 +444,8 @@ async function launchInstance(
         .where(buildWhere(eq(workflowInstances.id, instanceId), tenantCondition(workflowInstances, user)))
         .limit(1)
     )[0];
-  requireRow(instance, replayed ? '该幂等键关联的流程实例已删除' : '流程实例不存在', replayed ? 410 : 404);
+  requireRow(instance, '流程实例不存在');
   const instanceDto = createdInstanceResult?.dto ?? mapInstance(instance);
-  if (replayed) return instanceDto;
   // 事件与异步作业均已在事务内入队（outbox + 在库作业）
   // 发起时自选抄送：插入 ccNode 任务（best-effort，失败不影响发起结果；接收人通过「抄送我的」查看）
   const ccIds = uniquePositiveInts(data.ccUserIds);

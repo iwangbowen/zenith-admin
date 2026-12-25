@@ -1289,7 +1289,6 @@
     "POST /api/workflows/event-subscriptions/{id}/test",
     "POST /api/workflows/forms",
     "POST /api/workflows/forms/{id}/duplicate",
-    "POST /api/workflows/instances",
     "POST /api/workflows/instances/batch-skip-preview",
     "POST /api/workflows/instances/batch-skip-stuck",
     "POST /api/workflows/instances/batch-urge",

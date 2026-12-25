@@ -42,6 +42,7 @@ export default function WorkflowLaunchpadPage() {
   const activeKeyword = submittedParams.keyword;
 
   const launchFormRef = useRef<WorkflowLaunchFormHandle>(null);
+  const launchSubmitNonceRef = useRef('');
   const [applyVisible, setApplyVisible] = useState(false);
   const [selectedDef, setSelectedDef] = useState<WorkflowDefinition | null>(null);
   const leaveGuard = useLaunchLeaveGuard(() => launchFormRef.current?.hasUnsavedChanges() ?? false, applyVisible);
@@ -126,9 +127,10 @@ export default function WorkflowLaunchpadPage() {
     if (!result) return;
     const { values, formData } = result;
     const mutation = asDraft ? draftMutation : launchMutation;
+    if (!asDraft && !launchSubmitNonceRef.current) launchSubmitNonceRef.current = crypto.randomUUID();
     try {
       await mutation.mutateAsync({
-        headers: {},
+        headers: asDraft ? {} : { 'idempotency-key': `workflow-launch-${launchSubmitNonceRef.current}` },
         body: {
           definitionId: selectedDef.id,
           title: values.title,
@@ -143,6 +145,7 @@ export default function WorkflowLaunchpadPage() {
       if (error instanceof ApiError) return;
       throw error;
     }
+    if (!asDraft) launchSubmitNonceRef.current = '';
     Toast.success(asDraft ? '草稿已保存' : '申请已提交');
     closeApply();
   };

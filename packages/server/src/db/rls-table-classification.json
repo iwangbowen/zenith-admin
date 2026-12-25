@@ -347,7 +347,6 @@
     "workflow_job_effects",
     "workflow_job_executions",
     "workflow_jobs",
-    "workflow_launch_receipts",
     "workflow_node_activations",
     "workflow_quick_phrases",
     "workflow_saved_views",

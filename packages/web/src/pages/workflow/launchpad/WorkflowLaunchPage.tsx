@@ -74,7 +74,7 @@ export default function WorkflowLaunchPage() {
     let res: Awaited<ReturnType<typeof submitMutation.mutateAsync>>;
     try {
       res = await (asDraft ? saveDraftMutation : submitMutation).mutateAsync({
-        headers: asDraft ? {} : { 'x-idempotency-key': `workflow-launch-${submitNonceRef.current}` },
+        headers: asDraft ? {} : { 'idempotency-key': `workflow-launch-${submitNonceRef.current}` },
         body: {
           definitionId: def.id,
           title: values.title,

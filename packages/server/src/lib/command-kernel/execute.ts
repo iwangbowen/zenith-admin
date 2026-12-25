@@ -20,6 +20,7 @@ import { db, withDbExecutor } from '../../db';
 import { commands, commandEffects, commandPayloads } from '../../db/schema';
 import type { DbTransaction } from '../../db/types';
 import { getPgErrorCode } from '../db-errors';
+import { flushTransactionEffects, runWithCommandTransaction } from '../transaction-effects';
 import type { CommandActorContext } from './context';
 import {
   CommandKernelError,
@@ -212,8 +213,10 @@ export async function executeSyncCommand<T>(request: SyncCommandRequest<T>): Pro
   const lockKey = `command:${request.context.scopeKey}:${request.commandType}:${keyHash}`;
   const commandId = randomUUID();
 
+  let committedTx: DbTransaction | undefined;
   try {
-    return await db.transaction(async (tx) => {
+    const outcome = await db.transaction<CommandOutcome<T>>(async (tx) => {
+      committedTx = tx;
       await tx.execute(
         sql`select set_config('statement_timeout', ${String(timeoutMs)}, true), set_config('lock_timeout', ${String(COMMAND_LOCK_TIMEOUT_MS)}, true), set_config('idle_in_transaction_session_timeout', '5000', true)`,
       );
@@ -265,7 +268,9 @@ export async function executeSyncCommand<T>(request: SyncCommandRequest<T>): Pro
         inputBytes: inputPayload.bytes,
       });
 
-      const result = await withDbExecutor(tx, () => request.run({ tx, commandId, context: request.context }));
+      const result = await runWithCommandTransaction(tx, () =>
+        withDbExecutor(tx, () => request.run({ tx, commandId, context: request.context })),
+      );
       const resultStatus = result.status ?? 200;
       const message = result.message ?? 'success';
       const resourceRef = result.resourceRef ?? null;
@@ -300,6 +305,8 @@ export async function executeSyncCommand<T>(request: SyncCommandRequest<T>): Pro
         resourceRef,
       };
     });
+    if (committedTx) await flushTransactionEffects(committedTx);
+    return outcome;
   } catch (error) {
     mapTransactionError(error, timeoutMs);
   }
@@ -318,8 +325,10 @@ export async function createDurableCommand(request: DurableCommandRequest): Prom
   const lockKey = `command:${request.context.scopeKey}:${request.commandType}:${keyHash}`;
   const commandId = randomUUID();
 
+  let committedTx: DbTransaction | undefined;
   try {
-    return await db.transaction(async (tx) => {
+    const outcome = await db.transaction<DurableCommandOutcome>(async (tx) => {
+      committedTx = tx;
       await tx.execute(
         sql`select set_config('lock_timeout', ${String(COMMAND_LOCK_TIMEOUT_MS)}, true), set_config('idle_in_transaction_session_timeout', '5000', true)`,
       );
@@ -360,7 +369,9 @@ export async function createDurableCommand(request: DurableCommandRequest): Prom
         inputBytes: inputPayload.bytes,
       });
 
-      const accepted = await withDbExecutor(tx, () => request.accept({ tx, commandId, context: request.context }));
+      const accepted = await runWithCommandTransaction(tx, () =>
+        withDbExecutor(tx, () => request.accept({ tx, commandId, context: request.context })),
+      );
       const effects = accepted.effects ?? [];
       await insertEffects(tx, commandId, request.context.tenantId, effects);
       const resourceRef = accepted.resourceRef ?? null;
@@ -378,6 +389,8 @@ export async function createDurableCommand(request: DurableCommandRequest): Prom
         result: null,
       };
     });
+    if (committedTx) await flushTransactionEffects(committedTx);
+    return outcome;
   } catch (error) {
     mapTransactionError(error, COMMAND_DEFAULT_SYNC_TIMEOUT_MS);
   }

@@ -1013,17 +1013,16 @@ export const workflowInstanceContract = defineContract(
       access: { permission: 'workflow:instance:create' },
       audit: { description: '发起流程申请', module: '工作流管理', recordBody: false, recordResponseBody: false },
       headers: z.object({
-        'x-idempotency-key': z
+        'idempotency-key': z
           .string()
           .trim()
-          .min(1)
-          .max(128)
           .optional()
-          .meta({ description: '同一发起操作的重试键，按调用人和租户隔离' }),
+          .meta({ description: '标准幂等键（16–128 位 URL 安全字符），同一发起操作重试复用' }),
       }),
       body: createWorkflowInstanceWithDraftSchema,
       response: workflowInstanceSchema,
       summary: '发起流程',
+      command: { type: 'workflow.instance.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     updateDraft: op.put('/instances/{id}/draft', {
       access: { permission: 'workflow:instance:create' },

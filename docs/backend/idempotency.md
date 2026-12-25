@@ -74,6 +74,7 @@ command: {
 
 ## 迁移状态与约束
 
-- 新的写接口必须声明 `command` 并使用标准 `Idempotency-Key`；历史 Redis `idempotencyGuard`、支付 / 工作流 / 导出 / 任务表上的请求幂等字段按域逐步迁移，最终删除。
+- 新的写接口必须声明 `command` 并使用标准 `Idempotency-Key`；历史 Redis `idempotencyGuard`、支付 / 导出 / 任务表上的请求幂等字段按域逐步迁移，最终删除。
+- 已迁移示例：`POST /api/workflows/instances` 使用同步命令 `workflow.instance.create`，原 `workflow_launch_receipts` 表已由 `0005_lethal_loki.sql` 删除；命令回放返回发起瞬间的实例快照。
 - 领域业务唯一约束、状态机与编号分配仍是长期正确性的权威；命令账本的 TTL 清理不替代领域唯一约束。
 - 相关实现位于 `packages/shared/src/core/command.ts`、`packages/server/src/lib/command-kernel/`、`packages/server/src/db/schema/commands.ts`；验证入口包括 `core/command.test.ts`、`lib/command-kernel/*.test.ts`、`lib/data-mask/boundary.test.ts` 与 RLS 迁移门禁。

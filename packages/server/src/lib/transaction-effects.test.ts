@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DbTransaction } from '../db/types';
-import { flushTransactionEffects, rememberTransactionEffect } from './transaction-effects';
+import { flushTransactionEffects, rememberTransactionEffect, runWithCommandTransaction } from './transaction-effects';
 
 describe('post commit hints', () => {
   it('coalesces hints per transaction and does not publish uncommitted executors', async () => {
@@ -21,5 +21,19 @@ describe('post commit hints', () => {
       throw new Error('offline');
     });
     await expect(flushTransactionEffects(tx)).resolves.toBeUndefined();
+  });
+
+  it('defers nested savepoint hints until the outer command transaction commits', async () => {
+    const root = {} as DbTransaction;
+    const nested = {} as DbTransaction;
+    const wake = vi.fn(async () => undefined);
+    await runWithCommandTransaction(root, async () => {
+      rememberTransactionEffect(nested, 'nested-wake', wake);
+      await flushTransactionEffects(nested);
+      expect(wake).not.toHaveBeenCalled();
+    });
+    expect(wake).not.toHaveBeenCalled();
+    await flushTransactionEffects(root);
+    expect(wake).toHaveBeenCalledTimes(1);
   });
 });

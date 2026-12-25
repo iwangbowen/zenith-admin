@@ -1,14 +1,16 @@
 import type { DbExecutor } from '../../db/types';
 import { sendSystemJob } from '../pg-boss-scheduler';
 import logger from '../logger';
+import { flushTransactionEffects, rememberTransactionEffect } from '../transaction-effects';
 import { WORKFLOW_JOB_QUEUES } from './types';
 
-const pendingPickups = new WeakSet<DbExecutor>();
+const PICKUP_HINT_KEY = 'workflow-job-pickup';
 const options = { retryLimit: 0, expireInSeconds: 60, retentionSeconds: 60 };
 let pendingPublication: Promise<boolean> | null = null;
 
+/** 通过统一事务提示队列登记，嵌套事务释放不会提前唤醒 Worker。 */
 export function rememberWorkflowJobPickup(executor: DbExecutor, _id: number, _runAt: Date): void {
-  pendingPickups.add(executor);
+  rememberTransactionEffect(executor, PICKUP_HINT_KEY, () => publishWorkflowJobPickup());
 }
 
 export function publishWorkflowJobPickup(): Promise<boolean> {
@@ -33,7 +35,5 @@ export function scheduleJobPickup(_id: number, _runAt: Date): void {
 
 /** Call only after the associated transaction has committed. Rolled-back executors are never flushed. */
 export async function flushWorkflowJobPickups(executor: DbExecutor): Promise<void> {
-  const hasJobs = pendingPickups.has(executor);
-  pendingPickups.delete(executor);
-  if (hasJobs) await publishWorkflowJobPickup();
+  await flushTransactionEffects(executor);
 }

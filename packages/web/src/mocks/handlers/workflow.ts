@@ -129,7 +129,7 @@ const launchReceipt = createLaunchReceipts((id: number) =>
 );
 
 function idempotencyKeyOf(request: Request) {
-  return request.headers.get('X-Idempotency-Key');
+  return request.headers.get('Idempotency-Key') ?? request.headers.get('X-Idempotency-Key');
 }
 
 function cloneFormFields(fields: WorkflowFormField[] | null | undefined): WorkflowFormField[] | null {

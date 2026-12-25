@@ -368,7 +368,7 @@ export default function MyApplicationsPage() {
     const { values, formData } = result;
     if (!launchSubmitNonceRef.current) launchSubmitNonceRef.current = crypto.randomUUID();
     await submitMutation.mutateAsync({
-      headers: { 'x-idempotency-key': `workflow-launch-${launchSubmitNonceRef.current}` },
+      headers: { 'idempotency-key': `workflow-launch-${launchSubmitNonceRef.current}` },
       body: {
         definitionId: selectedDef.id,
         title: values.title,
