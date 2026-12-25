@@ -114,6 +114,7 @@ Service、导出定义和后台任务应优先复用这些工具，避免手写 
 - 真实 PostgreSQL RLS 运行态：设置 `RLS_TEST_DATABASE_URL`（`zenith_app` 连接已迁移库）后运行
   `src/db/rls-isolation.integration.test.ts`，校验全部 `tenant_id` 表 `ENABLE + FORCE RLS`、分区子表策略与运行时隔离。
 - 服务层静态租户隔离扫描：`src/services/tenant-isolation.test.ts`（基线只准缩小）。
+- 日志可观测性：`lib/logger.ts` 通过 `db/scope.ts` 自动为每条结构化日志附加 `tenantScope`、`tenantId`（租户作用域）与 `actorUserId`（存在时）。
 - 多租户真实 UI E2E：`pnpm --filter @zenith/web run e2e:multi-tenant`（使用运行中的开发服务器，
   覆盖套餐 CRUD / 分配功能、租户创建初始化管理员 / 概览 / 删除、租户视角切换、租户管理员权限与套餐功能门控）。
 - API / Worker 拆分验证：`pnpm run verify:split`（使用隔离数据库与独立端口验证双 Worker 抢占任务）。
