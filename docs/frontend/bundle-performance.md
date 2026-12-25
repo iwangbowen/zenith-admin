@@ -1,6 +1,6 @@
 # 打包与首屏性能
 
-Web 从 `packages/web/entries.json` 定义的管理后台、会员前台和移动审批入口分别构建。调整入口、静态依赖或 chunk 规则时，用生产产物核对首屏与总量预算。硬约束维护在 Zenith Skill。 [前端打包约束](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md#打包与首屏性能)
+Web 从 `packages/web/entries.json` 定义的管理后台、会员前台和移动审批入口分别构建。调整入口、静态依赖或 chunk 规则时，用生产产物核对首屏与总量预算。硬约束维护在 Zenith Skill。 [前端打包约束](https://github.com/zenith-foundry/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md#打包与首屏性能)
 
 ## 度量口径
 

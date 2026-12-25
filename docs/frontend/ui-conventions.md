@@ -3,7 +3,7 @@
 前端采用 **Semi Design v2** 作为组件库，图标统一使用 **lucide-react**。页面结构、表格、筛选、弹窗、状态展示与响应式行为优先复用 `packages/web/src/components/`、`packages/web/src/hooks/` 中的公共封装。
 
 ::: tip 页面实现参考
-Zenith Skill 提供硬约束、标准 CRUD 模板和复杂布局示例。 [前端硬约束](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md) [CRUD 页面模板](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/crud-frontend.md) [布局示例](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/ui-patterns.md)
+Zenith Skill 提供硬约束、标准 CRUD 模板和复杂布局示例。 [前端硬约束](https://github.com/zenith-foundry/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md) [CRUD 页面模板](https://github.com/zenith-foundry/zenith-admin/blob/master/.agents/skills/zenith/references/crud-frontend.md) [布局示例](https://github.com/zenith-foundry/zenith-admin/blob/master/.agents/skills/zenith/references/ui-patterns.md)
 :::
 
 ## 规范索引

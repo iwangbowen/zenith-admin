@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { withBase } from 'vitepress'
 
-const demoUrl = 'https://iwangbowen.github.io/zenith-admin/demo/'
+const demoUrl = 'https://zenith-foundry.github.io/zenith-admin/demo/'
 </script>
 
 <template>

@@ -16,7 +16,7 @@ import { withBase } from 'vitepress'
         <span class="step__n">1</span>
         <h3>克隆并安装</h3>
         <p>pnpm monorepo，一次安装全部工作区依赖。</p>
-        <pre>git clone https://github.com/iwangbowen/zenith-admin
+        <pre>git clone https://github.com/zenith-foundry/zenith-admin
 cd zenith-admin &amp;&amp; pnpm install</pre>
       </div>
       <div class="step">

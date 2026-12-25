@@ -71,7 +71,7 @@
 
 「偏好设置 → 外观 → 加载动画」控制后台 `PageLoading` 的样式。页面省略 `variant` 时，组件读取当前生效的 `loadingStyle`。
 偏好上下文不可用时，通过本地缓存的策略与个人覆盖解析。缓存不可用时使用默认偏好。
-加载组件选型见 [Zenith Skill · 管理后台加载反馈](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md#管理后台加载反馈)。
+加载组件选型见 [Zenith Skill · 管理后台加载反馈](https://github.com/zenith-foundry/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md#管理后台加载反馈)。
 
 扩展 `loadingStyle` 的可选值涉及以下位置。
 

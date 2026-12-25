@@ -43,7 +43,7 @@ pnpm --filter @zenith/web run preview
 
 :::
 
-本地预览默认使用 `http://localhost:4173/`。发布到子路径时，在构建时设置带末尾斜杠的 `VITE_BASE_URL`。GitHub Pages 为官方 Demo 注入 `/zenith-admin/demo/` 与 `VITE_DEPLOYMENT_ID=github-pages-demo`，并将 Web 产物合入文档站。 [在线 Demo](https://iwangbowen.github.io/zenith-admin/demo/)
+本地预览默认使用 `http://localhost:4173/`。发布到子路径时，在构建时设置带末尾斜杠的 `VITE_BASE_URL`。GitHub Pages 为官方 Demo 注入 `/zenith-admin/demo/` 与 `VITE_DEPLOYMENT_ID=github-pages-demo`，并将 Web 产物合入文档站。 [在线 Demo](https://zenith-foundry.github.io/zenith-admin/demo/)
 
 ## Mock 的入口和边界
 

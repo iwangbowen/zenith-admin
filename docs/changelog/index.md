@@ -1241,7 +1241,7 @@
 ### 升级说明
 
 - 已完成 `v3.56.0` 迁移链的数据库可以保留现有数据，并通过当前迁移命令接续后续增量。
-- 仍停在原迁移链中间步骤的数据库，先使用 `v3.56.0` 完成 `0018_member_vip_fulfillment`，再升级到本版。 [迁移基线重建指引](https://iwangbowen.github.io/zenith-admin/guide/deployment#迁移基线重建)
+- 仍停在原迁移链中间步骤的数据库，先使用 `v3.56.0` 完成 `0018_member_vip_fulfillment`，再升级到本版。 [迁移基线重建指引](https://zenith-foundry.github.io/zenith-admin/guide/deployment#迁移基线重建)
 
 ## v3.56.0 - 2026-12-03
 
@@ -1470,7 +1470,7 @@
 
 ### 升级说明
 
-- 数据库迁移基线已重建。部署本版需在空库执行迁移与 seed，再启动新版 API 和 Worker。已有部署需安排停机重建并先备份旧库。[数据库迁移基线重建流程](https://github.com/iwangbowen/zenith-admin/blob/v3.46.0/docs/guide/deployment.md#迁移基线重建)
+- 数据库迁移基线已重建。部署本版需在空库执行迁移与 seed，再启动新版 API 和 Worker。已有部署需安排停机重建并先备份旧库。[数据库迁移基线重建流程](https://github.com/zenith-foundry/zenith-admin/blob/v3.46.0/docs/guide/deployment.md#迁移基线重建)
 
 ## v3.45.0 - 2026-11-26
 
@@ -3322,7 +3322,7 @@ SQL 明细改为独立开关，并补上入站流量日志长期缺失的查询�
   三张分区父表直接创建，唯一索引先于依赖它的外键装配。
 - **升级说明（破坏性变更）**：本版不支持从旧迁移链增量升级。升级前停止全部 API / Worker / `all` 进程，
   删除旧数据库并创建空库，再执行迁移与 seed 后启动新版；历史业务数据不迁移。
-  完整步骤见[迁移基线重建](https://iwangbowen.github.io/zenith-admin/guide/deployment#迁移基线重建)。
+  完整步骤见[迁移基线重建](https://zenith-foundry.github.io/zenith-admin/guide/deployment#迁移基线重建)。
 - **已有授权的处理**：旧 License 与租户套餐不会自动获得 `growth` / `iot`；
   `required` 模式需要重新签发或按购买结果分配对应功能。已有短链跳转、设备 HTTP / WebSocket 接入等明确豁免入口
   保留原有持续服务行为，IoT 授权控制管理后台。
@@ -3331,7 +3331,7 @@ SQL 明细改为独立开关，并补上入站流量日志长期缺失的查询�
 
 - 新增授权模式、会员营销独立挂载、搜索过滤、菜单与路由分类以及迁移基准守卫测试。
 - 本地完成空库迁移与初始化、结构清单比对，以及真实 API 的未授权拒绝、激活放行、停用恢复拦截和矩阵页面验证；
-  新模块接入规范见[功能授权](https://iwangbowen.github.io/zenith-admin/backend/licensing)。
+  新模块接入规范见[功能授权](https://zenith-foundry.github.io/zenith-admin/backend/licensing)。
 
 ---
 
@@ -9616,7 +9616,7 @@ CMS 互动问卷从「能用」补齐到「够用」：设计器重做、题型�
 
 ## v1.19.1 - 2026-07-28
 
-安全修复：部分更新接口会静默改写未提交的字段（[#7](https://github.com/iwangbowen/zenith-admin/issues/7)）。
+安全修复：部分更新接口会静默改写未提交的字段（[#7](https://github.com/zenith-foundry/zenith-admin/issues/7)）。
 
 ### Fixed
 

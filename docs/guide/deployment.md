@@ -9,7 +9,7 @@
 工具链要求与本地开发相同。部署时使用目标版本的完整仓库和对应的 lockfile。 [快速开始](./getting-started.md#安装依赖)
 
 ```bash
-git clone https://github.com/iwangbowen/zenith-admin.git
+git clone https://github.com/zenith-foundry/zenith-admin.git
 cd zenith-admin
 git checkout vX.Y.Z
 pnpm install --frozen-lockfile

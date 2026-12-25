@@ -3,7 +3,7 @@
 前端所有可缓存服务端数据（列表、详情、下拉源、统计等）统一由 [TanStack Query v5](https://tanstack.com/query) 管理。`utils/request.ts` 只负责传输层能力（token 注入、401 刷新、统一错误提示、二进制读取等），页面不手写 `loading` / `data` state 与 `fetchXxx` 拉取函数。
 
 ::: tip 缓存一致性契约不在本页
-「mutation 该失效哪些 key、key 树怎么设计、手写 mutation 什么时候不能回填详情、失效行为怎么测」这类可机械核对的规则，统一维护在 [`query-cache.md` → 缓存一致性契约](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/query-cache.md#缓存一致性契约)，硬性约束条目在 [`constraints-frontend.md` → 缓存与 query key](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md#缓存与-query-key)。
+「mutation 该失效哪些 key、key 树怎么设计、手写 mutation 什么时候不能回填详情、失效行为怎么测」这类可机械核对的规则，统一维护在 [`query-cache.md` → 缓存一致性契约](https://github.com/zenith-foundry/zenith-admin/blob/master/.agents/skills/zenith/references/query-cache.md#缓存一致性契约)，硬性约束条目在 [`constraints-frontend.md` → 缓存与 query key](https://github.com/zenith-foundry/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md#缓存与-query-key)。
 
 本页只讲分层结构、基建 API 与页面写法，避免同一规则多处维护。
 :::

@@ -25,7 +25,7 @@ const shots: Shot[] = [
   { src: '/screenshots/dark-mode.webp', alt: '深色模式', title: '深色模式', desc: '同一套页面与图表的暗色主题' },
 ]
 
-const demoUrl = 'https://iwangbowen.github.io/zenith-admin/demo/'
+const demoUrl = 'https://zenith-foundry.github.io/zenith-admin/demo/'
 
 const activeIndex = ref<number | null>(null)
 const active = computed(() => (activeIndex.value === null ? null : shots[activeIndex.value]))

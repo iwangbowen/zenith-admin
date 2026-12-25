@@ -113,7 +113,7 @@ export default withMermaid(defineConfig({
       provider: 'local',
     },
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/iwangbowen/zenith-admin' },
+      { icon: 'github', link: 'https://github.com/zenith-foundry/zenith-admin' },
     ],
     footer: {
       message: 'Built with VitePress for local documentation preview.',

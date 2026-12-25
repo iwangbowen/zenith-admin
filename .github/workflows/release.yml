@@ -87,7 +87,7 @@ jobs:
             const content = fs.readFileSync('docs/changelog/index.md', 'utf-8');
             const start = content.indexOf('## ' + tag);
             if (start < 0) {
-              fs.writeFileSync('RELEASE_NOTES.md', '请查阅 [CHANGELOG](https://iwangbowen.github.io/zenith-admin/changelog/) 获取完整变更信息。');
+              fs.writeFileSync('RELEASE_NOTES.md', '请查阅 [CHANGELOG](https://zenith-foundry.github.io/zenith-admin/changelog/) 获取完整变更信息。');
               process.exit(0);
             }
             const end = content.indexOf('\n## ', start + 1);

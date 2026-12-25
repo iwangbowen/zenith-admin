@@ -4,7 +4,7 @@ import { withBase } from 'vitepress'
 declare const __ZN_VERSION__: string
 
 const version = __ZN_VERSION__
-const demoUrl = 'https://iwangbowen.github.io/zenith-admin/demo/'
+const demoUrl = 'https://zenith-foundry.github.io/zenith-admin/demo/'
 </script>
 
 <template>

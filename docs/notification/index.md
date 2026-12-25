@@ -34,7 +34,7 @@
 - **失败重试**：单行失败只影响自身，`attempts + 1` 且保留认领时间，因此下一次重试要等认领超时（5 分钟）；5 次仍失败置 `failed`。认领超时同时兜住实例崩溃：崩溃时已认领未完成的行（最多一批 32 行）在 5 分钟后重新可认领。
 - **SMTP 连接池**：`lib/email.ts` 按 SMTP 配置指纹缓存一个 nodemailer 连接池（5 连接、每连接 200 封后轮换、连接 / 握手 10 s、socket 30 s 超时），配置变更即换池；邮件不再逐封握手，超出池容量的发送在池内排队。
 
-基准（`packages/server/scripts/bench-notification-outbox.ts`，假 webhook 适配器固定 300 ms 延迟，隔离数据库；原始数据 [`docs/backend/perf/`](https://github.com/iwangbowen/zenith-admin/tree/master/docs/backend/perf)）：
+基准（`packages/server/scripts/bench-notification-outbox.ts`，假 webhook 适配器固定 300 ms 延迟，隔离数据库；原始数据 [`docs/backend/perf/`](https://github.com/zenith-foundry/zenith-admin/tree/master/docs/backend/perf)）：
 
 | 场景 | 排空耗时 | 吞吐 | 在飞投递峰值 |
 | --- | --- | --- | --- |

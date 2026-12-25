@@ -241,7 +241,7 @@ const { hasPermission, hasAnyPermission } = usePermission();
 - 登录页与公开路由壳位于入口静态依赖，`AdminApp`、`AdminRouteShell`、`AdminLayout`、固定壳层页面与其他页面继续懒加载；TanStack Router 路由树不引入 `@tanstack/router-plugin` 生成文件，动态菜单页面继续使用现有 `page-registry.ts` 动态 import
 - 存在 token 时 `prefetchAdminShell()` 与 `/api/auth/me` 并行启动。认证后 `AdminRouteShell` 等待菜单树查询，再由 `AdminPageHost` 按菜单分发页面
 - 后台布局内由 `layouts/RouteSuspense.tsx` 挂载路由懒加载边界，默认回退为 `PageLoading inline`。回退与页面内容分别由 `RouteViewTransition` 渲染，路由动效启用时，代码就绪后原地交叉淡化。
-  页面和业务页签的数据首载规则见 [Zenith Skill · 管理后台加载反馈](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md#管理后台加载反馈)。
+  页面和业务页签的数据首载规则见 [Zenith Skill · 管理后台加载反馈](https://github.com/zenith-foundry/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md#管理后台加载反馈)。
 - 后台布局内置 `NProgress` 顶部路由切换进度条，可由偏好 `showProgressBar` 关闭
 - 登录/搜索/重置密码/OAuth 与公开分享等固定路由使用 `validateSearch` + route API 的原生 typed search；`useUrlTabState` / `useUrlSelectionState` / `useListDeepLink` / `useListSearch` 等共享 hooks 与实体关联导航均直接使用原生 `useRouterState` / `useRouter` / `useNavigate`（查询串替换统一收口到 `useReplaceRouterSearch`）；动态菜单页面通过 `usePageSearch`（`lib/page-search.ts`）声明查询字段 schema，支持字符串、整数/正数校验、布尔、枚举、JSON 数组与动态字段，更新时仅改声明字段并保留其他查询参数，非法值基于最新位置自动规范化回写且多个 schema 互不覆盖；保活快照由 `PageRouteProvider` 维护
 - 开发模式通过 `?tanstack-devtools` 启用 TanStack Router Devtools（管理后台、会员入口、移动审批三个入口均支持）；三个入口均配置 `defaultPendingComponent` / `defaultErrorComponent`，管理后台另有 `defaultNotFoundComponent`，应用根均以 `PageErrorBoundary` 兜底
@@ -280,4 +280,4 @@ const { hasPermission, hasAnyPermission } = usePermission();
 3. 根据应用配置核对 License、租户套餐、页面访问授权与接口操作权限
 4. 核对有页面授权、仅 API 权限和无权限的访问结果，检查页面注册表与路由测试
 
-完整 CRUD 开发流程见 [`.agents/skills/zenith/SKILL.md`](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/SKILL.md)。
+完整 CRUD 开发流程见 [`.agents/skills/zenith/SKILL.md`](https://github.com/zenith-foundry/zenith-admin/blob/master/.agents/skills/zenith/SKILL.md)。

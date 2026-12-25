@@ -1,9 +1,9 @@
 # Zenith Admin
 
-[![Version](https://img.shields.io/github/v/tag/iwangbowen/zenith-admin?label=version&color=blue)](https://github.com/iwangbowen/zenith-admin/releases)
-[![Pages](https://github.com/iwangbowen/zenith-admin/actions/workflows/pages.yml/badge.svg)](https://github.com/iwangbowen/zenith-admin/actions/workflows/pages.yml)
-[![Release](https://github.com/iwangbowen/zenith-admin/actions/workflows/release.yml/badge.svg)](https://github.com/iwangbowen/zenith-admin/actions/workflows/release.yml)
-[![License](https://img.shields.io/github/license/iwangbowen/zenith-admin)](./LICENSE)
+[![Version](https://img.shields.io/github/v/tag/zenith-foundry/zenith-admin?label=version&color=blue)](https://github.com/zenith-foundry/zenith-admin/releases)
+[![Pages](https://github.com/zenith-foundry/zenith-admin/actions/workflows/pages.yml/badge.svg)](https://github.com/zenith-foundry/zenith-admin/actions/workflows/pages.yml)
+[![Release](https://github.com/zenith-foundry/zenith-admin/actions/workflows/release.yml/badge.svg)](https://github.com/zenith-foundry/zenith-admin/actions/workflows/release.yml)
+[![License](https://img.shields.io/github/license/zenith-foundry/zenith-admin)](./LICENSE)
 
 基于 **Hono v5 + React 19 + Semi Design v2 + Drizzle ORM** 的全栈后台管理系统。涵盖认证授权（OAuth / 企业 SSO）、组织架构（含通讯录同步）、权限控制、运行时设置、通知中心（事件驱动多渠道触达）、会话中心（IM / 音视频通话）、日志审计、告警中心、在线会话、定时任务、文件存储、企业网盘、缓存管理、低代码工作流、规则引擎、智能助手（Mastra 驱动的 AI 对话 / 智能体 / RAG 知识库）、全局搜索、数据分析、报表中心（BI）、支付中心（含对账）、会员体系（含 C 端门户）、公众号管理、增长运营（短链 / 营销）、开放平台、CMS 内容管理、知识中心（Wiki）、物联网（IoT）、服务器运维（Web 终端 / SSH / Docker）等完整业务场景，并内置可选的 **多租户（Multi-Tenant）** 与 **License 授权** 支持。
 
@@ -15,8 +15,8 @@
 
 | | 地址 |
 | --- | --- |
-| 文档站 | <https://iwangbowen.github.io/zenith-admin/> |
-| 演示站 | <https://iwangbowen.github.io/zenith-admin/demo/>（账号 `admin` / 密码 `123456`，无需后端） |
+| 文档站 | <https://zenith-foundry.github.io/zenith-admin/> |
+| 演示站 | <https://zenith-foundry.github.io/zenith-admin/demo/>（账号 `admin` / 密码 `123456`，无需后端） |
 
 ---
 
@@ -188,7 +188,7 @@
 - **审批与设计**：发起工作台、待办（通过 / 驳回 / 转办 / 委派 / 加减签 / 协办 / 退回 / 撤回 / 催办 / 批量 / 签名）、审批代理；可视化设计器（审批 / 办理 / 抄送、四种分支、延迟 / 触发 / 子流程、异常捕获补偿）；拖拽表单三种接入
 - **自动化与监控**：条件规则、Cron 定时发起、事件订阅、连接器、外部回调与 Saga 补偿；实例 / 任务 / 作业 / 补偿多视角监控、健康巡检；移动审批轻页
 
-> 详见文档站：[工作流引擎](https://iwangbowen.github.io/zenith-admin/workflow/)。
+> 详见文档站：[工作流引擎](https://zenith-foundry.github.io/zenith-admin/workflow/)。
 
 ### 规则中心
 
@@ -212,7 +212,7 @@
 - **渠道与资金**：微信 / 支付宝 / 云闪付，生产 / 沙箱应用绑定商户配置；退款 / 转账 / 预授权 / 代扣；免登录公开收银台；台账、结算、分账、风控、交易投诉
 - **对账中心**：账单下载 / 导入与原件归档，银行到账拆分合并分配，差异案件与查单补偿，调整单审批（提交 / 执行 / 冲正）；支付事件订阅与重投
 
-> 详见文档站：[支付中心](https://iwangbowen.github.io/zenith-admin/payment/)。
+> 详见文档站：[支付中心](https://zenith-foundry.github.io/zenith-admin/payment/)。
 
 ### 会员体系（前台 / 后台双体系）
 
@@ -259,7 +259,7 @@
 
 - **租户与隔离**：租户全生命周期与套餐席位配额；业务表按 `tenant_id` 自动隔离，超管可切换租户视角；默认关闭即单实例部署
 
-> 通过 `MULTI_TENANT_MODE=true`（后端）+ `VITE_MULTI_TENANT_MODE=true`（前端）开启，详见[多租户指南](https://iwangbowen.github.io/zenith-admin/backend/multi-tenant)。
+> 通过 `MULTI_TENANT_MODE=true`（后端）+ `VITE_MULTI_TENANT_MODE=true`（前端）开启，详见[多租户指南](https://zenith-foundry.github.io/zenith-admin/backend/multi-tenant)。
 
 ### License 授权（可选）
 
@@ -286,7 +286,7 @@ Zenith Admin 专为 AI 辅助开发场景设计，让 GitHub Copilot、Claude、
 | [`AGENTS.md`](./AGENTS.md) | AI 工具的"项目说明书"，包含架构约定、常用命令与注意事项 |
 | [`.agents/skills/zenith/`](.agents/skills/zenith) | Zenith 项目 Skill：CRUD、模块修改、异步任务、排错与发布工作流 |
 
-在支持 Skills 的 AI 工具中描述需求，即可自动完成 **Schema → 迁移 → 类型 → 路由 → 前端页面 → Mock 数据** 的端到端生成。详见文档站：[AI 辅助开发](https://iwangbowen.github.io/zenith-admin/ai/)。
+在支持 Skills 的 AI 工具中描述需求，即可自动完成 **Schema → 迁移 → 类型 → 路由 → 前端页面 → Mock 数据** 的端到端生成。详见文档站：[AI 辅助开发](https://zenith-foundry.github.io/zenith-admin/ai/)。
 
 ---
 
@@ -342,7 +342,7 @@ pnpm run build          # 顺序构建：shared → analytics-sdk → server →
 
 构建产物：`packages/analytics-sdk/dist/`、后端 `packages/server/dist/`、前端 `packages/web/dist/`。
 
-> 完整部署说明（进程角色、Docker Compose、Nginx 反代等）参见文档站：[部署说明](https://iwangbowen.github.io/zenith-admin/guide/deployment) 与 [Docker 部署](https://iwangbowen.github.io/zenith-admin/guide/docker)。
+> 完整部署说明（进程角色、Docker Compose、Nginx 反代等）参见文档站：[部署说明](https://zenith-foundry.github.io/zenith-admin/guide/deployment) 与 [Docker 部署](https://zenith-foundry.github.io/zenith-admin/guide/docker)。
 
 ---
 

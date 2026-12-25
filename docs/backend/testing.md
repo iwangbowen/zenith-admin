@@ -4,8 +4,8 @@ Server 测试采用领域验证、跨域测试组和完整应用验证三种范�
 错误处理和路由装配；生产入口 `src/app.ts` 装配全部领域，领域测试通过独立 loader 传入所需路由。
 每个领域 App 持有自己的 OpenAPI 缓存，生产入口与预热线程使用生产缓存。
 
-开发硬约束以 [Zenith Skill · 后端测试](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/constraints.md#后端测试)
-为准；具体执行顺序见 [测试工作流](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/testing.md)。
+开发硬约束以 [Zenith Skill · 后端测试](https://github.com/zenith-foundry/zenith-admin/blob/master/.agents/skills/zenith/references/constraints.md#后端测试)
+为准；具体执行顺序见 [测试工作流](https://github.com/zenith-foundry/zenith-admin/blob/master/.agents/skills/zenith/references/testing.md)。
 
 ## 命令
 

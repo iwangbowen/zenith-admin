@@ -23,8 +23,8 @@ TypeScript 编译与类型检查由精确固定版本的 `tsrs@7.1.0` 提供，�
 
 | 产物 | 构建方式 | 官方入口 |
 | --- | --- | --- |
-| 文档站 | `pnpm run docs:build`，VitePress 根据 `GITHUB_ACTIONS` 和 `GITHUB_REPOSITORY` 计算 Pages 基路径 | [文档站](https://iwangbowen.github.io/zenith-admin/) |
-| Demo | `pnpm run build:demo`，工作流注入仓库名对应的 Demo 子路径与 `VITE_DEPLOYMENT_ID=github-pages-demo` | [Demo 站](https://iwangbowen.github.io/zenith-admin/demo/) |
+| 文档站 | `pnpm run docs:build`，VitePress 根据 `GITHUB_ACTIONS` 和 `GITHUB_REPOSITORY` 计算 Pages 基路径 | [文档站](https://zenith-foundry.github.io/zenith-admin/) |
+| Demo | `pnpm run build:demo`，工作流注入仓库名对应的 Demo 子路径与 `VITE_DEPLOYMENT_ID=github-pages-demo` | [Demo 站](https://zenith-foundry.github.io/zenith-admin/demo/) |
 
 仓库的 Pages 发布来源设为 GitHub Actions。本地文档构建默认使用 `/`，部署到官方仓库的 Pages 时使用 `/zenith-admin/`。页面和侧边栏的维护方式见[文档维护规范](./documentation-standards.md)，Demo 的本地步骤见[Demo 演示模式](./demo-mode.md)。
 
