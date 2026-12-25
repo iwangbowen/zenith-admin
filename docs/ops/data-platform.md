@@ -62,7 +62,7 @@
 | `system:cache:update` | 修改字符串缓存值与 TTL |
 | `system:cache:delete` | 删除单个、批量、分类或当前命名空间全部缓存 |
 
-缓存服务只操作 `config.redis.keyPrefix` 命名空间内的 key。删除、修改 TTL、修改字符串值和清空操作均记录审计；跨命名空间 key 返回 403。
+缓存服务只操作 `config.redis.keyPrefix` 命名空间内的 key，所有 `/api/cache` 操作均为平台专属能力（多租户模式下 `platformOnly: 'multi-tenant'`，租户角色不可获得）。读取、删除、修改 TTL、修改字符串值和清空操作均记录审计；跨命名空间 key 返回 403。
 
 | 接口 | 说明 |
 | --- | --- |

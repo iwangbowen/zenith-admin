@@ -108,6 +108,16 @@ Service、导出定义和后台任务应优先复用这些工具，避免手写 
 5. 套餐控制菜单可见性时使用 feature key，不引入菜单 ID 白名单模型。
 6. 业务运行时不得使用 `DATABASE_URL` 连接超级用户 / 表 owner；新增后台入口必须显式进入租户或 system scope。
 
+## Redis 与实时广播隔离
+
+Redis 不存在数据库层 RLS：租户隔离由 key 设计、全局 `REDIS_KEY_PREFIX` 命名空间和服务端资源归属校验共同保证。完整核查见
+[Redis 缓存与实时广播的租户隔离核查](./redis-key-isolation.md)。
+
+- 租户作用域状态 / 缓存使用 `redisTenantScope(tenantId)` 生成的 `t:{tenantId}` 段，或使用全局唯一资源 ID / 随机令牌并在读取时校验资源归属；
+- 登录失败防护、幂等 actor、用户限流身份必须带有效租户（平台超管切换视角时取 `viewingTenantId`）；
+- 租户业务 WebSocket 广播必须使用 `broadcastScoped(tenantId, message)`，平台事件使用 `broadcastPlatform`，只有全局无租户事件使用 `broadcast`；
+- 缓存管理接口 `/api/cache` 为平台专属能力（`platformOnly: 'multi-tenant'`），租户角色不可获得；读取 / 修改 / 删除均限制在 `config.redis.keyPrefix` 内。
+
 ## 验证与门禁
 
 - 迁移基线分类与 RLS 策略一致性：`src/db/rls-baseline.test.ts`（常规测试自动运行）。

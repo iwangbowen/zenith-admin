@@ -45,7 +45,7 @@ JWT 签名有效不等于主体仍然有效：认证中间件（`middleware/auth
 | `POST` | `/api/auth/logout-by-refresh` | 按 refresh token 注销对应会话，用于多账号切换器移除停靠账号 |
 | `GET` | `/api/auth/me` | 查询当前登录人 |
 
-刷新令牌会校验用户状态、租户状态和租户到期时间。登录失败防护使用 Redis key：`login_attempt:{用户名}|{来源 IP}`（失败计数）、`login_sources:{用户名}`（窗口内失败来源 IP）、`login_failures:{用户名}`（窗口内账号失败总量）、`login_challenge:{用户名}`（需验证码的来源）、`login_burst:{用户名}:{原因}`（本窗口已告警标记），会员侧为 `member:login_*` 同构键，均叠加 `REDIS_KEY_PREFIX`。
+刷新令牌会校验用户状态、租户状态和租户到期时间。登录失败防护使用 Redis key：`login_attempt:t:{租户|platform}:{用户名}|{来源 IP}`（失败计数）、`login_sources:t:{租户|platform}:{用户名}`（窗口内失败来源 IP）、`login_failures:t:{租户|platform}:{用户名}`（窗口内账号失败总量）、`login_challenge:t:{租户|platform}:{用户名}`（需验证码的来源）、`login_burst:t:{租户|platform}:{用户名}:{原因}`（本窗口已告警标记）。用户名仅在租户内唯一，因此管理员侧必须带租户段；会员为全局账号体系，使用 `member:login_*` 同构键。以上均叠加 `REDIS_KEY_PREFIX`。
 
 ## 授权与审计
 
