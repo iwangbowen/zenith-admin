@@ -73,6 +73,7 @@ export const memberPointContract = defineContract(
       body: adjustMemberPointsSchema,
       response: memberPointAccountSchema,
       summary: '手动调整积分',
+      command: { type: 'member.point.adjust', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '会员积分', tags: ['会员积分'] },

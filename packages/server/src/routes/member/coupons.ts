@@ -1,7 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { couponContract } from '@zenith/shared/member';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
-import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import {
@@ -37,7 +36,6 @@ const byCodeRoute = defineContractRoute(couponContract.byCode, {
 });
 
 const redeemRoute = defineContractRoute(couponContract.redeem, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
     const { code, remark } = c.req.valid('json');
     setAuditBeforeData(c, await getMemberCouponByCode(code));
@@ -47,7 +45,6 @@ const redeemRoute = defineContractRoute(couponContract.redeem, {
   },
 });
 const issueRoute = defineContractRoute(couponContract.issue, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
     const { id } = c.req.valid('param');
     const { memberId } = c.req.valid('json');

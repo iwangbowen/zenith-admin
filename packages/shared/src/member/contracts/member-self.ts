@@ -182,7 +182,11 @@ export const memberSelfContract = defineContract(
     levels: op.get('/levels', { response: z.array(memberLevelSchema), summary: '会员等级权益列表', public: true }),
     benefits: op.get('/benefits', { response: memberBenefitsSchema, summary: '我的权益（折扣与升级进度）' }),
     checkinStatus: op.get('/checkin/status', { response: memberCheckinStatusSchema, summary: '今日签到状态' }),
-    checkin: op.post('/checkin', { response: memberCheckinResultSchema, summary: '执行签到' }),
+    checkin: op.post('/checkin', {
+      response: memberCheckinResultSchema,
+      summary: '执行签到',
+      command: { type: 'member.self.checkin', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+    }),
     checkinHistory: op.get('/checkin/history', {
       query: memberCheckinHistoryQuery,
       response: paginated(memberCheckinSchema),
@@ -192,6 +196,7 @@ export const memberSelfContract = defineContract(
       body: memberMakeupCheckinSchema,
       response: makeupCheckinResultSchema,
       summary: '自助补签（消耗积分）',
+      command: { type: 'member.self.makeup-checkin', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     checkinMilestones: op.get('/checkin/milestones', {
       response: memberMilestoneStatusSchema,
@@ -211,11 +216,18 @@ export const memberSelfContract = defineContract(
       body: memberCouponTemplateSchema,
       response: memberCouponSchema,
       summary: '领取优惠券',
+      command: { type: 'member.self.coupon-receive', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     exchangeCoupon: op.post('/coupons/exchange', {
       body: memberCouponTemplateSchema,
       response: memberCouponSchema,
       summary: '积分兑换优惠券',
+      command: {
+        type: 'member.self.coupon-exchange',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     loginLogs: op.get('/login-logs', {
       query: paginationQuery,

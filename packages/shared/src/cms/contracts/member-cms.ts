@@ -139,6 +139,12 @@ export const memberCmsContract = defineContract(
       body: createCmsContributionSchema,
       response: cmsContributionSchema,
       summary: '提交投稿（进入审核）',
+      command: {
+        type: 'member.cms.contribution-create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
     updateContribution: op.put('/contributions/{id}', {
       params: idParam,
@@ -201,6 +207,7 @@ export const memberCmsContract = defineContract(
       body: cmsSubscriptionSubjectSchema,
       response: cmsMemberSubscriptionSchema,
       summary: '订阅 CMS 站点/栏目/作者',
+      command: { type: 'member.cms.subscribe', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     updateSubscription: op.put('/subscriptions/{id}', {
       params: idParam,
@@ -217,6 +224,7 @@ export const memberCmsContract = defineContract(
       params: idParam,
       body: memberSubmitCmsCommentSchema,
       summary: '会员提交评论（进入审核，昵称自动取会员资料）',
+      command: { type: 'member.cms.comment-submit', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     comments: op.get('/comments', {
       query: paginationQuery,
@@ -230,6 +238,12 @@ export const memberCmsContract = defineContract(
       body: submitCmsInteractionSchema,
       response: cmsInteractionSubmitResultSchema,
       summary: '会员提交互动问卷',
+      command: {
+        type: 'member.cms.interaction-submit',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
   },
   { tags: ['MemberCms'], security: 'member-bearer' },

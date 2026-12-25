@@ -80,5 +80,6 @@ command: {
 - 已迁移示例：工作流审批动作 `approve` / `reject` / `transfer` / `delegate` / `add-sign` / `reduce-sign` / `return`、批量审批与离职交接均迁移为 `workflow.task.*` 同步命令，统一使用标准 `Idempotency-Key` 并移除 Redis `idempotencyGuard`。
 - 已迁移示例：意见反馈提交、演示请假提交与权限治理（授权撤销、复核批次 / 条目、策略更新）迁移为同步命令，统一经 Command Kernel 处理幂等与事务。
 - 已迁移示例：CMS 静态化 / 发布 / 站群重建 / 内容分发与会员营销抽奖迁移为同步命令，统一使用标准 `Idempotency-Key` 并移除旧 Redis `idempotencyGuard`。
+- 已迁移示例：会员积分 / 钱包人工调整与退款、优惠券发放 / 核销、签到 / 补签 / 领券 / 兑换券、会员成长值调整、会员 CMS 投稿 / 订阅 / 评论 / 问卷提交迁移为同步命令；钱包充值、自动续费签约 / 解约 / 扣款因直接调用支付渠道，保留旧中间件待 durable 支付命令阶段迁移。
 - 领域业务唯一约束、状态机与编号分配仍是长期正确性的权威；命令账本的 TTL 清理不替代领域唯一约束。
 - 相关实现位于 `packages/shared/src/core/command.ts`、`packages/server/src/lib/command-kernel/`、`packages/server/src/db/schema/commands.ts`；验证入口包括 `core/command.test.ts`、`lib/command-kernel/*.test.ts`、`lib/data-mask/boundary.test.ts` 与 RLS 迁移门禁。

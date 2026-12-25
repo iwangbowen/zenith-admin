@@ -5,7 +5,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { memberCmsContract } from '@zenith/shared/cms';
 import { memberAuthMiddleware } from '../../middleware/member-auth';
-import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { requireRow } from '../../lib/db-assert';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
@@ -68,7 +67,7 @@ const detailRoute = defineContractRoute(memberCmsContract.contribution, {
 });
 
 const createRouteDef = defineContractRoute(memberCmsContract.createContribution, {
-  middleware: [memberAuthMiddleware, idempotencyGuard({ ttlSeconds: 10 })],
+  middleware: [memberAuthMiddleware],
   handler: async (c) => c.json(okBody(await createContribution(c.req.valid('json')), '投稿已提交，等待审核'), 200),
 });
 
@@ -158,7 +157,7 @@ const subscriptionStatusRoute = defineContractRoute(memberCmsContract.subscripti
 });
 
 const subscribeRoute = defineContractRoute(memberCmsContract.subscribe, {
-  middleware: [memberAuthMiddleware, idempotencyGuard({ ttlSeconds: 10 })],
+  middleware: [memberAuthMiddleware],
   handler: async (c) => c.json(okBody(await subscribeCmsSubject(c.req.valid('json')), '订阅成功'), 200),
 });
 
@@ -181,7 +180,7 @@ const cancelSubscriptionRoute = defineContractRoute(memberCmsContract.cancelSubs
 
 // ─── 评论会员化：会员提交评论 / 我的评论 ──────────────────────────────────────
 const commentSubmitRoute = defineContractRoute(memberCmsContract.submitComment, {
-  middleware: [memberAuthMiddleware, idempotencyGuard({ ttlSeconds: 5 })],
+  middleware: [memberAuthMiddleware],
   handler: async (c) => {
     const ip = getClientIp(c);
     await submitMemberComment(c.req.valid('param').id, c.req.valid('json'), {
@@ -211,7 +210,7 @@ const deleteMyCommentRoute = defineContractRoute(memberCmsContract.removeComment
 
 // ─── 统一互动问卷：会员提交 ──────────────────────────────────────────────────
 const interactionSubmitRoute = defineContractRoute(memberCmsContract.submitInteraction, {
-  middleware: [memberAuthMiddleware, idempotencyGuard({ ttlSeconds: 10 })],
+  middleware: [memberAuthMiddleware],
   handler: async (c) => {
     const interaction = requireRow(
       await getPublicCmsInteractionById(c.req.valid('param').id, c.req.valid('query').siteId),
@@ -221,7 +220,7 @@ const interactionSubmitRoute = defineContractRoute(memberCmsContract.submitInter
       memberId: currentMemberId(),
       ip: getClientIp(c),
       userAgent: c.req.header('user-agent') ?? null,
-      idempotencyKey: c.req.header('x-idempotency-key') ?? null,
+      idempotencyKey: c.req.header('idempotency-key') ?? null,
     });
     return c.json(okBody(result, result.message), 200);
   },

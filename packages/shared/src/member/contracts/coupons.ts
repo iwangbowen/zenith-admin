@@ -113,6 +113,7 @@ export const couponContract = defineContract(
       body: redeemCouponSchema,
       response: memberCouponSchema,
       summary: '核销券码',
+      command: { type: 'member.coupon.redeem', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     detail: op.get('/{id}', {
       access: { permission: 'member:coupon:list' },
@@ -142,6 +143,7 @@ export const couponContract = defineContract(
       body: issueCouponSchema,
       response: memberCouponSchema,
       summary: '发券给会员',
+      command: { type: 'member.coupon.issue', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     remove: op.delete('/{id}', {
       access: { permission: 'member:coupon:delete' },

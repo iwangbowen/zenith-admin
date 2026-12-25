@@ -68,6 +68,7 @@ export const memberWalletContract = defineContract(
       body: adjustMemberWalletSchema,
       response: memberWalletSchema,
       summary: '手动调整余额',
+      command: { type: 'member.wallet.adjust', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     refund: op.post('/refund', {
       access: { permission: 'member:wallet:refund' },
@@ -75,6 +76,7 @@ export const memberWalletContract = defineContract(
       body: refundMemberWalletSchema,
       response: memberWalletSchema,
       summary: '钱包退款入账',
+      command: { type: 'member.wallet.refund', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
   },
   { auditModule: '会员钱包', tags: ['会员钱包'] },

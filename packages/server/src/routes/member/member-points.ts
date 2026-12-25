@@ -1,7 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { memberPointContract } from '@zenith/shared/member';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import {
@@ -24,7 +23,6 @@ const accountRoute = defineContractRoute(memberPointContract.account, {
 });
 
 const adjustRoute = defineContractRoute(memberPointContract.adjust, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
     const { memberId, delta, remark, requestId } = c.req.valid('json');
     setAuditBeforeData(c, await getPointAccountBeforeAudit(memberId));

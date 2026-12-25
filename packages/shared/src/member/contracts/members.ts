@@ -210,6 +210,7 @@ export const memberContract = defineContract(
       body: adjustMemberGrowthSchema,
       response: memberSchema,
       summary: '调整会员成长值（自动按阈值重定级）',
+      command: { type: 'member.growth.adjust', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
     }),
     setTags: op.put('/{id}/tags', {
       access: { permission: 'member:member:update' },

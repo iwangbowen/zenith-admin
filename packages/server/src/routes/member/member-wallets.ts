@@ -1,7 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { memberWalletContract } from '@zenith/shared/member';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import {
@@ -25,7 +24,6 @@ const accountRoute = defineContractRoute(memberWalletContract.account, {
 });
 
 const adjustRoute = defineContractRoute(memberWalletContract.adjust, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
     const { memberId, amount, remark } = c.req.valid('json');
     setAuditBeforeData(c, await getWalletBeforeAudit(memberId));
@@ -35,7 +33,6 @@ const adjustRoute = defineContractRoute(memberWalletContract.adjust, {
 });
 
 const refundRoute = defineContractRoute(memberWalletContract.refund, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
     const { memberId, amount, remark, bizId } = c.req.valid('json');
     setAuditBeforeData(c, await getWalletBeforeAudit(memberId));

@@ -92,7 +92,7 @@ const availableCouponsRoute = defineContractRoute(memberSelfContract.availableCo
 });
 
 const receiveCouponRoute = defineContractRoute(memberSelfContract.receiveCoupon, {
-  middleware: [memberAuthMiddleware, idempotencyGuard({ ttlSeconds: 5 })],
+  middleware: [memberAuthMiddleware],
   handler: async (c) => {
     const { couponId, requestId } = c.req.valid('json');
     return c.json(okBody(await receiveCoupon(couponId, requestId), '领取成功'), 200);
@@ -105,7 +105,7 @@ const exchangeableCouponsRoute = defineContractRoute(memberSelfContract.exchange
 });
 
 const exchangeCouponRoute = defineContractRoute(memberSelfContract.exchangeCoupon, {
-  middleware: [memberAuthMiddleware, idempotencyGuard({ ttlSeconds: 5 })],
+  middleware: [memberAuthMiddleware],
   handler: async (c) => {
     const { couponId, requestId } = c.req.valid('json');
     return c.json(okBody(await exchangePointsForCoupon(couponId, requestId), '兑换成功'), 200);
@@ -118,7 +118,7 @@ const checkinStatusRoute = defineContractRoute(memberSelfContract.checkinStatus,
 });
 
 const checkinRoute = defineContractRoute(memberSelfContract.checkin, {
-  middleware: [memberAuthMiddleware, idempotencyGuard({ ttlSeconds: 5 })],
+  middleware: [memberAuthMiddleware],
   handler: async (c) => c.json(okBody(await doCheckin(), '签到成功'), 200),
 });
 
@@ -128,7 +128,7 @@ const checkinHistoryRoute = defineContractRoute(memberSelfContract.checkinHistor
 });
 
 const checkinMakeupRoute = defineContractRoute(memberSelfContract.makeupCheckin, {
-  middleware: [memberAuthMiddleware, idempotencyGuard({ ttlSeconds: 5 })],
+  middleware: [memberAuthMiddleware],
   handler: async (c) => c.json(okBody(await doMyMakeupCheckin(c.req.valid('json').date), '补签成功'), 200),
 });
 
