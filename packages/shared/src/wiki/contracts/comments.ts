@@ -75,6 +75,12 @@ export const wikiCommentContract = defineContract(
       summary: '文档评论树',
     }),
     deleteMine: op.delete('/mine/{id}', {
+      command: {
+        type: 'wiki.wiki.comments.delete-mine',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'wiki:doc:list' },
       params: idParam,
       summary: '删除自己的评论',
@@ -92,12 +98,19 @@ export const wikiCommentContract = defineContract(
       summary: '发表评论 / 回复（支持 @提及与问题标记）',
     }),
     resolve: op.post('/{id}/resolve', {
+      command: { type: 'wiki.wiki.comments.resolve', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'wiki:doc:list' },
       params: idParam,
       response: wikiCommentSchema,
       summary: '标记问题评论为已解决',
     }),
     updateStatus: op.put('/{id}/status', {
+      command: {
+        type: 'wiki.wiki.comments.update-status',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'wiki:comment:audit' },
       audit: '审核评论',
       params: idParam,
@@ -106,6 +119,7 @@ export const wikiCommentContract = defineContract(
       summary: '隐藏 / 恢复评论',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'wiki.wiki.comments.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'wiki:comment:delete' },
       audit: '删除评论',
       params: idParam,

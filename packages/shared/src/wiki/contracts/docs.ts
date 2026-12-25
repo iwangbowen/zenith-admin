@@ -219,6 +219,12 @@ export const wikiDocContract = defineContract(
       summary: '全文检索（标题>摘要>正文加权，返回命中片段）',
     }),
     reportSearchClick: op.post('/search/click', {
+      command: {
+        type: 'wiki.wiki.docs.report-search-click',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'wiki:doc:list' },
       body: reportWikiSearchClickSchema,
       summary: '搜索点击回报（统计搜索成功率）',
@@ -260,6 +266,7 @@ export const wikiDocContract = defineContract(
       summary: '文档详情（含正文）',
     }),
     create: op.post('/', {
+      command: { type: 'wiki.wiki.docs.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'wiki:doc:create' },
       audit: '创建文档',
       body: createWikiDocSchema,
@@ -281,6 +288,7 @@ export const wikiDocContract = defineContract(
       summary: '删除文档（移入回收站）',
     }),
     move: op.post('/{id}/move', {
+      command: { type: 'wiki.wiki.docs.move', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'wiki:doc:move' },
       audit: '移动文档',
       params: idParam,
@@ -311,18 +319,26 @@ export const wikiDocContract = defineContract(
       summary: '审核文档（通过 / 驳回）',
     }),
     favorite: op.post('/{id}/favorite', {
+      command: { type: 'wiki.wiki.docs.favorite', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'wiki:doc:list' },
       params: idParam,
       body: favoriteWikiDocSchema,
       summary: '收藏 / 取消收藏',
     }),
     subscribe: op.post('/{id}/subscribe', {
+      command: { type: 'wiki.wiki.docs.subscribe', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'wiki:doc:list' },
       params: idParam,
       body: subscribeWikiDocSchema,
       summary: '订阅 / 取消订阅（发布与评论时站内信通知）',
     }),
     confirmRead: op.post('/{id}/read-receipt', {
+      command: {
+        type: 'wiki.wiki.docs.confirm-read',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'wiki:doc:list' },
       params: idParam,
       summary: '确认已读',
@@ -339,7 +355,12 @@ export const wikiDocContract = defineContract(
       response: z.array(wikiReviewRecordSchema),
       summary: '审核时间线',
     }),
-    view: op.post('/{id}/view', { access: { permission: 'wiki:doc:list' }, params: idParam, summary: '浏览上报' }),
+    view: op.post('/{id}/view', {
+      command: { type: 'wiki.wiki.docs.view', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
+      access: { permission: 'wiki:doc:list' },
+      params: idParam,
+      summary: '浏览上报',
+    }),
     versions: op.get('/{id}/versions', {
       access: { permission: 'wiki:doc:list' },
       params: idParam,

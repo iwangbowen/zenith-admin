@@ -58,6 +58,7 @@ export const wikiTemplateContract = defineContract(
       summary: '模板详情',
     }),
     create: op.post('/', {
+      command: { type: 'wiki.wiki.templates.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'wiki:template:create' },
       audit: '创建文档模板',
       body: createWikiTemplateSchema,
@@ -65,6 +66,7 @@ export const wikiTemplateContract = defineContract(
       summary: '创建模板',
     }),
     update: op.put('/{id}', {
+      command: { type: 'wiki.wiki.templates.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'wiki:template:edit' },
       audit: '更新文档模板',
       params: idParam,
@@ -73,6 +75,7 @@ export const wikiTemplateContract = defineContract(
       summary: '更新模板',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'wiki.wiki.templates.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'wiki:template:delete' },
       audit: '删除文档模板',
       params: idParam,

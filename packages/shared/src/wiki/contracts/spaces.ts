@@ -97,6 +97,7 @@ export const wikiSpaceContract = defineContract(
       summary: '空间详情',
     }),
     create: op.post('/', {
+      command: { type: 'wiki.wiki.spaces.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'wiki:space:create' },
       audit: '创建知识空间',
       body: createWikiSpaceSchema,
@@ -112,6 +113,7 @@ export const wikiSpaceContract = defineContract(
       summary: '更新空间',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'wiki.wiki.spaces.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'wiki:space:delete' },
       audit: '删除知识空间',
       params: idParam,
@@ -124,6 +126,12 @@ export const wikiSpaceContract = defineContract(
       summary: '空间成员列表',
     }),
     saveMembers: op.put('/{id}/members', {
+      command: {
+        type: 'wiki.wiki.spaces.save-members',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'wiki:space:grant' },
       audit: '分配空间成员',
       params: idParam,

@@ -46,6 +46,7 @@ export const wikiTagContract = defineContract(
       summary: '全部标签（编辑器打标）',
     }),
     create: op.post('/', {
+      command: { type: 'wiki.wiki.tags.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'wiki:tag:create' },
       audit: '创建标签',
       body: createWikiTagSchema,
@@ -53,6 +54,7 @@ export const wikiTagContract = defineContract(
       summary: '创建标签',
     }),
     update: op.put('/{id}', {
+      command: { type: 'wiki.wiki.tags.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'wiki:tag:edit' },
       audit: '更新标签',
       params: idParam,
@@ -61,6 +63,7 @@ export const wikiTagContract = defineContract(
       summary: '更新标签',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'wiki.wiki.tags.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'wiki:tag:delete' },
       audit: '删除标签',
       params: idParam,

@@ -85,12 +85,24 @@ export const wikiGovernanceContract = defineContract(
       summary: '批量归档 / 取消归档',
     }),
     setOwner: op.post('/owner', {
+      command: {
+        type: 'wiki.wiki.governance.set-owner',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'wiki:governance:edit' },
       audit: '指定文档负责人',
       body: wikiGovernanceOwnerSchema,
       summary: '批量指定负责人',
     }),
     setReviewCycle: op.post('/review-cycle', {
+      command: {
+        type: 'wiki.wiki.governance.set-review-cycle',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'wiki:governance:edit' },
       audit: '设置文档复审周期',
       body: wikiGovernanceReviewSchema,
