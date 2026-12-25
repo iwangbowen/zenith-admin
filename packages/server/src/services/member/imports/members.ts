@@ -8,6 +8,7 @@ import { db } from '../../../db/index';
 import { memberLevels, members } from '../../../db/schema';
 import { createMember } from '../admin-members.service';
 import { registerImport } from '../../../lib/import-center/registry';
+import { tenantScope } from '../../../lib/tenant';
 
 const STATUS_BY_LABEL = new Map(
   (Object.entries(MEMBER_STATUS_LABELS) as [MemberStatus, string][]).map(([value, label]) => [label, value]),
@@ -67,7 +68,7 @@ export function registerMembersImport(): void {
       ].filter((key): key is string => Boolean(key)),
     async prepare() {
       const [levels, existing] = await Promise.all([
-        db.select({ id: memberLevels.id, name: memberLevels.name }).from(memberLevels),
+        db.select({ id: memberLevels.id, name: memberLevels.name }).from(memberLevels).where(tenantScope(memberLevels)),
         db
           .select({ phone: members.phone, email: members.email, username: members.username })
           .from(members)

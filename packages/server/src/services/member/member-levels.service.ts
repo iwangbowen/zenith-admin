@@ -9,6 +9,7 @@ import type { DbTransaction } from '../../db/types';
 import { formatTimestamps } from '../../lib/datetime';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
+import { currentCreateTenantId, exactTenantCondition, tenantScope } from '../../lib/tenant';
 import { recordDomainEvent } from '../platform/relations/events.service';
 
 export interface CreateLevelInput {
@@ -44,20 +45,27 @@ export function mapLevel(row: MemberLevelRow, memberCount?: number) {
 
 // ─── 校验 ─────────────────────────────────────────────────────────────────────
 export async function ensureLevelExists(id: number): Promise<MemberLevelRow> {
-  return requireFirstRow(db.select().from(memberLevels).where(eq(memberLevels.id, id)).limit(1), '会员等级不存在');
+  return requireFirstRow(
+    db
+      .select()
+      .from(memberLevels)
+      .where(and(eq(memberLevels.id, id), tenantScope(memberLevels)))
+      .limit(1),
+    '会员等级不存在',
+  );
 }
 
 // ─── 列表 ─────────────────────────────────────────────────────────────────────
 /** 后台：所有等级 + 各等级会员数 */
 export async function listLevels() {
-  const rows = await db.select().from(memberLevels).orderBy(asc(memberLevels.level));
+  const rows = await db.select().from(memberLevels).where(tenantScope(memberLevels)).orderBy(asc(memberLevels.level));
   // 单条 GROUP BY 聚合，替代按等级逐条 COUNT（等级数增长时会线性放大查询数与连接占用）
   const levelIds = rows.map((r) => r.id);
   const countRows = levelIds.length
     ? await db
         .select({ levelId: members.levelId, n: count() })
         .from(members)
-        .where(and(inArray(members.levelId, levelIds), isNull(members.deletedAt)))
+        .where(and(inArray(members.levelId, levelIds), isNull(members.deletedAt), tenantScope(members)))
         .groupBy(members.levelId)
     : [];
   const countMap = new Map(countRows.map((r) => [r.levelId, r.n]));
@@ -69,7 +77,7 @@ export async function getEnabledLevels() {
   const rows = await db
     .select()
     .from(memberLevels)
-    .where(eq(memberLevels.status, 'enabled'))
+    .where(and(eq(memberLevels.status, 'enabled'), isNull(memberLevels.tenantId)))
     .orderBy(asc(memberLevels.level));
   return rows.map((r) => mapLevel(r));
 }
@@ -93,6 +101,7 @@ export async function createLevel(input: CreateLevelInput) {
         description: input.description ?? null,
         sort: input.sort ?? 0,
         status: input.status ?? 'enabled',
+        tenantId: currentCreateTenantId(),
       })
       .returning();
     return mapLevel(row);
@@ -115,7 +124,11 @@ export async function updateLevel(id: number, input: UpdateLevelInput) {
   if (input.sort !== undefined) patch.sort = input.sort;
   if (input.status !== undefined) patch.status = input.status;
   try {
-    const [row] = await db.update(memberLevels).set(patch).where(eq(memberLevels.id, id)).returning();
+    const [row] = await db
+      .update(memberLevels)
+      .set(patch)
+      .where(and(eq(memberLevels.id, id), tenantScope(memberLevels)))
+      .returning();
     return mapLevel(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '该等级序号已存在');
@@ -126,7 +139,7 @@ export async function updateLevel(id: number, input: UpdateLevelInput) {
 export async function deleteLevel(id: number) {
   await ensureLevelExists(id);
   // members.levelId 外键为 ON DELETE SET NULL，删除后相关会员等级置空
-  await db.delete(memberLevels).where(eq(memberLevels.id, id));
+  await db.delete(memberLevels).where(and(eq(memberLevels.id, id), tenantScope(memberLevels)));
 }
 
 // ─── 成长值与自动定级 ─────────────────────────────────────────────────────────
@@ -151,7 +164,13 @@ export async function applyGrowthDeltaInTx(
   const [level] = await executor
     .select({ id: memberLevels.id })
     .from(memberLevels)
-    .where(and(eq(memberLevels.status, 'enabled'), lte(memberLevels.growthThreshold, newGrowth)))
+    .where(
+      and(
+        eq(memberLevels.status, 'enabled'),
+        lte(memberLevels.growthThreshold, newGrowth),
+        exactTenantCondition(memberLevels.tenantId, member.tenantId),
+      ),
+    )
     .orderBy(desc(memberLevels.growthThreshold))
     .limit(1);
   const levelId = level?.id ?? null;

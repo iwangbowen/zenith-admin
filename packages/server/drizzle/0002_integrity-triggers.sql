@@ -397,6 +397,46 @@ END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app_security.enforce_child_tenant() FROM PUBLIC;
 --> statement-breakpoint
+CREATE OR REPLACE FUNCTION app_security.enforce_tenant_references()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  i integer := 0;
+  ref_table text;
+  ref_key text;
+  ref_child_key text;
+  ref_mode text;
+  ref_type text;
+  key_text text;
+  ref_tenant integer;
+BEGIN
+  WHILE i + 4 < TG_NARGS LOOP
+    ref_table := TG_ARGV[i];
+    ref_key := TG_ARGV[i + 1];
+    ref_child_key := TG_ARGV[i + 2];
+    ref_mode := TG_ARGV[i + 3];
+    ref_type := TG_ARGV[i + 4];
+    key_text := to_jsonb(NEW) ->> ref_child_key;
+    IF key_text IS NOT NULL THEN
+      ref_tenant := app_security.lookup_tenant_id(ref_table, ref_key, key_text, ref_type);
+      IF ref_mode = 'exact' THEN
+        IF ref_tenant IS DISTINCT FROM NEW.tenant_id THEN
+          RAISE EXCEPTION 'tenant consistency violation on %.% (reference %): expected tenant %, got %', TG_TABLE_NAME, ref_child_key, ref_table, NEW.tenant_id, ref_tenant USING ERRCODE = '23514';
+        END IF;
+      ELSIF ref_mode = 'inherited' THEN
+        IF ref_tenant IS NOT NULL AND ref_tenant IS DISTINCT FROM NEW.tenant_id THEN
+          RAISE EXCEPTION 'tenant consistency violation on %.% (reference %): expected platform or tenant %, got %', TG_TABLE_NAME, ref_child_key, ref_table, NEW.tenant_id, ref_tenant USING ERRCODE = '23514';
+        END IF;
+      ELSE
+        RAISE EXCEPTION 'unknown tenant consistency mode %', ref_mode;
+      END IF;
+    END IF;
+    i := i + 5;
+  END LOOP;
+  RETURN NEW;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app_security.enforce_tenant_references() FROM PUBLIC;
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION app_security.resolve_numbering_counter_tenant()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
@@ -869,7 +909,7 @@ CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."marketing
 --> statement-breakpoint
 CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."marketing_prizes" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('marketing_campaigns', 'id', 'campaign_id', 'int', 'coupons', 'id', 'coupon_id', 'inherited', 'int');
 --> statement-breakpoint
-CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_checkin_milestone_awards" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int');
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_checkin_milestone_awards" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int', 'checkin_milestones', 'id', 'milestone_id', 'exact', 'int');
 --> statement-breakpoint
 CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_checkins" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int');
 --> statement-breakpoint
@@ -885,7 +925,7 @@ CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_po
 --> statement-breakpoint
 CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_point_transactions" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int', 'users', 'id', 'operator_id', 'inherited', 'int');
 --> statement-breakpoint
-CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_tag_bindings" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int');
+CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_tag_bindings" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int', 'member_tags', 'id', 'tag_id', 'exact', 'int');
 --> statement-breakpoint
 CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_vip_renewals" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int');
 --> statement-breakpoint
@@ -990,3 +1030,9 @@ CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."workflow_
 CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."workflow_task_urges" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('workflow_instances', 'id', 'instance_id', 'int', 'workflow_tasks', 'id', 'task_id', 'exact', 'int', 'users', 'id', 'urger_id', 'inherited', 'int', 'users', 'id', 'assignee_id', 'inherited', 'int');
 --> statement-breakpoint
 CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."workflow_tasks" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('workflow_instances', 'id', 'instance_id', 'int', 'users', 'id', 'assignee_id', 'inherited', 'int', 'workflow_approval_slots', 'id', 'slot_id', 'exact', 'int', 'users', 'id', 'original_assignee_id', 'inherited', 'int', 'users', 'id', 'delegated_from_id', 'inherited', 'int', 'workflow_node_activations', 'id', 'activation_id', 'exact', 'text');
+
+-- Root tenant config tables validate optional cross-table references without deriving tenant_id.
+CREATE TRIGGER tenant_reference_consistency BEFORE INSERT OR UPDATE OF tenant_id, level_id ON "public"."members" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_tenant_references('member_levels', 'id', 'level_id', 'inherited', 'int');
+--> statement-breakpoint
+CREATE TRIGGER tenant_reference_consistency BEFORE INSERT OR UPDATE OF tenant_id, coupon_id ON "public"."checkin_milestones" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_tenant_references('coupons', 'id', 'coupon_id', 'inherited', 'int');
+--> statement-breakpoint

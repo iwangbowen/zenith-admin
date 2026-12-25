@@ -88,22 +88,22 @@ describe('空库迁移基准', () => {
       policies.set(match[2], names);
     }
 
-    expect(tenantTables.size).toBe(384);
+    expect(tenantTables.size).toBe(390);
     expect([...enabled].sort()).toEqual([...tenantTables].sort());
     expect([...forced].sort()).toEqual([...tenantTables].sort());
-    expect(enabled.size).toBe(384);
-    expect(forced.size).toBe(384);
+    expect(enabled.size).toBe(390);
+    expect(forced.size).toBe(390);
     expect([...tenantTables].filter((table) => !policies.get(table)?.has('tenant_isolation'))).toEqual([]);
 
     const policyCounts = new Map<string, number>();
     for (const names of policies.values()) {
       for (const name of names) policyCounts.set(name, (policyCounts.get(name) ?? 0) + 1);
     }
-    expect(policyCounts.get('tenant_isolation')).toBe(384);
+    expect(policyCounts.get('tenant_isolation')).toBe(390);
     expect(policyCounts.get('tenant_isolation_read')).toBe(33);
     expect(policyCounts.get('tenant_self_update')).toBe(1);
     expect(policyCounts.get('tenant_platform_global_counter')).toBe(1);
-    expect([...policyCounts.values()].reduce((sum, count) => sum + count, 0)).toBe(419);
+    expect([...policyCounts.values()].reduce((sum, count) => sum + count, 0)).toBe(425);
 
     expect(baseline).not.toContain('CREATE ROLE');
     expect(baseline).toContain('app_security.is_tenantless()');
@@ -118,9 +118,11 @@ describe('空库迁移基准', () => {
     expect(triggers).toContain('CREATE OR REPLACE FUNCTION app_security.enforce_child_tenant()');
     expect(triggers).toContain('CREATE OR REPLACE FUNCTION app_security.resolve_numbering_counter_tenant()');
     expect(triggers).toContain('CREATE OR REPLACE FUNCTION app_security.enforce_oauth2_tenant()');
+    expect(triggers).toContain('CREATE OR REPLACE FUNCTION app_security.enforce_tenant_references()');
     expect(triggers).toContain('CREATE OR REPLACE FUNCTION app_security.lookup_tenant_id(');
     expect(triggers).toContain('SECURITY DEFINER');
     expect(triggers).toContain('REVOKE ALL ON FUNCTION app_security.enforce_child_tenant() FROM PUBLIC');
+    expect(triggers).toContain('REVOKE ALL ON FUNCTION app_security.enforce_tenant_references() FROM PUBLIC');
     const tenantTriggers = [
       ...triggers.matchAll(/CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"\."([^"]+)"/g),
     ].map((match) => match[1]);
@@ -131,6 +133,24 @@ describe('空库迁移基准', () => {
     ).toHaveLength(129);
     expect(tenantTriggers).toEqual(
       expect.arrayContaining(['dict_items', 'user_roles', 'member_coupons', 'numbering_counters']),
+    );
+    expect(triggers).toContain(
+      `CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_tag_bindings" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int', 'member_tags', 'id', 'tag_id', 'exact', 'int');`,
+    );
+    expect(triggers).toContain(
+      `CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_checkin_milestone_awards" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int', 'checkin_milestones', 'id', 'milestone_id', 'exact', 'int');`,
+    );
+    const referenceTriggers = [
+      ...triggers.matchAll(
+        /CREATE TRIGGER tenant_reference_consistency BEFORE INSERT OR UPDATE OF [^\n]+ ON "public"\."([^"]+)"/g,
+      ),
+    ].map((match) => match[1]);
+    expect(referenceTriggers.sort()).toEqual(['checkin_milestones', 'members']);
+    expect(triggers).toContain(
+      `app_security.enforce_tenant_references('member_levels', 'id', 'level_id', 'inherited', 'int')`,
+    );
+    expect(triggers).toContain(
+      `app_security.enforce_tenant_references('coupons', 'id', 'coupon_id', 'inherited', 'int')`,
     );
   });
 });

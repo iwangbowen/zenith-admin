@@ -28,6 +28,7 @@ import { lockMemberForActivityWithin } from './member-activity';
 import { publishAnalyticsFactWithin } from '../analytics/analytics-server-events.service';
 import { ANALYTICS_EVENT_NAMES } from '@zenith/shared/analytics';
 import { memberReferenceCondition } from './member-query-helpers';
+import { exactTenantCondition } from '../../lib/tenant';
 
 type MemberCheckinFields = Pick<
   MemberCheckinRow,
@@ -156,8 +157,15 @@ export async function getMakeupCheckinBeforeAudit(memberId: number, date: string
   };
 }
 
-async function getRewardForConsecutiveDays(consecutiveDays: number): Promise<{ points: number; experience: number }> {
-  const rules = await db.select().from(checkinRules).orderBy(asc(checkinRules.dayNumber));
+async function getRewardForConsecutiveDays(
+  consecutiveDays: number,
+  tenantId: number | null,
+): Promise<{ points: number; experience: number }> {
+  const rules = await db
+    .select()
+    .from(checkinRules)
+    .where(exactTenantCondition(checkinRules.tenantId, tenantId))
+    .orderBy(asc(checkinRules.dayNumber));
   if (rules.length === 0) return { points: 0, experience: 0 };
   const lastRule = rules[rules.length - 1];
   const exactRule = rules.find((rule) => rule.dayNumber === consecutiveDays);
@@ -177,11 +185,17 @@ async function getRewardForConsecutiveDays(consecutiveDays: number): Promise<{ p
  * - 优惠券库存不足等业务异常（HTTPException）静默跳过，不阻断签到主流程，下次再试。
  * - 发放记录唯一约束 (memberId, milestoneId) 防重复。
  */
-async function awardMilestones(tx: DbTransaction, memberId: number, totalDays: number) {
+async function awardMilestones(tx: DbTransaction, memberId: number, totalDays: number, tenantId: number | null) {
   const milestones = await tx
     .select()
     .from(checkinMilestones)
-    .where(and(eq(checkinMilestones.enabled, true), lte(checkinMilestones.cumulativeDays, totalDays)))
+    .where(
+      and(
+        eq(checkinMilestones.enabled, true),
+        lte(checkinMilestones.cumulativeDays, totalDays),
+        exactTenantCondition(checkinMilestones.tenantId, tenantId),
+      ),
+    )
     .orderBy(asc(checkinMilestones.cumulativeDays));
   if (milestones.length === 0) return;
 
@@ -244,7 +258,7 @@ async function awardMilestones(tx: DbTransaction, memberId: number, totalDays: n
 }
 
 export async function getMemberCheckinStatus() {
-  const memberId = currentMemberId();
+  const { memberId, tenantId } = currentMember();
   const todayStr = dayjs().format('YYYY-MM-DD');
   const yesterdayStr = dayjs().subtract(1, 'day').format('YYYY-MM-DD');
   const monthStart = dayjs().startOf('month').format('YYYY-MM-DD');
@@ -294,8 +308,8 @@ export async function getMemberCheckinStatus() {
           points: todayRow.pointsAwarded,
           experience: todayRow.experienceAwarded,
         })
-      : getRewardForConsecutiveDays(potentialTodayDays),
-    getRewardForConsecutiveDays(potentialTodayDays + 1),
+      : getRewardForConsecutiveDays(potentialTodayDays, tenantId ?? null),
+    getRewardForConsecutiveDays(potentialTodayDays + 1, tenantId ?? null),
   ]);
 
   return {
@@ -328,7 +342,7 @@ export async function doCheckin() {
     .where(and(eq(memberCheckins.memberId, memberId), eq(memberCheckins.checkinDate, yesterdayStr)))
     .limit(1);
   const consecutiveDays = yesterdayRow ? yesterdayRow.consecutiveDays + 1 : 1;
-  const { points, experience } = await getRewardForConsecutiveDays(consecutiveDays);
+  const { points, experience } = await getRewardForConsecutiveDays(consecutiveDays, tenantId ?? null);
 
   try {
     await db.transaction(async (tx) => {
@@ -364,7 +378,7 @@ export async function doCheckin() {
       }
 
       const totalDays = await tx.$count(memberCheckins, eq(memberCheckins.memberId, memberId));
-      await awardMilestones(tx, memberId, totalDays);
+      await awardMilestones(tx, memberId, totalDays, tenantId ?? null);
       await publishAnalyticsFactWithin(
         tx,
         {
@@ -430,18 +444,19 @@ export async function doMakeupCheckin(params: {
   const todayStr = dayjs().format('YYYY-MM-DD');
   if (dateStr >= todayStr) throw new HTTPException(400, { message: '只能补签过去的日期' });
 
-  const settings = await getCheckinSettingsRow();
+  const [member] = await db
+    .select({ id: members.id, tenantId: members.tenantId })
+    .from(members)
+    .where(and(eq(members.id, memberId), isNull(members.deletedAt)))
+    .limit(1);
+  const memberRow = requireRow(member, '会员不存在');
+  const tenantId = memberRow.tenantId ?? null;
+
+  const settings = await getCheckinSettingsRow(tenantId);
   if (mode === 'self' && !settings.makeupEnabled) throw new HTTPException(400, { message: '补签功能未开启' });
   const earliestStr = dayjs().subtract(settings.makeupMaxDays, 'day').format('YYYY-MM-DD');
   if (dateStr < earliestStr)
     throw new HTTPException(400, { message: `仅可补签最近 ${settings.makeupMaxDays} 天内的签到` });
-
-  const [member] = await db
-    .select({ id: members.id })
-    .from(members)
-    .where(and(eq(members.id, memberId), isNull(members.deletedAt)))
-    .limit(1);
-  requireRow(member, '会员不存在');
 
   const [existing] = await db
     .select({ id: memberCheckins.id })
@@ -457,12 +472,12 @@ export async function doMakeupCheckin(params: {
     .where(and(eq(memberCheckins.memberId, memberId), eq(memberCheckins.checkinDate, prevStr)))
     .limit(1);
   const consecutiveDays = prevRow ? prevRow.consecutiveDays + 1 : 1;
-  const { points, experience } = await getRewardForConsecutiveDays(consecutiveDays);
+  const { points, experience } = await getRewardForConsecutiveDays(consecutiveDays, tenantId);
   const costPoints = mode === 'self' ? settings.makeupCostPoints : 0;
 
   try {
     return await db.transaction(async (tx) => {
-      await lockMemberForActivityWithin(tx, memberId);
+      await lockMemberForActivityWithin(tx, memberId, { tenantId });
 
       if (costPoints > 0) {
         await changePointsWithin(tx, {
@@ -508,7 +523,7 @@ export async function doMakeupCheckin(params: {
       }
 
       const totalDays = await tx.$count(memberCheckins, eq(memberCheckins.memberId, memberId));
-      await awardMilestones(tx, memberId, totalDays);
+      await awardMilestones(tx, memberId, totalDays, tenantId);
 
       return {
         checkinDate: dateStr,
@@ -531,11 +546,14 @@ export async function doMyMakeupCheckin(date: string) {
 
 /** 会员里程碑达成情况：列出全部启用里程碑 + 当前会员是否已达成。*/
 export async function getMyMilestones() {
-  const memberId = currentMemberId();
+  const { memberId, tenantId } = currentMember();
   const [totalDays, milestones, awardedRows] = await Promise.all([
     db.$count(memberCheckins, eq(memberCheckins.memberId, memberId)),
     db.query.checkinMilestones.findMany({
-      where: eq(checkinMilestones.enabled, true),
+      where: and(
+        eq(checkinMilestones.enabled, true),
+        exactTenantCondition(checkinMilestones.tenantId, tenantId ?? null),
+      ),
       with: { coupon: { columns: { name: true } } },
       orderBy: asc(checkinMilestones.cumulativeDays),
     }),

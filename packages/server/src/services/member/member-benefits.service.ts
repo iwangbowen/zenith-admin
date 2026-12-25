@@ -7,8 +7,9 @@
 import { and, asc, eq, gt, isNull } from 'drizzle-orm';
 import { db } from '../../db';
 import { memberLevels, members } from '../../db/schema';
-import { currentMemberId } from '../../lib/member-context';
+import { currentMember, currentMemberId } from '../../lib/member-context';
 import { requireRow } from '../../lib/db-assert';
+import { exactTenantCondition } from '../../lib/tenant';
 
 /** 会员当前折扣百分比（无等级 / 等级停用 = 100 原价）*/
 export async function getMemberDiscount(memberId: number): Promise<number> {
@@ -20,6 +21,10 @@ export async function getMemberDiscount(memberId: number): Promise<number> {
   const member = requireRow(row, '会员不存在');
   if (!member.level || member.level.status !== 'enabled') return 100;
   return member.level.discount;
+}
+
+function currentMemberTenantId(): number | null {
+  return currentMember().tenantId ?? null;
 }
 
 /** 按折扣计算应付金额（分），四舍五入 */
@@ -50,7 +55,13 @@ export async function getMyBenefits() {
       discount: memberLevels.discount,
     })
     .from(memberLevels)
-    .where(and(eq(memberLevels.status, 'enabled'), gt(memberLevels.growthThreshold, growthValue)))
+    .where(
+      and(
+        eq(memberLevels.status, 'enabled'),
+        gt(memberLevels.growthThreshold, growthValue),
+        exactTenantCondition(memberLevels.tenantId, currentMemberTenantId()),
+      ),
+    )
     .orderBy(asc(memberLevels.growthThreshold))
     .limit(1);
 

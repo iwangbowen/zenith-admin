@@ -39,6 +39,8 @@ import { getSettings } from '../../lib/settings';
 import { formatNullableDateTime, formatTimestamps, parseDateTimeInput } from '../../lib/datetime';
 import { registerRevealSource } from '../../lib/data-mask/reveal';
 import { releaseIdentitySignatures } from './user-signature-lifecycle';
+import { config } from '../../config';
+import { provisionTenantDefaults } from '../../db/tenant-defaults';
 
 export function mapTenant(
   row: typeof tenants.$inferSelect,
@@ -240,6 +242,7 @@ export async function createTenant(data: CreateTenantInput) {
         .insert(tenants)
         .values({ ...tenantData, expireAt: parseDateTimeInput(tenantData.expireAt) })
         .returning();
+      if (config.multiTenantMode) await provisionTenantDefaults(tx, row.id);
       if (!adminUsername) return { tenant: row, initialAdmin: null };
 
       // 1) 租户管理员角色（授权套餐菜单，无套餐则全部菜单）

@@ -4,7 +4,7 @@ import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import { mpFans, members, memberPointAccounts, memberWallets, memberLevels } from '../../db/schema';
 import type { MpFanRow } from '../../db/schema';
-import { tenantScope, currentCreateTenantId } from '../../lib/tenant';
+import { tenantScope, currentCreateTenantId, exactTenantCondition } from '../../lib/tenant';
 import type { DbTransaction } from '../../db/types';
 import { mapMpFan } from './mp-fan.service';
 
@@ -19,11 +19,11 @@ async function getFanScoped(fanId: number): Promise<MpFanRow> {
   );
 }
 
-async function defaultMemberLevelId(): Promise<number | null> {
+async function defaultMemberLevelId(tenantId: number | null): Promise<number | null> {
   const [lv] = await db
     .select({ id: memberLevels.id })
     .from(memberLevels)
-    .where(eq(memberLevels.status, 'enabled'))
+    .where(and(eq(memberLevels.status, 'enabled'), exactTenantCondition(memberLevels.tenantId, tenantId)))
     .orderBy(asc(memberLevels.level))
     .limit(1);
   return lv?.id ?? null;
@@ -34,7 +34,7 @@ async function insertMember(
   tx: DbTransaction,
   data: { nickname: string; avatar: string | null; tenantId: number | null },
 ): Promise<number> {
-  const levelId = await defaultMemberLevelId();
+  const levelId = await defaultMemberLevelId(data.tenantId);
   const [member] = await tx
     .insert(members)
     .values({

@@ -55,10 +55,11 @@ export const memberLevels = pgTable(
     description: varchar({ length: 256 }),
     sort: sortColumn(),
     status: statusColumn(),
+    tenantId: tenantIdColumn(),
     ...auditColumns(),
     ...timestampColumns(),
   },
-  (t) => [unique('member_levels_level_unique').on(t.level)],
+  (t) => [unique('member_levels_tenant_level_unique').on(t.tenantId, t.level).nullsNotDistinct()],
 );
 
 export type MemberLevelRow = typeof memberLevels.$inferSelect;
@@ -173,10 +174,11 @@ export const memberTags = pgTable(
     description: varchar({ length: 256 }),
     sort: sortColumn(),
     status: statusColumn(),
+    tenantId: tenantIdColumn(),
     ...auditColumns(),
     ...timestampColumns(),
   },
-  (t) => [unique('member_tags_name_unique').on(t.name)],
+  (t) => [unique('member_tags_tenant_name_unique').on(t.tenantId, t.name).nullsNotDistinct()],
 );
 
 export type MemberTagRow = typeof memberTags.$inferSelect;
@@ -485,10 +487,11 @@ export const checkinRules = pgTable(
     points: integer().notNull().default(0),
     experience: integer().notNull().default(0),
     remark: remarkColumn(),
+    tenantId: tenantIdColumn(),
     ...auditColumns(),
     ...timestampColumns(),
   },
-  (t) => [unique('checkin_rules_day_number_unique').on(t.dayNumber)],
+  (t) => [unique('checkin_rules_tenant_day_number_unique').on(t.tenantId, t.dayNumber).nullsNotDistinct()],
 );
 
 export type CheckinRuleRow = typeof checkinRules.$inferSelect;
@@ -521,17 +524,22 @@ export type MemberCheckinRow = typeof memberCheckins.$inferSelect;
 export type NewMemberCheckin = typeof memberCheckins.$inferInsert;
 
 // ─── 签到设置（单行配置：补签开关 / 消耗积分 / 可回溯天数）────────────────────────
-export const checkinSettings = pgTable('checkin_settings', {
-  id: idColumn(),
-  makeupEnabled: boolean().notNull().default(true),
-  makeupCostPoints: integer().notNull().default(20),
-  makeupMaxDays: integer().notNull().default(7),
-  ...auditColumns(),
-  updatedAt: timestamptz()
-    .defaultNow()
-    .$onUpdate(() => new Date())
-    .notNull(),
-});
+export const checkinSettings = pgTable(
+  'checkin_settings',
+  {
+    id: idColumn(),
+    makeupEnabled: boolean().notNull().default(true),
+    makeupCostPoints: integer().notNull().default(20),
+    makeupMaxDays: integer().notNull().default(7),
+    tenantId: tenantIdColumn(),
+    ...auditColumns(),
+    updatedAt: timestamptz()
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (t) => [unique('checkin_settings_tenant_unique').on(t.tenantId).nullsNotDistinct()],
+);
 
 export type CheckinSettingsRow = typeof checkinSettings.$inferSelect;
 
@@ -551,10 +559,13 @@ export const checkinMilestones = pgTable(
     couponId: integer().references(() => coupons.id, { onDelete: 'set null' }),
     enabled: boolean().notNull().default(true),
     remark: remarkColumn(),
+    tenantId: tenantIdColumn(),
     ...auditColumns(),
     ...timestampColumns(),
   },
-  (t) => [unique('checkin_milestones_cumulative_days_unique').on(t.cumulativeDays)],
+  (t) => [
+    unique('checkin_milestones_tenant_cumulative_days_unique').on(t.tenantId, t.cumulativeDays).nullsNotDistinct(),
+  ],
 );
 
 export type CheckinMilestoneRow = typeof checkinMilestones.$inferSelect;

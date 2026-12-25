@@ -2,7 +2,7 @@
  * 签到里程碑服务：累计签到天数达标奖励的 CRUD。
  * rewardType=points 发放积分；rewardType=coupon 发放指定优惠券模板。
  */
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import { checkinMilestones, coupons } from '../../db/schema';
@@ -10,6 +10,7 @@ import type { CheckinMilestoneRow } from '../../db/schema';
 import { checkinMilestoneSchema, type CheckinMilestoneRewardType } from '@zenith/shared/member';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
+import { currentCreateTenantId, inheritedTenantCondition, tenantScope } from '../../lib/tenant';
 import { pickEntity } from '../../lib/entity-map';
 
 export function mapCheckinMilestone(row: CheckinMilestoneRow, couponName?: string | null) {
@@ -20,13 +21,18 @@ export function mapCheckinMilestone(row: CheckinMilestoneRow, couponName?: strin
 
 export async function ensureMilestoneExists(id: number): Promise<CheckinMilestoneRow> {
   return requireFirstRow(
-    db.select().from(checkinMilestones).where(eq(checkinMilestones.id, id)).limit(1),
+    db
+      .select()
+      .from(checkinMilestones)
+      .where(and(eq(checkinMilestones.id, id), tenantScope(checkinMilestones)))
+      .limit(1),
     '签到里程碑不存在',
   );
 }
 
 export async function listCheckinMilestones() {
   const rows = await db.query.checkinMilestones.findMany({
+    where: tenantScope(checkinMilestones),
     with: { coupon: { columns: { name: true } } },
     orderBy: asc(checkinMilestones.cumulativeDays),
   });
@@ -46,7 +52,12 @@ interface MilestoneInput {
 async function ensureCouponValid(rewardType: CheckinMilestoneRewardType, couponId?: number | null) {
   if (rewardType !== 'coupon') return;
   if (!couponId) throw new HTTPException(400, { message: '优惠券奖励必须选择优惠券模板' });
-  const [maybeC] = await db.select({ id: coupons.id }).from(coupons).where(eq(coupons.id, couponId)).limit(1);
+  const tenantId = currentCreateTenantId();
+  const [maybeC] = await db
+    .select({ id: coupons.id })
+    .from(coupons)
+    .where(and(eq(coupons.id, couponId), inheritedTenantCondition(coupons.tenantId, tenantId)))
+    .limit(1);
   requireRow(maybeC, '优惠券模板不存在', 400);
 }
 
@@ -63,6 +74,7 @@ export async function createCheckinMilestone(input: MilestoneInput) {
         couponId: input.rewardType === 'coupon' ? (input.couponId ?? null) : null,
         enabled: input.enabled ?? true,
         remark: input.remark ?? null,
+        tenantId: currentCreateTenantId(),
       })
       .returning();
     return mapCheckinMilestone(row);
@@ -92,7 +104,11 @@ export async function updateCheckinMilestone(id: number, input: Partial<Mileston
     patch.rewardPoints = 0;
   }
   try {
-    const [row] = await db.update(checkinMilestones).set(patch).where(eq(checkinMilestones.id, id)).returning();
+    const [row] = await db
+      .update(checkinMilestones)
+      .set(patch)
+      .where(and(eq(checkinMilestones.id, id), tenantScope(checkinMilestones)))
+      .returning();
     return mapCheckinMilestone(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, `累计 ${input.cumulativeDays ?? ''} 天的里程碑已存在`.trim());
@@ -102,5 +118,5 @@ export async function updateCheckinMilestone(id: number, input: Partial<Mileston
 
 export async function deleteCheckinMilestone(id: number) {
   await ensureMilestoneExists(id);
-  await db.delete(checkinMilestones).where(eq(checkinMilestones.id, id));
+  await db.delete(checkinMilestones).where(and(eq(checkinMilestones.id, id), tenantScope(checkinMilestones)));
 }

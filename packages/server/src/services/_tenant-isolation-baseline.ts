@@ -338,12 +338,6 @@ export const tenantIsolationBaseline: readonly TenantIsolationBaselineEntry[] = 
     reason: '会员为全局资源（schema 注明 tenantId 为备用列，默认 null）',
   },
   {
-    file: 'services/member/checkin-milestones.service.ts',
-    fn: 'ensureCouponValid',
-    table: 'coupons',
-    reason: '会员侧优惠券发放（会员为全局资源）',
-  },
-  {
     file: 'services/member/member-auth.service.ts',
     fn: 'ensureMemberExists',
     table: 'members',

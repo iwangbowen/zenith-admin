@@ -6,6 +6,7 @@
  * 现改为一条 GROUP BY 聚合，这里用「select 调用次数 + $count 未被调用」把回归钉住。
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { runWithCurrentUser } from '../../lib/context/principal';
 
 vi.mock('../../db', () => {
   const db = {
@@ -21,6 +22,8 @@ vi.mock('../../db', () => {
 
 import { db } from '../../db';
 import { listMemberTags } from './member-tags.service';
+
+const platformAdmin = { userId: 1, username: 'admin', roles: ['super_admin'], tenantId: null };
 
 const dbMock = vi.mocked(db);
 
@@ -81,7 +84,7 @@ describe('listMemberTags', () => {
     ]);
     dbMock.select.mockReturnValueOnce(countChain);
 
-    await listMemberTags();
+    await runWithCurrentUser(platformAdmin, () => listMemberTags());
 
     // 1 次取标签行 + 1 次聚合统计 = 2，与标签数量无关
     expect(dbMock.select).toHaveBeenCalledTimes(2);
@@ -98,7 +101,7 @@ describe('listMemberTags', () => {
       ]),
     );
 
-    const list = await listMemberTags();
+    const list = await runWithCurrentUser(platformAdmin, () => listMemberTags());
 
     expect(list.map((t) => [t.id, t.memberCount])).toEqual([
       [1, 5],
@@ -110,7 +113,7 @@ describe('listMemberTags', () => {
   it('没有任何标签时不发聚合查询', async () => {
     dbMock.select.mockReturnValueOnce(createChain([]));
 
-    const list = await listMemberTags();
+    const list = await runWithCurrentUser(platformAdmin, () => listMemberTags());
 
     expect(list).toEqual([]);
     expect(dbMock.select).toHaveBeenCalledTimes(1);

@@ -37,7 +37,7 @@ import { mapWallet, mapWalletTransaction, ensureWallet } from './member-wallet.s
 import type { MemberStatus } from '@zenith/shared/member';
 import { closeMemberAccountFromAdmin } from './member-deactivation.service';
 import { currentUser } from '../../lib/context';
-import { tenantCondition } from '../../lib/tenant';
+import { currentCreateTenantId, exactTenantCondition, tenantCondition, tenantScope } from '../../lib/tenant';
 import { getDataScopeCondition } from '../../lib/data-scope';
 
 export function buildMemberWhere(q: {
@@ -194,6 +194,7 @@ export interface AdminCreateMemberInput {
 
 export async function createMember(input: AdminCreateMemberInput) {
   const hashed = input.password ? await hashPassword(input.password) : null;
+  const tenantId = currentCreateTenantId();
   const member = await db.transaction(async (tx) => {
     // 未显式指定等级时按成长值 0 匹配初始等级（阈值 ≤0 的最高档），
     // 避免新会员出现"无等级"空档；与 applyGrowthDeltaInTx 的定级口径一致
@@ -202,7 +203,13 @@ export async function createMember(input: AdminCreateMemberInput) {
       const [initial] = await tx
         .select({ id: memberLevels.id })
         .from(memberLevels)
-        .where(and(eq(memberLevels.status, 'enabled'), lte(memberLevels.growthThreshold, 0)))
+        .where(
+          and(
+            eq(memberLevels.status, 'enabled'),
+            lte(memberLevels.growthThreshold, 0),
+            exactTenantCondition(memberLevels.tenantId, tenantId),
+          ),
+        )
         .orderBy(desc(memberLevels.growthThreshold))
         .limit(1);
       levelId = initial?.id ?? null;
@@ -222,6 +229,7 @@ export async function createMember(input: AdminCreateMemberInput) {
           levelId,
           remark: input.remark ?? null,
           registerSource: input.registerSource ?? 'admin',
+          tenantId,
         })
         .returning();
     } catch (err) {
@@ -251,7 +259,7 @@ async function raiseGrowthToLevelThreshold(ids: number[], levelId: number): Prom
   const [lvl] = await db
     .select({ growthThreshold: memberLevels.growthThreshold })
     .from(memberLevels)
-    .where(eq(memberLevels.id, levelId))
+    .where(and(eq(memberLevels.id, levelId), tenantScope(memberLevels)))
     .limit(1);
   if (!lvl || lvl.growthThreshold <= 0) return;
   await db

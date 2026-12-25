@@ -42,7 +42,6 @@ import { timestampColumns, idColumn, statusColumn, sortColumn, remarkColumn, tim
 import { auditColumns, users, tenantIdColumn } from './core';
 import { managedFiles } from './files';
 import { reportPrintTemplates } from './report';
-
 // ─── 工作流引擎健康快照表（append-only，由定时任务 platform-wide 采集，驱动健康趋势 + 告警指标源）───
 export const workflowEngineHealthSnapshots = pgTable(
   'workflow_engine_health_snapshots',
@@ -63,11 +62,8 @@ export const workflowEngineHealthSnapshots = pgTable(
   },
   (t) => [index('workflow_engine_health_snapshots_created_at_idx').on(t.createdAt)],
 );
-
 export type WorkflowEngineHealthSnapshotRow = typeof workflowEngineHealthSnapshots.$inferSelect;
-
 export type NewWorkflowEngineHealthSnapshot = typeof workflowEngineHealthSnapshots.$inferInsert;
-
 export const workflowDefinitionStatusEnum = pgEnum('workflow_definition_status', ['draft', 'published', 'disabled']);
 
 export const workflowFormTypeEnum = pgEnum('workflow_form_type', ['designer', 'custom', 'external']);
@@ -372,25 +368,30 @@ export type WorkflowSavedViewRow = typeof workflowSavedViews.$inferSelect;
 export type NewWorkflowSavedView = typeof workflowSavedViews.$inferInsert;
 
 // 表单远程数据源：登记式外部接口，供表单 select 字段拉取选项（仅登记 URL 可被代理调用，防 SSRF）
-export const workflowDataSources = pgTable('workflow_data_sources', {
-  id: idColumn(),
-  name: varchar({ length: 64 }).notNull().unique(),
-  /** 请求方法 GET / POST */
-  method: varchar({ length: 8 }).notNull().default('GET'),
-  url: varchar({ length: 1024 }).notNull(),
-  /** 附加请求头（如鉴权 token）：JSON 键值对 AES-256-GCM 加密存储（经 lib/secret-crypto） */
-  headersEncrypted: text(),
-  /** 响应中数组所在路径，点分隔（如 data.list），留空表示响应根即数组 */
-  itemsPath: varchar({ length: 128 }),
-  valueField: varchar({ length: 64 }).notNull(),
-  labelField: varchar({ length: 64 }).notNull(),
-  /** 远程搜索时传入关键词的参数名（留空表示不支持远程搜索） */
-  keywordParam: varchar({ length: 64 }),
-  status: statusColumn(),
-  remark: remarkColumn(),
-  ...auditColumns(),
-  ...timestampColumns(),
-});
+export const workflowDataSources = pgTable(
+  'workflow_data_sources',
+  {
+    id: idColumn(),
+    name: varchar({ length: 64 }).notNull(),
+    /** 请求方法 GET / POST */
+    method: varchar({ length: 8 }).notNull().default('GET'),
+    url: varchar({ length: 1024 }).notNull(),
+    /** 附加请求头（如鉴权 token）：JSON 键值对 AES-256-GCM 加密存储（经 lib/secret-crypto） */
+    headersEncrypted: text(),
+    /** 响应中数组所在路径，点分隔（如 data.list），留空表示响应根即数组 */
+    itemsPath: varchar({ length: 128 }),
+    valueField: varchar({ length: 64 }).notNull(),
+    labelField: varchar({ length: 64 }).notNull(),
+    /** 远程搜索时传入关键词的参数名（留空表示不支持远程搜索） */
+    keywordParam: varchar({ length: 64 }),
+    status: statusColumn(),
+    remark: remarkColumn(),
+    tenantId: tenantIdColumn(),
+    ...auditColumns(),
+    ...timestampColumns(),
+  },
+  (t) => [unique('workflow_data_sources_tenant_name_unique').on(t.tenantId, t.name).nullsNotDistinct()],
+);
 
 export type WorkflowDataSourceRow = typeof workflowDataSources.$inferSelect;
 

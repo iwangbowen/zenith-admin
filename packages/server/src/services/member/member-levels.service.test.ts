@@ -6,6 +6,7 @@
  * 以及 listLevels：各等级会员数改为单条 GROUP BY 聚合（防 N+1 回归）。
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { runWithCurrentUser } from '../../lib/context/principal';
 
 vi.mock('../../db', () => {
   const db = {
@@ -23,6 +24,8 @@ vi.mock('../platform/relations/events.service', () => ({ recordDomainEvent: vi.f
 import { db } from '../../db';
 import { addGrowthValue, listLevels } from './member-levels.service';
 import { recordDomainEvent } from '../platform/relations/events.service';
+
+const platformAdmin = { userId: 1, username: 'admin', roles: ['super_admin'], tenantId: null };
 
 const dbMock = vi.mocked(db);
 
@@ -161,7 +164,7 @@ describe('listLevels', () => {
     ]);
     dbMock.select.mockReturnValueOnce(countChain);
 
-    await listLevels();
+    await runWithCurrentUser(platformAdmin, () => listLevels());
 
     // 1 次取等级行 + 1 次聚合统计 = 2，与等级数量无关
     expect(dbMock.select).toHaveBeenCalledTimes(2);
@@ -180,7 +183,7 @@ describe('listLevels', () => {
       ]),
     );
 
-    const list = await listLevels();
+    const list = await runWithCurrentUser(platformAdmin, () => listLevels());
 
     expect(list.map((l) => [l.id, l.memberCount])).toEqual([
       [1, 8],
@@ -192,7 +195,7 @@ describe('listLevels', () => {
   it('没有任何等级时不发聚合查询', async () => {
     dbMock.select.mockReturnValueOnce(createChain([]));
 
-    const list = await listLevels();
+    const list = await runWithCurrentUser(platformAdmin, () => listLevels());
 
     expect(list).toEqual([]);
     expect(dbMock.select).toHaveBeenCalledTimes(1);

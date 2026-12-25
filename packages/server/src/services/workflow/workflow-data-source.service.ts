@@ -70,6 +70,7 @@ export const workflowDataSourceService = defineCrudService(workflowDataSourceCon
   map: mapDataSource,
   notFound: '数据源不存在',
   unique: '数据源名称已存在',
+  tenant: true,
   list: (query) => ({
     where: [
       keywordCondition(query.keyword, [workflowDataSources.name, workflowDataSources.url], 'ilike'),
@@ -134,12 +135,11 @@ export const {
 
 /** 代理拉取数据源原始记录列表（带 30s 缓存），选项与记录回填共用 */
 async function fetchDataSourceRawItems(id: number, keyword?: string): Promise<Array<Record<string, unknown>>> {
-  const cacheKey = `raw:${id}:${keyword ?? ''}`;
-  const cached = rawItemsCache.get(cacheKey);
-  if (cached && cached.expire > Date.now()) return cached.data;
-
   const src = await ensureDataSourceExists(id);
   if (src.status !== 'enabled') throw new HTTPException(400, { message: '数据源已停用' });
+  const cacheKey = `raw:${src.tenantId ?? 'platform'}:${id}:${keyword ?? ''}`;
+  const cached = rawItemsCache.get(cacheKey);
+  if (cached && cached.expire > Date.now()) return cached.data;
 
   if (src.url.startsWith('mock://workflow/users')) {
     const items = [
@@ -203,11 +203,11 @@ function toOptionText(v: unknown): string {
 
 /** 代理拉取数据源选项（带 30s 缓存）。仅启用的登记数据源可被调用。 */
 export async function fetchDataSourceOptions(id: number, keyword?: string): Promise<WorkflowDataSourceOption[]> {
-  const cacheKey = `${id}:${keyword ?? ''}`;
+  const src = await ensureDataSourceExists(id);
+  const cacheKey = `options:${src.tenantId ?? 'platform'}:${id}:${keyword ?? ''}`;
   const cached = optionsCache.get(cacheKey);
   if (cached && cached.expire > Date.now()) return cached.data;
 
-  const src = await ensureDataSourceExists(id);
   const items = await fetchDataSourceRawItems(id, keyword);
   const options = items
     .map((rec) => {

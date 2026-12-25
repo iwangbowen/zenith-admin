@@ -105,7 +105,7 @@ async function getDefaultLevelId(): Promise<number | null> {
   const [lvl] = await db
     .select({ id: memberLevels.id })
     .from(memberLevels)
-    .where(eq(memberLevels.status, 'enabled'))
+    .where(and(eq(memberLevels.status, 'enabled'), isNull(memberLevels.tenantId)))
     .orderBy(asc(memberLevels.level))
     .limit(1);
   return lvl?.id ?? null;

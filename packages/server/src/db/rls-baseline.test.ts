@@ -98,8 +98,8 @@ const allPolicies = tenantTables.flatMap((name) => tableConfigs.get(name)?.polic
 describe('Drizzle RLS schema 与迁移基线门禁', () => {
   it('分类清单覆盖 schema 全部表，且严格 / 继承划分与检查清单一致', () => {
     expect(tableConfigs.size).toBe(558);
-    expect(tenantTables).toHaveLength(384);
-    expect(noTenantTables).toHaveLength(174);
+    expect(tenantTables).toHaveLength(390);
+    expect(noTenantTables).toHaveLength(168);
     expect(inheritedTables).toEqual([...classification.inheritedTenantTables].sort());
     expect(strictTables).toEqual([...classification.strictTenantTables].sort());
     expect(noTenantTables).toEqual([...classification.noTenantColumnTables].sort());
@@ -177,6 +177,21 @@ describe('Drizzle RLS schema 与迁移基线门禁', () => {
       .policies.find((item) => item.name === 'tenant_isolation_read');
     expect(compiledPolicySql(userEventsRead)).toContain("properties->>'trustedCms' = 'true'");
 
+    for (const name of [
+      'member_levels',
+      'member_tags',
+      'checkin_rules',
+      'checkin_settings',
+      'checkin_milestones',
+      'workflow_data_sources',
+    ]) {
+      expect(tableConfigs.get(name)?.enableRLS, `${name} enableRLS`).toBe(true);
+      expect(policyNames(tableConfigs.get(name)!), `${name} tenant_isolation`).toContain('tenant_isolation');
+      expect(tableConfigs.get(name)?.policies.find((item) => item.name === 'tenant_isolation_read')).toBeUndefined();
+    }
+    expect(tableConfigs.get('notification_preferences')?.enableRLS).toBe(false);
+    expect(tableConfigs.get('ai_provider_configs')?.enableRLS).toBe(false);
+
     const selfUpdate = tableConfigs.get('users')!.policies.find((item) => item.name === 'tenant_self_update');
     expect(selfUpdate?.for).toBe('update');
     expect(policyRoleNames(selfUpdate!)).toEqual(['zenith_app']);
@@ -212,11 +227,11 @@ describe('Drizzle RLS schema 与迁移基线门禁', () => {
         policyNameCounts.set(policy, (policyNameCounts.get(policy) ?? 0) + 1);
       }
     }
-    expect(policyNameCounts.get('tenant_isolation')).toBe(384);
+    expect(policyNameCounts.get('tenant_isolation')).toBe(390);
     expect(policyNameCounts.get('tenant_isolation_read')).toBe(33);
     expect(policyNameCounts.get('tenant_self_update')).toBe(1);
     expect(policyNameCounts.get('tenant_platform_global_counter')).toBe(1);
-    expect([...policyNameCounts.values()].reduce((sum, count) => sum + count, 0)).toBe(419);
+    expect([...policyNameCounts.values()].reduce((sum, count) => sum + count, 0)).toBe(425);
 
     expect(baselineSql).toContain('app_security.is_exempt()');
     expect(baselineSql).toContain('app_security.is_tenantless()');
@@ -225,7 +240,7 @@ describe('Drizzle RLS schema 与迁移基线门禁', () => {
 
   it('FORCE RLS 与分区子表策略由独立 custom migration 补齐', () => {
     expect([...forcedTables].sort()).toEqual(tenantTables);
-    expect(forcedTables.size).toBe(384);
+    expect(forcedTables.size).toBe(390);
     expect(enforcementSql).toContain(
       "i.inhparent IN ('public.drive_activities'::regclass, 'public.drive_share_access_logs'::regclass, 'public.iot_telemetry'::regclass)",
     );

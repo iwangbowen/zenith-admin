@@ -4,11 +4,11 @@
   "platformGlobalTables": {
     "ai_http_tools": {
       "group": "platformSharedConfig",
-      "reason": "平台级共享配置（由平台统一维护/供租户只读或继承使用；管理权限需要平台专属门禁）"
+      "reason": "平台级共享 AI 工具注册表，由平台统一维护；管理写接口仅允许平台超管（platformOnly），租户仅通过 /available 读取启用工具元数据"
     },
     "ai_provider_configs": {
       "group": "platformSharedConfig",
-      "reason": "平台级共享配置（由平台统一维护/供租户只读或继承使用；管理权限需要平台专属门禁）"
+      "reason": "平台级共享 AI 供应商与密钥配置，由平台统一维护；全部管理接口仅允许平台超管（platformOnly），租户通过服务端模型能力间接使用"
     },
     "api_scopes": {
       "group": "platformGlobalConfig",
@@ -44,7 +44,7 @@
     },
     "channel_message_templates": {
       "group": "platformSharedConfig",
-      "reason": "平台级共享配置（由平台统一维护/供租户只读或继承使用；管理权限需要平台专属门禁）"
+      "reason": "平台级渠道消息模板，由平台统一维护；全量接口已声明 platformOnly: multi-tenant"
     },
     "channel_messages": {
       "group": "platformChannel",
@@ -57,18 +57,6 @@
     "channel_subscriptions": {
       "group": "platformChannel",
       "reason": "平台级 channels（tenant_id 恒为 null）的子表，跟随平台渠道配置，不属于租户业务数据"
-    },
-    "checkin_milestones": {
-      "group": "platformSharedConfig",
-      "reason": "平台级共享配置（由平台统一维护/供租户只读或继承使用；管理权限需要平台专属门禁）"
-    },
-    "checkin_rules": {
-      "group": "platformSharedConfig",
-      "reason": "平台级共享配置（由平台统一维护/供租户只读或继承使用；管理权限需要平台专属门禁）"
-    },
-    "checkin_settings": {
-      "group": "platformSharedConfig",
-      "reason": "平台级共享配置（由平台统一维护/供租户只读或继承使用；管理权限需要平台专属门禁）"
     },
     "client_apps": {
       "group": "platformOps",
@@ -562,25 +550,17 @@
       "group": "platformInfra",
       "reason": "平台级基础设施、审计、监控或许可证数据"
     },
-    "member_levels": {
-      "group": "platformSharedConfig",
-      "reason": "平台级共享配置（由平台统一维护/供租户只读或继承使用；管理权限需要平台专属门禁）"
-    },
-    "member_tags": {
-      "group": "platformSharedConfig",
-      "reason": "平台级共享配置（由平台统一维护/供租户只读或继承使用；管理权限需要平台专属门禁）"
-    },
     "menus": {
       "group": "platformGlobalConfig",
       "reason": "平台级全局配置/基础字典，由平台统一维护"
     },
     "notification_preferences": {
-      "group": "platformSharedConfig",
-      "reason": "平台级共享配置（由平台统一维护/供租户只读或继承使用；管理权限需要平台专属门禁）"
+      "group": "accountScopedPreferences",
+      "reason": "账户级个人通知偏好（recipientType + recipientId），不是平台共享配置；仅当前登录用户本人服务可读写，不接受外部 recipientId 参数"
     },
     "notification_recipient_settings": {
-      "group": "platformSharedConfig",
-      "reason": "平台级共享配置（由平台统一维护/供租户只读或继承使用；管理权限需要平台专属门禁）"
+      "group": "accountScopedPreferences",
+      "reason": "账户级个人通知全局设置（免打扰/时区/摘要），不是平台共享配置；仅当前登录用户本人服务可读写，不接受外部 recipientId 参数"
     },
     "oauth_configs": {
       "group": "platformOps",
@@ -681,10 +661,6 @@
     "tenants": {
       "group": "tenantCatalog",
       "reason": "平台级租户与套餐目录，本身不属于某个租户"
-    },
-    "workflow_data_sources": {
-      "group": "platformSharedConfig",
-      "reason": "平台级共享配置（由平台统一维护/供租户只读或继承使用；管理权限需要平台专属门禁）"
     },
     "workflow_engine_health_snapshots": {
       "group": "platformInfra",

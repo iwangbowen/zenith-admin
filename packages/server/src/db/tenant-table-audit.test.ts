@@ -114,7 +114,7 @@ describe('全量表租户归属审计', () => {
     expect(new Set([...directTenantTables, ...childTables, ...globalTables])).toEqual(new Set(baselineTables.keys()));
     expect(new Set([...childTables, ...globalTables])).toEqual(noTenantTables);
     expect(childTables).toEqual([]);
-    expect(directTenantTables.size).toBe(384);
+    expect(directTenantTables.size).toBe(390);
     expect(new Set(rls.noTenantColumnTables)).toEqual(noTenantTables);
     expect(globalTables).toEqual(
       expect.arrayContaining([
@@ -152,5 +152,26 @@ describe('全量表租户归属审计', () => {
       .filter(([, entry]) => !entry.group.trim() || !entry.reason.trim())
       .map(([name]) => name);
     expect(invalid).toEqual([]);
+  });
+
+  it('会员与流程配置归入严格租户表，平台共享配置与账户级偏好分组正确', () => {
+    const movedToTenant = [
+      'member_levels',
+      'member_tags',
+      'checkin_rules',
+      'checkin_settings',
+      'checkin_milestones',
+      'workflow_data_sources',
+    ];
+    for (const table of movedToTenant) {
+      expect(manifest.platformGlobalTables[table]).toBeUndefined();
+      expect(rls.strictTenantTables).toContain(table);
+    }
+    for (const table of ['ai_provider_configs', 'ai_http_tools', 'channel_message_templates']) {
+      expect(manifest.platformGlobalTables[table]?.group).toBe('platformSharedConfig');
+    }
+    for (const table of ['notification_preferences', 'notification_recipient_settings']) {
+      expect(manifest.platformGlobalTables[table]?.group).toBe('accountScopedPreferences');
+    }
   });
 });

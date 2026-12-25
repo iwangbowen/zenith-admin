@@ -26620,6 +26620,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "integer",
@@ -26649,6 +26655,19 @@
       },
       "indexes": {},
       "foreignKeys": {
+        "workflow_data_sources_tenant_id_tenants_id_fk": {
+          "name": "workflow_data_sources_tenant_id_tenants_id_fk",
+          "tableFrom": "workflow_data_sources",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "workflow_data_sources_created_by_users_id_fk": {
           "name": "workflow_data_sources_created_by_users_id_fk",
           "tableFrom": "workflow_data_sources",
@@ -26678,17 +26697,30 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "workflow_data_sources_name_unique": {
-          "name": "workflow_data_sources_name_unique",
-          "nullsNotDistinct": false,
+        "workflow_data_sources_tenant_name_unique": {
+          "name": "workflow_data_sources_tenant_name_unique",
+          "nullsNotDistinct": true,
           "columns": [
+            "tenant_id",
             "name"
           ]
         }
       },
-      "policies": {},
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "zenith_app",
+            "zenith_readonly"
+          ],
+          "using": "app_security.is_exempt() OR \"workflow_data_sources\".\"tenant_id\" = app_security.tenant_id() OR (app_security.is_tenantless() AND \"workflow_data_sources\".\"tenant_id\" IS NULL)",
+          "withCheck": "app_security.is_exempt() OR \"workflow_data_sources\".\"tenant_id\" = app_security.tenant_id() OR (app_security.is_tenantless() AND \"workflow_data_sources\".\"tenant_id\" IS NULL)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.workflow_decision_executions": {
       "name": "workflow_decision_executions",
@@ -61002,6 +61034,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "integer",
@@ -61044,6 +61082,19 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
+        "checkin_milestones_tenant_id_tenants_id_fk": {
+          "name": "checkin_milestones_tenant_id_tenants_id_fk",
+          "tableFrom": "checkin_milestones",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "checkin_milestones_created_by_users_id_fk": {
           "name": "checkin_milestones_created_by_users_id_fk",
           "tableFrom": "checkin_milestones",
@@ -61073,17 +61124,30 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "checkin_milestones_cumulative_days_unique": {
-          "name": "checkin_milestones_cumulative_days_unique",
-          "nullsNotDistinct": false,
+        "checkin_milestones_tenant_cumulative_days_unique": {
+          "name": "checkin_milestones_tenant_cumulative_days_unique",
+          "nullsNotDistinct": true,
           "columns": [
+            "tenant_id",
             "cumulative_days"
           ]
         }
       },
-      "policies": {},
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "zenith_app",
+            "zenith_readonly"
+          ],
+          "using": "app_security.is_exempt() OR \"checkin_milestones\".\"tenant_id\" = app_security.tenant_id() OR (app_security.is_tenantless() AND \"checkin_milestones\".\"tenant_id\" IS NULL)",
+          "withCheck": "app_security.is_exempt() OR \"checkin_milestones\".\"tenant_id\" = app_security.tenant_id() OR (app_security.is_tenantless() AND \"checkin_milestones\".\"tenant_id\" IS NULL)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.checkin_rules": {
       "name": "checkin_rules",
@@ -61132,6 +61196,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "integer",
@@ -61161,6 +61231,19 @@
       },
       "indexes": {},
       "foreignKeys": {
+        "checkin_rules_tenant_id_tenants_id_fk": {
+          "name": "checkin_rules_tenant_id_tenants_id_fk",
+          "tableFrom": "checkin_rules",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "checkin_rules_created_by_users_id_fk": {
           "name": "checkin_rules_created_by_users_id_fk",
           "tableFrom": "checkin_rules",
@@ -61190,17 +61273,30 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "checkin_rules_day_number_unique": {
-          "name": "checkin_rules_day_number_unique",
-          "nullsNotDistinct": false,
+        "checkin_rules_tenant_day_number_unique": {
+          "name": "checkin_rules_tenant_day_number_unique",
+          "nullsNotDistinct": true,
           "columns": [
+            "tenant_id",
             "day_number"
           ]
         }
       },
-      "policies": {},
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "zenith_app",
+            "zenith_readonly"
+          ],
+          "using": "app_security.is_exempt() OR \"checkin_rules\".\"tenant_id\" = app_security.tenant_id() OR (app_security.is_tenantless() AND \"checkin_rules\".\"tenant_id\" IS NULL)",
+          "withCheck": "app_security.is_exempt() OR \"checkin_rules\".\"tenant_id\" = app_security.tenant_id() OR (app_security.is_tenantless() AND \"checkin_rules\".\"tenant_id\" IS NULL)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.checkin_settings": {
       "name": "checkin_settings",
@@ -61244,6 +61340,12 @@
           "notNull": true,
           "default": 7
         },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "integer",
@@ -61266,6 +61368,19 @@
       },
       "indexes": {},
       "foreignKeys": {
+        "checkin_settings_tenant_id_tenants_id_fk": {
+          "name": "checkin_settings_tenant_id_tenants_id_fk",
+          "tableFrom": "checkin_settings",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "checkin_settings_created_by_users_id_fk": {
           "name": "checkin_settings_created_by_users_id_fk",
           "tableFrom": "checkin_settings",
@@ -61294,10 +61409,30 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
+      "uniqueConstraints": {
+        "checkin_settings_tenant_unique": {
+          "name": "checkin_settings_tenant_unique",
+          "nullsNotDistinct": true,
+          "columns": [
+            "tenant_id"
+          ]
+        }
+      },
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "zenith_app",
+            "zenith_readonly"
+          ],
+          "using": "app_security.is_exempt() OR \"checkin_settings\".\"tenant_id\" = app_security.tenant_id() OR (app_security.is_tenantless() AND \"checkin_settings\".\"tenant_id\" IS NULL)",
+          "withCheck": "app_security.is_exempt() OR \"checkin_settings\".\"tenant_id\" = app_security.tenant_id() OR (app_security.is_tenantless() AND \"checkin_settings\".\"tenant_id\" IS NULL)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.coupons": {
       "name": "coupons",
@@ -62213,6 +62348,12 @@
           "notNull": true,
           "default": "'enabled'"
         },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "integer",
@@ -62242,6 +62383,19 @@
       },
       "indexes": {},
       "foreignKeys": {
+        "member_levels_tenant_id_tenants_id_fk": {
+          "name": "member_levels_tenant_id_tenants_id_fk",
+          "tableFrom": "member_levels",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "member_levels_created_by_users_id_fk": {
           "name": "member_levels_created_by_users_id_fk",
           "tableFrom": "member_levels",
@@ -62271,17 +62425,30 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "member_levels_level_unique": {
-          "name": "member_levels_level_unique",
-          "nullsNotDistinct": false,
+        "member_levels_tenant_level_unique": {
+          "name": "member_levels_tenant_level_unique",
+          "nullsNotDistinct": true,
           "columns": [
+            "tenant_id",
             "level"
           ]
         }
       },
-      "policies": {},
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "zenith_app",
+            "zenith_readonly"
+          ],
+          "using": "app_security.is_exempt() OR \"member_levels\".\"tenant_id\" = app_security.tenant_id() OR (app_security.is_tenantless() AND \"member_levels\".\"tenant_id\" IS NULL)",
+          "withCheck": "app_security.is_exempt() OR \"member_levels\".\"tenant_id\" = app_security.tenant_id() OR (app_security.is_tenantless() AND \"member_levels\".\"tenant_id\" IS NULL)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.member_login_logs": {
       "name": "member_login_logs",
@@ -63393,6 +63560,12 @@
           "notNull": true,
           "default": "'enabled'"
         },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "integer",
@@ -63422,6 +63595,19 @@
       },
       "indexes": {},
       "foreignKeys": {
+        "member_tags_tenant_id_tenants_id_fk": {
+          "name": "member_tags_tenant_id_tenants_id_fk",
+          "tableFrom": "member_tags",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "member_tags_created_by_users_id_fk": {
           "name": "member_tags_created_by_users_id_fk",
           "tableFrom": "member_tags",
@@ -63451,17 +63637,30 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "member_tags_name_unique": {
-          "name": "member_tags_name_unique",
-          "nullsNotDistinct": false,
+        "member_tags_tenant_name_unique": {
+          "name": "member_tags_tenant_name_unique",
+          "nullsNotDistinct": true,
           "columns": [
+            "tenant_id",
             "name"
           ]
         }
       },
-      "policies": {},
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "zenith_app",
+            "zenith_readonly"
+          ],
+          "using": "app_security.is_exempt() OR \"member_tags\".\"tenant_id\" = app_security.tenant_id() OR (app_security.is_tenantless() AND \"member_tags\".\"tenant_id\" IS NULL)",
+          "withCheck": "app_security.is_exempt() OR \"member_tags\".\"tenant_id\" = app_security.tenant_id() OR (app_security.is_tenantless() AND \"member_tags\".\"tenant_id\" IS NULL)"
+        }
+      },
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.member_vip_renewals": {
       "name": "member_vip_renewals",

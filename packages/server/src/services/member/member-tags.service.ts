@@ -9,6 +9,7 @@ import type { MemberTagRow } from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
 import { requireFirstRow } from '../../lib/db-assert';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
+import { currentCreateTenantId, tenantScope } from '../../lib/tenant';
 import { memberTagSchema } from '@zenith/shared/member';
 import { pickEntity } from '../../lib/entity-map';
 
@@ -27,12 +28,23 @@ export function mapMemberTag(row: MemberTagRow, memberCount?: number) {
 }
 
 export async function ensureMemberTagExists(id: number): Promise<MemberTagRow> {
-  return requireFirstRow(db.select().from(memberTags).where(eq(memberTags.id, id)).limit(1), '会员标签不存在');
+  return requireFirstRow(
+    db
+      .select()
+      .from(memberTags)
+      .where(and(eq(memberTags.id, id), tenantScope(memberTags)))
+      .limit(1),
+    '会员标签不存在',
+  );
 }
 
 /** 全部标签 + 各标签绑定会员数 */
 export async function listMemberTags() {
-  const rows = await db.select().from(memberTags).orderBy(asc(memberTags.sort), asc(memberTags.id));
+  const rows = await db
+    .select()
+    .from(memberTags)
+    .where(tenantScope(memberTags))
+    .orderBy(asc(memberTags.sort), asc(memberTags.id));
   // 单条 GROUP BY 聚合，替代按标签逐条 COUNT（标签量增长时会线性放大查询数与连接占用）
   const tagIds = rows.map((r) => r.id);
   const countRows = tagIds.length
@@ -56,6 +68,7 @@ export async function createMemberTag(input: SaveMemberTagInput) {
         description: input.description ?? null,
         sort: input.sort ?? 0,
         status: input.status ?? 'enabled',
+        tenantId: currentCreateTenantId(),
       })
       .returning();
     return mapMemberTag(row, 0);
@@ -74,7 +87,11 @@ export async function updateMemberTag(id: number, input: Partial<SaveMemberTagIn
   if (input.sort !== undefined) patch.sort = input.sort;
   if (input.status !== undefined) patch.status = input.status;
   try {
-    const [row] = await db.update(memberTags).set(patch).where(eq(memberTags.id, id)).returning();
+    const [row] = await db
+      .update(memberTags)
+      .set(patch)
+      .where(and(eq(memberTags.id, id), tenantScope(memberTags)))
+      .returning();
     return mapMemberTag(row);
   } catch (err) {
     rethrowPgUniqueViolation(err, '标签名称已存在');
@@ -85,12 +102,15 @@ export async function updateMemberTag(id: number, input: Partial<SaveMemberTagIn
 export async function deleteMemberTag(id: number) {
   await ensureMemberTagExists(id);
   // 绑定关系 ON DELETE CASCADE 一并清除
-  await db.delete(memberTags).where(eq(memberTags.id, id));
+  await db.delete(memberTags).where(and(eq(memberTags.id, id), tenantScope(memberTags)));
 }
 
 async function ensureTagIdsValid(executor: DbExecutor, tagIds: number[]): Promise<void> {
   if (tagIds.length === 0) return;
-  const rows = await executor.select({ id: memberTags.id }).from(memberTags).where(inArray(memberTags.id, tagIds));
+  const rows = await executor
+    .select({ id: memberTags.id })
+    .from(memberTags)
+    .where(and(inArray(memberTags.id, tagIds), tenantScope(memberTags)));
   if (rows.length !== new Set(tagIds).size) throw new HTTPException(400, { message: '存在无效的标签' });
 }
 
@@ -116,7 +136,7 @@ export async function batchAddMemberTags(memberIds: number[], tagIds: number[]):
     const validMembers = await tx
       .select({ id: members.id })
       .from(members)
-      .where(and(inArray(members.id, uniqueMembers), isNull(members.deletedAt)));
+      .where(and(inArray(members.id, uniqueMembers), isNull(members.deletedAt), tenantScope(members)));
     if (validMembers.length === 0) return 0;
     const values = validMembers.flatMap((m) => uniqueTags.map((tagId) => ({ memberId: m.id, tagId })));
     await tx.insert(memberTagBindings).values(values).onConflictDoNothing();

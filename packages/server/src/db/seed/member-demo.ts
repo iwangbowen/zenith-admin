@@ -9,7 +9,7 @@ import {
   memberCoupons,
 } from '../schema';
 import { hashPassword } from '../../lib/password';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import logger from '../../lib/logger';
 import type { SeedContext } from './context';
 
@@ -26,7 +26,7 @@ export async function seedDemoMember(ctx: SeedContext): Promise<void> {
     const [normalLevel] = await db
       .select({ id: memberLevels.id })
       .from(memberLevels)
-      .where(eq(memberLevels.level, 1))
+      .where(and(eq(memberLevels.level, 1), isNull(memberLevels.tenantId)))
       .limit(1);
     const [demoMember] = await db
       .insert(members)

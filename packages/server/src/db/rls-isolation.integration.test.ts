@@ -105,7 +105,7 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
     }>;
     const tenantTables = rows.filter((row) => row.has_tenant_id && !row.is_partition);
     const partitionTables = rows.filter((row) => row.has_tenant_id && row.is_partition);
-    expect(tenantTables.length).toBe(384);
+    expect(tenantTables.length).toBe(390);
     expect(partitionTables.length).toBeGreaterThan(0);
     expect(
       rows
@@ -152,7 +152,7 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
       group by p.policyname
     `)) as Array<{ policyname: string; count: number }>;
     expect(Object.fromEntries(policyRows.map((row) => [row.policyname, row.count]))).toEqual({
-      tenant_isolation: 384,
+      tenant_isolation: 390,
       tenant_isolation_read: 33,
       tenant_self_update: 1,
       tenant_platform_global_counter: 1,
@@ -167,6 +167,16 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
         and t.tgname = 'tenant_consistency'
     `)) as Array<{ count: number }>;
     expect(triggerRow.count).toBe(129);
+
+    const [referenceTriggerRow] = (await sql.unsafe(`
+      select count(*)::int as count
+      from pg_trigger t
+      join pg_class c on c.oid = t.tgrelid
+      join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and not t.tgisinternal and not c.relispartition
+        and t.tgname = 'tenant_reference_consistency'
+    `)) as Array<{ count: number }>;
+    expect(referenceTriggerRow.count).toBe(2);
   });
 
   it('tenant scope 只能看到并修改本租户行', async () => {
@@ -869,6 +879,168 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
           globalRuleId,
         ]);
         await tx.unsafe(`delete from numbering_rules where id = $1 or id = $2`, [tenantRuleId, globalRuleId]);
+      });
+    }
+  });
+
+  it('tenant config tables are RLS-isolated and cross-tenant references are rejected', async () => {
+    if (!sql) return;
+    const levelName = `${label}-level`;
+    const tagName = `${label}-tag`;
+    const ruleLabel = `${label}-rule`;
+    const milestoneTitle = `${label}-milestone`;
+    const sourceName = `${label}-source`;
+    const memberNickA = `${label}-mA`;
+    const memberNickB = `${label}-mB`;
+    const couponP = `${label}-coupon-p`;
+    const couponA = `${label}-coupon-a`;
+    const couponB = `${label}-coupon-b`;
+
+    let levelA = 0;
+    let levelB = 0;
+    let tagA = 0;
+    let tagB = 0;
+    let memberA = 0;
+    let milestoneA = 0;
+    try {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        const levels = (await tx.unsafe(
+          `insert into member_levels (name, level, tenant_id)
+           values ($1, 1, $2), ($1, 1, $3) returning id, tenant_id`,
+          [levelName, tenantA, tenantB],
+        )) as Array<{ id: number; tenant_id: number }>;
+        levelA = levels.find((row) => row.tenant_id === tenantA)!.id;
+        levelB = levels.find((row) => row.tenant_id === tenantB)!.id;
+
+        const tags = (await tx.unsafe(
+          `insert into member_tags (name, tenant_id)
+           values ($1, $2), ($1, $3) returning id, tenant_id`,
+          [tagName, tenantA, tenantB],
+        )) as Array<{ id: number; tenant_id: number }>;
+        tagA = tags.find((row) => row.tenant_id === tenantA)!.id;
+        tagB = tags.find((row) => row.tenant_id === tenantB)!.id;
+
+        await tx.unsafe(
+          `insert into checkin_rules (day_number, remark, tenant_id)
+           values (1, $1, $2), (1, $1, $3)`,
+          [ruleLabel, tenantA, tenantB],
+        );
+        await tx.unsafe(
+          `insert into checkin_settings (tenant_id, makeup_enabled)
+           values ($1, true), ($2, false)`,
+          [tenantA, tenantB],
+        );
+        const coupons = (await tx.unsafe(
+          `insert into coupons (name, type, face_value, tenant_id)
+           values ($1, 'amount', 100, null), ($2, 'amount', 100, $4), ($3, 'amount', 100, $5)
+           returning id`,
+          [couponP, couponA, couponB, tenantA, tenantB],
+        )) as Array<{ id: number }>;
+        const [couponPId, , couponBId] = coupons.map((row) => row.id);
+        const milestones = (await tx.unsafe(
+          `insert into checkin_milestones (title, cumulative_days, coupon_id, tenant_id)
+           values ($1, 7, $2, $3), ($1, 7, $4, $5) returning id, tenant_id`,
+          [milestoneTitle, couponPId, tenantA, couponBId, tenantB],
+        )) as Array<{ id: number; tenant_id: number }>;
+        milestoneA = milestones.find((row) => row.tenant_id === tenantA)!.id;
+
+        await tx.unsafe(
+          `insert into workflow_data_sources (name, url, value_field, label_field, tenant_id)
+           values ($1, 'mock://a', 'id', 'name', $2), ($1, 'mock://b', 'id', 'name', $3)`,
+          [sourceName, tenantA, tenantB],
+        );
+        const members = (await tx.unsafe(
+          `insert into members (nickname, level_id, tenant_id)
+           values ($1, $2, $4), ($3, $5, $6) returning id, tenant_id`,
+          [memberNickA, levelA, memberNickB, tenantA, levelB, tenantB],
+        )) as Array<{ id: number; tenant_id: number }>;
+        memberA = members.find((row) => row.tenant_id === tenantA)!.id;
+
+        await tx.unsafe(`insert into member_tag_bindings (member_id, tag_id) values ($1, $2)`, [memberA, tagA]);
+      });
+
+      await expect(
+        sql.begin(async (tx) => {
+          await setScope(tx, 'system');
+          await tx.unsafe(`insert into member_tag_bindings (member_id, tag_id) values ($1, $2)`, [memberA, tagB]);
+        }),
+      ).rejects.toThrow(/tenant consistency violation/i);
+      await expect(
+        sql.begin(async (tx) => {
+          await setScope(tx, 'system');
+          await tx.unsafe(
+            `insert into checkin_milestones (title, cumulative_days, coupon_id, tenant_id) values ($1, 30, $2, $3)`,
+            [
+              `${milestoneTitle}-cross`,
+              (await tx.unsafe(`select id from coupons where name = $1`, [couponB]))[0].id,
+              tenantA,
+            ],
+          );
+        }),
+      ).rejects.toThrow(/tenant consistency violation/i);
+      await expect(
+        sql.begin(async (tx) => {
+          await setScope(tx, 'system');
+          await tx.unsafe(`insert into members (nickname, level_id, tenant_id) values ($1, $2, $3)`, [
+            `${memberNickA}-cross`,
+            levelB,
+            tenantA,
+          ]);
+        }),
+      ).rejects.toThrow(/tenant consistency violation/i);
+
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantA);
+        const checks = await Promise.all([
+          tx.unsafe(`select tenant_id from member_levels where name = $1 order by tenant_id`, [levelName]),
+          tx.unsafe(`select tenant_id from member_tags where name = $1 order by tenant_id`, [tagName]),
+          tx.unsafe(`select tenant_id from checkin_rules where remark = $1 order by tenant_id`, [ruleLabel]),
+          tx.unsafe(
+            `select tenant_id from checkin_settings where tenant_id = $1 or tenant_id = $2 order by tenant_id`,
+            [tenantA, tenantB],
+          ),
+          tx.unsafe(`select tenant_id from checkin_milestones where title = $1 order by tenant_id`, [milestoneTitle]),
+          tx.unsafe(`select tenant_id from workflow_data_sources where name = $1 order by tenant_id`, [sourceName]),
+        ]);
+        for (const rows of checks) {
+          expect((rows as unknown as Array<{ tenant_id: number }>).every((row) => row.tenant_id === tenantA)).toBe(
+            true,
+          );
+        }
+        const crossUpdated = (await tx.unsafe(
+          `update member_levels set name = name || '-x' where tenant_id = $1 returning id`,
+          [tenantB],
+        )) as unknown[];
+        expect(crossUpdated).toHaveLength(0);
+      });
+
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'tenant', tenantB);
+        const visible = (await tx.unsafe(`select id from checkin_milestones where id = $1`, [milestoneA])) as unknown[];
+        expect(visible).toHaveLength(0);
+        const ruleVisible = (await tx.unsafe(`select tenant_id from checkin_rules where remark = $1`, [
+          ruleLabel,
+        ])) as Array<{
+          tenant_id: number;
+        }>;
+        expect(ruleVisible).toEqual([{ tenant_id: tenantB }]);
+      });
+    } finally {
+      await sql.begin(async (tx) => {
+        await setScope(tx, 'system');
+        await tx.unsafe(
+          `delete from member_tag_bindings where member_id in (select id from members where nickname in ($1, $2))`,
+          [memberNickA, memberNickB],
+        );
+        await tx.unsafe(`delete from members where nickname in ($1, $2)`, [memberNickA, memberNickB]);
+        await tx.unsafe(`delete from checkin_milestones where title like $1`, [`${milestoneTitle}%`]);
+        await tx.unsafe(`delete from checkin_settings where tenant_id = $1 or tenant_id = $2`, [tenantA, tenantB]);
+        await tx.unsafe(`delete from checkin_rules where remark = $1`, [ruleLabel]);
+        await tx.unsafe(`delete from member_tags where name = $1`, [tagName]);
+        await tx.unsafe(`delete from member_levels where name = $1`, [levelName]);
+        await tx.unsafe(`delete from workflow_data_sources where name = $1`, [sourceName]);
+        await tx.unsafe(`delete from coupons where name = any($1::text[])`, [[couponP, couponA, couponB]]);
       });
     }
   });

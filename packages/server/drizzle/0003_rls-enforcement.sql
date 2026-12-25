@@ -57,6 +57,9 @@ ALTER TABLE "public"."chat_messages" FORCE ROW LEVEL SECURITY;--> statement-brea
 ALTER TABLE "public"."chat_quick_replies" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."chat_scheduled_messages" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."chat_webhooks" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."checkin_milestones" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."checkin_rules" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."checkin_settings" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."coupons" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."departments" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."dict_items" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -155,12 +158,14 @@ ALTER TABLE "public"."marketing_prizes" FORCE ROW LEVEL SECURITY;--> statement-b
 ALTER TABLE "public"."member_checkin_milestone_awards" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."member_checkins" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."member_coupons" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."member_levels" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."member_login_logs" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."member_notifications" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."member_point_accounts" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."member_point_batches" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."member_point_transactions" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."member_tag_bindings" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."member_tags" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."member_vip_renewals" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."member_wallet_transactions" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."member_wallets" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -360,6 +365,7 @@ ALTER TABLE "public"."workflow_compensation_logs" FORCE ROW LEVEL SECURITY;--> s
 ALTER TABLE "public"."workflow_compensations" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."workflow_connector_invocations" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."workflow_connectors" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."workflow_data_sources" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."workflow_decision_executions" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."workflow_definition_versions" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "public"."workflow_definitions" FORCE ROW LEVEL SECURITY;--> statement-breakpoint

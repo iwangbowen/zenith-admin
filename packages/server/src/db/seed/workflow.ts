@@ -1,7 +1,6 @@
 import {
   workflowCategories,
   workflowForms,
-  workflowDataSources,
   workflowConnectors,
   workflowTemplates,
   ruleDecisionTables,
@@ -9,13 +8,14 @@ import {
   ruleLists,
   ruleListItems,
   ruleScorecards,
+  tenants,
 } from '../schema';
 import { sql } from 'drizzle-orm';
 import logger from '../../lib/logger';
+import { config } from '../../config';
 import {
   SEED_WORKFLOW_CATEGORIES,
   SEED_WORKFLOW_FORMS,
-  SEED_WORKFLOW_DATA_SOURCES,
   SEED_WORKFLOW_CONNECTORS,
   SEED_WORKFLOW_TEMPLATES,
   SEED_DECISION_TABLES,
@@ -24,6 +24,7 @@ import {
   SEED_RULE_LIST_ITEMS,
   SEED_RULE_SCORECARDS,
 } from '@zenith/shared/seed';
+import { seedWorkflowDataSourceDefaults } from '../tenant-defaults';
 import type { SeedContext } from './context';
 
 export async function seedWorkflow(ctx: SeedContext): Promise<void> {
@@ -72,30 +73,13 @@ export async function seedWorkflow(ctx: SeedContext): Promise<void> {
   logger.info('  ✔ Workflow forms seeded (onConflictDoNothing)');
 
   // ── 流程远程数据源（数据来源：@zenith/shared SEED_WORKFLOW_DATA_SOURCES）──────
-  await db
-    .insert(workflowDataSources)
-    .overridingSystemValue()
-    .values(
-      SEED_WORKFLOW_DATA_SOURCES.map(
-        ({ id, name, method, url, itemsPath, valueField, labelField, keywordParam, status, remark }) => ({
-          id,
-          name,
-          method,
-          url,
-          headersEncrypted: null,
-          itemsPath: itemsPath ?? undefined,
-          valueField,
-          labelField,
-          keywordParam: keywordParam ?? undefined,
-          status,
-          remark: remark ?? undefined,
-        }),
-      ),
-    )
-    .onConflictDoNothing();
-  await db.execute(
-    sql`SELECT setval('workflow_data_sources_id_seq', GREATEST((SELECT MAX(id) FROM workflow_data_sources), 1))`,
-  );
+  await seedWorkflowDataSourceDefaults(db, null);
+  if (config.multiTenantMode) {
+    const tenantRows = await db.select({ id: tenants.id }).from(tenants);
+    for (const tenant of tenantRows) {
+      await seedWorkflowDataSourceDefaults(db, tenant.id);
+    }
+  }
   logger.info('  ✔ Workflow data sources seeded (onConflictDoNothing)');
 
   // ── 流程连接器（数据来源：@zenith/shared SEED_WORKFLOW_CONNECTORS）──────────────
