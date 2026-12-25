@@ -42,51 +42,51 @@
   "exceptions": [
     {
       "metric": "index.html.maxTotalJsMB",
-      "value": 48,
+      "value": 48.2,
       "owner": "@frontend",
-      "reason": "全量启用 React Compiler 后后台全部 JS 实测 47.9 MB",
+      "reason": "全量启用 React Compiler 后后台全部 JS 实测 47.9 MB；v4.14.0 Command Kernel 客户端幂等与 durable 轮询逻辑后实测 48.1 MB",
       "expires": "2027-06-30",
-      "tracking": "React Compiler 全量接入"
+      "tracking": "React Compiler 全量接入 / v4.14.0 Command Kernel 客户端"
     },
     {
       "metric": "index.html.routes.AdminLayout.maxGzKB",
-      "value": 720,
+      "value": 727,
       "owner": "@frontend",
-      "reason": "全量启用 React Compiler 后后台布局增量实测 717 KB gz",
+      "reason": "全量启用 React Compiler 后后台布局增量实测 717 KB gz；v4.14.0 Command Kernel 客户端后实测 726.1 KB gz",
       "expires": "2027-06-30",
-      "tracking": "React Compiler 全量接入"
+      "tracking": "React Compiler 全量接入 / v4.14.0 Command Kernel 客户端"
     },
     {
       "metric": "index.html.routes.DashboardPage.maxGzKB",
-      "value": 646,
+      "value": 653,
       "owner": "@frontend",
-      "reason": "全量启用 React Compiler 后工作台路由增量实测 643.9 KB gz；v4.12 列表状态深链等共享逻辑后实测 645.1 KB gz",
+      "reason": "全量启用 React Compiler 后工作台路由增量实测 643.9 KB gz；v4.12 列表状态深链等共享逻辑后实测 645.1 KB gz；v4.14.0 Command Kernel 客户端后实测 652.3 KB gz",
       "expires": "2027-06-30",
-      "tracking": "React Compiler 全量接入 / v4.12 列表状态共享逻辑"
+      "tracking": "React Compiler 全量接入 / v4.12 列表状态共享逻辑 / v4.14.0 Command Kernel 客户端"
     },
     {
       "metric": "index.html.authenticatedFirstScreen.maxGzKB",
-      "value": 1050,
+      "value": 1058,
       "owner": "@frontend",
-      "reason": "全量启用 React Compiler 后后台认证首屏实测 1044.7 KB gz",
+      "reason": "全量启用 React Compiler 后后台认证首屏实测 1044.7 KB gz；v4.14.0 Command Kernel 客户端后实测 1057.1 KB gz",
       "expires": "2027-06-30",
-      "tracking": "React Compiler 全量接入"
+      "tracking": "React Compiler 全量接入 / v4.14.0 Command Kernel 客户端"
     },
     {
       "metric": "approval.html.maxCriticalGzKB",
-      "value": 235,
+      "value": 237,
       "owner": "@frontend",
-      "reason": "全量启用 React Compiler 后移动审批关键路径实测 233.3 KB gz",
+      "reason": "全量启用 React Compiler 后移动审批关键路径实测 233.3 KB gz；v4.14.0 Command Kernel 客户端后实测 236.5 KB gz",
       "expires": "2027-06-30",
-      "tracking": "React Compiler 全量接入"
+      "tracking": "React Compiler 全量接入 / v4.14.0 Command Kernel 客户端"
     },
     {
       "metric": "approval.html.maxTotalJsMB",
-      "value": 22,
+      "value": 22.2,
       "owner": "@frontend",
-      "reason": "全量启用 React Compiler 后移动审批全部 JS 实测 22 MB",
+      "reason": "全量启用 React Compiler 后移动审批全部 JS 实测 22 MB；v4.14.0 Command Kernel 写接口 command 元数据后实测 22.1 MB",
       "expires": "2027-06-30",
-      "tracking": "React Compiler 全量接入"
+      "tracking": "React Compiler 全量接入 / v4.14.0 Command Kernel 客户端"
     },
     {
       "metric": "index.html.maxCriticalGzKB",
@@ -178,11 +178,11 @@
     },
     {
       "metric": "member.html.maxTotalJsMB",
-      "value": 2.1,
+      "value": 2.2,
       "owner": "@frontend",
-      "reason": "v4.6.0 TanStack Router 入口分包使 member 入口全部 JS 实测 2.1MB（预算上限 2.2MB）",
+      "reason": "v4.6.0 TanStack Router 入口分包使 member 入口全部 JS 实测 2.1MB；v4.14.0 Command Kernel 写接口 command 元数据与客户端幂等逻辑后实测 2.2MB（预算上限 2.2MB）",
       "expires": "2027-12-31",
-      "tracking": "v4.6.0 TanStack Router 入口预算例外"
+      "tracking": "v4.6.0 TanStack Router 入口预算例外 / v4.14.0 Command Kernel 客户端"
     },
     {
       "metric": "approval.html.maxCriticalGzKB",
