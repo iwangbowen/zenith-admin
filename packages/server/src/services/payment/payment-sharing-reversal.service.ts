@@ -25,7 +25,7 @@ import {
   type ProfitShareReverseInput,
   type ProfitShareReverseResult,
 } from '../../lib/payment';
-import { tenantCondition, exactTenantCondition } from '../../lib/tenant';
+import { tenantCondition, exactTenantCondition, tenantScope } from '../../lib/tenant';
 import { buildWhere, dateRangeConditions, withPagination } from '../../lib/where-helpers';
 import { buildAdapterContext, loadOrderConfig } from './payment.service';
 import { assertPaymentEngineConfig } from './payment-channel-config-resolver';
@@ -288,7 +288,7 @@ async function loadSharingReversalResult(id: number): Promise<PaymentSharingReve
     })
     .from(paymentSharingReversals)
     .innerJoin(paymentSharingOrders, eq(paymentSharingOrders.id, paymentSharingReversals.sharingOrderId))
-    .where(eq(paymentSharingReversals.id, id))
+    .where(and(eq(paymentSharingReversals.id, id), tenantScope(paymentSharingReversals)))
     .limit(1);
   requireRow(row, '分账冲正记录不存在');
   return mapSharingReversal({ ...row.reversal, sharingNo: row.sharingNo, orderNo: row.orderNo });

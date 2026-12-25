@@ -1,17 +1,14 @@
 import { eq } from 'drizzle-orm';
 import type { CommandResourceRef } from '@zenith/shared/core';
 import type { PaymentRefundResult } from '@zenith/shared/payment';
-import { paymentIntents, paymentOrders, paymentRefunds, paymentTransfers } from '../../../db/schema';
-import { requireRow } from '../../db-assert';
-import { registerCommandFinalizer } from '../execute';
-import { registerCommandEffectHandler } from '../worker';
-import { submitPaymentAttempt } from '../../../services/payment/orders';
-import { executeRefundChannelById } from '../../../services/payment/refunds';
-import { executeTransferById, mapTransfer } from '../../../services/payment/payment-transfer.service';
-import {
-  executeSharingReversalById,
-  getSharingReversalInternal,
-} from '../../../services/payment/payment-sharing-reversal.service';
+import { paymentIntents, paymentOrders, paymentRefunds, paymentTransfers } from '../../db/schema';
+import { requireRow } from '../../lib/db-assert';
+import { registerCommandFinalizer } from '../../lib/command-kernel/execute';
+import { registerCommandEffectHandler } from '../../lib/command-kernel/worker';
+import { submitPaymentAttempt } from '../payment/orders';
+import { executeRefundChannelById } from '../payment/refunds';
+import { executeTransferById, mapTransfer } from '../payment/payment-transfer.service';
+import { executeSharingReversalById, getSharingReversalInternal } from '../payment/payment-sharing-reversal.service';
 
 function refId(ref: CommandResourceRef | null, type: string): number {
   if (!ref || ref.type !== type) throw new Error(`命令缺少 ${type} 资源引用`);

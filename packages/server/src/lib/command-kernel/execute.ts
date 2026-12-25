@@ -130,8 +130,10 @@ function resolveSyncTimeout(maxExecutionMs: number | undefined): number {
   return value;
 }
 
-function expiresAt(seconds: number | undefined, fallback: number): Date {
-  return new Date(Date.now() + (seconds ?? fallback) * 1000);
+function expiresAt(seconds: number | undefined, fallback: number) {
+  // 使用数据库时钟，避免应用节点与 PostgreSQL 时钟漂移导致清理 / 调度提前或延迟。
+  const totalSeconds = Math.max(0, Math.floor(seconds ?? fallback));
+  return sql`now() + (${totalSeconds} * interval '1 second')`;
 }
 
 async function insertEffects(
@@ -155,7 +157,7 @@ async function insertEffects(
       effectType: effect.effectType,
       payloadEncrypted: payload.encrypted,
       maxAttempts: effect.maxAttempts ?? COMMAND_EFFECT_DEFAULT_MAX_ATTEMPTS,
-      nextRunAt: new Date(),
+      nextRunAt: sql`now()`,
     };
   });
   await tx.insert(commandEffects).values(rows);
@@ -397,7 +399,7 @@ export async function createDurableCommand(request: DurableCommandRequest): Prom
           executionMode: 'durable',
           status: 'pending',
           maxAttempts: request.maxAttempts ?? 1,
-          nextRunAt: new Date(),
+          nextRunAt: sql`now()`,
           correlationId: request.context.correlationId,
           expiresAt: expiresAt(request.retentionSeconds, COMMAND_DURABLE_DEFAULT_RETENTION_SECONDS),
         });

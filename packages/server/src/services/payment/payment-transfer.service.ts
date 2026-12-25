@@ -25,7 +25,7 @@ import {
 } from '../../db/schema';
 import { requireRow } from '../../lib/db-assert';
 import { currentUser } from '../../lib/context';
-import { requireTenantScopeId, tenantCondition, exactTenantCondition } from '../../lib/tenant';
+import { requireTenantScopeId, tenantCondition, exactTenantCondition, tenantScope } from '../../lib/tenant';
 import { buildWhere, dateRangeConditions, keywordCondition } from '../../lib/where-helpers';
 import { pageOffset } from '../../lib/pagination';
 import { buildAdapterContext } from './payment.service';
@@ -412,10 +412,10 @@ export async function prepareTransfer(
   });
   return { row: created, needApproval };
 }
-
 /** 渠道转账阶段：按已落库转账单重新解析配置并执行渠道转账，供 durable effect 幂等重试。 */
 export async function executeTransferById(id: number): Promise<PaymentTransfer> {
-  const [row] = await db.select().from(paymentTransfers).where(eq(paymentTransfers.id, id)).limit(1);
+  const idFilter = and(eq(paymentTransfers.id, id), tenantScope(paymentTransfers));
+  const [row] = await db.select().from(paymentTransfers).where(idFilter).limit(1);
   requireRow(row, '转账单不存在', 404);
   if (row.status !== 'pending' || row.approvalStatus === 'pending' || row.approvalStatus === 'rejected') {
     return mapTransfer(row);

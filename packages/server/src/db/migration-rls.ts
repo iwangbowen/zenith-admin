@@ -126,6 +126,14 @@ export function inspectMigrationRls(migrations: readonly string[]): MigrationRls
     }
   }
 
+  // 表删除后同步清理对应触发器登记，避免迁移链仍把它们算作现存表。
+  for (const table of [...tenantConsistencyTriggers]) {
+    if (!tables.has(table)) tenantConsistencyTriggers.delete(table);
+  }
+  for (const table of [...tenantReferenceTriggers]) {
+    if (!tables.has(table)) tenantReferenceTriggers.delete(table);
+  }
+
   return { tables, tenantConsistencyTriggers, tenantReferenceTriggers };
 }
 

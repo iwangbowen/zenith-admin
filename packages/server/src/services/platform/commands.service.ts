@@ -95,7 +95,7 @@ export async function retryFailedCommand(id: string): Promise<CommandStatusView>
           attempts: 0,
           leaseOwner: null,
           leaseExpiresAt: null,
-          nextRunAt: new Date(),
+          nextRunAt: sql`now()`,
           lastError: null,
           completedAt: null,
         })
@@ -107,7 +107,7 @@ export async function retryFailedCommand(id: string): Promise<CommandStatusView>
           attempts: 0,
           leaseOwner: null,
           leaseExpiresAt: null,
-          nextRunAt: new Date(),
+          nextRunAt: sql`now()`,
           lastError: null,
           completedAt: null,
         })
@@ -130,7 +130,7 @@ export async function redeliverDeadCommandEffects(id: string): Promise<CommandSt
           attempts: 0,
           leaseOwner: null,
           leaseExpiresAt: null,
-          nextRunAt: new Date(),
+          nextRunAt: sql`now()`,
           lastError: null,
           completedAt: null,
         })
@@ -142,7 +142,7 @@ export async function redeliverDeadCommandEffects(id: string): Promise<CommandSt
         .set({
           status: 'pending',
           lastError: null,
-          nextRunAt: new Date(),
+          nextRunAt: sql`now()`,
           completedAt: null,
           updatedAt: sql`now()`,
         })

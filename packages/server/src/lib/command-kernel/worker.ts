@@ -1,6 +1,6 @@
 import { hostname } from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { COMMAND_EFFECT_LEASE_MS } from '@zenith/shared/core';
 import { db } from '../../db';
 import { withDbScope, withSystemDbScope } from '../../db/scope';
@@ -180,7 +180,7 @@ async function markEffectFailed(claimed: ClaimedCommandEffect, error: unknown, p
           lastError: message,
           leaseOwner: null,
           leaseExpiresAt: null,
-          nextRunAt: new Date(Date.now() + backoffMs),
+          nextRunAt: sql`now() + (${backoffMs} * interval '1 millisecond')`,
         })
         .where(
           and(
@@ -329,7 +329,7 @@ export async function cleanupExpiredCommands(batchSize = 1000): Promise<number> 
     const deleted = await db.transaction(async (tx) => {
       const rows = await tx.execute<{ id: string }>(sql`
         select id from commands
-        where expires_at is not null and expires_at <= now()
+        where expires_at is not null and expires_at <= clock_timestamp()
           and status in ('succeeded', 'failed', 'cancelled')
         order by expires_at, id
         limit ${capped}
@@ -337,15 +337,9 @@ export async function cleanupExpiredCommands(batchSize = 1000): Promise<number> 
       `);
       const ids = [...rows].map((row) => row.id);
       if (ids.length === 0) return 0;
-      await tx.execute(sql`
-        delete from command_effects where command_id = any(${ids}::uuid[])
-      `);
-      await tx.execute(sql`
-        delete from command_payloads where command_id = any(${ids}::uuid[])
-      `);
-      await tx.execute(sql`
-        delete from commands where id = any(${ids}::uuid[])
-      `);
+      await tx.delete(commandEffects).where(inArray(commandEffects.commandId, ids));
+      await tx.delete(commandPayloads).where(inArray(commandPayloads.commandId, ids));
+      await tx.delete(commands).where(inArray(commands.id, ids));
       return ids.length;
     });
     recordCommandCleanupDeleted(deleted);

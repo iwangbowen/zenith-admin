@@ -4,6 +4,7 @@ import { paymentOpsContract, paymentOrderContract, paymentRefundContract } from 
 import { contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
 import { invalidatePaymentRefunds, paymentRefundKeys } from './payment-refunds';
 import { paymentStatsKeys } from './payment-stats';
+import { useRecoverableCommand } from './commands';
 import { invalidateEntityRelations } from '@/lib/entity-relation-cache';
 
 export type PaymentOrderListParams = NonNullable<QueryOf<typeof paymentOrderContract.orders>>;
@@ -82,6 +83,7 @@ export function usePaymentOrderRefunds(id: number | undefined, enabled = true) {
 }
 
 export function useCreatePaymentOrder() {
+  useRecoverableCommand(paymentOrderContract.createOrder);
   return useApiMutation(paymentOrderContract.createOrder, { invalidate: invalidatePaymentOrders });
 }
 
@@ -104,6 +106,7 @@ export type CreatePaymentRefundVariables = InputOf<typeof paymentRefundContract.
 };
 
 export function useCreatePaymentRefund() {
+  useRecoverableCommand(paymentRefundContract.createRefund);
   return useApiMutation<typeof paymentRefundContract.createRefund, CreatePaymentRefundVariables>(
     paymentRefundContract.createRefund,
     {

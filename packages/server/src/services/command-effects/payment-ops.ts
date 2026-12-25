@@ -4,32 +4,27 @@ import type {
   CreatePaymentPreauthInput,
   RefundPaymentDisputeInput,
 } from '@zenith/shared/payment';
-import { registerCommandEffectHandler, type CommandEffectResult } from '../worker';
-import { runWithStoredCommandActor, type StoredCommandActor } from './actor';
-import { deductMyRenewalNow, signRenewal, terminateMyRenewal } from '../../../services/member/member-renewal.service';
-import { purchaseVip } from '../../../services/member/member-vip-purchase.service';
-import { rechargeWallet } from '../../../services/member/member-wallet.service';
+import { registerCommandEffectHandler, type CommandEffectResult } from '../../lib/command-kernel/worker';
+import { runWithStoredCommandActor, type StoredCommandActor } from '../../lib/command-kernel/effects/actor';
+import { deductMyRenewalNow, signRenewal, terminateMyRenewal } from '../member/member-renewal.service';
+import { purchaseVip } from '../member/member-vip-purchase.service';
+import { rechargeWallet } from '../member/member-wallet.service';
 import {
   adminCreateContract,
   deductContractById,
   ensureWritableContract,
   recoverContract,
   terminateContract,
-} from '../../../services/payment/payment-contract.service';
-import {
-  capturePreauth,
-  createPreauth,
-  recoverPreauth,
-  releasePreauth,
-} from '../../../services/payment/payment-preauth.service';
-import { refundDispute, replyDispute, resolveDispute } from '../../../services/payment/payment-dispute.service';
-import { payBizPayDemo } from '../../../services/payment/biz-pay-demo.service';
-import { payByLink, type PayByLinkInput } from '../../../services/payment/payment-link.service';
+} from '../payment/payment-contract.service';
+import { capturePreauth, createPreauth, recoverPreauth, releasePreauth } from '../payment/payment-preauth.service';
+import { refundDispute, replyDispute, resolveDispute } from '../payment/payment-dispute.service';
+import { payBizPayDemo } from '../payment/biz-pay-demo.service';
+import { payByLink, type PayByLinkInput } from '../payment/payment-link.service';
 import {
   createOpenPaymentIntent,
   createOpenPaymentRefund,
   type OpenPaymentPrincipal,
-} from '../../../services/payment/payment-open.service';
+} from '../payment/payment-open.service';
 
 type ActorPayload = { actor?: StoredCommandActor | null };
 

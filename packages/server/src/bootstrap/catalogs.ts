@@ -14,6 +14,7 @@ import { cmsPublishingAction } from '../services/cms/cms-publishing.service';
 import { registerCmsPublishingTaskPolicy } from '../services/tasks/public/access';
 import { registerDomainEventRecorder } from '../lib/ports/domain-event-port';
 import { recordDomainEvent, recordNewDomainEvents } from '../services/platform/relations/events.service';
+import { registerCommandEffectLoader } from '../lib/command-kernel/effects';
 
 let declared = false;
 
@@ -23,6 +24,10 @@ export function declareApplicationCatalogs(): void {
   registerDomainEventRecorder({
     record: (tx, input) => recordDomainEvent(tx, input),
     recordNewBatch: recordNewDomainEvents,
+  });
+  registerCommandEffectLoader(async () => {
+    const { loadCommandEffectHandlers } = await import('../services/command-effects');
+    loadCommandEffectHandlers();
   });
   registerWorkflowIntegrations();
   registerAccessTaskHandlers();

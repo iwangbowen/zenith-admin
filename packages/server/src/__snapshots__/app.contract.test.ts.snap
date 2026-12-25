@@ -1895,6 +1895,8 @@ exports[`路由表快照 > 完整路由表保持不变 1`] = `
   "POST /api/cms/widgets/:id/publish",
   "POST /api/cms/widgets/batch",
   "POST /api/cms/workbench/preview",
+  "POST /api/commands/:id/redeliver",
+  "POST /api/commands/:id/retry",
   "POST /api/coupons",
   "POST /api/coupons/:id/issue",
   "POST /api/coupons/records/:id/revoke",

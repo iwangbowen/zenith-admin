@@ -126,11 +126,15 @@ describe('空库迁移基准', () => {
     expect(tenantTriggers).toEqual(
       expect.arrayContaining(['dict_items', 'user_roles', 'member_coupons', 'numbering_counters']),
     );
-    expect(
-      migrations
+    const tenantIndexTables = [
+      ...migrations
         .join('\n')
-        .match(/CREATE INDEX "[a-z0-9_]+_tenant_idx" ON "public"\."[a-z0-9_]+" USING btree \("tenant_id"\);/g),
-    ).toHaveLength(tenantTriggers.length);
+        .matchAll(/CREATE INDEX "[a-z0-9_]+_tenant_idx" ON "public"\."([a-z0-9_]+)" USING btree \("tenant_id"\);/g),
+    ]
+      .map((match) => match[1])
+      .filter((table) => migrationInspection.tables.has(table))
+      .sort();
+    expect(tenantIndexTables).toEqual([...tenantTriggers].sort());
     expect(triggers).toContain(
       `CREATE TRIGGER tenant_consistency BEFORE INSERT OR UPDATE ON "public"."member_tag_bindings" FOR EACH ROW EXECUTE FUNCTION app_security.enforce_child_tenant('members', 'id', 'member_id', 'int', 'member_tags', 'id', 'tag_id', 'exact', 'int');`,
     );

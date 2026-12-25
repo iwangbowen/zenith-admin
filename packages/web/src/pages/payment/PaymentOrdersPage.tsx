@@ -45,9 +45,7 @@ import {
   PAYMENT_METHOD_OPTIONS,
   PAYMENT_ORDER_STATUS_OPTIONS,
   paymentOrderContract,
-  paymentRefundContract,
 } from '@zenith/shared/payment';
-import { useRecoverableCommand } from '@/hooks/queries/commands';
 import type {
   CreateRefundInput,
   PaymentCashierMethod,
@@ -224,8 +222,6 @@ export default function PaymentOrdersPage() {
   const simulateMutation = useSimulatePaymentOrderPaid();
   const closeMutation = useClosePaymentOrder();
   const createRefundMutation = useCreatePaymentRefund();
-  useRecoverableCommand(paymentOrderContract.createOrder);
-  useRecoverableCommand(paymentRefundContract.createRefund);
   const payStatusQuery = usePaymentOrderByNo(payResult?.orderNo, !!payResult?.orderNo);
   const refundSaveMutation = {
     mutateAsync: async ({ values }: { id?: number; values: RefundPayload }) => {

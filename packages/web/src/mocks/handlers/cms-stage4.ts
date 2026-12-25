@@ -266,14 +266,14 @@ function publicInteractionState(interaction: CmsInteraction, member: boolean): C
     results: resultsVisible ? publicInteractionStats(interaction) : null,
   };
 }
-
 function submitInteraction(
   interaction: CmsInteraction,
   body: InteractionSubmitInput,
+  request: Request,
   member: boolean,
   ok: SubmitOk,
-  idempotencyKey = '',
 ): Response {
+  const idempotencyKey = request.headers.get('idempotency-key') ?? '';
   if (interaction.status !== 'published') return badRequest('互动问卷未开放', { status: 400 });
   if (interaction.participantScope === 'member' && !member) return unauthorized('该互动仅限会员参与', { status: 401 });
   if (interaction.captchaPolicy === 'math' && !body.captchaAnswer?.trim()) {
@@ -622,18 +622,12 @@ export const cmsStage4Handlers = [
     const interaction =
       site && mockCmsInteractions.find((item) => item.siteId === site.id && item.code === params.code);
     if (!interaction) return notFound('互动问卷不存在', { status: 404 });
-    return submitInteraction(
-      interaction,
-      body,
-      request.headers.has('authorization'),
-      ok,
-      request.headers.get('idempotency-key') ?? '',
-    );
+    return submitInteraction(interaction, body, request, request.headers.has('authorization'), ok);
   }),
   mock(memberCmsContract.submitInteraction, ({ params, query, body, request, ok }) => {
     const interaction = mockCmsInteractions.find((item) => item.id === params.id);
     if (!interaction || query.siteId !== interaction.siteId) return notFound('互动问卷不存在', { status: 404 });
-    return submitInteraction(interaction, body, true, ok, request.headers.get('idempotency-key') ?? '');
+    return submitInteraction(interaction, body, request, true, ok);
   }),
 
   // ─── 广告事件明细/统计/清理与公开采集 ─────────────────────────────────────

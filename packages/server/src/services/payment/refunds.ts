@@ -13,7 +13,7 @@ import {
 } from '../../db/schema';
 import { requireRow } from '../../lib/db-assert';
 import { currentUser, currentUserOrNull, setAuditSubjects } from '../../lib/context';
-import { tenantCondition, exactTenantCondition } from '../../lib/tenant';
+import { tenantCondition, exactTenantCondition, tenantScope } from '../../lib/tenant';
 import { buildWhere } from '../../lib/where-helpers';
 import { getSettings } from '../../lib/settings';
 import logger from '../../lib/logger';
@@ -260,7 +260,11 @@ export async function prepareRefund(
 
 /** 渠道退款阶段：按退款单重新加载订单与配置后执行渠道退款，供 Worker effect 幂等重试。 */
 export async function executeRefundChannelById(refundId: number): Promise<{ refundNo: string; status: string }> {
-  const [row] = await db.select().from(paymentRefunds).where(eq(paymentRefunds.id, refundId)).limit(1);
+  const [row] = await db
+    .select()
+    .from(paymentRefunds)
+    .where(and(eq(paymentRefunds.id, refundId), tenantScope(paymentRefunds)))
+    .limit(1);
   requireRow(row, '退款记录不存在', 404);
   auditRefundSubjects(row);
   if (row.status === 'success' || row.status === 'failed' || row.status === 'unknown') {

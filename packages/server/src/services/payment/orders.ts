@@ -7,7 +7,7 @@ import { paymentIntents, paymentOrders, users, type PaymentOrderRow } from '../.
 import { config } from '../../config';
 import { requireRow } from '../../lib/db-assert';
 import { currentUserOrNull, setAuditSubjects } from '../../lib/context';
-import { requireTenantScopeId, exactTenantCondition } from '../../lib/tenant';
+import { requireTenantScopeId, exactTenantCondition, tenantScope } from '../../lib/tenant';
 import logger from '../../lib/logger';
 import { PAYMENT_METHOD_CHANNEL } from '@zenith/shared/payment';
 import type { CreatePaymentInput, CreatePaymentResponse, PaymentOrder } from '@zenith/shared/payment';
@@ -323,7 +323,11 @@ export async function preparePaymentAttempt(
 
 /** 渠道下单阶段：按已落库尝试调用支付渠道并持久化 payParams，供 durable effect 重试。 */
 export async function submitPaymentAttempt(attemptId: number): Promise<CreatePaymentResponse> {
-  const [attempt] = await db.select().from(paymentOrders).where(eq(paymentOrders.id, attemptId)).limit(1);
+  const [attempt] = await db
+    .select()
+    .from(paymentOrders)
+    .where(and(eq(paymentOrders.id, attemptId), tenantScope(paymentOrders)))
+    .limit(1);
   requireRow(attempt, '渠道尝试不存在', 404);
   const [intent] = await db
     .select()

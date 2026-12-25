@@ -235,6 +235,8 @@ describe('认证契约：声明与运行时行为必须一致', () => {
     // 均为标准 SAML 协议元数据、浏览器跳转入口或一次性票据兑换，不返回用户凭据；SP 管理接口仍要求管理员权限。
     // 存储浏览代理下载 1 个匿名端点（GET /api/files/browse-storage/content）：仅接受服务端签发的
     // 10 分钟 HMAC 令牌，令牌绑定 storageConfigId + objectKey + 下载/预览语义。
+    // 命令状态查询 1 个匿名端点（GET /api/commands/{id}）：按凭证自动解析作用域，无凭证仅可凭不可猜测的
+    // commandId 读取 public scope（公开支付链接）命令；管理端 / 会员 / 开放平台命令仍需各自凭证。
     const publicOps = operations.filter((op) => op.isDeclaredPublic);
     // CMS telemetry validates a signed published-page context and stable event IDs before anonymous ingest.
     // Observability v2 adds the public live/startup/readiness probes.
@@ -245,7 +247,7 @@ describe('认证契约：声明与运行时行为必须一致', () => {
       '/api/member/marketing/campaigns',
       '/api/member/marketing/campaigns/{id}',
     ]);
-    expect(publicOps.length - publicMarketingOps.length).toBeLessThanOrEqual(85);
+    expect(publicOps.length - publicMarketingOps.length).toBeLessThanOrEqual(86);
   });
 });
 

@@ -4,6 +4,7 @@ import { HTTPException } from 'hono/http-exception';
 import { config } from '../config';
 import type { JwtPayload } from '../middleware/auth';
 import { nullableEq } from './where-helpers';
+import { currentExplicitDbScope } from '../db/scope';
 
 const SUPER_ADMIN_CODE = 'super_admin';
 
@@ -119,9 +120,15 @@ export function inheritedTenantCondition(column: SQLWrapper, tenantId: number | 
 // 延迟导入避免循环：context.ts 依赖 middleware/auth 的类型，无运行时依赖
 import { currentUser } from './context';
 
-/** `tenantCondition` 的零参版本：自动读取当前请求用户。 */
+/** `tenantCondition` 的零参版本：优先使用显式 DbScope（命令事务 / durable effect），否则读取当前请求用户。 */
 // oxlint-disable-next-line typescript/no-explicit-any
 export function tenantScope<T extends { tenantId: any }>(table: T): SQL | undefined {
+  const explicit = currentExplicitDbScope();
+  if (explicit) {
+    if (explicit.mode === 'tenant') return eq(table.tenantId, explicit.tenantId);
+    if (explicit.mode === 'tenantless') return isNull(table.tenantId);
+    return undefined;
+  }
   return tenantCondition(table, currentUser());
 }
 

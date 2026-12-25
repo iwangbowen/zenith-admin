@@ -1,7 +1,7 @@
-import { registerCommandEffectHandler } from '../worker';
-import { runWithStoredCommandActor, type StoredCommandActor } from './actor';
-import { createMpQrcode } from '../../../services/mp/mp-qrcode.service';
-import { previewMpBroadcast, sendMpBroadcast } from '../../../services/mp/mp-broadcast.service';
+import { registerCommandEffectHandler } from '../../lib/command-kernel/worker';
+import { runWithStoredCommandActor, type StoredCommandActor } from '../../lib/command-kernel/effects/actor';
+import { createMpQrcode } from '../mp/mp-qrcode.service';
+import { previewMpBroadcast, sendMpBroadcast } from '../mp/mp-broadcast.service';
 
 type ActorPayload = { actor?: StoredCommandActor | null };
 
