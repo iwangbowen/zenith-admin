@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   COMMAND_ABSOLUTE_MAX_PAYLOAD_BYTES,
+  COMMAND_PAYLOAD_MAX_BYTES,
   canonicalizeCommandValue,
   serializeCanonicalCommandInput,
   type CommandRequestInput,
@@ -31,27 +32,41 @@ export function canonicalJson(value: unknown): string {
   return JSON.stringify(canonical);
 }
 
-export function assertPayloadLimit(bytes: number, label: '输入' | '结果' | '副作用'): void {
-  if (bytes > COMMAND_ABSOLUTE_MAX_PAYLOAD_BYTES) throw commandPayloadTooLargeError(label);
+/**
+ * 校验明文载荷大小：默认 64KB；如命令显式配置更大例外，也绝不突破 128KB 绝对上限。
+ */
+export function resolvePayloadLimit(maxBytes?: number): number {
+  if (maxBytes === undefined) return COMMAND_PAYLOAD_MAX_BYTES;
+  if (!Number.isFinite(maxBytes) || maxBytes <= 0) return COMMAND_PAYLOAD_MAX_BYTES;
+  return Math.min(Math.floor(maxBytes), COMMAND_ABSOLUTE_MAX_PAYLOAD_BYTES);
 }
 
-export function serializePayloadForStorage(value: unknown, label: '输入' | '结果' | '副作用'): string {
+export function assertPayloadLimit(bytes: number, label: '输入' | '结果' | '副作用', maxBytes?: number): void {
+  if (bytes > resolvePayloadLimit(maxBytes)) throw commandPayloadTooLargeError(label);
+}
+
+export function serializePayloadForStorage(
+  value: unknown,
+  label: '输入' | '结果' | '副作用',
+  maxBytes?: number,
+): string {
   const serialized = JSON.stringify(value === undefined ? null : value);
   if (serialized === undefined) throw new Error(`无法序列化命令${label}`);
   const bytes = Buffer.byteLength(serialized, 'utf8');
-  assertPayloadLimit(bytes, label);
+  assertPayloadLimit(bytes, label, maxBytes);
   return serialized;
 }
 
 export function encryptJsonPayload(
   value: unknown,
   label: '输入' | '结果' | '副作用',
+  maxBytes?: number,
 ): {
   encrypted: string;
   plaintext: string;
   bytes: number;
 } {
-  const plaintext = serializePayloadForStorage(value, label);
+  const plaintext = serializePayloadForStorage(value, label, maxBytes);
   const bytes = Buffer.byteLength(plaintext, 'utf8');
   const encrypted = encryptField(plaintext);
   if (!encrypted) throw new Error(`命令${label}加密失败`);

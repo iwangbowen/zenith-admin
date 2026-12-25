@@ -9,8 +9,10 @@ import {
 } from '@zenith/shared/core';
 import { okBody } from '../openapi-schemas';
 import { CommandKernelError, commandKeyInvalidError, commandKeyRequiredError } from './errors';
+import type { CommandRunContext, DurableCommandAcceptResult } from './execute';
 
 type RouteHandler = (c: Context) => Response | Promise<Response>;
+export type DurableCommandAcceptHandler = (c: Context, ctx: CommandRunContext) => Promise<DurableCommandAcceptResult>;
 
 interface ParsedEnvelope {
   code?: unknown;
@@ -59,6 +61,27 @@ function commandErrorResponse(c: Context, error: CommandKernelError): Response {
   return c.json(error.toBody() as never, error.status as never);
 }
 
+function resolveRouteIdempotencyKey(
+  op: AnyOperation,
+  input: CommandRequestInput,
+  c: Context,
+): { idempotencyKey: string; idempotencyMode: 'required' | 'derived' } {
+  const command = op.command!;
+  if (command.idempotency === 'derived') {
+    if (!command.deriveKey) throw new Error(`derived Command 缺少 deriveKey：${command.type}`);
+    return { idempotencyKey: command.deriveKey(input, c), idempotencyMode: 'derived' };
+  }
+  const rawKey = c.req.header('idempotency-key')?.trim() ?? '';
+  try {
+    const normalized = normalizeIdempotencyKey(rawKey);
+    if (!normalized) throw commandKeyRequiredError();
+    return { idempotencyKey: normalized, idempotencyMode: 'required' };
+  } catch (error) {
+    if (error instanceof InvalidCommandKeyError) throw commandKeyInvalidError();
+    throw error;
+  }
+}
+
 /**
  * 为声明了同步 Command 的契约路由施加内核包装：
  * - 标准 `Idempotency-Key`、canonical request hash、幂等回放与 409 / 425 冲突；
@@ -80,21 +103,7 @@ export function wrapSyncCommandRoute(op: AnyOperation, handler: RouteHandler): R
     let captured: Response | null = null;
     try {
       const input = extractCommandInput(op, c);
-      const rawKey = c.req.header('idempotency-key')?.trim() ?? '';
-      let idempotencyKey: string;
-      if (command.idempotency === 'derived') {
-        if (!command.deriveKey) throw new Error(`derived Command 缺少 deriveKey：${command.type}`);
-        idempotencyKey = command.deriveKey(input, c);
-      } else {
-        try {
-          const normalized = normalizeIdempotencyKey(rawKey);
-          if (!normalized) throw commandKeyRequiredError();
-          idempotencyKey = normalized;
-        } catch (error) {
-          if (error instanceof InvalidCommandKeyError) throw commandKeyInvalidError();
-          throw error;
-        }
-      }
+      const { idempotencyKey, idempotencyMode } = resolveRouteIdempotencyKey(op, input, c);
       const [{ executeSyncCommand }, { resolveCommandContext }, { withDbExecutor }] = await Promise.all([
         import('./execute'),
         import('./context'),
@@ -104,7 +113,7 @@ export function wrapSyncCommandRoute(op: AnyOperation, handler: RouteHandler): R
         context: resolveCommandContext(c),
         commandType: command.type,
         idempotencyKey,
-        idempotencyMode: command.idempotency === 'required' ? 'required' : 'derived',
+        idempotencyMode,
         input,
         retentionSeconds: command.retentionSeconds,
         maxExecutionMs: command.maxExecutionMs,
@@ -144,6 +153,65 @@ export function wrapSyncCommandRoute(op: AnyOperation, handler: RouteHandler): R
       return responseWithHeaders(replay, {
         'Command-Id': outcome.commandId,
         'Idempotency-Replayed': 'true',
+      });
+    } catch (error) {
+      if (error instanceof CommandKernelError) return commandErrorResponse(c, error);
+      throw error;
+    }
+  };
+  return wrapped;
+}
+
+/**
+ * 为声明了 durable Command 的契约路由施加内核包装：
+ * - 标准 `Idempotency-Key`、canonical request hash、幂等回放与 409 / 425 / 503 冲突；
+ * - 只调用 `accept` 写入命令账本、领域初始状态与 `command_effects`，随后返回 202 Accepted；
+ * - 同名 key 重放返回命令当前状态（不重复执行）；真实外部副作用由 Worker 执行。
+ */
+export function wrapDurableCommandRoute(op: AnyOperation, accept: DurableCommandAcceptHandler): RouteHandler {
+  const command = op.command;
+  if (!command || command.execution !== 'durable') {
+    throw new Error(`wrapDurableCommandRoute 只支持 durable Command：${op.method.toUpperCase()} ${op.fullPath}`);
+  }
+  if (command.idempotency === 'natural' || command.idempotency === 'protocol') {
+    throw new Error(`durable Command 必须声明 required 或 derived 幂等：${command.type}`);
+  }
+  if (op.kind !== 'json') {
+    throw new Error(`Command 只支持 JSON 响应：${op.method.toUpperCase()} ${op.fullPath}`);
+  }
+  const wrapped: RouteHandler = async (c) => {
+    try {
+      const input = extractCommandInput(op, c);
+      const { idempotencyKey, idempotencyMode } = resolveRouteIdempotencyKey(op, input, c);
+      const [{ createDurableCommand }, { resolveCommandContext }] = await Promise.all([
+        import('./execute'),
+        import('./context'),
+      ]);
+      const outcome = await createDurableCommand({
+        context: resolveCommandContext(c),
+        commandType: command.type,
+        idempotencyKey,
+        idempotencyMode,
+        input,
+        retentionSeconds: command.retentionSeconds,
+        canonicalize: command.canonicalize,
+        accept: (ctx) => accept(c, ctx),
+      });
+      const response = c.json(
+        okBody(
+          {
+            commandId: outcome.commandId,
+            status: outcome.status,
+            resourceRef: outcome.resourceRef,
+          },
+          outcome.replayed ? '命令状态已返回' : '命令已受理',
+        ),
+        202 as never,
+      );
+      return responseWithHeaders(response, {
+        'Command-Id': outcome.commandId,
+        'Idempotency-Replayed': outcome.replayed ? 'true' : 'false',
+        Location: `/api/commands/${outcome.commandId}`,
       });
     } catch (error) {
       if (error instanceof CommandKernelError) return commandErrorResponse(c, error);

@@ -31,6 +31,7 @@ import {
   commandKeyRequiredError,
 } from './errors';
 import { decryptJsonPayload, encryptJsonPayload, hashCommandRequest, hashIdempotencyKey } from './encoding';
+import { ensureCommandEffectHandlersRegistered } from './effects';
 import { COMMAND_ERROR_REASONS } from './reasons';
 
 export interface CommandEffectInput {
@@ -316,6 +317,7 @@ export async function executeSyncCommand<T>(request: SyncCommandRequest<T>): Pro
  * 创建 durable 异步命令：只写命令、领域初始状态与 effects；HTTP 线程不执行外部副作用。
  */
 export async function createDurableCommand(request: DurableCommandRequest): Promise<DurableCommandOutcome> {
+  await ensureCommandEffectHandlersRegistered();
   const mode = request.idempotencyMode ?? 'required';
   const idempotencyKey = resolveKey(request.idempotencyKey, mode);
   const keyHash = hashIdempotencyKey(idempotencyKey);
@@ -414,6 +416,7 @@ export async function finalizeDurableCommand(
   commandId: string,
   resourceRef: CommandResourceRef | null,
 ): Promise<void> {
+  await ensureCommandEffectHandlersRegistered();
   const [command] = await tx.select().from(commands).where(eq(commands.id, commandId)).limit(1);
   if (!command || command.status === 'succeeded' || command.status === 'failed') return;
   const finalizer = finalizers.get(command.commandType);

@@ -7,6 +7,7 @@ import { withDbScope, withSystemDbScope } from '../../db/scope';
 import { commands, commandEffects, commandPayloads, type CommandEffectRow, type CommandRow } from '../../db/schema';
 import { decryptJsonPayload, encryptJsonPayload } from './encoding';
 import { dbScopeForStoredCommand } from './context';
+import { ensureCommandEffectHandlersRegistered } from './effects';
 import { finalizeDurableCommand } from './execute';
 
 export type ClaimedCommandEffect = {
@@ -215,6 +216,7 @@ async function confirmEffectSuccess(claimed: ClaimedCommandEffect, command: Comm
 
 /** 执行一个已领取的 effect；Handler 在命令所属租户作用域内运行，外部调用不得包在数据库事务里。 */
 export async function executeClaimedCommandEffect(claimed: ClaimedCommandEffect): Promise<void> {
+  await ensureCommandEffectHandlersRegistered();
   const handler = effectHandlers.get(claimed.effectType);
   if (!handler) {
     await markEffectFailed(claimed, new Error(`未注册的命令副作用处理器：${claimed.effectType}`), true);

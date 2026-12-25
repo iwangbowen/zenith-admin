@@ -37,11 +37,17 @@ import {
 import { IOT_SIGN_HEADER, IOT_SN_HEADER, IOT_TIMESTAMP_HEADER } from '@zenith/shared/iot';
 import { isLicenseFeatureKey } from '@zenith/shared/licensing';
 import { OPEN_SIGNATURE_HEADERS } from '@zenith/shared/open-platform';
+import { commandAcceptedSchema } from '@zenith/shared/platform';
 import { authMiddleware } from '../middleware/auth';
 import { guard, type AuditLogOptions } from '../middleware/guard';
 import { platformAdminOnly } from '../middleware/platform-admin';
 import { withDataMasking } from './data-mask/boundary';
-import { wrapSyncCommandRoute } from './command-kernel/route';
+import {
+  wrapDurableCommandRoute,
+  wrapSyncCommandRoute,
+  type DurableCommandAcceptHandler,
+} from './command-kernel/route';
+import type { CommandRunContext, DurableCommandAcceptResult } from './command-kernel/execute';
 import { licenseFeatureGate } from './licensing';
 import { tenantFeatureGate } from '../middleware/tenant-feature';
 import { apiResponse, commonErrorResponses, jsonContent, okCsv, okExcel, okFile } from './openapi-schemas';
@@ -230,6 +236,17 @@ function buildStatusResponses(op: AnyOperation): RouteConfig['responses'] {
   );
 }
 
+/** durable 命令契约统一补充 202 Accepted 响应文档（data 为 CommandAccepted）。 */
+function buildAcceptedResponse(op: AnyOperation): RouteConfig['responses'] {
+  if (op.command?.execution !== 'durable') return {};
+  return {
+    202: {
+      content: jsonContent(apiResponse(commandAcceptedSchema)),
+      description: '命令已受理（异步执行），可通过命令状态接口查询结果',
+    },
+  };
+}
+
 function toAuditLogOptions(audit: OperationAudit): AuditLogOptions {
   return {
     description: audit.description,
@@ -317,6 +334,7 @@ export function toRoute<
     responses: {
       ...buildSuccess(op),
       ...buildStatusResponses(op),
+      ...buildAcceptedResponse(op),
       ...commonErrorResponses,
       ...(options.responses ?? {}),
     },
@@ -353,6 +371,41 @@ export function defineContractRoute<
   const commandHandler = wrapSyncCommandRoute(op, handler as unknown as (c: Context) => Response | Promise<Response>);
   const masked = withDataMasking(op, commandHandler);
   // 同 toRoute：泛型 Op 下 RouteOf 无法静态满足 RouteConfig 约束，具体实例的类型由返回类型给出
+  return defineOpenAPIRoute({
+    route: route as RouteConfig,
+    handler: masked as never,
+    hook: hook as never,
+  }) as unknown as Registered<RouteOf<Op, M, Extra>>;
+}
+
+export type DurableRouteDefinition<
+  Op extends AnyOperation,
+  M extends readonly MiddlewareHandler[],
+  Extra extends ExtraResponses,
+> = Omit<ContractRouteDefinition<Op, M, Extra>, 'handler'> & {
+  /** 只写入命令账本、领域初始状态与 effects；外部调用必须交给 Worker 的 effect handler。 */
+  readonly accept: (
+    c: Parameters<HandlerFor<RouteOf<Op, M, Extra>>>[0],
+    ctx: CommandRunContext,
+  ) => Promise<DurableCommandAcceptResult>;
+};
+
+/**
+ * 由契约定义一条 durable 命令路由：只执行 accept 并返回 202 Accepted；
+ * 幂等键、请求指纹冲突、命令状态查询与 Worker 副作用由 Command Kernel 统一承担。
+ */
+export function defineDurableContractRoute<
+  Op extends AnyOperation,
+  const M extends readonly MiddlewareHandler[] = readonly [],
+  const Extra extends ExtraResponses = Record<never, never>,
+>(op: Op, def: DurableRouteDefinition<Op, M, Extra>): Registered<RouteOf<Op, M, Extra>> {
+  const { middleware, preAuth, responses, hide, accept, hook } = def;
+  if (op.command?.execution !== 'durable') {
+    throw new Error(`durable 路由必须声明 execution: 'durable'：${op.method.toUpperCase()} ${op.fullPath}`);
+  }
+  const route = toRoute(op, { middleware, preAuth, responses, hide });
+  const commandHandler = wrapDurableCommandRoute(op, accept as unknown as DurableCommandAcceptHandler);
+  const masked = withDataMasking(op, commandHandler);
   return defineOpenAPIRoute({
     route: route as RouteConfig,
     handler: masked as never,
