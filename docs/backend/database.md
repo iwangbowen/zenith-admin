@@ -47,11 +47,11 @@ pnpm run db:seed
 
 | 根目录脚本 | Server 脚本 |
 | --- | --- |
-| `pnpm run db:generate` | `pnpm --filter @zenith/server run db:generate` → `drizzle-kit generate` |
-| `pnpm run db:migrate` | `pnpm --filter @zenith/server run db:migrate` → `tsx src/db/migrate.ts` |
+| `pnpm run db:generate` | `pnpm --filter @zenith/server run db:generate` → `tsx scripts/db-generate.ts`（包装 `drizzle-kit generate`，为新增租户表自动补 `FORCE RLS`） |
+| `pnpm run db:migrate` | `pnpm --filter @zenith/server run db:migrate` → `tsx src/db/migrate.ts`（迁移后校验全部租户表 RLS） |
 | `pnpm run db:seed` | `pnpm --filter @zenith/server run db:seed` → `node scripts/seed-state.mjs force`（执行 `tsx src/db/seed.ts` 并记录指纹） |
 
-迁移入口 `packages/server/src/db/migrate.ts` 使用 Drizzle migrator 应用 `./drizzle`，并准备 pg-boss schema、共享队列、系统调度默认配置和保留策略。开发启动脚本 `scripts/dev.mjs` 依次执行迁移、`node scripts/seed-state.mjs ensure` 与服务，任一步失败都会阻断后续启动。服务端进程使用 esbuild 预打包到 `.dev/` 后由 Node 运行。
+迁移入口 `packages/server/src/db/migrate.ts` 使用 Drizzle migrator 应用 `./drizzle`，并准备 pg-boss schema、共享队列、系统调度默认配置和保留策略。迁移完成并准备调度器之前，会检查全部带 `tenant_id` 的表是否同时具备 `ENABLE RLS`、`FORCE RLS` 与 `tenant_isolation` 策略，缺失时列出表名并以非零码退出。开发启动脚本 `scripts/dev.mjs` 依次执行迁移、`node scripts/seed-state.mjs ensure` 与服务，任一步失败都会阻断后续启动。服务端进程使用 esbuild 预打包到 `.dev/` 后由 Node 运行。
 
 `seed-state.mjs` 以 `packages/server/src` 与 `packages/shared/src` 下非测试 `.ts` 文件的内容指纹作为 seed 版本，成功执行后写入 `system_runtime_state` 的 `seed:fingerprint` 键；`ensure` 命中相同指纹时跳过完整 seed，未命中或首次初始化时执行 seed。`pnpm run db:seed` 走 `force` 模式，忽略已有指纹强制重跑并更新记录；不要手工改写该键或另建 seed 标记表。
 
@@ -61,7 +61,9 @@ pnpm run db:seed
 
 ### 迁移文件来源
 
-结构变更先改 `src/db/schema/`，再由 `drizzle-kit generate` 生成迁移 SQL。不要手工改写已生成迁移来适配代码。仅 Drizzle schema 无法表达的 DDL 可使用 custom migration，例如扩展、条件 DDL。重建基线时允许补齐前置 `pg_trgm`、三张分区父表的 `PARTITION BY`，并将唯一索引排在依赖它的外键之前；列、外键与索引仍由当前 schema 生成，具体步骤见下方「重建基线」。
+结构变更先改 `src/db/schema/`，再由 `drizzle-kit generate` 生成迁移 SQL。不要手工改写已生成迁移来适配代码（`db:generate` 自动追加的 RLS 语句除外）。仅 Drizzle schema 无法表达的 DDL 可使用 custom migration，例如扩展、条件 DDL。重建基线时允许补齐前置 `pg_trgm`、三张分区父表的 `PARTITION BY`，并将唯一索引排在依赖它的外键之前；列、外键与索引仍由当前 schema 生成，具体步骤见下方「重建基线」。
+
+`db:generate` 由 `scripts/db-generate.ts` 包装：先执行 `drizzle-kit generate`，再为本轮迁移中启用 RLS 的租户表校验 `tenant_isolation`（及继承表的 `tenant_isolation_read`）策略并自动追加 `FORCE ROW LEVEL SECURITY`；策略缺失时拒绝生成。custom migration 中手工加入的租户表仍由 `migrate.ts` 的迁移后校验兜底。
 
 ### 迁移目录
 
@@ -74,7 +76,7 @@ pnpm run db:seed
 
 迁移基线以空库初始化为准：在空库执行 `db:migrate` 与 `db:seed`；重建步骤见下方「重建基线」。
 
-`drizzle-kit@0.31.11` 不能生成 `FORCE ROW LEVEL SECURITY`，也无法表达触发器、分区子表与动态分区策略。静态 `ENABLE ROW LEVEL SECURITY` 与全部策略由 Drizzle 原生 RLS DSL（`schema/pg-core.ts` 包装 `pgTable` + `schema/rls.ts` 的 `pgPolicy` / `pgRole(...).existing()`）驱动：安全基座必须先于基线执行，`pgRole(...).existing()` 避免 drizzle-kit 生成角色 DDL；重建基线时在生成结果上补齐 `pg_trgm` 扩展、三张分区父表的 `PARTITION BY RANGE` 与唯一索引先于外键的顺序。`0003_rls-enforcement.sql` 仅保留 Drizzle 无法表达的部分：390 张租户表的 `FORCE ROW LEVEL SECURITY`、分区子表动态启用 / 强制 RLS 并挂载策略、`pg_stat_statements` 授权。
+`drizzle-kit@0.31.11` 不能生成 `FORCE ROW LEVEL SECURITY`，也无法表达触发器、分区子表与动态分区策略。静态 `ENABLE ROW LEVEL SECURITY` 与全部策略由 Drizzle 原生 RLS DSL（`schema/pg-core.ts` 包装 `pgTable` + `schema/rls.ts` 的 `pgPolicy` / `pgRole(...).existing()`）驱动：安全基座必须先于基线执行，`pgRole(...).existing()` 避免 drizzle-kit 生成角色 DDL；重建基线时在生成结果上补齐 `pg_trgm` 扩展、三张分区父表的 `PARTITION BY RANGE` 与唯一索引先于外键的顺序。`0003_rls-enforcement.sql` 承载基线租户表的 `FORCE ROW LEVEL SECURITY`、分区子表动态启用 / 强制 RLS 并挂载策略、`pg_stat_statements` 授权；后续增量迁移中的新租户表由 `scripts/db-generate.ts` 自动追加 `FORCE ROW LEVEL SECURITY`。
 
 `0002_integrity-triggers.sql` 收口维护 Drizzle schema 无法表达的手写 DDL：
 
@@ -97,7 +99,7 @@ pnpm run db:seed
 
 ### 重建基线
 
-常规 schema 变更生成增量迁移。需重建基线时，在隔离库应用当前完整迁移链，用 `packages/server/scripts/schema-catalog.sql` 保存结构清单。用 `drizzle-kit generate --custom --name security-bootstrap` 创建空的安全基座迁移并填入 `app_security` 函数 / 角色授权 / 基础设施 schema，再运行 `drizzle-kit generate --name baseline` 生成包含 Drizzle 原生 RLS 策略的 `0001_baseline.sql`。生成后对基线 SQL 做三项结构补齐：顶部 `CREATE EXTENSION IF NOT EXISTS pg_trgm`、三张分区父表 `PARTITION BY RANGE`，以及把所有 `CREATE UNIQUE INDEX` 移到第一条外键之前；随后用 `--custom` 生成并填入 `0002_integrity-triggers.sql` 与 `0003_rls-enforcement.sql`（后者补齐 `FORCE`、分区策略与 `pg_stat_statements` 授权）。
+常规 schema 变更生成增量迁移，新增租户表的 `FORCE ROW LEVEL SECURITY` 由 `db:generate` 自动补齐，不需要重建基线。需重建基线时，在隔离库应用当前完整迁移链，用 `packages/server/scripts/schema-catalog.sql` 保存结构清单。用 `drizzle-kit generate --custom --name security-bootstrap` 创建空的安全基座迁移并填入 `app_security` 函数 / 角色授权 / 基础设施 schema，再运行 `drizzle-kit generate --name baseline` 生成包含 Drizzle 原生 RLS 策略的 `0001_baseline.sql`。生成后对基线 SQL 做三项结构补齐：顶部 `CREATE EXTENSION IF NOT EXISTS pg_trgm`、三张分区父表 `PARTITION BY RANGE`，以及把所有 `CREATE UNIQUE INDEX` 移到第一条外键之前；随后用 `--custom` 生成并填入 `0002_integrity-triggers.sql` 与 `0003_rls-enforcement.sql`（后者补齐 `FORCE`、分区策略与 `pg_stat_statements` 授权）。
 
 在第二个空库执行新链，再对比结构清单并运行 seed、`migration-baseline.test.ts` 和 `pnpm run db:generate`。
 

@@ -13,7 +13,7 @@
 
 ## 一、直接带 `tenant_id` 的表（390）
 
-全部由 Drizzle 原生 RLS DSL 声明：`0001_baseline.sql`（drizzle-kit 从 schema 元数据生成）为 390 张表启用 `ENABLE ROW LEVEL SECURITY` 并创建静态策略（`tenant_isolation` 及 33 张表的 `tenant_isolation_read`，另含 `users` 的 `tenant_self_update` 与 `numbering_counters` 的 `tenant_platform_global_counter`，共 425 条策略），`0003_rls-enforcement.sql` 补齐 `FORCE ROW LEVEL SECURITY` 与分区子表策略。
+全部由 Drizzle 原生 RLS DSL 声明：`0001_baseline.sql`（drizzle-kit 从 schema 元数据生成）为 390 张表启用 `ENABLE ROW LEVEL SECURITY` 并创建静态策略（`tenant_isolation` 及 33 张表的 `tenant_isolation_read`，另含 `users` 的 `tenant_self_update` 与 `numbering_counters` 的 `tenant_platform_global_counter`，共 425 条策略），`0003_rls-enforcement.sql` 补齐基线表的 `FORCE ROW LEVEL SECURITY` 与分区子表策略；后续增量迁移中的新租户表由 `db:generate` 自动追加 `FORCE ROW LEVEL SECURITY`，并由 `migrate.ts` 和动态迁移链门禁校验。
 完整严格 / 继承分类见 `rls-table-classification.json`（strict 357 / inherited 33 / noTenant 168），由 `schema/rls.ts` / `schema/pg-core.ts` 与 `rls-baseline.test.ts` 校验一致性。
 
 ### 1. 平台继承只读表（33 张）
@@ -92,7 +92,7 @@
 ## 四、验证入口
 
 - 归属枚举、平台全局登记与分类完整性：`src/db/tenant-table-audit.test.ts`
-- 迁移基线、RLS 分类、租户触发器与索引门禁：`src/db/rls-baseline.test.ts`、`src/db/migration-baseline.test.ts`
+- 整条迁移链 RLS 状态、RLS 分类、租户触发器与索引门禁：`src/db/rls-baseline.test.ts`、`src/db/migration-baseline.test.ts`
 - 平台级全局表接口写门禁：`packages/shared/src/contract-rls-gates.test.ts`
 - 真实 PostgreSQL RLS / 触发器隔离运行态：设置 `RLS_TEST_DATABASE_URL` 后运行 `src/db/rls-isolation.integration.test.ts`
 - 服务层租户过滤静态扫描：`src/services/tenant-isolation.test.ts`

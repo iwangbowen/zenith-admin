@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { TransactionSql } from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import classification from './rls-table-classification.json' with { type: 'json' };
 import { createPgClient } from './client';
+import { inspectMigrationRls } from './migration-rls';
+import { readMigrationSqlFiles } from '../test-utils/migration-files';
 
 /**
  * 真实 PostgreSQL RLS 回归：需要一个已执行当前迁移、且配置了 zenith_app 角色的库。
@@ -9,6 +12,8 @@ import { createPgClient } from './client';
  *   RLS_TEST_DATABASE_URL=postgresql://zenith_app:...@localhost:5432/... pnpm ...
  */
 const connection = process.env.RLS_TEST_DATABASE_URL;
+const migrationInspection = inspectMigrationRls(readMigrationSqlFiles(new URL('../../drizzle', import.meta.url)));
+const expectedTenantTables = [...classification.strictTenantTables, ...classification.inheritedTenantTables].sort();
 
 describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
   const sql = connection ? createPgClient(connection, { max: 2, onnotice: () => undefined }) : null;
@@ -105,7 +110,7 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
     }>;
     const tenantTables = rows.filter((row) => row.has_tenant_id && !row.is_partition);
     const partitionTables = rows.filter((row) => row.has_tenant_id && row.is_partition);
-    expect(tenantTables.length).toBe(390);
+    expect(tenantTables.map((row) => row.relname).sort()).toEqual(expectedTenantTables);
     expect(partitionTables.length).toBeGreaterThan(0);
     expect(
       rows
@@ -116,25 +121,7 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
       .filter((row) => row.read_policy)
       .map((row) => row.relname)
       .sort();
-    expect(inherited).toEqual(
-      expect.arrayContaining([
-        'channels',
-        'coupons',
-        'dict_items',
-        'dicts',
-        'identity_role_versions',
-        'numbering_versions',
-        'role_menus',
-        'roles',
-        'rule_list_items',
-        'system_settings',
-        'system_settings_revisions',
-        'user_roles',
-        'users',
-        'workflow_definitions',
-      ]),
-    );
-    expect(inherited).toHaveLength(33);
+    expect(inherited).toEqual([...classification.inheritedTenantTables].sort());
     const dictItems = rows.find((row) => row.relname === 'dict_items');
     expect(dictItems).toMatchObject({
       rls_enabled: true,
@@ -152,31 +139,37 @@ describe.skipIf(!connection)('PostgreSQL RLS isolation (zenith_app)', () => {
       group by p.policyname
     `)) as Array<{ policyname: string; count: number }>;
     expect(Object.fromEntries(policyRows.map((row) => [row.policyname, row.count]))).toEqual({
-      tenant_isolation: 390,
-      tenant_isolation_read: 33,
+      tenant_isolation: expectedTenantTables.length,
+      tenant_isolation_read: classification.inheritedTenantTables.length,
       tenant_self_update: 1,
       tenant_platform_global_counter: 1,
     });
 
-    const [triggerRow] = (await sql.unsafe(`
-      select count(*)::int as count
+    const consistencyTriggers = (await sql.unsafe(`
+      select c.relname
       from pg_trigger t
       join pg_class c on c.oid = t.tgrelid
       join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = 'public' and not t.tgisinternal and not c.relispartition
         and t.tgname = 'tenant_consistency'
-    `)) as Array<{ count: number }>;
-    expect(triggerRow.count).toBe(129);
+      order by c.relname
+    `)) as Array<{ relname: string }>;
+    expect(consistencyTriggers.map((row) => row.relname)).toEqual(
+      [...migrationInspection.tenantConsistencyTriggers].sort(),
+    );
 
-    const [referenceTriggerRow] = (await sql.unsafe(`
-      select count(*)::int as count
+    const referenceTriggers = (await sql.unsafe(`
+      select c.relname
       from pg_trigger t
       join pg_class c on c.oid = t.tgrelid
       join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = 'public' and not t.tgisinternal and not c.relispartition
         and t.tgname = 'tenant_reference_consistency'
-    `)) as Array<{ count: number }>;
-    expect(referenceTriggerRow.count).toBe(2);
+      order by c.relname
+    `)) as Array<{ relname: string }>;
+    expect(referenceTriggers.map((row) => row.relname)).toEqual(
+      [...migrationInspection.tenantReferenceTriggers].sort(),
+    );
   });
 
   it('tenant scope 只能看到并修改本租户行', async () => {

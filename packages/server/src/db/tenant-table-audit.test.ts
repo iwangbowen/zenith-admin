@@ -54,14 +54,6 @@ const rls = JSON.parse(
   readFileSync(fileURLToPath(new URL('./rls-table-classification.json', import.meta.url)), 'utf8'),
 ) as RlsClassification;
 
-function parseBaselineTables(): Map<string, string> {
-  const tables = new Map<string, string>();
-  for (const match of baseline.matchAll(/CREATE TABLE "([^"]+)" \(([\s\S]*?)\n\)(?: PARTITION BY [^;]+)?;/g)) {
-    tables.set(match[1], match[2]);
-  }
-  return tables;
-}
-
 function schemaTables(): Map<string, boolean> {
   const tables = new Map<string, boolean>();
   for (const value of Object.values(schema)) {
@@ -93,29 +85,24 @@ function parseBaselineForeignKeys(): Set<string> {
   return keys;
 }
 
-const baselineTables = parseBaselineTables();
 const baselineFks = parseBaselineForeignKeys();
 const metadataTables = schemaTables();
 const directTenantTables = new Set(
-  [...baselineTables.entries()].filter(([, body]) => /"tenant_id"\s/.test(body)).map(([name]) => name),
+  [...metadataTables.entries()].filter(([, hasTenant]) => hasTenant).map(([name]) => name),
 );
-const noTenantTables = new Set([...baselineTables.keys()].filter((name) => !directTenantTables.has(name)));
+const noTenantTables = new Set([...metadataTables.keys()].filter((name) => !directTenantTables.has(name)));
 
 describe('全量表租户归属审计', () => {
-  it('基线全部表均被直接租户表或审计清单覆盖，且无交叉遗漏', () => {
-    expect(new Set(baselineTables.keys())).toEqual(new Set(metadataTables.keys()));
-    expect(new Set([...metadataTables.entries()].filter(([, hasTenant]) => hasTenant).map(([name]) => name))).toEqual(
-      directTenantTables,
-    );
-
+  it('schema 全部表均被直接租户表或审计清单覆盖，且无交叉遗漏', () => {
     const childTables = Object.keys(manifest.tenantChildTables);
     const globalTables = Object.keys(manifest.platformGlobalTables);
     expect(new Set([...childTables, ...globalTables]).size).toBe(childTables.length + globalTables.length);
-    expect(new Set([...directTenantTables, ...childTables, ...globalTables])).toEqual(new Set(baselineTables.keys()));
+    expect(new Set([...directTenantTables, ...childTables, ...globalTables])).toEqual(new Set(metadataTables.keys()));
     expect(new Set([...childTables, ...globalTables])).toEqual(noTenantTables);
     expect(childTables).toEqual([]);
-    expect(directTenantTables.size).toBe(390);
+    expect(directTenantTables.size).toBe(rls.strictTenantTables.length + rls.inheritedTenantTables.length);
     expect(new Set(rls.noTenantColumnTables)).toEqual(noTenantTables);
+    expect(new Set([...rls.strictTenantTables, ...rls.inheritedTenantTables])).toEqual(directTenantTables);
     expect(globalTables).toEqual(
       expect.arrayContaining([
         'channel_auto_replies',

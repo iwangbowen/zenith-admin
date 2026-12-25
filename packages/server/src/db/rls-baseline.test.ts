@@ -4,15 +4,16 @@ import { is } from 'drizzle-orm';
 import { getTableConfig, PgDialect, PgTable, type PgPolicy } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 import * as schema from './schema';
+import { inspectMigrationRls } from './migration-rls';
 import { dbColumnName } from './types';
+import { readMigrationSqlFiles } from '../test-utils/migration-files';
 
 /**
- * Drizzle RLS 声明层与迁移基线一致性门禁：
+ * Drizzle RLS 声明层与整条迁移链的一致性门禁：
  * 1. 所有带 tenant_id 的表在 Drizzle schema 元数据中启用 RLS 且挂载策略；
  * 2. 严格独占 / 平台继承只读分类必须与 rls-table-classification.json 完全一致；
  * 3. 没有 tenant_id 的表不得启用 RLS，且登记在分类清单中；
- * 4. 0001_baseline.sql 的 ENABLE RLS / CREATE POLICY 与 schema 元数据逐表一致，
- *    0003_rls-enforcement.sql 的 FORCE RLS 覆盖同一批表；
+ * 4. 整条迁移链中的 ENABLE RLS / CREATE POLICY / FORCE RLS 与 schema 元数据逐表一致；
  * 5. 策略实例逐表独立、每次读取元数据都生成新实例，不共享可变 PgPolicy 对象。
  */
 
@@ -37,22 +38,6 @@ function schemaTableConfigs(): Map<string, ReturnType<typeof getTableConfig>> {
     configs.set(config.name, config);
   }
   return configs;
-}
-
-function matchTableNames(sql: string, pattern: RegExp): Set<string> {
-  return new Set([...sql.matchAll(pattern)].map((match) => match[1]));
-}
-
-function parsePolicyTables(sql: string): Map<string, Set<string>> {
-  const tablePolicies = new Map<string, Set<string>>();
-  for (const match of sql.matchAll(/CREATE POLICY "([^"]+)" ON (?:public\.)?"([^"]+)"/g)) {
-    const policy = match[1];
-    const table = match[2];
-    const policies = tablePolicies.get(table) ?? new Set<string>();
-    policies.add(policy);
-    tablePolicies.set(table, policies);
-  }
-  return tablePolicies;
 }
 
 function compiledPolicySql(policy: PgPolicy | undefined): string {
@@ -81,13 +66,19 @@ const enforcementSql = readText(new URL('../../drizzle/0003_rls-enforcement.sql'
 const classification = JSON.parse(
   readText(new URL('./rls-table-classification.json', import.meta.url)),
 ) as RlsClassification;
+const migrationInspection = inspectMigrationRls(readMigrationSqlFiles(new URL('../../drizzle', import.meta.url)));
 
-const enabledTables = matchTableNames(baselineSql, /ALTER TABLE (?:public\.)?"([^"]+)" ENABLE ROW LEVEL SECURITY/g);
-const forcedTables = matchTableNames(
-  enforcementSql,
-  /ALTER TABLE (?:(?:"public"|public)\.)?"([^"]+)" FORCE ROW LEVEL SECURITY/g,
+const enabledTables = new Set(
+  [...migrationInspection.tables].filter(([, state]) => state.rlsEnabled).map(([name]) => name),
 );
-const generatedPolicyTables = parsePolicyTables(baselineSql);
+const forcedTables = new Set(
+  [...migrationInspection.tables].filter(([, state]) => state.rlsForced).map(([name]) => name),
+);
+const generatedPolicyTables = new Map(
+  [...migrationInspection.tables]
+    .filter(([, state]) => state.policies.size > 0)
+    .map(([name, state]) => [name, state.policies]),
+);
 
 const inheritedTables = tenantTables
   .filter((name) => tableConfigs.get(name)?.policies.some((policy) => policy.name === 'tenant_isolation_read'))
@@ -97,9 +88,10 @@ const allPolicies = tenantTables.flatMap((name) => tableConfigs.get(name)?.polic
 
 describe('Drizzle RLS schema 与迁移基线门禁', () => {
   it('分类清单覆盖 schema 全部表，且严格 / 继承划分与检查清单一致', () => {
-    expect(tableConfigs.size).toBe(558);
-    expect(tenantTables).toHaveLength(390);
-    expect(noTenantTables).toHaveLength(168);
+    expect(tableConfigs.size).toBeGreaterThan(0);
+    expect(tenantTables).toHaveLength(
+      classification.strictTenantTables.length + classification.inheritedTenantTables.length,
+    );
     expect(inheritedTables).toEqual([...classification.inheritedTenantTables].sort());
     expect(strictTables).toEqual([...classification.strictTenantTables].sort());
     expect(noTenantTables).toEqual([...classification.noTenantColumnTables].sort());
@@ -208,8 +200,9 @@ describe('Drizzle RLS schema 与迁移基线门禁', () => {
     expect(globalCounter?.withCheck).toBeDefined();
   });
 
-  it('生成基线 SQL 的 ENABLE RLS / 策略与 Drizzle 元数据一致', () => {
+  it('整条迁移链的 ENABLE RLS / 策略 / FORCE RLS 与 Drizzle 元数据一致', () => {
     expect([...enabledTables].sort()).toEqual(tenantTables);
+    expect([...forcedTables].sort()).toEqual(tenantTables);
     expect(generatedPolicyTables.size).toBe(tenantTables.length);
     for (const name of tenantTables) {
       expect(generatedPolicyTables.get(name), `${name} SQL policies`).toEqual(
@@ -218,29 +211,31 @@ describe('Drizzle RLS schema 与迁移基线门禁', () => {
     }
     for (const name of noTenantTables) {
       expect(enabledTables.has(name)).toBe(false);
+      expect(forcedTables.has(name)).toBe(false);
       expect(generatedPolicyTables.has(name)).toBe(false);
     }
 
-    const policyNameCounts = new Map<string, number>();
+    const migrationPolicyCounts = new Map<string, number>();
     for (const policies of generatedPolicyTables.values()) {
       for (const policy of policies) {
-        policyNameCounts.set(policy, (policyNameCounts.get(policy) ?? 0) + 1);
+        migrationPolicyCounts.set(policy, (migrationPolicyCounts.get(policy) ?? 0) + 1);
       }
     }
-    expect(policyNameCounts.get('tenant_isolation')).toBe(390);
-    expect(policyNameCounts.get('tenant_isolation_read')).toBe(33);
-    expect(policyNameCounts.get('tenant_self_update')).toBe(1);
-    expect(policyNameCounts.get('tenant_platform_global_counter')).toBe(1);
-    expect([...policyNameCounts.values()].reduce((sum, count) => sum + count, 0)).toBe(425);
+    const schemaPolicyCounts = new Map<string, number>();
+    for (const config of tableConfigs.values()) {
+      for (const policy of config.policies) {
+        schemaPolicyCounts.set(policy.name, (schemaPolicyCounts.get(policy.name) ?? 0) + 1);
+      }
+    }
+    expect(Object.fromEntries(migrationPolicyCounts)).toEqual(Object.fromEntries(schemaPolicyCounts));
 
     expect(baselineSql).toContain('app_security.is_exempt()');
     expect(baselineSql).toContain('app_security.is_tenantless()');
     expect(baselineSql).not.toContain('CREATE ROLE');
   });
 
-  it('FORCE RLS 与分区子表策略由独立 custom migration 补齐', () => {
+  it('FORCE RLS 与分区子表策略由迁移链补齐并覆盖全部租户表', () => {
     expect([...forcedTables].sort()).toEqual(tenantTables);
-    expect(forcedTables.size).toBe(390);
     expect(enforcementSql).toContain(
       "i.inhparent IN ('public.drive_activities'::regclass, 'public.drive_share_access_logs'::regclass, 'public.iot_telemetry'::regclass)",
     );

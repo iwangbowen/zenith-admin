@@ -46,7 +46,7 @@ export type NewXxx = typeof xxxs.$inferInsert;
 Step 0 确认需要租户隔离时，才按 [backend-patterns.md → 多租户隔离](./backend-patterns.md#多租户隔离tenantscope)
 添加 `tenantId: tenantIdColumn()`（随租户级联删除；平台级资源被删后需保留行时 `tenantIdColumn('set null')`）；基础模板不默认调用租户工具。
 
-所有 schema 文件**必须**从 `db/schema/pg-core.ts` 导入 `pgTable`（`payment/` 下从 `../pg-core`），不要直接从 `drizzle-orm/pg-core` 导入；带 `tenantId` 的表会自动启用 `ENABLE RLS` 并生成策略。新增租户表或平台级全局表时同步更新 `packages/server/src/db/rls-table-classification.json` 与 `packages/server/src/db/tenant-table-audit.json`；无 `tenantId` 的平台共享配置 / 平台运维 / CMS / 账户级偏好等表必须在审计清单登记理由，管理接口声明 `platformOnly: 'multi-tenant'`（例外边界见 [多租户指南](../../../../docs/backend/multi-tenant.md)）。
+所有 schema 文件**必须**从 `db/schema/pg-core.ts` 导入 `pgTable`（`payment/` 下从 `../pg-core`），不要直接从 `drizzle-orm/pg-core` 导入；带 `tenantId` 的表会自动启用 `ENABLE RLS` 并生成策略，`pnpm run db:generate` 会为本次新增租户表自动补 `FORCE ROW LEVEL SECURITY`，`db:migrate` 在迁移后再次校验租户表 RLS。新增租户表或平台级全局表时同步更新 `packages/server/src/db/rls-table-classification.json` 与 `packages/server/src/db/tenant-table-audit.json`；无 `tenantId` 的平台共享配置 / 平台运维 / CMS / 账户级偏好等表必须在审计清单登记理由，管理接口声明 `platformOnly: 'multi-tenant'`（例外边界见 [多租户指南](../../../../docs/backend/multi-tenant.md)）。
 
 多对多联结表：
 

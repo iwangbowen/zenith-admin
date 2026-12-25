@@ -12,7 +12,7 @@
    `pnpm run test:server:affected --base <commit>`。工具选择全量时不要手工缩小结果。
 4. 共享基础设施、路由装配、认证授权、租户隔离、测试工具和依赖变更执行 `pnpm run test:server`；
    变更测试选择器时还要核对 dry-run、实际文件收集和 CI 分片的覆盖。涉及 schema / RLS 分类 / 平台全局表接口的改动，同时运行
-   `rls-baseline.test.ts`、`migration-baseline.test.ts`、`tenant-table-audit.test.ts` 与 `packages/shared/src/contract-rls-gates.test.ts`，并确认 `db:generate` 无漂移。
+   `rls-baseline.test.ts`、`migration-baseline.test.ts`、`tenant-table-audit.test.ts`、`migration-rls.test.ts` 与 `packages/shared/src/contract-rls-gates.test.ts`，并确认 `db:generate` 无漂移。
 5. 需要真实数据库的行为按用例声明的环境开关运行，并单独报告启用的集成测试与默认跳过项。
 
 ## 持久化领域事件测试

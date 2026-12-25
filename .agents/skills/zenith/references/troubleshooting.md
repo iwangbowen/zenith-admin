@@ -41,7 +41,7 @@ Drizzle 会自动处理；如需在中间插入，必须创建新枚举并迁移
 
 1. schema 文件的 `pgTable` 是否从 `./pg-core`（`payment/` 下 `../pg-core`）导入？直接使用 `drizzle-orm/pg-core` 会绕过 RLS 包装。
 2. `rls-table-classification.json` 是否把该表归入 `strictTenantTables` / `inheritedTenantTables`？带 `tenant_id` 但未登记会直接报错；无 `tenant_id` 的平台全局表必须登记在 `tenant-table-audit.json`。
-3. 修改后执行 `pnpm run db:generate`，核对 `0001_baseline.sql` 的策略与 `0003_rls-enforcement.sql` 的 `FORCE RLS` 覆盖，再运行 `rls-baseline.test.ts` / `migration-baseline.test.ts`。规则见 [多租户指南](../../../../docs/backend/multi-tenant.md)。
+3. 修改后执行 `pnpm run db:generate`，确认包装脚本已为新增租户表补充 `FORCE ROW LEVEL SECURITY`；`db:migrate` 迁移后会再次校验 `ENABLE` / `FORCE` / `tenant_isolation`，缺失时阻断启动。再运行 `rls-baseline.test.ts`、`migration-baseline.test.ts` 与 `migration-rls.test.ts`。规则见 [多租户指南](../../../../docs/backend/multi-tenant.md)。
 
 ### 后台任务 / 脚本查询租户表为空或报 `MissingDbScopeError`
 

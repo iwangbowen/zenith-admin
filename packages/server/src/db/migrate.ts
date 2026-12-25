@@ -29,6 +29,47 @@ try {
   }
   logger.info('Running migrations...');
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  const rlsViolations = await client<{ relname: string; missing: string }[]>`
+    select c.relname,
+           concat_ws(
+             '、',
+             case when not c.relrowsecurity then 'ENABLE RLS' end,
+             case when not c.relforcerowsecurity then 'FORCE RLS' end,
+             case when not exists (
+               select 1 from pg_policies p
+               where p.schemaname = 'public'
+                 and p.tablename = c.relname
+                 and p.policyname = 'tenant_isolation'
+             ) then 'tenant_isolation 策略' end
+           ) as missing
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relkind in ('r', 'p')
+      and not c.relispartition
+      and exists (
+        select 1 from pg_attribute a
+        where a.attrelid = c.oid
+          and a.attname = 'tenant_id'
+          and not a.attisdropped
+      )
+      and (
+        not c.relrowsecurity
+        or not c.relforcerowsecurity
+        or not exists (
+          select 1 from pg_policies p
+          where p.schemaname = 'public'
+            and p.tablename = c.relname
+            and p.policyname = 'tenant_isolation'
+        )
+      )
+    order by c.relname
+  `;
+  if (rlsViolations.length > 0) {
+    throw new Error(
+      `租户表 RLS 约束不完整：${rlsViolations.map((row) => `${row.relname}(${row.missing})`).join('；')}`,
+    );
+  }
   const [schemaState] = await client<{ current: boolean }[]>`
     select exists (
       select 1 from information_schema.columns

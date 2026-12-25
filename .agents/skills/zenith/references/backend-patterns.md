@@ -100,14 +100,14 @@ const where = buildWhere(
 await db.insert(xxxs).values({ ...data, tenantId: getCreateTenantId(currentUser()) });
 ```
 
-- schema 文件**必须**从 `db/schema/pg-core.ts` 导入 `pgTable`（`payment/` 下从 `../pg-core`），**禁止**直接使用 `drizzle-orm/pg-core`；带 `tenant_id` 的表自动启用 `ENABLE RLS`、`tenant_isolation`（以及继承只读 / 自身更新 / 全局计数器等分类策略），`FORCE RLS` 与分区子表策略由 `0003_rls-enforcement.sql` 覆盖
+- schema 文件**必须**从 `db/schema/pg-core.ts` 导入 `pgTable`（`payment/` 下从 `../pg-core`），**禁止**直接使用 `drizzle-orm/pg-core`；带 `tenant_id` 的表自动启用 `ENABLE RLS`、`tenant_isolation`（以及继承只读 / 自身更新 / 全局计数器等分类策略）；`db:generate` 包装脚本会为本次新增租户表自动补 `FORCE ROW LEVEL SECURITY` 并校验策略，`migrate.ts` 迁移后再次校验全部租户表的 `ENABLE` / `FORCE` / `tenant_isolation`，缺失时阻断启动
 - `tenantCondition` 在多租户关闭时返回 `undefined`，**无需**额外判断是否开启——交给 `buildWhere` 过滤
 - 平台超管处于「平台视角」时同样返回 `undefined`，可查看全量数据
 - `getCreateTenantId` 在多租户关闭时返回 `null`，不影响写入
 - 数据库层强制 RLS 是应用层过滤的兜底：业务运行时连接固定使用 `DATABASE_URL` 的 `zenith_app`（`NOBYPASSRLS`、非表 owner）；HTTP 请求由中间件自动设置会话 scope，SSR / 任务中心 / Outbox / 调度器 / 指标采样 / seed 等无请求入口必须显式包 `withSystemDbScope()` 或 `withDbScope()`（`db/scope.ts`），否则抛 `MissingDbScopeError`
 - 租户级业务配置的默认数据由 seed 与 `createTenant()` 的 `provisionTenantDefaults()` 初始化平台默认行（`tenant_id IS NULL`）及每租户默认副本，新增同类配置表时必须同步补齐初始化与租户过滤
 - 平台级全局表管理接口必须声明 `platformOnly: 'multi-tenant'`（公开只读 / 升级接口、CMS 站点 ACL、账户级通知偏好除外；通知偏好只读写当前登录用户自己的 `recipientType + recipientId`）；平台专属页面路径同步登记 `lib/page-access.ts` 的 `platformPaths`
-- 新增或调整表归属分类时同步更新 `rls-table-classification.json` 与 `tenant-table-audit.json`；修改 schema / 分类后执行 `pnpm --filter @zenith/server run db:generate` 必须报告无 schema 漂移，并通过 `rls-baseline.test.ts`、`migration-baseline.test.ts`、`tenant-table-audit.test.ts` 与 `packages/shared/src/contract-rls-gates.test.ts`
+- 新增或调整表归属分类时同步更新 `rls-table-classification.json` 与 `tenant-table-audit.json`；修改 schema / 分类后执行 `pnpm --filter @zenith/server run db:generate` 必须报告无 schema 漂移，并通过 `rls-baseline.test.ts`、`migration-baseline.test.ts`、`tenant-table-audit.test.ts`、`migration-rls.test.ts` 与 `packages/shared/src/contract-rls-gates.test.ts`；新增普通租户表走增量迁移即可，不需要重建基线
 - 登录 / 续签 / 令牌校验等需要判断「租户是否可用」的位置，统一用同文件的 `isTenantActive({ status, expireAt })`（enabled 且未到期）或 `isTenantExpired({ expireAt })`（`expireAt <= now`），不要手写状态与到期比较
 
 ---

@@ -60,8 +60,9 @@
 - **多租户字段**：业务数据表与租户级业务配置表加 `tenantId: tenantIdColumn()`，查询用 `tenantCondition(table, user)`，创建用 `getCreateTenantId(user)`；
   租户级业务配置（会员等级 / 标签 / 签到规则 / 签到设置 / 签到里程碑 / 流程数据源等）不使用平台全局表，平台默认行（`tenant_id IS NULL`）与每租户默认副本由 seed 和 `createTenant()` 的 `provisionTenantDefaults()` 初始化
 - **Schema 与 RLS 入口**：schema 文件必须从 `db/schema/pg-core.ts` 导入 `pgTable`（`payment/` 下从 `../pg-core`），**禁止**直接使用 `drizzle-orm/pg-core`；
-  带 `tenant_id` 的列由包装后的 `pgTable` 自动挂 `ENABLE RLS` 与分类策略（`strict` / `inherited` 分别对应 `tenant_isolation` / `tenant_isolation_read`），`FORCE ROW LEVEL SECURITY` 与分区策略由 `0003_rls-enforcement.sql` 覆盖。
-  新增或调整租户表 / 平台全局表时同步更新 `rls-table-classification.json` 与 `tenant-table-audit.json`，并通过 `rls-baseline` / `migration-baseline` / `tenant-table-audit` 门禁
+  带 `tenant_id` 的列由包装后的 `pgTable` 自动挂 `ENABLE RLS` 与分类策略（`strict` / `inherited` 分别对应 `tenant_isolation` / `tenant_isolation_read`）。
+  `pnpm run db:generate` 已包装为 `scripts/db-generate.ts`：会校验本次迁移的策略是否齐全，并为新增租户表自动追加 `FORCE ROW LEVEL SECURITY`；`migrate.ts` 在迁移后再次校验全部带 `tenant_id` 表的 `ENABLE` / `FORCE` / `tenant_isolation`。
+  新增或调整租户表 / 平台全局表时同步更新 `rls-table-classification.json` 与 `tenant-table-audit.json`，并通过 `rls-baseline` / `migration-baseline` / `tenant-table-audit` 门禁（测试动态读取整条迁移链，不维护固定表数）
 - **平台级全局表**：无 `tenant_id` 的表必须登记在 `tenant-table-audit.json` 并写明用途（平台共享配置、平台运维、基础设施、CMS、账户级偏好等）；
   不得把租户业务或租户级业务配置放进平台全局表。平台共享配置 / 平台运维 / 基础设施 / 开放平台配置的管理接口门禁见 Route 层；账户级通知偏好只读写当前登录用户自己的 `recipientType + recipientId`，不接受外部 `recipientId` 参数
 
@@ -397,9 +398,9 @@
   禁止忽略聚合模块的反向依赖以缩小测试集合。选择器 / CI 改动必须通过 `test:graph` 的收集与分片回归。
 - **集成测试明确基础设施边界**：真实 PostgreSQL / Redis / 外部平台测试用显式开关和隔离 fixture，
   结束后清理；报告必须区分实际执行、替身与跳过项，禁止将默认跳过的数据库测试报告为已验证。
-- **RLS 门禁必跑**：新增或调整表、租户归属分类、平台全局表接口时，`rls-baseline.test.ts`、`migration-baseline.test.ts`、`tenant-table-audit.test.ts`
+- **RLS 门禁必跑**：新增或调整表、租户归属分类、平台全局表接口时，`rls-baseline.test.ts`、`migration-baseline.test.ts`、`tenant-table-audit.test.ts`、`migration-rls.test.ts`
   与 `packages/shared/src/contract-rls-gates.test.ts` 必须通过，且 `pnpm --filter @zenith/server run db:generate` 报告无 schema 漂移；
-  需要真实 PostgreSQL 验证时通过 `RLS_TEST_DATABASE_URL` 显式启用集成测试并在结束后清理隔离库。
+  需要真实 PostgreSQL 验证时通过 `RLS_TEST_DATABASE_URL` 显式启用集成测试并在结束后清理隔离库。新增普通租户表不需要重建迁移基线，`db:generate` 自动补 `FORCE RLS`，`db:migrate` 会阻断缺失 RLS 的迁移。
 - **基准按同一口径比较**：保留源码标识、Node 与锁文件指纹、进程参数、文件清单、通过 / 失败 / 跳过数和耗时；
   测试范围变化单独说明，禁止把少跑测试称为同集合提速。CPU 与 RSS 必须说明采样进程口径，规范文档不保留单次改造历史。
 
