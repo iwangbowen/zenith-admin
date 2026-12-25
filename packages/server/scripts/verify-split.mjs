@@ -21,18 +21,35 @@ const ADMIN_PASSWORD = process.env.VERIFY_ADMIN_PASSWORD ?? '123456';
 const API = `http://127.0.0.1:${API_PORT}`;
 const WORKER = `http://127.0.0.1:${WORKER_PORT}`;
 
-const configured = new URL(process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:5432/zenith_admin');
-if (!['localhost', '127.0.0.1', '[::1]'].includes(configured.hostname))
-  throw new Error('Split QA requires a local PostgreSQL server');
+const fallbackUrl = 'postgresql://postgres:postgres@localhost:5432/zenith_admin';
+const appUrl = new URL(process.env.DATABASE_URL ?? fallbackUrl);
+const bootstrapUrl = process.env.DATABASE_BOOTSTRAP_URL ? new URL(process.env.DATABASE_BOOTSTRAP_URL) : null;
+const adminUrl = new URL(
+  process.env.DATABASE_BOOTSTRAP_URL ?? process.env.DATABASE_ADMIN_URL ?? process.env.DATABASE_MIGRATION_URL ?? appUrl.toString(),
+);
+const migrationUrl = new URL(
+  process.env.DATABASE_MIGRATION_URL ?? process.env.DATABASE_ADMIN_URL ?? adminUrl.toString(),
+);
+const databaseAdminUrl = new URL(process.env.DATABASE_ADMIN_URL ?? migrationUrl.toString());
+for (const url of [appUrl, adminUrl, migrationUrl, databaseAdminUrl, ...(bootstrapUrl ? [bootstrapUrl] : [])]) {
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
+    throw new Error('Split QA requires a local PostgreSQL server');
+}
 const database = 'zenith_split_qa_' + Date.now();
-const endpoint = new URL(configured);
-endpoint.pathname = '/' + database;
+const withDatabase = (url) => {
+  const endpoint = new URL(url.toString());
+  endpoint.pathname = '/' + database;
+  return endpoint.toString();
+};
 const scratch = await mkdtemp(join(tmpdir(), 'zenith-split-'));
 const baseEnv = {
   ...process.env,
   NODE_ENV: 'development',
   LOG_CONSOLE_PRETTY: 'false',
-  DATABASE_URL: endpoint.toString(),
+  DATABASE_URL: withDatabase(appUrl),
+  DATABASE_MIGRATION_URL: withDatabase(migrationUrl),
+  DATABASE_ADMIN_URL: withDatabase(databaseAdminUrl),
+  ...(bootstrapUrl ? { DATABASE_BOOTSTRAP_URL: withDatabase(bootstrapUrl) } : {}),
   REDIS_KEY_PREFIX: database + ':',
   LOG_DIR: join(scratch, 'logs'),
   CMS_STATIC_ROOT: join(scratch, 'cms'),
@@ -41,7 +58,7 @@ const baseEnv = {
 };
 delete baseEnv.NODE_OPTIONS;
 delete baseEnv.VSCODE_INSPECTOR_OPTIONS;
-const admin = postgres(configured.toString(), { max: 1, onnotice: () => undefined });
+const admin = postgres(adminUrl.toString(), { max: 1, onnotice: () => undefined });
 let databaseCreated = false;
 
 const children = [];
