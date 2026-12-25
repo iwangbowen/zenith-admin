@@ -88,6 +88,7 @@ export const mpAccountContract = defineContract(
       summary: '获取公众号详情',
     }),
     create: op.post('/', {
+      command: { type: 'mp.accounts.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:account:create' },
       audit: '创建公众号',
       body: createMpAccountSchema,
@@ -95,6 +96,7 @@ export const mpAccountContract = defineContract(
       summary: '创建公众号',
     }),
     update: op.put('/{id}', {
+      command: { type: 'mp.accounts.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:account:update' },
       audit: '更新公众号',
       params: idParam,
@@ -103,6 +105,7 @@ export const mpAccountContract = defineContract(
       summary: '更新公众号',
     }),
     setDefault: op.post('/{id}/default', {
+      command: { type: 'mp.accounts.set-default', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:account:default' },
       audit: '设为默认公众号',
       params: idParam,
@@ -125,6 +128,7 @@ export const mpAccountContract = defineContract(
       description: '仅拥有 mp:account:token 权限时返回回调 Token 与 EncodingAESKey 明文；列表/详情返回掩码。',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'mp.accounts.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:account:delete' },
       audit: '删除公众号',
       params: idParam,

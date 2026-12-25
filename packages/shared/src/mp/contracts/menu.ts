@@ -33,6 +33,7 @@ export const mpMenuContract = defineContract(
       summary: '获取自定义菜单',
     }),
     save: op.post('/save', {
+      command: { type: 'mp.menu.save', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:menu:save' },
       audit: '保存公众号菜单',
       body: saveMpMenuSchema,

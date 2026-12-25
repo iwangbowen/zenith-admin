@@ -89,6 +89,12 @@ export const iotForwardRuleContract = defineContract(
       summary: '投递日志（按时间倒序）',
     }),
     create: op.post('/', {
+      command: {
+        type: 'iot.forward-rules.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:forward:create' },
       audit: '创建 IoT 流转规则',
       body: createIotForwardRuleSchema,
@@ -96,6 +102,12 @@ export const iotForwardRuleContract = defineContract(
       summary: '创建流转规则（HTTP 推送目的地，可选 HMAC 签名）',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'iot.forward-rules.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:forward:update' },
       audit: '更新 IoT 流转规则',
       params: idParam,
@@ -104,6 +116,12 @@ export const iotForwardRuleContract = defineContract(
       summary: '更新流转规则（数据源不可变更；启停会清零失败计数）',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'iot.forward-rules.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:forward:delete' },
       audit: '删除 IoT 流转规则',
       params: idParam,

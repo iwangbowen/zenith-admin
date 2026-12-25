@@ -98,6 +98,7 @@ export const iotScheduleContract = defineContract(
       summary: '计划执行记录（按时间倒序）',
     }),
     create: op.post('/', {
+      command: { type: 'iot.schedules.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:schedule:create' },
       audit: '创建 IoT 计划任务',
       body: createIotScheduleSchema,
@@ -105,6 +106,7 @@ export const iotScheduleContract = defineContract(
       summary: '创建计划任务（cron 周期 / 定时一次）',
     }),
     update: op.put('/{id}', {
+      command: { type: 'iot.schedules.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:schedule:update' },
       audit: '更新 IoT 计划任务',
       params: idParam,
@@ -113,6 +115,7 @@ export const iotScheduleContract = defineContract(
       summary: '更新计划任务（类型/产品/动作不可变更）',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'iot.schedules.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:schedule:delete' },
       audit: '删除 IoT 计划任务',
       params: idParam,

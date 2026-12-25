@@ -165,6 +165,12 @@ export const iotProductContract = defineContract(
       tags: MODEL_TAGS,
     }),
     importModel: op.post('/{id}/model/import', {
+      command: {
+        type: 'iot.products.import-model',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:product:update' },
       audit: '导入 IoT 物模型',
       params: idParam,
@@ -174,6 +180,12 @@ export const iotProductContract = defineContract(
       tags: MODEL_TAGS,
     }),
     createProperty: op.post('/{id}/properties', {
+      command: {
+        type: 'iot.products.create-property',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:product:update' },
       audit: '新增 IoT 物模型属性',
       params: idParam,
@@ -183,6 +195,12 @@ export const iotProductContract = defineContract(
       tags: MODEL_TAGS,
     }),
     updateProperty: op.put('/{id}/properties/{propertyId}', {
+      command: {
+        type: 'iot.products.update-property',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:product:update' },
       audit: '更新 IoT 物模型属性',
       params: iotPropertyParams,
@@ -192,6 +210,12 @@ export const iotProductContract = defineContract(
       tags: MODEL_TAGS,
     }),
     removeProperty: op.delete('/{id}/properties/{propertyId}', {
+      command: {
+        type: 'iot.products.remove-property',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:product:update' },
       audit: '删除 IoT 物模型属性',
       params: iotPropertyParams,
@@ -199,6 +223,12 @@ export const iotProductContract = defineContract(
       tags: MODEL_TAGS,
     }),
     createService: op.post('/{id}/services', {
+      command: {
+        type: 'iot.products.create-service',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:product:update' },
       audit: '新增 IoT 物模型服务',
       params: idParam,
@@ -208,6 +238,12 @@ export const iotProductContract = defineContract(
       tags: MODEL_TAGS,
     }),
     updateService: op.put('/{id}/services/{serviceId}', {
+      command: {
+        type: 'iot.products.update-service',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:product:update' },
       audit: '更新 IoT 物模型服务',
       params: iotServiceParams,
@@ -217,6 +253,12 @@ export const iotProductContract = defineContract(
       tags: MODEL_TAGS,
     }),
     removeService: op.delete('/{id}/services/{serviceId}', {
+      command: {
+        type: 'iot.products.remove-service',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:product:update' },
       audit: '删除 IoT 物模型服务',
       params: iotServiceParams,
@@ -224,6 +266,12 @@ export const iotProductContract = defineContract(
       tags: MODEL_TAGS,
     }),
     createEvent: op.post('/{id}/events', {
+      command: {
+        type: 'iot.products.create-event',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:product:update' },
       audit: '新增 IoT 物模型事件',
       params: idParam,
@@ -233,6 +281,12 @@ export const iotProductContract = defineContract(
       tags: MODEL_TAGS,
     }),
     updateEvent: op.put('/{id}/events/{eventId}', {
+      command: {
+        type: 'iot.products.update-event',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:product:update' },
       audit: '更新 IoT 物模型事件',
       params: iotEventParams,
@@ -242,6 +296,12 @@ export const iotProductContract = defineContract(
       tags: MODEL_TAGS,
     }),
     removeEvent: op.delete('/{id}/events/{eventId}', {
+      command: {
+        type: 'iot.products.remove-event',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:product:update' },
       audit: '删除 IoT 物模型事件',
       params: iotEventParams,
@@ -255,6 +315,7 @@ export const iotProductContract = defineContract(
       summary: '产品详情',
     }),
     create: op.post('/', {
+      command: { type: 'iot.products.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:product:create' },
       audit: '创建 IoT 产品',
       body: createIotProductSchema,
@@ -262,6 +323,7 @@ export const iotProductContract = defineContract(
       summary: '创建产品',
     }),
     update: op.put('/{id}', {
+      command: { type: 'iot.products.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:product:update' },
       audit: '更新 IoT 产品',
       params: idParam,
@@ -270,6 +332,7 @@ export const iotProductContract = defineContract(
       summary: '更新产品',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'iot.products.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:product:delete' },
       audit: '删除 IoT 产品',
       params: idParam,

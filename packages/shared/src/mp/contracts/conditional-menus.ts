@@ -52,12 +52,19 @@ export const mpConditionalMenuContract = defineContract(
       summary: '个性化菜单列表',
     }),
     tryMatch: op.post('/trymatch', {
+      command: { type: 'mp.conditional-menus.try-match', execution: 'sync', idempotency: 'natural' },
       access: { permission: 'mp:condmenu:update' },
       body: tryMatchMpMenuSchema,
       response: mpMenuTryMatchSchema,
       summary: '菜单匹配测试',
     }),
     create: op.post('/', {
+      command: {
+        type: 'mp.conditional-menus.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'mp:condmenu:create' },
       audit: '新增个性化菜单',
       body: createMpConditionalMenuSchema,
@@ -65,6 +72,12 @@ export const mpConditionalMenuContract = defineContract(
       summary: '新增个性化菜单',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'mp.conditional-menus.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'mp:condmenu:update' },
       audit: '编辑个性化菜单',
       params: idParam,
@@ -80,6 +93,12 @@ export const mpConditionalMenuContract = defineContract(
       summary: '发布个性化菜单',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'mp.conditional-menus.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'mp:condmenu:delete' },
       audit: '删除个性化菜单',
       params: idParam,

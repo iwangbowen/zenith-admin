@@ -233,6 +233,12 @@ export const iotDeviceContract = defineContract(
       summary: '设备列表（含在线态与最近指标快照）',
     }),
     removeBatch: op.delete('/batch', {
+      command: {
+        type: 'iot.devices.remove-batch',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:device:delete' },
       audit: '批量删除 IoT 设备',
       body: batchIdsBody,
@@ -274,6 +280,12 @@ export const iotDeviceContract = defineContract(
       summary: '下发指令（WS 在线即时推送，离线等待上线补推）',
     }),
     resetSecret: op.post('/{id}/reset-secret', {
+      command: {
+        type: 'iot.devices.reset-secret',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:device:update' },
       audit: '重置 IoT 设备密钥',
       params: idParam,
@@ -281,6 +293,12 @@ export const iotDeviceContract = defineContract(
       summary: '重置接入密钥（旧密钥立即失效）',
     }),
     clearTelemetry: op.delete('/{id}/telemetry', {
+      command: {
+        type: 'iot.devices.clear-telemetry',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:device:update' },
       audit: '清空 IoT 设备遥测',
       params: idParam,
@@ -328,6 +346,7 @@ export const iotDeviceContract = defineContract(
       summary: '设备运行日志（级别/关键字筛选，倒序）',
     }),
     create: op.post('/', {
+      command: { type: 'iot.devices.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:device:create' },
       audit: '注册 IoT 设备',
       body: createIotDeviceSchema,
@@ -335,6 +354,7 @@ export const iotDeviceContract = defineContract(
       summary: '注册设备（自动生成 SN 与接入密钥）',
     }),
     update: op.put('/{id}', {
+      command: { type: 'iot.devices.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:device:update' },
       audit: '更新 IoT 设备',
       params: idParam,
@@ -343,6 +363,7 @@ export const iotDeviceContract = defineContract(
       summary: '更新设备',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'iot.devices.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:device:delete' },
       audit: '删除 IoT 设备',
       params: idParam,

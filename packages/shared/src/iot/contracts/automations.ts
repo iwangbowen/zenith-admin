@@ -127,6 +127,7 @@ export const iotAutomationContract = defineContract(
       summary: '联动执行记录（按时间倒序）',
     }),
     create: op.post('/', {
+      command: { type: 'iot.automations.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:automation:create' },
       audit: '创建 IoT 场景联动',
       body: createIotAutomationSchema,
@@ -134,6 +135,7 @@ export const iotAutomationContract = defineContract(
       summary: '创建联动规则（触发器 + 动作编排）',
     }),
     update: op.put('/{id}', {
+      command: { type: 'iot.automations.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:automation:update' },
       audit: '更新 IoT 场景联动',
       params: idParam,
@@ -142,6 +144,7 @@ export const iotAutomationContract = defineContract(
       summary: '更新联动规则（触发类型与所属产品不可变更）',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'iot.automations.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:automation:delete' },
       audit: '删除 IoT 场景联动',
       params: idParam,

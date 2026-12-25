@@ -58,6 +58,7 @@ export const mpKfAccountContract = defineContract(
       summary: '从微信同步客服账号',
     }),
     create: op.post('/', {
+      command: { type: 'mp.kf-accounts.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:kf:create' },
       audit: '添加客服账号',
       body: createMpKfAccountSchema,
@@ -65,6 +66,7 @@ export const mpKfAccountContract = defineContract(
       summary: '添加客服账号',
     }),
     update: op.put('/{id}', {
+      command: { type: 'mp.kf-accounts.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:kf:update' },
       audit: '修改客服账号',
       params: idParam,
@@ -73,6 +75,7 @@ export const mpKfAccountContract = defineContract(
       summary: '修改客服昵称',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'mp.kf-accounts.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:kf:delete' },
       audit: '删除客服账号',
       params: idParam,

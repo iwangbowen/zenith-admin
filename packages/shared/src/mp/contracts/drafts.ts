@@ -48,6 +48,7 @@ export const mpDraftContract = defineContract(
       summary: '图文草稿详情',
     }),
     create: op.post('/', {
+      command: { type: 'mp.drafts.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:draft:create' },
       audit: '创建图文草稿',
       body: createMpDraftSchema,
@@ -55,6 +56,7 @@ export const mpDraftContract = defineContract(
       summary: '创建图文草稿',
     }),
     update: op.put('/{id}', {
+      command: { type: 'mp.drafts.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:draft:update' },
       audit: '更新图文草稿',
       params: idParam,
@@ -70,6 +72,7 @@ export const mpDraftContract = defineContract(
       summary: '推送到微信草稿箱',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'mp.drafts.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:draft:delete' },
       audit: '删除图文草稿',
       params: idParam,

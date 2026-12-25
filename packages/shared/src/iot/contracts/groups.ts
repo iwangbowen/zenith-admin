@@ -49,6 +49,7 @@ export const iotDeviceGroupContract = defineContract(
       summary: '分组详情（含成员设备 id）',
     }),
     create: op.post('/', {
+      command: { type: 'iot.groups.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:group:manage' },
       audit: '创建 IoT 设备分组',
       body: createIotDeviceGroupSchema,
@@ -56,6 +57,7 @@ export const iotDeviceGroupContract = defineContract(
       summary: '创建分组',
     }),
     update: op.put('/{id}', {
+      command: { type: 'iot.groups.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:group:manage' },
       audit: '更新 IoT 设备分组',
       params: idParam,
@@ -64,6 +66,7 @@ export const iotDeviceGroupContract = defineContract(
       summary: '更新分组（含成员全量替换）',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'iot.groups.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:group:manage' },
       audit: '删除 IoT 设备分组',
       params: idParam,

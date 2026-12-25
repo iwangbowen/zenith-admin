@@ -80,6 +80,7 @@ export const iotWhitelistContract = defineContract(
       summary: '注册白名单列表',
     }),
     import: op.post('/', {
+      command: { type: 'iot.whitelist.import', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:register:manage' },
       audit: '导入 IoT 注册白名单',
       body: createIotWhitelistSchema,
@@ -87,12 +88,19 @@ export const iotWhitelistContract = defineContract(
       summary: '批量导入白名单 SN（重复跳过）',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'iot.whitelist.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:register:manage' },
       audit: '删除 IoT 注册白名单',
       params: idParam,
       summary: '删除白名单条目（已核销的不可删除）',
     }),
     resetRegistrationSecret: op.post('/products/{id}/registration-secret', {
+      command: {
+        type: 'iot.whitelist.reset-registration-secret',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:register:manage' },
       audit: '重置 IoT 产品注册密钥',
       params: idParam,
@@ -100,6 +108,12 @@ export const iotWhitelistContract = defineContract(
       summary: '开启/重置产品注册密钥（明文仅本次返回）',
     }),
     disableRegistration: op.delete('/products/{id}/registration-secret', {
+      command: {
+        type: 'iot.whitelist.disable-registration',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:register:manage' },
       audit: '关闭 IoT 产品动态注册',
       params: idParam,

@@ -79,6 +79,12 @@ export const mpAutoReplyContract = defineContract(
       summary: '未命中热词列表',
     }),
     removeUnmatched: op.delete('/unmatched/{id}', {
+      command: {
+        type: 'mp.auto-replies.remove-unmatched',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'mp:reply:delete' },
       audit: '删除未命中热词',
       params: idParam,
@@ -91,6 +97,7 @@ export const mpAutoReplyContract = defineContract(
       summary: '自动回复列表',
     }),
     create: op.post('/', {
+      command: { type: 'mp.auto-replies.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:reply:create' },
       audit: '创建自动回复',
       body: createMpAutoReplySchema,
@@ -98,6 +105,7 @@ export const mpAutoReplyContract = defineContract(
       summary: '创建自动回复',
     }),
     update: op.put('/{id}', {
+      command: { type: 'mp.auto-replies.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:reply:update' },
       audit: '更新自动回复',
       params: idParam,
@@ -106,6 +114,7 @@ export const mpAutoReplyContract = defineContract(
       summary: '更新自动回复',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'mp.auto-replies.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:reply:delete' },
       audit: '删除自动回复',
       params: idParam,

@@ -116,6 +116,7 @@ export const mpFanContract = defineContract(
       summary: '从微信同步黑名单',
     }),
     update: op.put('/{id}', {
+      command: { type: 'mp.fans.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:fan:update' },
       audit: '更新公众号粉丝',
       params: idParam,
@@ -124,6 +125,7 @@ export const mpFanContract = defineContract(
       summary: '更新粉丝备注/标签',
     }),
     createMember: op.post('/{id}/create-member', {
+      command: { type: 'mp.fans.create-member', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:fan:bind' },
       audit: '粉丝创建会员',
       params: idParam,
@@ -131,6 +133,7 @@ export const mpFanContract = defineContract(
       summary: '为粉丝创建并绑定会员',
     }),
     bindMember: op.post('/{id}/bind-member', {
+      command: { type: 'mp.fans.bind-member', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:fan:bind' },
       audit: '粉丝绑定会员',
       params: idParam,
@@ -139,6 +142,7 @@ export const mpFanContract = defineContract(
       summary: '绑定粉丝到已有会员',
     }),
     unbindMember: op.post('/{id}/unbind-member', {
+      command: { type: 'mp.fans.unbind-member', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:fan:bind' },
       audit: '粉丝解绑会员',
       params: idParam,

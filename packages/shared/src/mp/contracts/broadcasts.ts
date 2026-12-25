@@ -61,6 +61,7 @@ export const mpBroadcastContract = defineContract(
       summary: '群发列表',
     }),
     create: op.post('/', {
+      command: { type: 'mp.broadcasts.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:broadcast:create' },
       audit: '创建公众号群发',
       body: createMpBroadcastSchema,
@@ -68,6 +69,7 @@ export const mpBroadcastContract = defineContract(
       summary: '创建群发草稿',
     }),
     update: op.put('/{id}', {
+      command: { type: 'mp.broadcasts.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:broadcast:update' },
       audit: '更新公众号群发',
       params: idParam,
@@ -98,6 +100,7 @@ export const mpBroadcastContract = defineContract(
       summary: '查询群发发送结果',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'mp.broadcasts.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'mp:broadcast:delete' },
       audit: '删除公众号群发',
       params: idParam,

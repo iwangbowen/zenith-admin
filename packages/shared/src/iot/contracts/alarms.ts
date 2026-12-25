@@ -153,6 +153,7 @@ export const iotAlarmContract = defineContract(
       summary: '告警详情（含处理链路与触发上下文）',
     }),
     acknowledge: op.post('/{id}/acknowledge', {
+      command: { type: 'iot.alarms.acknowledge', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:alarm:resolve' },
       audit: '认领 IoT 告警',
       params: idParam,
@@ -160,6 +161,7 @@ export const iotAlarmContract = defineContract(
       summary: '认领告警（接手处理，升级计时停止）',
     }),
     resolve: op.post('/{id}/resolve', {
+      command: { type: 'iot.alarms.resolve', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:alarm:resolve' },
       audit: '处理 IoT 告警',
       params: idParam,
@@ -181,6 +183,7 @@ export const iotAlarmRuleContract = defineContract(
       summary: '告警规则列表',
     }),
     create: op.post('/', {
+      command: { type: 'iot.alarm-rules.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:alarm:rule:create' },
       audit: '创建 IoT 告警规则',
       body: createIotAlarmRuleSchema,
@@ -188,6 +191,7 @@ export const iotAlarmRuleContract = defineContract(
       summary: '创建告警规则（阈值/离线/事件）',
     }),
     update: op.put('/{id}', {
+      command: { type: 'iot.alarm-rules.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:alarm:rule:update' },
       audit: '更新 IoT 告警规则',
       params: idParam,
@@ -196,6 +200,7 @@ export const iotAlarmRuleContract = defineContract(
       summary: '更新告警规则（规则类型与所属产品不可变更）',
     }),
     remove: op.delete('/{id}', {
+      command: { type: 'iot.alarm-rules.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 },
       access: { permission: 'iot:alarm:rule:delete' },
       audit: '删除 IoT 告警规则',
       params: idParam,
@@ -215,6 +220,12 @@ export const iotMaintenanceWindowContract = defineContract(
       summary: '维护窗口列表（窗口内告警静默通知，仍记录）',
     }),
     create: op.post('/', {
+      command: {
+        type: 'iot.maintenance-windows.create',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:alarm:rule:create' },
       audit: '创建 IoT 维护窗口',
       body: createIotMaintenanceWindowSchema,
@@ -222,6 +233,12 @@ export const iotMaintenanceWindowContract = defineContract(
       summary: '创建维护窗口',
     }),
     update: op.put('/{id}', {
+      command: {
+        type: 'iot.maintenance-windows.update',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:alarm:rule:update' },
       audit: '更新 IoT 维护窗口',
       params: idParam,
@@ -230,6 +247,12 @@ export const iotMaintenanceWindowContract = defineContract(
       summary: '更新维护窗口',
     }),
     remove: op.delete('/{id}', {
+      command: {
+        type: 'iot.maintenance-windows.remove',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
       access: { permission: 'iot:alarm:rule:delete' },
       audit: '删除 IoT 维护窗口',
       params: idParam,

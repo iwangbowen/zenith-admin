@@ -8,7 +8,10 @@ import { mockIotAlarms } from './data/iot';
 async function call(path: string, method = 'GET', body?: unknown) {
   const request = new Request(`${MOCK_ORIGIN}${path}`, {
     method,
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(method !== 'GET' ? { 'Idempotency-Key': crypto.randomUUID() } : {}),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   for (const handler of iotHandlers) {
