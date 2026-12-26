@@ -62,7 +62,7 @@ Worker 对账时将失联节点的 `running` 记录关闭为失败。
 | worker | 每个 worker 角色进程对每条队列只 `work()` 一次，`localConcurrency: 8`（8 个轮询 worker 各取 1 条），`burstWhenBatchFull: true`，执行期间自动续心跳；进程崩溃后作业约 1~2 分钟内被判定失联并按重试策略处理 |
 | 手动执行 | `send()` 同 key 作业，本进程持有 worker 时 `notifyWorker()` 立刻取用；队列 `notify: true` + LISTEN/NOTIFY 会让任意进程（含 API 角色）写入的作业毫秒级唤醒 Worker，轮询仍作为兜底；该任务已有排队作业时本次触发与之合并，只返回提示 |
 | 进程角色 | 迁移步骤安装 pg-boss schema、准备共享队列与支撑队列（含死信队列）并应用系统调度默认配置。API 与 Worker 装配同一份目录并校验队列策略、分区、通知与死信声明。API 负责投递和调度管理；Worker 绑定共享消费者和账本扫描。节点亲和任务由资源所在进程执行。节点心跳记录角色，节点 ID 为 `hostname:pid` |
-| 调度对账 | 持有对账权的 Worker 同步启用任务与 schedule。仍有作业的未声明共享队列保留并告警，部署时显式退役。节点亲和队列按心跳回收，系统任务 `scheduler-node-queue-gc` 每十分钟补做回收与对账。已有队列策略或分区配置与声明冲突时迁移报错，保留队列内容；`partition` 不可热改，需重建队列后再迁移 |
+| 调度对账 | 持有对账权的 Worker 同步启用任务与 schedule。仍有作业的未声明共享队列保留并告警，部署时显式退役。节点亲和队列按心跳回收，系统任务 `scheduler-node-queue-gc` 每十分钟补做回收与对账。队列策略或分区配置与声明冲突时迁移报错，保留队列内容 |
 
 **Cron / 规则表达式与补齐策略**：管理端支持 5/6 段 Cron 与 RFC 5545 RRULE（`FREQ=` 或 `DTSTART/RRULE` 行），并可按任务选择 `schedulePrecision: minute | second` 与 `missedPolicy: skip | once`。
 分钟级（默认）注册到 pg-boss 前通过 `schedulerExpression()` 去掉 6 段表达式的秒位；秒级保留 6 段表达式并设置 `precision: 'second'`，按秒触发；RRULE 原样注册并由 pg-boss 按规则求值。校验与下次执行预览统一走 pg-boss 的 `previewSchedule()`（未初始化调度器时测试回退 cron-parser），列表的 `nextRunAt`、统计概览与「未按计划执行」检测使用同一时区与表达式口径。
