@@ -11,7 +11,7 @@ import type { DbTransaction } from '../../db/types';
 import { flushTransactionEffects } from '../transaction-effects';
 import logger from '../logger';
 import { runWithCorrelationId, runWithParentRef } from '../context';
-import { runWithPersistedOtelContext, withAsyncSpan } from '../telemetry-context';
+import { withAsyncSpan, withPersistedBusinessBatchSpan, withPersistedBusinessSpan } from '../telemetry-context';
 import {
   EventLeaseLostError,
   getEventConsumer,
@@ -64,19 +64,19 @@ function eventTenantScopeKey(tenantId: number | null | undefined) {
 function runHandler(tx: DbTransaction, { event, receipt }: ClaimedFact) {
   const consumer = getEventConsumer(receipt.consumerKey);
   const parentRef = `event:${event.eventId.replaceAll('-', '').slice(0, 25)}`;
-  return runWithPersistedOtelContext(event, () =>
-    runWithCorrelationId(event.correlationId ?? event.eventId, () =>
-      runWithParentRef(parentRef, () =>
-        withAsyncSpan(
-          'zenith.domain_event.consume',
-          () => runInEventConsumer(receipt.consumerKey, () => consumer.handle(tx, event, receipt)),
-          {
-            'zenith.async.kind': 'domain_event_consumer',
-            'zenith.event.consumer': receipt.consumerKey,
-            'zenith.event.lane': receipt.lane,
-            'zenith.event.attempt': receipt.attempts,
-          },
-        ),
+  return runWithCorrelationId(event.correlationId ?? event.eventId, () =>
+    runWithParentRef(parentRef, () =>
+      withPersistedBusinessSpan(
+        'zenith.domain_event.consume',
+        event,
+        () => runInEventConsumer(receipt.consumerKey, () => consumer.handle(tx, event, receipt)),
+        {
+          'zenith.async.kind': 'domain_event_consumer',
+          'zenith.event.consumer': receipt.consumerKey,
+          'zenith.event.lane': receipt.lane,
+          'zenith.event.attempt': receipt.attempts,
+        },
+        { linkCurrent: true },
       ),
     ),
   );
@@ -223,7 +223,17 @@ async function settleWorkflowBatch(workflow: readonly ClaimedDelivery[]): Promis
           await applyEventTenantScope(tx, group.tenantId);
           const handler = getEventConsumer(group.consumerKey).handleBatch;
           if (handler && group.facts.length > 1) {
-            const results = await runInEventConsumer(group.consumerKey, () => handler(tx, group.facts));
+            const results = await withPersistedBusinessBatchSpan(
+              'zenith.domain_event.consume_batch',
+              group.facts.map((fact) => fact.event),
+              () => runInEventConsumer(group.consumerKey, () => handler(tx, group.facts)),
+              {
+                'zenith.async.kind': 'domain_event_consumer_batch',
+                'zenith.event.consumer': group.consumerKey,
+                'zenith.event.batch_size': group.facts.length,
+              },
+              { linkCurrent: true },
+            );
             if (results.length !== group.facts.length)
               throw new Error('Consumer batch returned an invalid result count');
             confirmations.push(...group.facts.map((fact, index) => ({ ...fact.receipt, result: results[index] })));

@@ -17,6 +17,7 @@ import { runWithCommandId } from './command-context';
 import { finalizeDurableCommand } from './execute';
 import { recordCommandCleanupDeleted, recordCommandEffectOutcome } from './metrics';
 import { runWithCorrelationId } from '../trace-context';
+import { withPersistedBusinessSpan } from '../telemetry-context';
 import logger from '../logger';
 
 export type ClaimedCommandEffect = {
@@ -29,6 +30,8 @@ export type ClaimedCommandEffect = {
   readonly attempts: number;
   readonly maxAttempts: number;
   readonly leaseOwner: string;
+  readonly traceParent?: string | null;
+  readonly traceState?: string | null;
 };
 
 export interface CommandEffectContext {
@@ -187,7 +190,9 @@ export async function claimDueCommandEffects(limit = 16): Promise<ClaimedCommand
                   e.payload_encrypted as "payloadEncrypted",
                   e.attempts,
                   e.max_attempts as "maxAttempts",
-                  e.lease_owner as "leaseOwner"
+                  e.lease_owner as "leaseOwner",
+                  e.trace_parent as "traceParent",
+                  e.trace_state as "traceState"
       `);
       return [...rows];
     });
@@ -415,21 +420,33 @@ export async function executeClaimedCommandEffect(claimed: ClaimedCommandEffect)
   heartbeat.unref?.();
 
   try {
-    const handlerPromise = runWithCorrelationId(command.correlationId ?? command.id, () =>
-      runWithCommandId(command.id, () =>
-        withDbScope(scope, () =>
-          handler({
-            commandId: command.id,
-            commandType: command.commandType,
-            effectKey: claimed.effectKey,
-            effectType: claimed.effectType,
-            idempotencyKey: `command:${command.id}:effect:${claimed.effectKey}`,
-            tenantId: command.tenantId,
-            scopeKey: command.scopeKey,
-            payload,
-          }),
+    const handlerPromise = withPersistedBusinessSpan(
+      'zenith.command_effect.execute',
+      { traceParent: claimed.traceParent ?? null, traceState: claimed.traceState ?? null },
+      () =>
+        runWithCorrelationId(command.correlationId ?? command.id, () =>
+          runWithCommandId(command.id, () =>
+            withDbScope(scope, () =>
+              handler({
+                commandId: command.id,
+                commandType: command.commandType,
+                effectKey: claimed.effectKey,
+                effectType: claimed.effectType,
+                idempotencyKey: `command:${command.id}:effect:${claimed.effectKey}`,
+                tenantId: command.tenantId,
+                scopeKey: command.scopeKey,
+                payload,
+              }),
+            ),
+          ),
         ),
-      ),
+      {
+        'zenith.async.kind': 'command_effect',
+        'zenith.command.id': command.id,
+        'zenith.command.effect_type': claimed.effectType,
+        'zenith.command.attempt': claimed.attempts,
+      },
+      { linkCurrent: true },
     );
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
     const outcome = await Promise.race([

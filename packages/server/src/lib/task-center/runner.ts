@@ -65,7 +65,7 @@ import { completeAsyncTasks } from './terminal-events';
 import { taskTransaction, runWithTaskExecution, TaskExecutionLostError } from './execution';
 import { cleanupTaskState, resetTaskState, settleTaskState, transitionAsyncTasks } from './settlement';
 import { rememberTransactionEffect } from '../transaction-effects';
-import { currentPersistedOtelContext, runWithPersistedOtelContext, withAsyncSpan } from '../telemetry-context';
+import { currentPersistedOtelContext, withAsyncSpan, withPersistedBusinessSpan } from '../telemetry-context';
 import { currentCommandId } from '../command-kernel/command-context';
 import { startAsyncTaskHeartbeat } from './heartbeat';
 
@@ -528,21 +528,21 @@ async function runAsyncTaskWithScope(taskId: number, dispatchToken?: string): Pr
       return withDbScope(taskScope, () =>
         runWithTaskExecution(execution, () =>
           runWithParentRef(`task:${claimed.id}`, () =>
-            withAsyncSpan(
-              'zenith.async_task.run',
-              () => (creator ? runWithCurrentUser(creator, () => handler.run(ctx)) : handler.run(ctx)),
-              {
-                'zenith.async.kind': 'async_task',
-                'zenith.async.task_type': claimed.taskType,
-                'zenith.async.attempt': claimed.attempts,
-              },
-            ),
+            creator ? runWithCurrentUser(creator, () => handler.run(ctx)) : handler.run(ctx),
           ),
         ),
       );
     };
-    const handlerPromise = runWithPersistedOtelContext(claimed, () =>
-      claimed.correlationId ? runWithCorrelationId(claimed.correlationId, runHandler) : runHandler(),
+    const handlerPromise = withPersistedBusinessSpan(
+      'zenith.async_task.run',
+      claimed,
+      () => (claimed.correlationId ? runWithCorrelationId(claimed.correlationId, runHandler) : runHandler()),
+      {
+        'zenith.async.kind': 'async_task',
+        'zenith.async.task_type': claimed.taskType,
+        'zenith.async.attempt': claimed.attempts,
+      },
+      { preferActive: true },
     );
     // 超时竞速：handler 不理会 signal 时，到期仍以 TaskTimeoutError 终态化（迟到结果被丢弃）。
     // 同时记录 handler 的结束时间：事件循环被同步任务阻塞时 setTimeout 可能晚于截止时间才执行，

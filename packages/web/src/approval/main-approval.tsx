@@ -7,6 +7,7 @@ import '@douyinfe/semi-ui/react19-adapter';
 import '@douyinfe/semi-ui/lib/es/_base/base.css';
 import { createRoot } from 'react-dom/client';
 import ApprovalApp from './App-approval';
+import { initWebTelemetry } from '@/lib/telemetry';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import '../styles/global.css';
 import './styles/approval.css';
@@ -17,6 +18,7 @@ async function bootstrap() {
     const { enableMocking } = await import('../mocks');
     await enableMocking();
   }
+  await initWebTelemetry({ entry: 'approval', captureGlobalErrors: true });
   createRoot(document.getElementById('approval-root')!).render(
     <ThemeProvider>
       <ApprovalApp />

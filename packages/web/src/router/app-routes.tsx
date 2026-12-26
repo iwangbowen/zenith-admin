@@ -9,6 +9,7 @@ import {
 import { RouterDevtoolsHost } from '@/components/RouterDevtools';
 import PageLoading from '@/components/PageLoading';
 import { queryClient } from '@/lib/query';
+import { registerTelemetryRouter } from '@/lib/telemetry';
 import { getAppBasepath, getAppHistory, parseFlatSearch, stringifyFlatSearch } from '@/lib/router-core';
 import type { AppRouterContext } from './app-shell-context';
 import AdminContextRoutePage from './admin-context-route';
@@ -368,6 +369,7 @@ export const appRouter = createRouter({
   defaultErrorComponent: RouteErrorFallback,
   defaultNotFoundComponent: RouteNotFoundFallback,
 });
+registerTelemetryRouter(appRouter);
 
 declare module '@tanstack/react-router' {
   interface Register {

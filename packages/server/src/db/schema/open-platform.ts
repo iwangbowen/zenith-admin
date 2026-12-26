@@ -517,6 +517,8 @@ export const appWebhookDeliveries = pgTable(
     tenantId: tenantIdColumn(),
     eventType: varchar({ length: 64 }).notNull(),
     eventId: varchar({ length: 64 }).notNull(),
+    traceParent: varchar({ length: 128 }),
+    traceState: varchar({ length: 1024 }),
     payload: jsonb(),
     attempt: integer().notNull().default(0),
     leaseToken: uuid(),

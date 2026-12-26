@@ -13,6 +13,7 @@ import { prefetchAdminShell } from './lib/shell-prefetch';
 import { AuthProvider } from './providers/AuthProvider';
 import { CommandRecoveryProvider } from './components/CommandRecoveryProvider';
 import { request } from './utils/request';
+import { initWebTelemetry } from './lib/telemetry';
 import './styles/global.css';
 
 async function bootstrap() {
@@ -21,6 +22,7 @@ async function bootstrap() {
     const { enableMocking } = await import('./mocks');
     await enableMocking();
   }
+  await initWebTelemetry({ entry: 'admin' });
 
   prefetchAdminShell(queryClient);
   createRoot(document.getElementById('root')!).render(

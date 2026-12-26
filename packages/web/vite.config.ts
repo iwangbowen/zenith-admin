@@ -147,6 +147,8 @@ const APP_SHARED_LOGIC =
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   // 仅用于 Vite dev server 代理目标，不会暴露到客户端
+  // 浏览器 OTLP 代理目标（同源 /otel → Collector），避免在浏览器暴露内网地址与凭证
+  const otelTarget = env.VITE_OTEL_PROXY_TARGET || 'http://127.0.0.1:4318';
   const apiTarget = env.VITE_API_PROXY_TARGET || 'http://localhost:3300';
   const port = Number(env.VITE_PORT) || 5373;
   const deploymentId = (env.VITE_DEPLOYMENT_ID || (mode === 'development' ? 'local' : '')).trim();
@@ -602,6 +604,12 @@ export default defineConfig(({ command, mode }) => {
         '/__cms': {
           target: apiTarget,
           changeOrigin: true,
+        },
+        // 浏览器 OTLP/HTTP：/otel/v1/{traces,metrics,logs} → Collector /v1/{traces,metrics,logs}
+        '/otel': {
+          target: otelTarget,
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/otel/, ''),
         },
       },
     },

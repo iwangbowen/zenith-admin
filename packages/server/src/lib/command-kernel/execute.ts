@@ -47,6 +47,7 @@ import {
 import { ensureCommandEffectHandlersRegistered } from './effects';
 import { runWithCommandId } from './command-context';
 import { recordCommandOutcome, recordCommandRejection } from './metrics';
+import { currentPersistedOtelContext } from '../telemetry-context';
 import { COMMAND_ERROR_REASONS } from './reasons';
 
 export interface CommandEffectInput {
@@ -201,6 +202,7 @@ async function insertEffects(
       retryPolicy,
       maxAttempts,
       nextRunAt: sql`now()`,
+      ...currentPersistedOtelContext(),
     };
   });
   await tx.insert(commandEffects).values(rows);

@@ -22,7 +22,7 @@ import type { DbExecutor, DbTransaction } from '../../db/types';
 import { withSystemDbScope } from '../../db/scope';
 import { mapWithConcurrency } from '../../lib/concurrency';
 import { currentCorrelationId, currentParentRef, runWithCorrelationId, runWithParentRef } from '../../lib/context';
-import { currentPersistedOtelContext, runWithPersistedOtelContext, withAsyncSpan } from '../../lib/telemetry-context';
+import { currentPersistedOtelContext, withPersistedBusinessSpan } from '../../lib/telemetry-context';
 import { formatDateTime } from '../../lib/datetime';
 import { escapeHtml } from '@zenith/shared/core';
 import { deliverOutboxRow, type DeliverSummary } from '../../lib/notification/dispatch';
@@ -294,15 +294,18 @@ function claimableCondition(now: Date) {
 async function deliverClaimedRow(row: NotificationOutboxRow): Promise<void> {
   let summary: DeliverSummary;
   try {
-    summary = await runWithPersistedOtelContext(row, () =>
-      runWithCorrelationId(row.correlationId ?? `notification:${row.id}`, () =>
-        runWithParentRef(`notification:${row.id}`, () =>
-          withAsyncSpan('zenith.notification.dispatch', () => deliverOutboxRow(row), {
-            'zenith.async.kind': 'notification_dispatch',
-            'zenith.notification.event': row.eventKey,
-          }),
+    summary = await withPersistedBusinessSpan(
+      'zenith.notification.dispatch',
+      row,
+      () =>
+        runWithCorrelationId(row.correlationId ?? `notification:${row.id}`, () =>
+          runWithParentRef(`notification:${row.id}`, () => deliverOutboxRow(row)),
         ),
-      ),
+      {
+        'zenith.async.kind': 'notification_dispatch',
+        'zenith.notification.event': row.eventKey,
+      },
+      { linkCurrent: true },
     );
   } catch (err) {
     const attempts = row.attempts + 1;

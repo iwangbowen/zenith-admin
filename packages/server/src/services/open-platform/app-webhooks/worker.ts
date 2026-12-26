@@ -2,8 +2,23 @@
 import logger from '../../../lib/logger';
 import type { AppWebhookDeliveryRow } from '../../../db/schema';
 import { mapWithConcurrency } from '../../../lib/concurrency';
+import { withPersistedBusinessSpan } from '../../../lib/telemetry-context';
 import { claimWebhookDeliveryBatch, dispatchClaimedDelivery, deliveryLimiter } from './delivery';
 import { RETRY_CONCURRENCY } from './shared';
+
+function runClaimedWebhookDelivery(row: AppWebhookDeliveryRow): Promise<boolean> {
+  return withPersistedBusinessSpan(
+    'zenith.app_webhook.deliver',
+    row,
+    () => dispatchClaimedDelivery(row),
+    {
+      'zenith.async.kind': 'app_webhook_delivery',
+      'zenith.webhook.event_type': row.eventType,
+      'zenith.webhook.attempt': row.attempt,
+    },
+    { linkCurrent: true },
+  );
+}
 
 export function claimAppWebhookWork(available: number): Promise<AppWebhookDeliveryRow[]> {
   return claimWebhookDeliveryBatch(
@@ -12,7 +27,7 @@ export function claimAppWebhookWork(available: number): Promise<AppWebhookDelive
 }
 
 export function runAppWebhookWork(row: AppWebhookDeliveryRow): Promise<boolean> {
-  return deliveryLimiter.run(() => dispatchClaimedDelivery(row));
+  return deliveryLimiter.run(() => runClaimedWebhookDelivery(row));
 }
 
 /** 由定时任务调用：扫描到期重试的投递并触发派发 */
@@ -27,7 +42,7 @@ export async function retryAppWebhookDeliveries(): Promise<{ retried: number }> 
     const results = await mapWithConcurrency(rows, available, (row) =>
       deliveryLimiter.run(async () => {
         try {
-          return await dispatchClaimedDelivery(row);
+          return await runClaimedWebhookDelivery(row);
         } catch (err) {
           logger.error('[app-webhook] batch dispatch failed; lease recovery will retry', { deliveryId: row.id, err });
           return false;

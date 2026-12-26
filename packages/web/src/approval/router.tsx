@@ -16,6 +16,7 @@ import { Spin } from '@douyinfe/semi-ui';
 import { MaintenanceBoundary } from '@/components/MaintenanceBoundary';
 import { RouterDevtoolsHost } from '@/components/RouterDevtools';
 import { parseFlatSearch, stringifyFlatSearch } from '@/lib/router-core';
+import { registerTelemetryRouter } from '@/lib/telemetry';
 import { RouteErrorFallback } from '@/router/route-fallbacks';
 import { approvalQueryClient } from './lib/query-client';
 import {
@@ -231,6 +232,7 @@ export const approvalRouter = createRouter({
   defaultPendingComponent: ApprovalPendingFallback,
   defaultErrorComponent: RouteErrorFallback,
 });
+registerTelemetryRouter(approvalRouter);
 
 export type ApprovalRouter = typeof approvalRouter;
 

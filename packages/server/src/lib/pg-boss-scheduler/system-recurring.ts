@@ -4,12 +4,14 @@
 import { and, eq, notInArray } from 'drizzle-orm';
 import { isDeepStrictEqual } from 'node:util';
 import type { JobWithMetadata, Queue, SendOptions, UpdateQueueOptions } from 'pg-boss';
+import { withQueueProducerSpan } from '../telemetry-context';
 import { isRecurrenceRule, schedulerExpression } from '@zenith/shared/platform';
 import { db } from '../../db';
 import { withSystemDbScope } from '../../db/scope';
 import { systemSchedulerRuns, systemSchedulerTaskConfigs } from '../../db/schema';
 import { formatDateTime } from '../datetime';
 import { createLedgerWorker, type LedgerWorkerRegistration } from '../ledger-worker';
+import { withAsyncSpan } from '../telemetry-context';
 import { createLedgerRunReporter } from './ledger-runs';
 import logger from '../logger';
 import { bindCronWorker } from './cron';
@@ -333,15 +335,17 @@ export async function runSystemRecurringJobNow(
     })
     .returning({ id: systemSchedulerRuns.id });
 
-  const jobId = await b.send(
-    SYSTEM_RECURRING_QUEUE,
-    {
-      taskName: name,
-      trigger: 'manual',
-      runId: run.id,
-      triggeredBy: triggeredBy ?? null,
-    } satisfies SystemRecurringJobPayload,
-    systemRecurringSendOptions(name),
+  const jobId = await withQueueProducerSpan(SYSTEM_RECURRING_QUEUE, () =>
+    b.send(
+      SYSTEM_RECURRING_QUEUE,
+      {
+        taskName: name,
+        trigger: 'manual',
+        runId: run.id,
+        triggeredBy: triggeredBy ?? null,
+      } satisfies SystemRecurringJobPayload,
+      systemRecurringSendOptions(name),
+    ),
   );
 
   if (!jobId) {
@@ -465,7 +469,14 @@ export function registerSystemLedgerWorker<T>(
       ...registration,
       execute: (item) => {
         const run = () => registration.execute(item);
-        return reporter ? reporter.execute(run) : executeSystemTask(task(), 'queue', run);
+        if (!reporter) return executeSystemTask(task(), 'queue', run);
+        return reporter.execute(() =>
+          withAsyncSpan('zenith.scheduler.task', run, {
+            'zenith.async.kind': 'system_scheduler',
+            'zenith.scheduler.task': registration.name,
+            'zenith.scheduler.trigger': 'queue',
+          }),
+        );
       },
       afterDrain: reporter?.stop ?? registration.afterDrain,
     });
@@ -508,7 +519,7 @@ export async function sendSystemJobAfter<T extends object>(
   runAt: Date,
   options?: SendOptions,
 ): Promise<string | null> {
-  return getBoss().sendAfter(name, data, options ?? null, runAt);
+  return withQueueProducerSpan(name, () => getBoss().sendAfter(name, data, options ?? null, runAt));
 }
 
 export async function sendSystemJob<T extends object>(
@@ -516,7 +527,7 @@ export async function sendSystemJob<T extends object>(
   data: T,
   options?: SendOptions,
 ): Promise<string | null> {
-  return getBoss().send(name, data, options);
+  return withQueueProducerSpan(name, () => getBoss().send(name, data, options));
 }
 
 export async function deleteSystemJob(name: string, id: string): Promise<void> {

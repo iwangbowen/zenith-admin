@@ -16,6 +16,7 @@ import { formatDateTime } from '../../../lib/datetime';
 import { requireRow } from '../../../lib/db-assert';
 import { decryptField } from '../../../lib/encryption';
 import { httpPost, type HttpResponse } from '../../../lib/http-client';
+import { currentPersistedOtelContext } from '../../../lib/telemetry-context';
 import type { JobSourceRawSummary } from '../../../lib/job-monitor/registry';
 import { listRows } from '../../../lib/list-query';
 import { exactTenantCondition, optionalExactTenantCondition } from '../../../lib/tenant';
@@ -253,6 +254,7 @@ export async function insertDelivery(
       eventId: input.eventId,
       payload: input.payload,
       status: 'pending',
+      ...currentPersistedOtelContext(),
     })
     .onConflictDoNothing({
       target: [appWebhookDeliveries.subscriptionId, appWebhookDeliveries.eventId],

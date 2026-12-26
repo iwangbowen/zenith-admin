@@ -4,6 +4,7 @@ import { Button, Empty } from '@douyinfe/semi-ui';
 import { RefreshCw, Home, Copy } from 'lucide-react';
 import { formatDateTime } from '@/utils/date';
 import { copyTextWithToast } from '@/utils/clipboard';
+import { captureWebTelemetryError } from '@/lib/telemetry';
 import { emptyIllustration } from '@/components/EmptyIllustration';
 import { isChunkLoadError } from '@/router/route-fallbacks';
 
@@ -56,6 +57,12 @@ export class PageErrorBoundary extends React.Component<Props, State> {
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error('[PageErrorBoundary] 捕获到运行时错误:', error, info.componentStack);
+    captureWebTelemetryError({
+      type: 'js_error',
+      message: error.message,
+      stack: error.stack,
+      componentStack: info.componentStack ?? undefined,
+    });
     this.setState({ componentStack: info.componentStack ?? null });
   }
 

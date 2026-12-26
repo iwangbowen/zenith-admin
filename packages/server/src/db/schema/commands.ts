@@ -120,6 +120,8 @@ export const commandEffects = pgTable(
     leaseExpiresAt: timestamptz(),
     lastError: text(),
     completedAt: timestamptz(),
+    traceParent: varchar({ length: 128 }),
+    traceState: varchar({ length: 1024 }),
     ...timestampColumns(),
   },
   (t) => [

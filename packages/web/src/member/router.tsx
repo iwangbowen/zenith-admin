@@ -14,6 +14,7 @@ import { Spin } from '@douyinfe/semi-ui';
 import { parseFlatSearch, stringifyFlatSearch } from '@/lib/router-core';
 import { RouteErrorFallback } from '@/router/route-fallbacks';
 import { getMemberAuthSnapshot, useMemberAuth, type MemberAuthState } from './hooks/useMemberAuth';
+import { registerTelemetryRouter } from '@/lib/telemetry';
 import PublicLayout from './layouts/PublicLayout';
 import MemberLayout from './layouts/MemberLayout';
 import { MemberAnalyticsBridge } from './components/MemberAnalyticsBridge';
@@ -268,6 +269,7 @@ export const memberRouter = createRouter({
   defaultPendingComponent: MemberRouteFallback,
   defaultErrorComponent: RouteErrorFallback,
 });
+registerTelemetryRouter(memberRouter);
 
 export type MemberRouter = typeof memberRouter;
 

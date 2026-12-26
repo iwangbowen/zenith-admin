@@ -5,6 +5,7 @@ import type { ErrorBreadcrumb, FrontendErrorType } from '@zenith/shared/analytic
 import type { ReportErrorOptions } from '@zenith/analytics-sdk/error-reporter';
 import { ApiError } from '@/lib/query';
 import { SubmitAborted } from '@/lib/abort-submit';
+import { captureWebTelemetryError } from '@/lib/telemetry';
 
 /**
  * 全局前端异常兜底 + 上报。
@@ -37,6 +38,17 @@ function reportError(
   options: ReportErrorOptions,
   breadcrumb?: Omit<ErrorBreadcrumb, 'timestamp'>,
 ) {
+  if (type !== 'console_error') {
+    captureWebTelemetryError({
+      type,
+      message,
+      level: options.level === 'warning' ? 'warning' : 'error',
+      stack: options.stack,
+      sourceUrl: options.sourceUrl,
+      lineNo: options.lineNo,
+      colNo: options.colNo,
+    });
+  }
   void loadTracker()
     .then((tracker) => {
       if (breadcrumb) tracker.addBreadcrumb(breadcrumb);

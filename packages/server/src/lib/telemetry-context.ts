@@ -7,6 +7,8 @@ import {
   trace,
   type AttributeValue,
   type Attributes,
+  type Context,
+  type Link,
 } from '@opentelemetry/api';
 
 export interface PersistedOtelContext {
@@ -36,19 +38,14 @@ export function currentPersistedOtelContext(): PersistedOtelContext {
   };
 }
 
-/** Run a Worker/consumer callback under a persisted remote W3C context. */
-export function runWithPersistedOtelContext<T>(
-  persisted: PersistedOtelContext | null | undefined,
-  fn: () => T | Promise<T>,
-): Promise<T> {
-  if (!persisted?.traceParent) return Promise.resolve(fn());
+function extractPersistedContext(persisted: PersistedOtelContext | null | undefined): Context | null {
+  if (!persisted?.traceParent) return null;
   const carrier: Record<string, string> = { traceparent: persisted.traceParent };
   if (persisted.traceState) carrier.tracestate = persisted.traceState;
-  const extracted = propagation.extract(ROOT_CONTEXT, carrier, {
+  return propagation.extract(ROOT_CONTEXT, carrier, {
     get: (input, key) => input[key],
     keys: (input) => Object.keys(input),
   });
-  return Promise.resolve(context.with(extracted, fn));
 }
 
 const ASYNC_SPAN_ATTRIBUTE_LIMIT = 12;
@@ -80,6 +77,28 @@ function boundedAttributes(attributes: Attributes | undefined): Attributes {
   );
 }
 
+async function executeInSpan<T>(
+  span: {
+    recordException(value: unknown): void;
+    setStatus(value: { code: SpanStatusCode; message: string }): void;
+    end(): void;
+  },
+  fn: () => T | Promise<T>,
+): Promise<T> {
+  try {
+    return await fn();
+  } catch (error) {
+    span.recordException(error instanceof Error ? error : String(error));
+    span.setStatus({
+      code: SpanStatusCode.ERROR,
+      message: error instanceof Error ? error.message.slice(0, ASYNC_SPAN_VALUE_LIMIT) : 'async_operation_failed',
+    });
+    throw error;
+  } finally {
+    span.end();
+  }
+}
+
 /**
  * Run an asynchronous boundary in a bounded manual child span.
  * The caller must first restore any persisted remote context and business context;
@@ -88,21 +107,148 @@ function boundedAttributes(attributes: Attributes | undefined): Attributes {
 export function withAsyncSpan<T>(name: string, fn: () => T | Promise<T>, attributes?: Attributes): Promise<T> {
   const tracer = trace.getTracer('zenith.server');
   return Promise.resolve(
-    tracer.startActiveSpan(name, { attributes: boundedAttributes(attributes) }, async (span) => {
-      try {
-        return await fn();
-      } catch (error) {
-        span.recordException(error instanceof Error ? error : String(error));
-        span.setStatus({
-          code: SpanStatusCode.ERROR,
-          message: error instanceof Error ? error.message.slice(0, ASYNC_SPAN_VALUE_LIMIT) : 'async_operation_failed',
-        });
-        throw error;
-      } finally {
-        span.end();
-      }
-    }),
+    tracer.startActiveSpan(name, { attributes: boundedAttributes(attributes) }, async (span) =>
+      executeInSpan(span, fn),
+    ),
   );
+}
+
+export interface PersistedBusinessSpanOptions {
+  /**
+   * Prefer the currently active span (for example pg-boss process span) as parent.
+   * Persisted context is then only a fallback when no active span exists.
+   */
+  preferActive?: boolean;
+  /** When restoring persisted context and another active trace exists, attach a Span Link to it. */
+  linkCurrent?: boolean;
+}
+
+/**
+ * Start a business span with explicit async context precedence:
+ * - direct queue jobs set preferActive to keep the pg-boss process span as parent;
+ * - ledger workers restore the business trace and link the trigger span.
+ */
+export function withPersistedBusinessSpan<T>(
+  name: string,
+  persisted: PersistedOtelContext | null | undefined,
+  fn: () => T | Promise<T>,
+  attributes?: Attributes,
+  options?: PersistedBusinessSpanOptions,
+): Promise<T> {
+  const tracer = trace.getTracer('zenith.server');
+  const activeSpanContext = trace.getActiveSpan()?.spanContext();
+  const hasActiveSpan = Boolean(activeSpanContext && isSpanContextValid(activeSpanContext));
+  const spanOptions: { attributes: Attributes; links?: Link[] } = { attributes: boundedAttributes(attributes) };
+
+  if (options?.preferActive && hasActiveSpan) {
+    return Promise.resolve(tracer.startActiveSpan(name, spanOptions, async (span) => executeInSpan(span, fn)));
+  }
+
+  const persistedContext = extractPersistedContext(persisted);
+  if (!persistedContext) {
+    return Promise.resolve(tracer.startActiveSpan(name, spanOptions, async (span) => executeInSpan(span, fn)));
+  }
+
+  if (options?.linkCurrent && hasActiveSpan && activeSpanContext) {
+    const persistedSpan = spanContextFromContext(persistedContext);
+    if (
+      persistedSpan &&
+      (activeSpanContext.traceId !== persistedSpan.traceId || activeSpanContext.spanId !== persistedSpan.spanId)
+    ) {
+      spanOptions.links = [{ context: activeSpanContext }];
+    }
+  }
+
+  return Promise.resolve(
+    tracer.startActiveSpan(name, spanOptions, persistedContext, async (span) => executeInSpan(span, fn)),
+  );
+}
+
+function spanContextFromContext(ctx: Context) {
+  const spanContext = trace.getSpanContext(ctx);
+  return spanContext && isSpanContextValid(spanContext) ? spanContext : null;
+}
+
+/** Restore one business trace for a batch while linking sibling source traces and the current trigger span. */
+export function withPersistedBusinessBatchSpan<T>(
+  name: string,
+  persistedItems: readonly (PersistedOtelContext | null | undefined)[],
+  fn: () => T | Promise<T>,
+  attributes?: Attributes,
+  options?: { linkCurrent?: boolean },
+): Promise<T> {
+  const tracer = trace.getTracer('zenith.server');
+  const spanOptions: { attributes: Attributes; links?: Link[] } = { attributes: boundedAttributes(attributes) };
+  const links: Link[] = [];
+  const seen = new Set<string>();
+  let parentContext: Context | null = null;
+  let parentTraceId: string | undefined;
+  let parentSpanId: string | undefined;
+
+  for (const item of persistedItems) {
+    const extracted = extractPersistedContext(item);
+    if (!extracted) continue;
+    const spanContext = spanContextFromContext(extracted);
+    if (!spanContext) continue;
+    if (!parentContext) {
+      parentContext = extracted;
+      parentTraceId = spanContext.traceId;
+      parentSpanId = spanContext.spanId;
+      continue;
+    }
+    const key = `${spanContext.traceId}:${spanContext.spanId}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      links.push({ context: spanContext });
+    }
+  }
+
+  if (options?.linkCurrent) {
+    const active = trace.getActiveSpan()?.spanContext();
+    if (active && isSpanContextValid(active) && (active.traceId !== parentTraceId || active.spanId !== parentSpanId)) {
+      const key = `${active.traceId}:${active.spanId}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        links.push({ context: active });
+      }
+    }
+  }
+
+  if (!parentContext) {
+    return Promise.resolve(tracer.startActiveSpan(name, spanOptions, async (span) => executeInSpan(span, fn)));
+  }
+  if (links.length > 0) spanOptions.links = links.slice(0, 32);
+  return Promise.resolve(
+    tracer.startActiveSpan(name, spanOptions, parentContext, async (span) => executeInSpan(span, fn)),
+  );
+}
+
+/** Record an exception on the active span (used by HTTP/global error boundaries). */
+export function recordActiveSpanError(error: unknown): void {
+  const span = trace.getActiveSpan();
+  if (!span) return;
+  try {
+    span.recordException(error instanceof Error ? error : String(error));
+    span.setStatus({
+      code: SpanStatusCode.ERROR,
+      message: error instanceof Error ? error.message.slice(0, ASYNC_SPAN_VALUE_LIMIT) : 'operation_failed',
+    });
+  } catch {
+    /* observability must never affect error handling */
+  }
+}
+
+/** Ensure queue sends outside business/HTTP spans still have a producer parent span. */
+export function withQueueProducerSpan<T>(queue: string, fn: () => T | Promise<T>, attributes?: Attributes): Promise<T> {
+  const active = trace.getActiveSpan()?.spanContext();
+  if (active && isSpanContextValid(active)) return Promise.resolve(fn());
+  return withAsyncSpan('zenith.queue.send', fn, {
+    'messaging.system': 'pg-boss',
+    'messaging.operation.type': 'send',
+    'messaging.destination.name': queue,
+    'zenith.queue.name': queue,
+    ...attributes,
+  });
 }
 
 /** Inject the configured W3C propagation context into a Fetch Headers carrier. */

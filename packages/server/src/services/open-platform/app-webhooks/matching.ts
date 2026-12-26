@@ -4,6 +4,7 @@ import { appWebhookSubscriptions, appWebhookDeliveries, cmsOpenAppGrants, oauth2
 import type { AppWebhookSubscriptionRow } from '../../../db/schema';
 import type { DbTransaction, DbExecutor } from '../../../db/types';
 import { exactTenantCondition } from '../../../lib/tenant';
+import { currentPersistedOtelContext } from '../../../lib/telemetry-context';
 import type { OpenPlatformEvent as DurableOpenPlatformEvent } from '../open-events.service';
 import { isSensitiveWebhookEvent } from './shared';
 import { eq, and, or, inArray, isNull, sql, arrayContained } from 'drizzle-orm';
@@ -188,6 +189,7 @@ export async function prepareAppWebhookDeliveriesWithin(
           eventId: event.eventId,
           payload: publicEvent,
           status: 'pending' as const,
+          ...currentPersistedOtelContext(),
         })),
       )
       .onConflictDoNothing({ target: [appWebhookDeliveries.subscriptionId, appWebhookDeliveries.eventId] })

@@ -8,6 +8,7 @@ import '@douyinfe/semi-ui/lib/es/_base/base.css';
 import { createRoot } from 'react-dom/client';
 import { MEMBER_TOKEN_KEY } from '@zenith/shared/core';
 import { scheduleTrackerInit } from '@/lib/tracker-boot';
+import { initWebTelemetry } from '@/lib/telemetry';
 import MemberApp from './App-member';
 import '../styles/global.css';
 import './styles/member.css';
@@ -24,6 +25,7 @@ async function bootstrap() {
     await enableMocking();
   }
 
+  await initWebTelemetry({ entry: 'member', captureGlobalErrors: true });
   scheduleTrackerInit({
     tokenKey: MEMBER_TOKEN_KEY,
     source: 'web_member',

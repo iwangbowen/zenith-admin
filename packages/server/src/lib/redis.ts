@@ -1,6 +1,7 @@
 import Redis from 'ioredis';
 import { config } from '../config';
 import logger from './logger';
+import { instrumentRedisClient } from './redis-instrumentation';
 
 export function createRedisClient(options: import('ioredis').RedisOptions = {}): Redis {
   const redisConfig = config.redis;
@@ -37,7 +38,7 @@ export function createRedisClient(options: import('ioredis').RedisOptions = {}):
     logger.warn(`[Redis] 初始连接失败，将在请求时重试: ${err.message}`);
   });
 
-  return client;
+  return instrumentRedisClient(client);
 }
 
 const redis = createRedisClient();

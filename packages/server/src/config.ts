@@ -2,6 +2,7 @@ import 'dotenv/config';
 import path from 'node:path';
 import * as z from 'zod';
 import { PROCESS_ROLES, type ProcessRole } from '@zenith/shared/platform';
+import { resolveOtelConfig } from './lib/telemetry-config';
 import {
   collectRuntimeSecretErrors,
   isDevelopmentEnv,
@@ -261,8 +262,25 @@ const envSchema = z
     OTEL_ENABLED: z.string().optional(),
     OTEL_SERVICE_NAME: z.string().default('zenith-admin-server'),
     OTEL_SERVICE_VERSION: z.string().optional(),
+    OTEL_DEPLOYMENT_ENVIRONMENT: z.string().optional(),
     OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: z.string().optional(),
+    OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: z.string().optional(),
+    OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: z.string().optional(),
     OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
+    OTEL_TRACES_EXPORTER: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.enum(['otlp', 'none']).optional(),
+    ),
+    OTEL_METRICS_EXPORTER: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.enum(['otlp', 'none']).optional(),
+    ),
+    OTEL_LOGS_EXPORTER: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.enum(['otlp', 'none']).optional(),
+    ),
+    OTEL_METRIC_EXPORT_INTERVAL: z.coerce.number().int().positive().default(60_000),
+    OTEL_SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(500).max(60_000).default(10_000),
     // OAuth
     OAUTH_GITHUB_CLIENT_ID: z.string().default(''),
     OAUTH_GITHUB_CLIENT_SECRET: z.string().default(''),
@@ -627,14 +645,7 @@ export const config = {
       separateFile: env.HTTP_LOG_OUTGOING_FILE,
     },
   },
-  otel: {
-    enabled:
-      env.OTEL_ENABLED === 'true' ||
-      (env.OTEL_ENABLED !== 'false' &&
-        Boolean(env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT || env.OTEL_EXPORTER_OTLP_ENDPOINT)),
-    serviceName: env.OTEL_SERVICE_NAME,
-    serviceVersion: env.OTEL_SERVICE_VERSION ?? env.npm_package_version ?? 'unknown',
-  },
+  otel: resolveOtelConfig(env),
   oauth: {
     github: {
       clientId: env.OAUTH_GITHUB_CLIENT_ID,

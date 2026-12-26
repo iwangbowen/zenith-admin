@@ -40,6 +40,7 @@ import { config } from '../config';
 import { recordLogLevel } from './log-metrics';
 import { PROCESS_HOSTNAME } from './process-identity';
 import { installConsoleCapture } from './console-capture';
+import { emitOtelLog } from './otel-logs';
 import { redactBody, redactText } from './sanitize';
 
 // pino-pretty 只在 Windows 终端分支于主线程加载；其余场景由 worker 按 target 名自行解析
@@ -145,6 +146,21 @@ function logMethod(this: Logger, args: Parameters<LogFn>, method: LogFn, level: 
   }
   const sanitizedArgs = rawArgs.map(sanitizeLogArgument);
   const [first, second, ...rest] = sanitizedArgs;
+  if (config.otel.enabled) {
+    const levelName =
+      level >= FATAL
+        ? 'fatal'
+        : level >= ERROR
+          ? 'error'
+          : level >= WARN
+            ? 'warn'
+            : level >= levels.values.info
+              ? 'info'
+              : level >= levels.values.debug
+                ? 'debug'
+                : 'trace';
+    emitOtelLog(levelName, sanitizedArgs);
+  }
   if (typeof first === 'string' && second !== undefined && rest.length === 0 && !PRINTF_TOKEN_RE.test(first)) {
     const merge =
       second instanceof Error

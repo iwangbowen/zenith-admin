@@ -11,7 +11,7 @@ import { runWithCorrelationId, runWithParentRef } from '../context';
 import { formatFileTimestamp } from '../datetime';
 import { captureException } from '../error-tracking/reporter';
 import logger from '../logger';
-import { withAsyncSpan } from '../telemetry-context';
+import { withAsyncSpan, withQueueProducerSpan } from '../telemetry-context';
 import {
   CRON_JOBS_QUEUE,
   cancelQueuedJobs,
@@ -548,7 +548,7 @@ export async function connectScheduler(provision = false): Promise<void> {
     persistQueueStats: true,
     queueStatRetentionDays: 7,
     // 让跨进程异步链路延续生产者 trace（无有效 OTel SDK 时为 no-op）
-    openTelemetry: { propagateContext: true },
+    openTelemetry: { enabled: true, propagateContext: true },
   });
 
   createdBoss.on('error', (err: unknown) => logger.error('pg-boss error:', err));
@@ -674,7 +674,9 @@ export async function runJobOnce(
   const workerId = scheduledQueueWorkerIds.get(CRON_JOBS_QUEUE);
 
   const logsBefore = await db.$count(cronJobLogs, eq(cronJobLogs.jobId, jobId));
-  const sentId = await b.send(CRON_JOBS_QUEUE, cronJobPayload(job, 'manual', triggeredBy), cronJobSendOptions(job));
+  const sentId = await withQueueProducerSpan(CRON_JOBS_QUEUE, () =>
+    b.send(CRON_JOBS_QUEUE, cronJobPayload(job, 'manual', triggeredBy), cronJobSendOptions(job)),
+  );
   // stately 策略下同一任务已有一条排队作业时插入被吞掉（返回 null），本次触发与之合并
   if (!sentId) {
     return { success: true, message: '该任务已有一次待执行的作业，本次手动触发已与其合并' };

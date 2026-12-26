@@ -104,7 +104,7 @@ async function shutdown(signal: NodeJS.Signals) {
     // flush OTel span 缓冲：BatchSpanProcessor 按批发送（默认 ~5s 一批），不 flush 则每次停机
     // 固定丢失最后一批未导出的 span。放在清理链前部：监听已关闭、span 已完整，且导出走
     // 独立 HTTP 出口，不依赖后续 DB/Redis；未启用 OTel 时为 no-op
-    await withTimeout('shutdownTelemetry', shutdownTelemetry(), 5_000);
+    await withTimeout('shutdownTelemetry', shutdownTelemetry(), config.otel.shutdownTimeoutMs);
     // 异常日志缓冲写完（带 3s 上限）：停机瞬间的失败最值得留下
     await stopErrorReporter(3_000);
     // pg-boss：worker 等在飞作业收尾（预算 = 硬闸留出 10s 给后续步骤，并传入 pg-boss 的 graceful timeout），
@@ -187,9 +187,8 @@ await withSystemDbScope('startup', async () => {
   if (workerRuntime) await workerRuntime.prepareWorkflowJobHandlers();
   await scheduler.bindSchedulerWorkers();
 
-  const { heartbeatSystemSchedulerNode, startSchedulerHeartbeat } = await import(
-    './lib/pg-boss-scheduler/system-tasks'
-  );
+  const { heartbeatSystemSchedulerNode, startSchedulerHeartbeat } =
+    await import('./lib/pg-boss-scheduler/system-tasks');
   await heartbeatSystemSchedulerNode();
   startSchedulerHeartbeat();
   if (apiRuntime) apiRole = await apiRuntime.startApiRole();

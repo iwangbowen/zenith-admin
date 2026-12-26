@@ -268,7 +268,7 @@ describe('api 角色（只发不执行）', () => {
       useListenNotify: true,
       persistQueueStats: true,
       queueStatRetentionDays: 7,
-      openTelemetry: { propagateContext: true },
+      openTelemetry: { enabled: true, propagateContext: true },
     });
     expect(fake.calls.start?.[0]?.[0]).toEqual({ attempts: 5 });
     expect(fake.calls.createQueue[0]?.[1]).toMatchObject({

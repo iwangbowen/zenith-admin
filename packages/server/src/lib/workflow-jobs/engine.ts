@@ -34,7 +34,7 @@ import { isIndeterminateExternalStatus } from './external-effects';
 import { currentWorkflowJobContext, ownedJobCondition, runWithWorkflowJobContext } from './lease';
 import { flushWorkflowJobEffects } from './execution-context';
 import { publishWorkflowJobPickup, rememberWorkflowJobPickup, scheduleJobPickup } from './publication';
-import { runWithPersistedOtelContext, withAsyncSpan } from '../telemetry-context';
+import { withAsyncSpan, withPersistedBusinessSpan } from '../telemetry-context';
 import { jobValues } from './job-values';
 export { scheduleJobPickup, flushWorkflowJobPickups } from './publication';
 export { WORKFLOW_ADVANCING_JOB_TYPES } from '@zenith/shared/workflow';
@@ -616,18 +616,21 @@ async function executeClaimedJobWithScope({ job, executionId }: ClaimedJob): Pro
         ? (await import('./handlers/confirmed-result')).reconcileConfirmedExternalResult
         : getJobHandler(job.jobType);
     if (!handler) throw new WorkflowJobPermanentError(`Unregistered workflow handler: ${job.jobType}`);
-    const work = runWithPersistedOtelContext(job, () =>
-      runWithWorkflowJobContext(context, () =>
-        runWithCorrelationId(job.correlationId ?? randomUUID(), () =>
-          runWithParentRef(`job:${job.id}`, () =>
-            withAsyncSpan('zenith.workflow.job', () => handler(context), {
-              'zenith.async.kind': 'workflow_job',
-              'zenith.workflow.job_type': job.jobType,
-              'zenith.workflow.attempt': job.attempts,
-            }),
+    const work = withPersistedBusinessSpan(
+      'zenith.workflow.job',
+      job,
+      () =>
+        runWithWorkflowJobContext(context, () =>
+          runWithCorrelationId(job.correlationId ?? randomUUID(), () =>
+            runWithParentRef(`job:${job.id}`, () => handler(context)),
           ),
         ),
-      ),
+      {
+        'zenith.async.kind': 'workflow_job',
+        'zenith.workflow.job_type': job.jobType,
+        'zenith.workflow.attempt': job.attempts,
+      },
+      { linkCurrent: true },
     );
     const result = (await Promise.race([work, aborted])) ?? {};
     await flushWorkflowJobEffects(context);
