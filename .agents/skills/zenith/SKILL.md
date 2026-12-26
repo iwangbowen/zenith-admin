@@ -1,6 +1,6 @@
 ---
 name: zenith
-description: "Zenith Admin 项目专属开发辅助。Use when: 开发新模块、实现 CRUD、新增页面、配置菜单权限、增删改查、新建后台功能、新增管理功能、数据导出、导出中心、数据导入、导入中心、字段映射、导入预检、错误回导、异步任务、批量操作、任务进度、发通知、通知事件、消息提醒、订阅通知、发布新版本、db migration、seed data、MSW mock、修改现有模块、添加字段、系统设置、运行时设置、加开关、加配置项、新增设置模块。包含完整的 CRUD 代码生成流程（Step 0-11）、导入与导出中心接入、异步任务接入、通知中心接入、运行时设置接入、模块修改流程与版本发布流程。"
+description: "Zenith Admin 项目专属开发辅助。Use when: 开发新模块、实现 CRUD、新增页面、配置菜单权限、增删改查、新建后台功能、新增管理功能、写命令幂等、幂等键、durable 命令、数据导出、导出中心、数据导入、导入中心、字段映射、导入预检、错误回导、异步任务、批量操作、任务进度、发通知、通知事件、消息提醒、订阅通知、发布新版本、db migration、seed data、MSW mock、修改现有模块、添加字段、系统设置、运行时设置、加开关、加配置项、新增设置模块。包含完整的 CRUD 代码生成流程（Step 0-11）、导入与导出中心接入、异步任务接入、通知中心接入、运行时设置接入、模块修改流程与版本发布流程。"
 argument-hint: "部门管理 CRUD | 公告管理（含 MSW Mock）| 发布 v1.2.0 | 给用户表加字段"
 user-invocable: true
 ---
@@ -27,6 +27,7 @@ Zenith Admin 是基于 **Hono + React + Drizzle ORM** 的全栈后台管理系�
 | 多租户 / 数据库 RLS / 平台全局表 | 租户表、平台共享配置、RLS 策略、平台门禁、迁移基线 | [多租户指南](../../../docs/backend/multi-tenant.md) 与 [constraints.md](./references/constraints.md) |
 | 后端测试 | 新增 test、领域契约、跨域回归、affected 测试、测试基准 | [testing.md](./references/testing.md)：测试归属、验证范围、领域快照和基准采集 |
 | 领域事件 / 持久化 Outbox | 事件发布、消费者、Webhook 交接、失败重试、租约恢复 | [领域事件规范](../../../docs/backend/domain-events.md) |
+| 写命令 / 幂等 / durable | 幂等键、防重复提交、durable 异步执行、命令状态、重试、Command Kernel | [idempotency.md](./references/idempotency.md) 与 [写命令与幂等](../../../docs/backend/idempotency.md) |
 | 多选下拉展示 | Select / TreeSelect 多选、标签折叠、选择时换行 | [前端约束 → 表单与展示组件](./references/constraints-frontend.md#表单与展示组件) 与 [多选下拉展示](./references/crud-frontend.md#多选下拉展示) |
 | 表头排序 | 列表排序、排序提示、`showSortTip` | [前端约束 → 搜索栏与表格](./references/constraints-frontend.md#搜索栏与表格) 与 [表头排序接线](../../../docs/frontend/data-fetching.md#表头排序) |
 | 管理后台加载反馈 | 加载动画、首屏骨架、页签首载、后台刷新 | [前端约束 → 管理后台加载反馈](./references/constraints-frontend.md#管理后台加载反馈) |
@@ -70,9 +71,9 @@ Zenith Admin 是基于 **Hono + React + Drizzle ORM** 的全栈后台管理系�
 | 1 | 数据库 Schema | `packages/server/src/db/schema/{业务域}.ts`（从 `./pg-core` 导入 `pgTable`，自动装配 RLS；relations 写在 `db/schema/relations.ts`） |
 | 2 | 生成并执行迁移 | `pnpm run db:generate && pnpm run db:migrate` |
 | 3 | 共享 Zod 校验 Schema | `packages/shared/src/{业务域}/validation.ts`（枚举常量放同域 `constants.ts`） |
-| 4 | 共享契约（实体 schema + 操作） | `packages/shared/src/{业务域}/contracts/xxxs.ts`（在 `contracts/index.ts` 登记） |
+| 4 | 共享契约（实体 schema + 操作） | `packages/shared/src/{业务域}/contracts/xxxs.ts`（写操作声明 `command`，在 `contracts/index.ts` 登记） |
 | 5 | Service 层 | `packages/server/src/services/{业务域}/xxx.service.ts` |
-| 6 | 路由（`defineContractRoute`） | `packages/server/src/routes/{业务域}/xxx.ts` |
+| 6 | 路由（同步 `defineContractRoute` / durable `defineDurableContractRoute` 或 `defineAutoDurableContractRoute`） | `packages/server/src/routes/{业务域}/xxx.ts` |
 | 7 | 注册路由 | `packages/server/src/routes/{业务域}/index.ts`（挂载路径取 `xxxContract.basePath`；新增域需同步 `routes/index.ts`） |
 
 > Step 7 完成后执行 `pnpm run dev:server` 冒烟验证，无编译错误再继续。

@@ -96,8 +96,7 @@ const user = currentUser();
 schema 与响应 schema（`headers` 只声明业务请求头，如 `x-client-version`；标准 `Idempotency-Key` 由 `command` 元数据统一推导，认证头由 security 表达）。
 标准操作（`list` / `detail` / `create` / `update` / `remove` / `removeBatch`）由 `mountCrud(router, contract, service)`
 （`routes/_crud.ts`）按契约派生路由：权限 / 审计取契约操作的 `access` / `audit`，更新 / 删除前的实体快照统一，`DELETE /batch` 先于 `/{id}`；
-非标准操作用 `defineContractRoute(op, { handler })`（`lib/contract-route.ts`）
-把契约变成 Hono 路由。两者的入参都按契约 schema 校验，由 `validationHook` 统一转为标准错误响应。
+非标准同步操作用 `defineContractRoute(op, { handler })`（`lib/contract-route.ts`），durable 命令必须用 `defineDurableContractRoute(op, { accept })` 或 `defineAutoDurableContractRoute(op, { prepare? })`；`defineContractRoute` 会拒绝 durable 操作。这些与 `mountCrud` 一样把契约变成 Hono 路由并入参 schema 校验，由 `validationHook` 统一转为标准错误响应。
 
 ```json
 {

@@ -88,6 +88,7 @@
   `xxxSchema = z.object({...}).meta({ id: 'Xxx' })` + `type Xxx = z.infer<typeof xxxSchema>` +
   `xxxContract = defineContract('/api/xxxs', { list: op.get(...), ... })`（`@zenith/shared/core`）。
   **禁止**手写 `interface Xxx`、**禁止**在 server 定义实体 DTO、**禁止**在 web / mock 书写 `/api/...` 路径字面量。
+- **写命令元数据**：所有非 GET 契约操作必须声明 `command`（`execution: 'sync' | 'durable'`、`idempotency: 'required' | 'derived' | 'natural' | 'protocol'`）；同步命令只做数据库写入且 `maxExecutionMs <= 2000`，外部调用、长耗时或可失败副作用使用 `durable`。`natural` / `protocol` 必须提供 `idempotencyReason` 或登记在 `command-idempotency-policy.ts` 白名单；multipart 只允许白名单上传/只读理由；`durable` 仅允许 `required` / `derived` 且不支持 multipart；标准 `Idempotency-Key` 由 `command` 元数据推导，禁止写进契约 `headers`。详见 [idempotency.md](./idempotency.md)。
 - **查询参数类型由契约操作派生**：service 列表 / 统计函数的入参写 `q: QueryOutputOf<typeof xxxContract.list>`
   （`@zenith/shared/core`，解析后输出：`page` / `pageSize` 必填、`queryEnum` 空串已归一，与路由 `c.req.valid('query')` 同型）；
   web 侧对应 `QueryOf<typeof xxxContract.list>`（客户端视角，带默认值字段可省略）。
@@ -278,11 +279,12 @@
   权限码 `{ permission }`（数组 = 任一即可，可叠加 `platformOnly: true | 'multi-tenant'`）、仅平台超管 `{ platformOnly }`
   或 `'authenticated'`（登录即可，归属校验在 service）；写操作再写 `audit`（字符串即 description，`module` 缺省取契约组
   `auditModule`，含密码 / 一次性密钥时 `recordBody: false` / `recordResponseBody: false`），License 门控写在契约组 / op 的 `feature`。
-  `defineContractRoute` 据此自动装配 `preAuth → authMiddleware → platformAdminOnly → guard(权限 / 审计 / 功能)`，
-  路由只提供 `handler`（认证前的限流等放 `preAuth`，认证后追加的幂等 / 限流 / 平台侧账号限定放 `middleware`）。
+  `defineContractRoute` 据此自动装配 `preAuth → authMiddleware → platformAdminOnly → guard(权限 / 审计 / 功能)`；
+  同步写命令在路由包装内自动完成事务、幂等键校验与回放，路由只提供 `handler`（认证前的限流等放 `preAuth`，认证后追加的限流 / 平台侧账号限定放 `middleware`；幂等由契约 `command` 元数据与路由包装统一承担，不手写幂等中间件）。
   **禁止**在路由文件 import / 使用 `authMiddleware`、`guard()`、`platformAdminOnly()`，**禁止**路由级覆盖审计文案
   （`app.contract.test.ts` 的「权限契约」用中间件自描述标记逐端点对账契约 ↔ 运行时，重复挂载即失败）。
   会员前台契约组整组声明 `defineContract(..., { security: 'member-bearer' })`，会员鉴权中间件仍写在路由 `middleware`
+- **Durable 路由必须显式声明**：`defineDurableContractRoute(op, { accept })` 或 `defineAutoDurableContractRoute(op, { prepare? })`；`defineContractRoute` 对 durable 命令直接抛错。`defineDurableContractRoute` 的 `accept` 只写命令账本、领域初始状态与 `command_effects`；`defineAutoDurableContractRoute` 的 `prepare` 在受理事务内做资源存在性校验 / 审计前快照等同步预检。`accept` / `prepare` 禁止外部调用与最终业务副作用；Worker 执行由 `services/command-effects/` 注册的 effect handler 承担，默认不自动重试，仅显式 `retryPolicy: 'idempotent'` 才重试。详见 [idempotency.md](./idempotency.md)。
 - **平台级全局表写门禁**：平台共享配置（`ai_provider_configs`、`ai_http_tools`、`channel_message_templates`）、平台运维 / 基础设施 / 开放平台配置与全局配置写接口的契约操作
   必须声明 `platformOnly: 'multi-tenant'`（多租户部署下仅平台超管，单租户部署按权限码）；不得用 `platformOnly: true` 替代多租户平台门禁（`true` 始终要求平台超管）。
   保留公开升级 / 只读接口、CMS 站点 ACL 与账户级个人偏好三类边界；平台专属页面路径同步登记 `lib/page-access.ts` 的 `platformPaths`，由 `contract-rls-gates.test.ts` 守护
@@ -366,7 +368,8 @@
 - **机械 CRUD 用工具**：关键词多字段过滤用 `filterByKeyword`、枚举 / ID / 布尔精确筛选用 `matchesFilter(actual, expected)`
   （`mocks/utils/filter.ts`；`!query.x || item.x === query.x` 会把 `false` / `0` 当成未筛选，`src/mocks/**` 下 Oxlint 已封禁该写法），按 id 取 / 改 / 删 / 批删用
   `requireItem` / `updateItem` / `removeItem` / `removeByIds`（`mocks/utils/crud.ts`，找不到抛 `MockHttpError`，`mock()` 映射为 404 响应；
-  主键可为 number 或 string），表单或 JSON 请求体用 `readFormOrJsonBody`，`Idempotency-Key` 回放用 `resolveIdempotent`；
+  主键可为 number 或 string），表单或 JSON 请求体用 `readFormOrJsonBody`；
+  声明 `command` 的 JSON 写操作由 `mock(op)` 自动委托 `runMockCommand` 处理 `Idempotency-Key` / 冲突 / 回放 / durable 202 与状态查询，handler 不得再手写幂等缓存；`resolveIdempotent` 仅用于无 `command` 或显式 `natural` / `protocol` 的少数自管理接口；
   **禁止**在 handler 里手写 `find → notFound → Object.assign` / `findIndex → notFound → splice` / 多字段 `includes` 链。
   仍以裸 `http.*` 注册的少数 handler（OAuth2 授权、CMS 公共广告、会员头像）没有 `MockHttpError` 映射，只能手写 `notFound`
 - **HTTP 状态码**：失败响应显式带 `{ status: N }`，与真实后端一致

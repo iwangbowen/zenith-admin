@@ -9,7 +9,7 @@
 | `tenantChildTables`（无 `tenant_id`，经父表可追溯） | 0 | 当前不存在无 `tenant_id` 的租户子表 | 保持为空；新增无 `tenant_id` 子表必须显式补租户列或登记为平台全局表 |
 | `platformGlobalTables`（平台级全局表） | 168 | 不属于某一租户的平台配置、目录、运维、监控、审计或明确按平台级设计的模块数据；含 7 张平台级 `channels` 子表 | 不启用租户 RLS；平台共享配置与平台运维接口必须限制为平台管理员写 |
 
-当前 schema 表总数：**559 张**（全部由 `0001_baseline.sql` 基线创建，含 `commands`、`command_results`、`command_effects` 三张命令表与清理后的任务中心结构）。
+当前 schema 表总数：**559 张**（全部由 `0001_baseline.sql` 基线创建，含 `commands`、`command_results`、`command_effects` 三张命令表与任务中心结构）。
 
 ## 一、直接带 `tenant_id` 的表（391）
 

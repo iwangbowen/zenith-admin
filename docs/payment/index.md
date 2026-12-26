@@ -22,7 +22,7 @@
         ▼
 统一门面 createPayment / queryPayment / closePayment / refund / deduct / capture
         │
-        ├─ 业务幂等：bizType + bizId 活跃单复用，HTTP 写接口 15s 幂等窗口
+        ├─ 业务幂等：bizType + bizId 活跃单复用，HTTP 写接口由 Command Kernel 按 Idempotency-Key 回放
         ├─ 支付方式启停：payment_method_configs 控制收银台可用方式
         ├─ 应用路由：OAuth2 client → payment_apps 绑定的渠道配置
         ├─ 支付风控：L2 规则中心 payment_risk 决策表 → L1 原生限额/名单规则

@@ -144,14 +144,15 @@ export const xxxContract = defineContract('/api/xxxs', {
   list:   op.get('/', { access: { permission: 'system:xxx:list' }, query: xxxListQuery, response: paginated(xxxSchema), summary: 'XXX 列表' }),
   // all:  op.get('/all', { access: { permission: 'system:xxx:list' }, response: z.array(xxxOptionSchema), summary: '全部启用 XXX（供下拉框）' }),
   detail: op.get('/{id}', { access: { permission: 'system:xxx:list' }, params: idParam, response: xxxSchema, summary: 'XXX 详情' }),
-  create: op.post('/', { access: { permission: 'system:xxx:create' }, audit: '创建XXX', body: createXxxSchema, response: xxxSchema, summary: '创建 XXX' }),
-  update: op.put('/{id}', { access: { permission: 'system:xxx:update' }, audit: '更新XXX', params: idParam, body: updateXxxSchema, response: xxxSchema, summary: '更新 XXX' }),
-  // removeBatch: op.delete('/batch', { access: { permission: 'system:xxx:delete' }, audit: '批量删除XXX', body: batchIdsBody, summary: '批量删除 XXX' }),
-  remove: op.delete('/{id}', { access: { permission: 'system:xxx:delete' }, audit: '删除XXX', params: idParam, summary: '删除 XXX' }),
+  create: op.post('/', { command: { type: 'xxx.create', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 }, access: { permission: 'system:xxx:create' }, audit: '创建XXX', body: createXxxSchema, response: xxxSchema, summary: '创建 XXX' }),
+  update: op.put('/{id}', { command: { type: 'xxx.update', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 }, access: { permission: 'system:xxx:update' }, audit: '更新XXX', params: idParam, body: updateXxxSchema, response: xxxSchema, summary: '更新 XXX' }),
+  // removeBatch: op.delete('/batch', { command: { type: 'xxx.remove-batch', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 }, access: { permission: 'system:xxx:delete' }, audit: '批量删除XXX', body: batchIdsBody, summary: '批量删除 XXX' }),
+  remove: op.delete('/{id}', { command: { type: 'xxx.remove', execution: 'sync', idempotency: 'required', maxExecutionMs: 2000 }, access: { permission: 'system:xxx:delete' }, audit: '删除XXX', params: idParam, summary: '删除 XXX' }),
 }, { tags: ['XXX管理'], auditModule: 'XXX管理' });
 ```
 
 - `contracts/index.ts` 里 `export * from './xxxs'`；域 `index.ts` 已 `export * from './contracts'`
+- 写操作必须声明 `command`：同步短事务写用 `execution: 'sync'`（`maxExecutionMs <= 2000`，默认 1500）；外部调用、长耗时或可失败副作用用 `execution: 'durable'`（`durableCommand(type)`，路由必须改用 durable 包装）。`natural` / `protocol` 仅用于显式声明 `idempotencyReason` 或登记在 `command-idempotency-policy.ts` 白名单的协议入口；标准 `Idempotency-Key` 由 `command` 元数据推导，不写进契约 `headers`。约定见 [idempotency.md](./idempotency.md)。
 - 权限码先在 `shared/src/{业务域}/permissions.ts` 登记（见 [seed-config.md](./seed-config.md)），`access.permission` 只接受注册表里的码；
   页面读权限放在页面节点（`seed/menus/page-permissions.ts`），操作权限只留在注册表/权限目录，纯 API 权限省略 `menu`
 - `access` 形态：`{ permission }`（数组 = 任一即可；`platformOnly: true` 始终平台超管 / `'multi-tenant'` 仅多租户模式）、
@@ -168,8 +169,8 @@ export const xxxContract = defineContract('/api/xxxs', {
   启用 / 禁用状态 `entityStatusQuery`（都把空串视为未传，handler 无需再 `|| undefined`）、关键字 `keywordQuery(fields?, { max? })`、
   关联 ID `idQuery()` / 必填切分维度 `requiredIdQuery()`；列表查询的每个筛选字段都要有 `x-filter` 语义。
   `entityStatusSchema` 只用于请求体 / 实体字段。积木的 `x-filter` 语义只描述参数是什么（匹配字段、标签来源、布尔文案），不放控件名
-- 业务请求头（如幂等键）：`headers: z.object({ 'x-idempotency-key': z.string().min(8).max(128) })`，键为小写头名；
-  服务端 `c.req.valid('header')`，客户端在输入的 `headers` 段提供；认证头不在契约声明
+- 自定义业务请求头（非幂等、非认证头）：`headers: z.object({ 'x-client-version': z.string().max(32) })`，键为小写头名；
+  服务端 `c.req.valid('header')`，客户端在输入的 `headers` 段提供。标准 `Idempotency-Key` 由 `command` 元数据统一推导，认证头不写进契约；幂等键不重复声明
 
 ---
 
@@ -311,16 +312,18 @@ async function ensureYyyExists(yyyId: number | null | undefined): Promise<void> 
 
 ## Step 6：路由（`routes/{业务域}/xxx.ts`）
 
-权限与审计已在契约 `access` / `audit` 上声明，`defineContractRoute` 自动装配门禁；标准操作由 **`mountCrud`** 按契约派生：
+权限与审计已在契约 `access` / `audit` 上声明，`defineContractRoute` 自动装配门禁并包装同步写命令；标准操作由 **`mountCrud`** 按契约派生：
 更新 / 删除前统一以契约实体做审计快照，`DELETE /batch` 自动先于 `/{id}` 注册。
-非标准操作继续 `defineContractRoute`，与派生路由一起交给 `mountCrud`（静态路径自动排在同方法的参数路径之前）。
+非标准同步操作继续 `defineContractRoute`，与派生路由一起交给 `mountCrud`（静态路径自动排在同方法的参数路径之前）。
+`durable` 操作必须改用 `defineDurableContractRoute`（自定义领域初始状态 / 多 effect，提供 `accept`）或 `defineAutoDurableContractRoute`（框架自动写单个 payload effect，可提供 `prepare` 做受理事务内的存在性校验 / 审计前快照）；`defineContractRoute` 对 durable 命令会直接抛错。
 
 ```ts
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { xxxContract } from '@zenith/shared/{业务域}';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineAutoDurableContractRoute, defineContractRoute } from '../../lib/contract-route';
+import { setAuditBeforeData } from '../../middleware/guard';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { listAllXxxs, xxxService } from '../../services/{业务域}/xxx.service';
+import { ensureXxxExists, listAllXxxs, xxxService } from '../../services/{业务域}/xxx.service';
 import { mountCrud } from '../_crud';
 
 // 不使用 <AuthEnv> 泛型，不添加全局 use('*', authMiddleware)
@@ -336,8 +339,16 @@ mountCrud(xxxRouter, xxxContract, xxxService, {
   defineContractRoute(xxxContract.all, {
     handler: async (c) => c.json(okBody(await listAllXxxs()), 200),
   }),
-  // 认证前的限流 / IP 校验放 preAuth；认证后追加的幂等 / 限流放 middleware；路由文件里不出现 authMiddleware / guard
-  // defineContractRoute(xxxContract.export, { preAuth: [sensitiveRateLimit], handler: … }),
+  // durable 操作：prepare 在受理事务内执行同步预检和审计快照，不执行外部调用
+  defineAutoDurableContractRoute(xxxContract.export, {
+    prepare: async (c) => {
+      const before = await ensureXxxExists(c.req.valid('param').id);
+      setAuditBeforeData(c, before);
+    },
+  }),
+  // 认证前的限流 / IP 校验放 preAuth；认证后追加的限流 / 平台侧账号限定放 middleware；
+  // 幂等由契约 command 元数据和路由包装统一处理，不手写幂等中间件或 Idempotency-Key headers
+  // defineContractRoute(xxxContract.download, { preAuth: [sensitiveRateLimit], handler: … }),
 ]);
 
 export default xxxRouter;

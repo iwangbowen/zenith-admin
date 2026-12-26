@@ -1,8 +1,8 @@
 /**
  * natural / protocol 不进入 Command Kernel 请求账本时的语义白名单。
  *
- * 新接口不得默认落入 natural/protocol：必须在白名单登记理由，或在契约命令定义中显式提供
- * `idempotencyReason`。公开聊天 Webhook 已迁移为 required 同步命令。
+ * 新接口必须登记理由，或在契约命令定义中显式提供
+ * `idempotencyReason`。公开聊天 Webhook 使用 required 同步命令。
  */
 export const COMMAND_IDEMPOTENCY_OPT_OUT_REASONS = [
   'auth-protocol',

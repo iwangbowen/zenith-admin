@@ -40,6 +40,7 @@
 7. 轮询用 `refetchInterval`（毫秒），条件轮询用函数形式
    `refetchInterval: (query) => hasRunning(query.state.data) ? 5000 : false`
 8. 一次性动作（`request.download`、验密、诊断类）可直接调用；WebSocket / SSE / xterm 流式逻辑不走 TanStack Query
+9. 写命令幂等与 durable 恢复由契约调用层统一处理：不手写 `Idempotency-Key` 生成 / 清空；durable 202 受理后自动写入 `sessionStorage` 的 `zenith:commands:v2` 多记录账本（按客户端类型 + 账号 + `commandId`），由入口挂载的 `CommandRecoveryProvider` 恢复终态并在成功后失效查询；页面用 `useRecoverableCommand()` 读取恢复状态、用 `useCommandStatus()` 轮询状态，不自行轮询 `/api/commands/{id}`。详见 [idempotency.md](./idempotency.md)。
 
 ---
 
@@ -137,7 +138,7 @@ key 由契约派生后，树形结构就是「资源键 → 操作名 → 输入
 「被改坏的精确写法」两种情况下都会通过，等于没测。
 
 参考实现：`hooks/queries/positions.ts`（回填 + 子资源）、`hooks/queries/cron-jobs.ts`
-（命令型副作用 + 静态 lookup 保护）、`hooks/queries/workflow-tasks.ts`（具名失效 helper + 幂等头保留）、
+（命令型副作用 + 静态 lookup 保护）、`hooks/queries/workflow-tasks.ts`（具名失效 helper + 统一动作分发）、
 `hooks/queries/drive.ts`（输入子集 key 与携带上下文的 mutation 变量），对应测试同名 `.test.tsx`。
 
 ---

@@ -70,7 +70,7 @@ WS 连接升级时记录 `tenantScopeId = getEffectiveTenantId(payload)` 与 `pl
 
 1. 新增 `redisTenantScope`，报表数据集缓存、物化缓存、查询配额计数加入租户段。
 2. 管理员登录失败防护 key 加入租户段，修复不同租户同名用户名共享失败计数 / 验证码挑战。
-3. 用户限流身份改用有效租户（含平台管理员 `viewingTenantId`）；原 Redis 幂等键已随 Command Kernel 持久化账本迁移删除。
+3. 用户限流身份使用有效租户（含平台管理员 `viewingTenantId`）；HTTP 请求幂等由 Command Kernel 持久化命令账本承担，不使用 Redis 幂等键。
 4. 修正三个遗漏 `REDIS_KEY_PREFIX` 的 key：`mp:callback:replay`、`iot:anomaly`、`file-storage:cors`。
 5. `/api/cache` 全量契约操作增加 `platformOnly: 'multi-tenant'`，缓存读取值增加命名空间校验。
 6. WebSocket Redis pub/sub 增加租户 / 平台作用域信封与连接索引，收口公告、分析、客服、IoT 广播。

@@ -54,7 +54,8 @@ packages/web/src/mocks/
 | `updateItem(list, id, patch, { notFoundMessage, now })` | 取记录并 `Object.assign` 补丁，`now` 存在时写入 `updatedAt` |
 | `removeByIds(list, ids)` | 按 id 集合就地删除，返回删除数量 |
 | `readFormOrJsonBody(request)`（`body.ts`） | 同一端点既收 `application/x-www-form-urlencoded` 又收 JSON（OAuth2 令牌类接口） |
-| `resolveIdempotent({ request, cache, run })`（`idempotency.ts`） | 按 `Idempotency-Key` 请求头缓存并回放结果 |
+| `runMockCommand(...)`（`command.ts`） | `mock(op)` 自动用于声明 `command` 的 JSON 写操作：校验 `Idempotency-Key`、canonical request hash、结果回放 / 409 / 425 / 503，以及 durable 202 与 `/api/commands/{id}` 状态查询；handler 不重复实现 |
+| `resolveIdempotent({ request, cache, run })`（`idempotency.ts`） | 仅用于未声明 `command` 或显式 `natural` / `protocol` 的少数接口按 `Idempotency-Key` 缓存回放 |
 
 所有构造函数的末位参数是原样透传的 `ResponseInit`：默认只在响应体里写 `code`（HTTP 仍是 200），
 需要同时设置 HTTP 状态码时显式写 `notFound('XXX 不存在', { status: 404 })`。
@@ -97,6 +98,9 @@ export function getNextXxxId(): number {
 list / detail / create / update / remove / removeBatch 生成内存 CRUD——列表筛选由契约 query 的 `x-filter` 语义驱动
 （keyword 按 `keyword` 声明的字段模糊匹配、enum / bool / id 与行上同名字段精确匹配、成对时间端点按 `dateField` 闭区间），
 `DELETE /batch` 自动先于 `/{id}`；自定义操作用 `mock(op, resolver)` 与派生结果拼在同一数组。
+
+- `mock(op, resolver)` 对声明 `command` 且 `kind === 'json'` 的操作自动委托 `runMockCommand`：校验标准 `Idempotency-Key`；`required` 缺键 / 非法键返回 400，同键不同请求返回 409；同键同请求回放缓存结果并带 `Command-Id` / `Idempotency-Replayed`；durable 返回 202 写入内存命令账本，由 `mocks/handlers/commands.ts` 提供 `GET /api/commands/{id}` 状态。resolver 只写业务结果，不手写幂等缓存或幂等键判断。
+- 只有未声明 `command` 或显式 `natural` / `protocol` 的接口，才在确有需要时使用 `resolveIdempotent()`。详见 [idempotency.md](./idempotency.md)。
 
 ```ts
 import { xxxContract, type Xxx } from '@zenith/shared/{业务域}';
