@@ -28,7 +28,6 @@ import { htmlSecurityHeadersMiddleware } from './lib/html-security-headers';
 import { errBody, internalErrorBody } from './lib/openapi-schemas';
 import { redactUrl } from './lib/sanitize';
 import { captureRequestException } from './lib/error-tracking/reporter';
-import { recordActiveSpanError } from './lib/telemetry-context';
 import { CONTRACT_SECURITY_SCHEMES } from './lib/contract-route';
 import { OAuth2Error, oauth2ErrorBody } from './lib/oauth2-error';
 import { SessionRevokedException, sessionRevokedBody } from './lib/session-liveness';
@@ -112,9 +111,11 @@ export function createAppWithDomains(
   app.use('*', registerMetrics);
   // 监控页指标采集（自带的轻量收集器，独立于 Prometheus）
   app.use('*', httpMetricsMiddleware);
-  app.use('*', httpOtelMetricsMiddleware);
-  if (config.otel.tracesEnabled) {
-    app.use('*', createHttpInstrumentationMiddleware());
+  if (config.otel.metricsEnabled) {
+    app.use('*', httpOtelMetricsMiddleware);
+  }
+  if (config.otel.tracesEnabled || config.otel.metricsEnabled) {
+    app.use('*', createHttpInstrumentationMiddleware({ disableTracing: !config.otel.tracesEnabled }));
   }
   app.use('*', requestId());
   // AsyncLocalStorage 上下文（允许 currentUser()/getCtx() 在辅助函数中零参取值）
@@ -418,15 +419,11 @@ export function createAppWithDomains(
       return c.json(oauth2ErrorBody(err), err.status);
     }
     if (err instanceof HTTPException) {
-      if (err.status >= 500) {
-        recordActiveSpanError(err);
-        void captureRequestException(err, c, { status: err.status });
-      }
+      if (err.status >= 500) void captureRequestException(err, c, { status: err.status });
       // 会话已吊销：文案之外附带机读原因，登录页据此展示「已在其他设备登录」等精确提示
       if (err instanceof SessionRevokedException) return c.json(sessionRevokedBody(err.reason), 401);
       return c.json(errBody(err.message || STATUS_CODES[err.status] || '请求失败', err.status), err.status);
     }
-    recordActiveSpanError(err);
     void captureRequestException(err, c, { status: 500 });
     logger.error('[Unhandled Error]', err);
     return c.json(internalErrorBody(c.get('requestId')), 500);

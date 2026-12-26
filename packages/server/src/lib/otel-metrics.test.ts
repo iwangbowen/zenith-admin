@@ -13,41 +13,36 @@ vi.mock('../config', () => ({ config: { otel: state } }));
 import { httpOtelMetricsMiddleware, recordHttpServerMetric } from './otel-metrics';
 
 const counterAdd = vi.fn();
-const durationRecord = vi.fn();
+const createHistogram = vi.fn();
 
 beforeEach(() => {
   state.enabled = true;
   state.metricsEnabled = true;
   counterAdd.mockReset();
-  durationRecord.mockReset();
+  createHistogram.mockReset();
   vi.spyOn(metrics, 'getMeter').mockReturnValue({
     createCounter: () => ({ add: counterAdd }),
-    createHistogram: () => ({ record: durationRecord }),
+    createHistogram,
   } as never);
 });
 
 afterEach(() => vi.restoreAllMocks());
 
 describe('OTel HTTP metrics', () => {
-  it('records low-cardinality request count and duration', () => {
-    recordHttpServerMetric({ method: 'GET', route: '/api/items/:id', statusCode: 200, durationMs: 250 });
+  it('records low-cardinality request count without duplicating the @hono/otel duration histogram', () => {
+    recordHttpServerMetric({ method: 'GET', route: '/api/items/:id', statusCode: 200 });
     expect(counterAdd).toHaveBeenCalledWith(1, {
       'http.request.method': 'GET',
       'http.route': '/api/items/:id',
       'http.response.status_code': 200,
     });
-    expect(durationRecord).toHaveBeenCalledWith(0.25, {
-      'http.request.method': 'GET',
-      'http.route': '/api/items/:id',
-      'http.response.status_code': 200,
-    });
+    expect(createHistogram).not.toHaveBeenCalled();
   });
 
   it('does nothing when the metrics signal is disabled', () => {
     state.metricsEnabled = false;
-    recordHttpServerMetric({ method: 'GET', route: '/api/items/:id', statusCode: 200, durationMs: 10 });
+    recordHttpServerMetric({ method: 'GET', route: '/api/items/:id', statusCode: 200 });
     expect(counterAdd).not.toHaveBeenCalled();
-    expect(durationRecord).not.toHaveBeenCalled();
   });
 
   it('records the matched route template after Hono restores middleware route state', async () => {
@@ -59,7 +54,6 @@ describe('OTel HTTP metrics', () => {
       1,
       expect.objectContaining({ 'http.route': '/api/items/:id', 'http.request.method': 'GET' }),
     );
-    expect(durationRecord).toHaveBeenCalledOnce();
   });
 
   it('records a 500 when the handler throws and never masks metrics failures', async () => {
@@ -75,8 +69,6 @@ describe('OTel HTTP metrics', () => {
     counterAdd.mockImplementation(() => {
       throw new Error('sdk down');
     });
-    expect(() =>
-      recordHttpServerMetric({ method: 'GET', route: '/api/ok', statusCode: 200, durationMs: 1 }),
-    ).not.toThrow();
+    expect(() => recordHttpServerMetric({ method: 'GET', route: '/api/ok', statusCode: 200 })).not.toThrow();
   });
 });

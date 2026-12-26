@@ -67,6 +67,26 @@ describe('emitOtelLog', () => {
     expect(second.attributes.count).toBe(4);
   });
 
+  it('extracts nested Error values from structured log fields', () => {
+    const error = new Error('nested boom');
+    emitOtelLog('error', [{ err: error, operation: 'sync' }, 'sync failed']);
+    const record = emit.mock.calls[0]?.[0];
+    expect(record).toMatchObject({
+      body: 'sync failed',
+      exception: error,
+      attributes: { operation: 'sync' },
+    });
+
+    emit.mockReset();
+    emitOtelLog('error', ['request failed', { error, requestId: 'r-1' }]);
+    const second = emit.mock.calls[0]?.[0];
+    expect(second).toMatchObject({
+      body: 'request failed',
+      exception: error,
+      attributes: { requestId: 'r-1' },
+    });
+  });
+
   it('maps non-object arguments and never lets exporter failures escape', () => {
     emitOtelLog('debug', [123, null, 'part']);
     const record = emit.mock.calls[0]?.[0];

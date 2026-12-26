@@ -57,6 +57,17 @@ describe('instrumentRedisClient', () => {
       expect.anything(),
     );
     expect(span.end).toHaveBeenCalledOnce();
+
+    const scoped = Object.assign(
+      fakeClient(async () => 'OK'),
+      { options: { db: 7 } },
+    );
+    await instrumentRedisClient(scoped as never).sendCommand({ name: 'Ping' } as never);
+    expect(startSpan).toHaveBeenLastCalledWith(
+      'redis ping',
+      { attributes: { 'db.system': 'redis', 'db.operation': 'ping', 'db.namespace': '7' } },
+      expect.anything(),
+    );
   });
 
   it('records command failures and rethrows', async () => {

@@ -58,6 +58,14 @@ function buildAttributes(record: Record<string, unknown>): Attributes {
   return attributes;
 }
 
+function nestedError(record: Record<string, unknown>): Error | undefined {
+  for (const key of ['err', 'error'] as const) {
+    const value = record[key];
+    if (value instanceof Error) return value;
+  }
+  return undefined;
+}
+
 let cachedLogger: ReturnType<typeof logs.getLogger> | null = null;
 
 function getLogger(): ReturnType<typeof logs.getLogger> {
@@ -78,20 +86,24 @@ export function emitOtelLog(level: OtelLogLevel, args: readonly unknown[]): void
     if (typeof first === 'string') {
       body = first;
       if (second instanceof Error) exception = second;
-      else if (second && typeof second === 'object') attributes = buildAttributes(second as Record<string, unknown>);
-      else if (second !== undefined) attributes = buildAttributes({ meta: second });
+      else if (second && typeof second === 'object') {
+        const record = second as Record<string, unknown>;
+        attributes = buildAttributes(record);
+        exception = nestedError(record);
+      } else if (second !== undefined) attributes = buildAttributes({ meta: second });
     } else if (first instanceof Error) {
       exception = first;
       body = typeof second === 'string' ? second : first.message;
     } else if (first && typeof first === 'object') {
-      attributes = buildAttributes(first as Record<string, unknown>);
+      const record = first as Record<string, unknown>;
+      attributes = buildAttributes(record);
+      exception = nestedError(record);
       body =
         typeof second === 'string'
           ? second
           : rest.length > 0
             ? rest.map((part) => (part instanceof Error ? part.message : String(part))).join(' ')
             : '';
-      if (first instanceof Error) exception = first;
     } else {
       body = [first, second, ...rest]
         .filter((part) => part !== undefined && part !== null)

@@ -101,10 +101,6 @@ async function shutdown(signal: NodeJS.Signals) {
     if (apiRole) await apiRole.stopIngress();
     if (workerRole) await workerRole.stopIngress();
     metricsSampler.stop();
-    // flush OTel span 缓冲：BatchSpanProcessor 按批发送（默认 ~5s 一批），不 flush 则每次停机
-    // 固定丢失最后一批未导出的 span。放在清理链前部：监听已关闭、span 已完整，且导出走
-    // 独立 HTTP 出口，不依赖后续 DB/Redis；未启用 OTel 时为 no-op
-    await withTimeout('shutdownTelemetry', shutdownTelemetry(), config.otel.shutdownTimeoutMs);
     // 异常日志缓冲写完（带 3s 上限）：停机瞬间的失败最值得留下
     await stopErrorReporter(3_000);
     // pg-boss：worker 等在飞作业收尾（预算 = 硬闸留出 10s 给后续步骤，并传入 pg-boss 的 graceful timeout），
@@ -116,6 +112,8 @@ async function shutdown(signal: NodeJS.Signals) {
     await withTimeout('closeDb', closeDb(), 5_000);
     await withTimeout('closeRedis', closeRedis(), 5_000);
     logger.info('Server shutdown complete');
+    // 最后刷新 OTel：确保排空期间的 worker Span、日志和停机日志全部进入导出缓冲后再关闭 SDK。
+    await withTimeout('shutdownTelemetry', shutdownTelemetry(), config.otel.shutdownTimeoutMs);
   } catch (err) {
     logger.error('Error during shutdown', err);
   } finally {

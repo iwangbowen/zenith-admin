@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   currentOtelSpanId,
   currentOtelTraceId,
-  recordActiveSpanError,
   withAsyncSpan,
   withPersistedBusinessBatchSpan,
   withPersistedBusinessSpan,
@@ -127,7 +126,7 @@ describe('telemetry context', () => {
     expect(span.end).toHaveBeenCalledOnce();
   });
 
-  it('restores the first persisted trace for a batch and links sibling traces plus trigger', async () => {
+  it('restores the first persisted trace for a batch and links unique sibling traces plus trigger', async () => {
     const span = { end: vi.fn(), recordException: vi.fn(), setStatus: vi.fn() };
     const activeContext = { traceId: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', spanId: 'bbbbbbbbbbbbbbbb', traceFlags: 1 };
     vi.spyOn(trace, 'getActiveSpan').mockReturnValue({ spanContext: () => activeContext } as never);
@@ -141,6 +140,7 @@ describe('telemetry context', () => {
     await withPersistedBusinessBatchSpan(
       'test.batch',
       [
+        { traceParent: '00-11111111111111111111111111111111-2222222222222222-01', traceState: null },
         { traceParent: '00-11111111111111111111111111111111-2222222222222222-01', traceState: null },
         { traceParent: '00-33333333333333333333333333333333-4444444444444444-01', traceState: null },
         null,
@@ -156,18 +156,29 @@ describe('telemetry context', () => {
     ]);
   });
 
-  it('records errors on the active span and wraps queue sends only when no span is active', async () => {
+  it('falls back to the active context when persisted traceparent is invalid', async () => {
+    const span = { end: vi.fn(), recordException: vi.fn(), setStatus: vi.fn() };
+    const startActiveSpan = vi.fn((_name: string, _options: unknown, callback: (span: unknown) => unknown) =>
+      callback(span),
+    );
+    vi.spyOn(trace, 'getTracer').mockReturnValue({ startActiveSpan } as never);
+    await withPersistedBusinessSpan(
+      'test.invalid',
+      { traceParent: 'not-a-valid-traceparent', traceState: null },
+      () => 'ok',
+    );
+    expect(startActiveSpan).toHaveBeenCalledOnce();
+    expect(startActiveSpan.mock.calls[0]).toHaveLength(3);
+    expect(span.end).toHaveBeenCalledOnce();
+  });
+
+  it('wraps queue sends only when no span is active', async () => {
     const active = {
       recordException: vi.fn(),
       setStatus: vi.fn(),
       spanContext: () => ({ traceId: TRACE_ID, spanId: SPAN_ID, traceFlags: 1 }),
     };
     const getActiveSpan = vi.spyOn(trace, 'getActiveSpan').mockReturnValue(active as never);
-    const error = new Error('failed');
-    expect(() => recordActiveSpanError(error)).not.toThrow();
-    expect(active.recordException).toHaveBeenCalledWith(error);
-    expect(active.setStatus).toHaveBeenCalledWith({ code: SpanStatusCode.ERROR, message: 'failed' });
-
     const startActiveSpan = vi.fn((_name: string, _options: unknown, callback: (span: unknown) => unknown) =>
       callback({ end: vi.fn(), recordException: vi.fn(), setStatus: vi.fn() }),
     );

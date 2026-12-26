@@ -100,6 +100,7 @@ describe('instrumented fetch', () => {
     });
     await expect(failing('/api/orders')).resolves.toHaveProperty('status', 503);
     expect(spans[0]?.record.status).toEqual({ code: SpanStatusCode.ERROR, message: 'HTTP 503' });
+    expect(spans[0]?.record.attributes['error.type']).toBe('503');
     expect(onErrorLog).toHaveBeenCalledWith(
       expect.objectContaining({
         severity: 'ERROR',

@@ -16,13 +16,15 @@ export function instrumentRedisClient(client: Redis): Redis {
     }
     const command = args[0] as { name?: unknown } | undefined;
     const operation = typeof command?.name === 'string' ? command.name.toLowerCase().slice(0, 32) : 'unknown';
+    const clientDb = (client.options as { db?: unknown } | undefined)?.db;
+    const namespace = typeof clientDb === 'number' ? clientDb : config.redis.db;
     const span = trace.getTracer('zenith.server').startSpan(
       `redis ${operation}`,
       {
         attributes: {
           'db.system': 'redis',
           'db.operation': operation,
-          'db.namespace': String(config.redis.db),
+          'db.namespace': String(namespace),
         },
       },
       context.active(),

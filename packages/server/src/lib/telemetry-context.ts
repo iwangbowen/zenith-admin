@@ -1,5 +1,4 @@
 import {
-  context,
   isSpanContextValid,
   propagation,
   ROOT_CONTEXT,
@@ -33,7 +32,7 @@ export function currentPersistedOtelContext(): PersistedOtelContext {
   const spanContext = trace.getActiveSpan()?.spanContext();
   if (!spanContext || !isSpanContextValid(spanContext)) return { traceParent: null, traceState: null };
   return {
-    traceParent: `00-${spanContext.traceId}-${spanContext.spanId}-${(spanContext.traceFlags & 1).toString(16).padStart(2, '0')}`,
+    traceParent: `00-${spanContext.traceId}-${spanContext.spanId}-${(spanContext.traceFlags & 0xff).toString(16).padStart(2, '0')}`,
     traceState: spanContext.traceState?.serialize() || null,
   };
 }
@@ -42,10 +41,11 @@ function extractPersistedContext(persisted: PersistedOtelContext | null | undefi
   if (!persisted?.traceParent) return null;
   const carrier: Record<string, string> = { traceparent: persisted.traceParent };
   if (persisted.traceState) carrier.tracestate = persisted.traceState;
-  return propagation.extract(ROOT_CONTEXT, carrier, {
+  const extracted = propagation.extract(ROOT_CONTEXT, carrier, {
     get: (input, key) => input[key],
     keys: (input) => Object.keys(input),
   });
+  return spanContextFromContext(extracted) ? extracted : null;
 }
 
 const ASYNC_SPAN_ATTRIBUTE_LIMIT = 12;
@@ -194,6 +194,7 @@ export function withPersistedBusinessBatchSpan<T>(
       parentContext = extracted;
       parentTraceId = spanContext.traceId;
       parentSpanId = spanContext.spanId;
+      seen.add(`${spanContext.traceId}:${spanContext.spanId}`);
       continue;
     }
     const key = `${spanContext.traceId}:${spanContext.spanId}`;
@@ -223,21 +224,6 @@ export function withPersistedBusinessBatchSpan<T>(
   );
 }
 
-/** Record an exception on the active span (used by HTTP/global error boundaries). */
-export function recordActiveSpanError(error: unknown): void {
-  const span = trace.getActiveSpan();
-  if (!span) return;
-  try {
-    span.recordException(error instanceof Error ? error : String(error));
-    span.setStatus({
-      code: SpanStatusCode.ERROR,
-      message: error instanceof Error ? error.message.slice(0, ASYNC_SPAN_VALUE_LIMIT) : 'operation_failed',
-    });
-  } catch {
-    /* observability must never affect error handling */
-  }
-}
-
 /** Ensure queue sends outside business/HTTP spans still have a producer parent span. */
 export function withQueueProducerSpan<T>(queue: string, fn: () => T | Promise<T>, attributes?: Attributes): Promise<T> {
   const active = trace.getActiveSpan()?.spanContext();
@@ -248,14 +234,5 @@ export function withQueueProducerSpan<T>(queue: string, fn: () => T | Promise<T>
     'messaging.destination.name': queue,
     'zenith.queue.name': queue,
     ...attributes,
-  });
-}
-
-/** Inject the configured W3C propagation context into a Fetch Headers carrier. */
-export function injectOtelHeaders(headers: Headers): void {
-  propagation.inject(context.active(), headers, {
-    set(carrier, key, value) {
-      carrier.set(key, value);
-    },
   });
 }

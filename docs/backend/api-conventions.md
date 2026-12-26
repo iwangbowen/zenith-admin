@@ -297,7 +297,7 @@ Command 执行日志自动附带 `commandId`（与 `correlationId` 并列）；`
 | `OTEL_SHUTDOWN_TIMEOUT_MS` | `10000` | 停机刷新超时（毫秒） |
 | `OTEL_EXPORTER_OTLP_HEADERS` | 空 | 导出请求头（鉴权凭证仅保存在服务端） |
 
-`OTEL_ENABLED=true` 时默认启用 Trace；Metrics / Logs 需显式配置对应 exporter 或专用 endpoint。`@hono/otel` 采集请求 Span（附带 `x-request-id`、`user-agent`），全局错误边界在活动 Span 上记录异常与 ERROR 状态；Pino 日志经主线程桥接写入 OTel Logs，pg-boss、postgres-js、`pg`、Redis 与出站 HTTP 的 Span / Metrics 以及账本型 Worker 的持久化 Trace 上下文与 Span Link 规则见 [OpenTelemetry 观测](../ops/opentelemetry.md)。
+`OTEL_ENABLED=true` 时默认启用 Trace；Metrics / Logs 需显式配置对应 exporter 或专用 endpoint。`@hono/otel` 采集请求 Span（附带 `x-request-id`、`user-agent`），并对未处理异常与 5xx 记录异常事件与 ERROR 状态；Pino 日志经主线程桥接写入 OTel Logs，pg-boss、postgres-js、`pg`、Redis 与出站 HTTP 的 Span / Metrics 以及账本型 Worker 的持久化 Trace 上下文与 Span Link 规则见 [OpenTelemetry 观测](../ops/opentelemetry.md)。
 
 ## 共享约定
 

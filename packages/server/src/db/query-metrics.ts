@@ -69,8 +69,8 @@ function canTraceQuery(): boolean {
 
 function observeQuery(value: unknown, text?: unknown, params?: unknown): unknown {
   const observer = observerScope.getStore();
-  const traceAttributes = canTraceQuery() ? queryTraceAttributes(text) : null;
-  if (!observer && !traceAttributes) return value;
+  const tracingEnabled = config.otel.enabled && config.otel.tracesEnabled;
+  if (!observer && !tracingEnabled) return value;
   if (!value || typeof value !== 'object' || !('then' in value) || typeof value.then !== 'function') return value;
   const query = value as { then: (...args: unknown[]) => unknown };
   const then = query.then;
@@ -82,6 +82,8 @@ function observeQuery(value: unknown, text?: unknown, params?: unknown): unknown
     if (!started) {
       started = true;
       began = performance.now();
+      // Capture the active parent when execution starts, not when the lazy query was built.
+      const traceAttributes = canTraceQuery() ? queryTraceAttributes(text) : null;
       if (traceAttributes) {
         const operation = traceAttributes['db.operation'];
         span = trace
@@ -95,16 +97,19 @@ function observeQuery(value: unknown, text?: unknown, params?: unknown): unknown
       const elapsed = performance.now() - began;
       if (span) {
         if (error !== undefined) {
+          // Query errors may embed bound parameter values; export only a generic failure message.
+          const code = error instanceof Error ? (error as Error & { code?: unknown }).code : undefined;
           const detail =
-            error instanceof Error
-              ? error.message
-              : typeof error === 'string' || typeof error === 'number' || typeof error === 'boolean'
-                ? String(error)
-                : 'database_query_failed';
-          span.recordException(error instanceof Error ? error : detail);
+            typeof code === 'string' || typeof code === 'number'
+              ? `database_query_failed (code ${String(code).slice(0, 32)})`
+              : 'database_query_failed';
+          span.recordException({
+            name: error instanceof Error ? error.name || 'Error' : 'DatabaseQueryError',
+            message: detail,
+          });
           span.setStatus({
             code: SpanStatusCode.ERROR,
-            message: detail.slice(0, 128),
+            message: detail,
           });
         }
         span.end();

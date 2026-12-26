@@ -61,7 +61,7 @@ describe('telemetry status and span sanitization', () => {
     });
   });
 
-  it('strips raw SQL attributes from database spans without mutating the source span', () => {
+  it('strips raw SQL attributes and error details from database spans without mutating the source span', () => {
     const source = {
       name: 'pg.query:SELECT zenith_admin',
       attributes: {
@@ -71,6 +71,7 @@ describe('telemetry status and span sanitization', () => {
         'db.postgresql.values': ['42'],
         'db.namespace': 'zenith_admin',
       },
+      status: { code: 2, message: 'invalid input syntax for integer: "secret-value"' },
     };
     const sanitized = stripSensitiveDbAttributes(source);
     expect(sanitized).not.toBe(source);
@@ -78,7 +79,9 @@ describe('telemetry status and span sanitization', () => {
       'db.system.name': 'postgresql',
       'db.namespace': 'zenith_admin',
     });
+    expect(sanitized.status).toEqual({ code: 2, message: 'database_query_failed' });
     expect(source.attributes['db.query.text']).toContain('select * from users');
+    expect(source.status.message).toContain('secret-value');
 
     const unrelated = { attributes: { 'http.request.method': 'GET' } };
     expect(stripSensitiveDbAttributes(unrelated)).toBe(unrelated);

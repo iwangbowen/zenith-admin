@@ -93,13 +93,24 @@ function isCollectorUrl(url: string, ignored: readonly string[]): boolean {
 
 const SENSITIVE_DB_SPAN_ATTRIBUTES = ['db.query.text', 'db.statement', 'db.postgresql.values'] as const;
 
-export function stripSensitiveDbAttributes<T extends { attributes: Record<string, unknown> }>(span: T): T {
+export function stripSensitiveDbAttributes<
+  T extends {
+    attributes: Record<string, unknown>;
+    status?: { code?: number; message?: string };
+  },
+>(span: T): T {
   if (!SENSITIVE_DB_SPAN_ATTRIBUTES.some((key) => key in span.attributes)) return span;
   const attributes = { ...span.attributes };
   for (const key of SENSITIVE_DB_SPAN_ATTRIBUTES) delete attributes[key];
+  const rawStatus = span.status;
+  const status =
+    rawStatus && typeof rawStatus.message === 'string' && rawStatus.message
+      ? { ...rawStatus, message: 'database_query_failed' }
+      : rawStatus;
   return new Proxy(span, {
     get(target, property, receiver) {
       if (property === 'attributes') return attributes;
+      if (property === 'status' && status !== undefined) return status;
       return Reflect.get(target, property, receiver);
     },
   });
@@ -185,7 +196,7 @@ export const initTelemetry = async (): Promise<boolean> => {
                   : undefined,
               ),
               exportIntervalMillis: config.otel.metricExportIntervalMs,
-              exportTimeoutMillis: Math.max(1000, Math.min(30_000, config.otel.metricExportIntervalMs)),
+              exportTimeoutMillis: Math.min(30_000, config.otel.metricExportIntervalMs),
             }),
           ]
         : [];

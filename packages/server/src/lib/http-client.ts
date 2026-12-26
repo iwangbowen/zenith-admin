@@ -5,7 +5,6 @@ import { formatDateTime } from './datetime';
 import { config } from '../config';
 import logger from './logger';
 import { currentCorrelationId } from './trace-context';
-import { injectOtelHeaders } from './telemetry-context';
 import { assertOutsideEventConsumer } from './domain-events/context';
 import { assertSafeOutboundUrl, createSafeOutboundLookup } from './outbound-url';
 import {
@@ -255,13 +254,12 @@ export async function httpRequest(url: string, opts: HttpRequestOptions = {}): P
   const headers = new Headers(headersInit);
   const reqBody = normalizeBody(body, headers);
 
-  // 链路传播：X-Request-Id 保留业务排障关联；W3C traceparent 由 OTel 当前
-  // context 注入，避免用业务 ID 手工伪造 trace/span 父子关系。
+  // 链路传播：X-Request-Id 保留业务排障关联；W3C traceparent 由 UndiciInstrumentation
+  // 在创建出站 CLIENT Span 后统一注入，这里不再手工注入，避免请求头中出现重复的 traceparent。
   const correlationId = currentCorrelationId();
   if (correlationId && !headers.has('X-Request-Id')) {
     headers.set('X-Request-Id', correlationId);
   }
-  if (!headers.has('traceparent')) injectOtelHeaders(headers);
 
   if (ssrfProtection && proxy) {
     throw new HttpClientError('SSRF-protected requests cannot use a proxy', { status: 0, url: safeUrl });

@@ -85,7 +85,7 @@ function resolveParentContext(getParentSpan?: () => Span | undefined) {
 function formatTraceparent(span: Span): string | null {
   const spanContext = span.spanContext();
   if (!isSpanContextValid(spanContext)) return null;
-  return `00-${spanContext.traceId}-${spanContext.spanId}-${(spanContext.traceFlags & 1).toString(16).padStart(2, '0')}`;
+  return `00-${spanContext.traceId}-${spanContext.spanId}-${(spanContext.traceFlags & 0xff).toString(16).padStart(2, '0')}`;
 }
 
 /**
@@ -186,6 +186,7 @@ export function createInstrumentedFetch(options: FetchInstrumentationOptions): t
             if (span) {
               span.setAttribute('http.response.status_code', response.status);
               if (response.status >= 500) {
+                span.setAttribute('error.type', String(response.status));
                 span.setStatus({ code: SpanStatusCode.ERROR, message: `HTTP ${response.status}` });
               }
             }

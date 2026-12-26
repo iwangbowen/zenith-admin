@@ -129,6 +129,7 @@ export function createWebTelemetryRuntime(options: WebTelemetryRuntimeOptions): 
     : undefined;
 
   let tracer: Tracer | undefined;
+  let traceProvider: WebTracerProvider | undefined;
   if (options.tracesEnabled) {
     const exporter = createOtlpSpanExporter({
       url: options.tracesUrl,
@@ -142,7 +143,7 @@ export function createWebTelemetryRuntime(options: WebTelemetryRuntimeOptions): 
       maxExportBatchSize: 128,
       exportTimeoutMillis: 10_000,
     });
-    const provider = new WebTracerProvider({
+    traceProvider = new WebTracerProvider({
       resource: resourceFromAttributes(resourceAttributes),
       sampler: createSampler(options.traceSampleRate),
       spanLimits: {
@@ -153,7 +154,7 @@ export function createWebTelemetryRuntime(options: WebTelemetryRuntimeOptions): 
       },
       spanProcessors: [processor],
     });
-    tracer = provider.getTracer(SCOPE_NAME, options.serviceVersion);
+    tracer = traceProvider.getTracer(SCOPE_NAME, options.serviceVersion);
   }
 
   let activeNavigationSpan: Span | undefined;
@@ -245,19 +246,18 @@ export function createWebTelemetryRuntime(options: WebTelemetryRuntimeOptions): 
     routerInstrument(router);
   };
 
+  const flushTelemetry = () => {
+    void traceProvider?.forceFlush().catch(() => {});
+    void metrics?.flush(true).catch(() => {});
+    void logs?.flush(true).catch(() => {});
+  };
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') {
-        void metrics?.flush(true);
-        void logs?.flush(true);
-      }
+      if (document.visibilityState === 'hidden') flushTelemetry();
     });
   }
   if (typeof globalThis.addEventListener === 'function') {
-    globalThis.addEventListener('pagehide', () => {
-      void metrics?.flush(true);
-      void logs?.flush(true);
-    });
+    globalThis.addEventListener('pagehide', flushTelemetry);
   }
 
   return {

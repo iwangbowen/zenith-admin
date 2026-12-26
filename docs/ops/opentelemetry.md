@@ -65,12 +65,11 @@ Trace 后端 / Prometheus 兼容指标后端 / Logs 后端
 
 ### HTTP 与错误
 
-- `@hono/otel` 为每个请求创建服务端 Span（`METHOD 路由模板`，仅记录匹配后的模板，避免高基数）。开启 Trace 时采集请求 / 响应头 `x-request-id`、`user-agent`。
-- 全局错误边界 `app.onError` 对未处理异常和 5xx `HTTPException` 调用 `recordActiveSpanError`，在活动 Span 上记录异常事件与 ERROR 状态；同时沿用原有异常采集与日志。
-- HTTP Metrics 由 `lib/otel-metrics.ts` 上报：
-  - `http.server.request.duration`（Histogram，单位 `s`）
-  - `http.server.request.count`（Counter，单位 `1`）
-  - 属性：`http.request.method`、`http.route`（路由模板）、`http.response.status_code`。
+- `@hono/otel` 为每个请求创建服务端 Span（`METHOD 路由模板`，仅记录匹配后的模板，避免高基数；`url.full` 去除查询串并把数值 / UUID / 长十六进制路径段归一化为 `:id`）。开启 Trace 时采集请求 / 响应头 `x-request-id`、`user-agent`。
+- 未处理异常与 5xx `HTTPException` 在请求收尾时由 `@hono/otel` 在服务端 Span 上记录异常事件、ERROR 状态与 `http.error.type`；`app.onError` 继续负责原有异常采集与日志，不再重复写入 Span 异常。
+- HTTP Metrics：
+  - `@hono/otel` 上报 `http.server.request.duration`（Histogram，单位 `s`）、`http.server.active_requests`（UpDownCounter），并在仅启用 Metrics 时以禁用 Span 模式挂载；
+  - `lib/otel-metrics.ts` 仅上报 `http.server.request.count`（Counter，单位 `1`），属性为 `http.request.method`、`http.route`（路由模板）、`http.response.status_code`，避免同名 duration 直方图重复导出。
 
 ### Pino 日志桥接
 
@@ -95,14 +94,14 @@ Trace 后端 / Prometheus 兼容指标后端 / Logs 后端
 - 主业务库（postgres-js）通过公共查询 wrapper 在 `then()` 执行阶段记录 `db.query <operation>` Span：
   - 仅在存在有效活动父 Span 且开启 Trace 时创建；
   - 属性仅包含 `db.system=postgresql`、`db.operation`（小写 SQL 操作）与 `db.sql.table`（表名），不记录 SQL 参数与原始语句；
-  - 失败时记录异常事件与 ERROR 状态。
-- `pg` 驱动（pg-boss 等）使用 `PgInstrumentation({ requireParentSpan: true })`，仅在已有父 Span 时创建数据库 Span，过滤连接池轮询等无父级查询；关闭 enhanced database reporting，并在导出前移除 `db.query.text`、`db.statement`、`db.postgresql.values`，不携带原始 SQL 文本与参数。
-- Redis 通过项目内 `sendCommand` 包装在存在活动 Span 时记录 `redis <command>` Span，属性为 `db.system=redis`、`db.operation`（小写命令名）、`db.namespace`（DB 编号）；不记录 key / value。
+  - 失败时仅记录通用错误类型与 PostgreSQL 错误码，不携带可能包含参数值的原始错误文案。
+- `pg` 驱动（pg-boss 等）使用 `PgInstrumentation({ requireParentSpan: true })`，仅在已有父 Span 时创建数据库 Span，过滤连接池轮询等无父级查询；关闭 enhanced database reporting，并在导出前移除 `db.query.text`、`db.statement`、`db.postgresql.values`，同时将数据库 Span 的失败状态脱敏为通用错误文案，不携带原始 SQL 文本与参数。
+- Redis 通过项目内 `sendCommand` 包装在存在活动 Span 时记录 `redis <command>` Span，属性为 `db.system=redis`、`db.operation`（小写命令名）、`db.namespace`（客户端实际 DB 编号）；不记录 key / value。
 
 ### 出站 HTTP 与 Undici
 
-- `lib/http-client.ts` 自动为出站请求注入 W3C `traceparent`。
-- `UndiciInstrumentation` 为 Undici / fetch 出站请求创建客户端 Span，并忽略发往 Collector 自身 OTLP endpoint 的请求，避免自激追踪。
+- `UndiciInstrumentation` 为 Undici / fetch 出站请求创建客户端 Span，并自动注入该 CLIENT Span 的 W3C `traceparent`；业务代码与 `lib/http-client.ts` 不再手工重复注入，避免请求头中出现多个 `traceparent`。
+- 忽略发往 Collector 自身 OTLP endpoint 的请求，避免自激追踪。
 - 使用 W3C Trace Context 传播，不默认启用 Baggage。
 
 ## 浏览器端配置与采集
@@ -148,7 +147,7 @@ Trace 后端 / Prometheus 兼容指标后端 / Logs 后端
   - 5xx 响应标记 Span ERROR 并写错误日志；网络异常记录异常事件 / ERROR 状态并写错误日志；`AbortError` 只标记 `http.request.aborted`，不产生错误日志与错误计数；
   - 忽略 `/otel/*`、`/api/analytics*`、`/api/frontend-errors`、`/api/public/cms/telemetry` 以及配置的 OTLP endpoint，避免自激与噪声。
 - 路由 Span：订阅 TanStack Router 的 `onBeforeNavigate` / `onResolved`（仅处理 `pathChanged !== false` 的导航），Span 名形如 `route /users/$id`，属性 `frontend.route`（路由模板）与 `frontend.navigation.duration_ms`；导航期间发起的 `fetch` 以该路由 Span 为父级。
-- Span 数量与属性有上限：属性数量 32、值长度 256、事件 16、Link 8；批量导出延迟 3 秒，页面隐藏或卸载时自动刷新。
+- Span 数量与属性有上限：属性数量 32、值长度 256、事件 16、Link 8；批量导出延迟 3 秒，页面隐藏或卸载时刷新 Trace、Metrics 与 Logs。
 
 ### Metrics
 

@@ -75,7 +75,9 @@ describe('postgres query OTel spans', () => {
     vi.spyOn(trace, 'getTracer').mockReturnValue({ startSpan: vi.fn(() => span) } as never);
     const query = new LazyQuery();
     const client = instrumentPostgresClient(clientFor(query));
-    const error = new Error('duplicate key');
+    const error = Object.assign(new Error('duplicate key value (email)=(secret@example.com)'), {
+      code: '23505',
+    });
     const seen: number[] = [];
     await withDbQueryObserver(
       (elapsed) => seen.push(elapsed),
@@ -86,8 +88,15 @@ describe('postgres query OTel spans', () => {
       },
     );
     expect(seen).toHaveLength(1);
-    expect(span.recordException).toHaveBeenCalledWith(error);
-    expect(span.setStatus).toHaveBeenCalledWith({ code: SpanStatusCode.ERROR, message: 'duplicate key' });
+    expect(span.recordException).toHaveBeenCalledWith({
+      name: 'Error',
+      message: 'database_query_failed (code 23505)',
+    });
+    expect(span.setStatus).toHaveBeenCalledWith({
+      code: SpanStatusCode.ERROR,
+      message: 'database_query_failed (code 23505)',
+    });
+    expect(JSON.stringify(span.setStatus.mock.calls)).not.toContain('secret@example.com');
     expect(span.end).toHaveBeenCalledOnce();
   });
 
