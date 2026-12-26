@@ -147,10 +147,15 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       clearImpersonationMarker();
       localStorage.setItem(TOKEN_KEY, token.accessToken);
       localStorage.setItem(REFRESH_TOKEN_KEY, token.refreshToken);
-      setHasCredentials(true);
-      const session = fetchCurrentSession();
-      prefetchLoggedInShell(queryClient, session);
-      await session;
+      // 先完成 /me 再打开 hasCredentials：否则 App 会因会话查询未就绪进入 checking，
+      // 卸载整个 Router 与登录页，随后重新挂载登录页造成「刷新一下又回到登录页」的闪动。
+      try {
+        const session = fetchCurrentSession();
+        prefetchLoggedInShell(queryClient, session);
+        await session;
+      } finally {
+        if (hasCredentialsRef.current) setHasCredentials(true);
+      }
     },
     [clearIdentityCache, fetchCurrentSession, queryClient],
   );
