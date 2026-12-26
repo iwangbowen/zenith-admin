@@ -14,3 +14,26 @@ export function cronSecondsIgnored(expression: string): boolean {
   const fields = expression.trim().split(/\s+/);
   return fields.length === 6 && fields[0] !== '0';
 }
+
+/** pg-boss 通过 FREQ= 或 iCalendar 行前缀识别 RFC 5545 RRULE 表达式 */
+export function isRecurrenceRule(expression: string): boolean {
+  return expression
+    .trim()
+    .split(/\r?\n/)
+    .some(
+      (line) => /^(?:DTSTART|RRULE|RDATE|EXDATE)\s*[;:]/i.test(line.trim()) || /(?:^|[;\s])FREQ=/i.test(line.trim()),
+    );
+}
+
+/** 按调度精度归一化表达式：分钟级去掉 6 段 Cron 的秒位，秒级与 RRULE 保留原始表达式。 */
+export function schedulerExpression(expression: string, precision: 'minute' | 'second' = 'minute'): string {
+  const trimmed = expression.trim();
+  if (isRecurrenceRule(trimmed)) {
+    return trimmed
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .join('\n');
+  }
+  return precision === 'second' ? trimmed : toMinuteCron(trimmed);
+}

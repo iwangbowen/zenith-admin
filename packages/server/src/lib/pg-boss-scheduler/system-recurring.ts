@@ -4,7 +4,7 @@
 import { and, eq, notInArray } from 'drizzle-orm';
 import { isDeepStrictEqual } from 'node:util';
 import type { JobWithMetadata, Queue, SendOptions, UpdateQueueOptions } from 'pg-boss';
-import { toMinuteCron } from '@zenith/shared/platform';
+import { isRecurrenceRule, schedulerExpression } from '@zenith/shared/platform';
 import { db } from '../../db';
 import { withSystemDbScope } from '../../db/scope';
 import { systemSchedulerRuns, systemSchedulerTaskConfigs } from '../../db/schema';
@@ -79,18 +79,26 @@ async function runSystemRecurringJob(job: JobWithMetadata<SystemRecurringJobPayl
   await executeSystemTask(info, trigger, run, { runId, triggeredBy: triggeredBy ?? null, jobId: job.id });
 }
 
-function recurringSchedule(taskName: string, cronExpression: string) {
+function recurringSchedule(
+  taskName: string,
+  cronExpression: string,
+  options?: { missedPolicy?: 'skip' | 'once'; schedulePrecision?: 'minute' | 'second' },
+) {
   const data: SystemRecurringJobPayload = { taskName, trigger: 'schedule' };
-  const options = {
+  const precision = options?.schedulePrecision ?? 'minute';
+  const scheduleOptions = {
     tz: CRON_SCHEDULE_TZ,
     key: taskName,
+    missed: options?.missedPolicy ?? 'skip',
+    ...(isRecurrenceRule(cronExpression) ? {} : { precision }),
     ...systemRecurringSendOptions(taskName),
   };
-  return { cron: toMinuteCron(cronExpression), data, options };
+  return { cron: schedulerExpression(cronExpression, precision), data, options: scheduleOptions };
 }
 
 async function scheduleSystemRecurringJob(taskName: string, cronExpression: string): Promise<void> {
-  const { cron, data, options } = recurringSchedule(taskName, cronExpression);
+  const info = systemRecurringJobs.get(taskName);
+  const { cron, data, options } = recurringSchedule(taskName, cronExpression, info);
   await getBoss().schedule(SYSTEM_RECURRING_QUEUE, cron, data, options);
 }
 
@@ -151,6 +159,8 @@ function declareRecurringJob(
     description: registration.description ?? null,
     taskType: 'recurring',
     cronExpression: registration.cronExpression,
+    missedPolicy: registration.missedPolicy ?? 'skip',
+    schedulePrecision: registration.schedulePrecision ?? 'minute',
     registeredAt: now,
     registeredNodeId: schedulerNodeId,
     registeredHostname: schedulerNodeHostname,
@@ -198,7 +208,7 @@ async function applyRecurringSchedules() {
       if (existing) await unscheduleSystemRecurringJob(job.name);
       continue;
     }
-    const { cron, data, options } = recurringSchedule(job.name, job.cronExpression);
+    const { cron, data, options } = recurringSchedule(job.name, job.cronExpression, job);
     if (
       existing?.cron === cron &&
       existing.timezone === options.tz &&

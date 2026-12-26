@@ -3,6 +3,7 @@ import { sumJobMonitorCounts } from '@zenith/shared/platform';
 import type { JobMonitorOverview, JobSourceSummary, JobQueueRow, JobSourceKey } from '@zenith/shared/platform';
 import { currentUser } from '../../lib/context';
 import { formatDateTime } from '../../lib/datetime';
+import { getSchedulerQueueRuntime } from '../../lib/pg-boss-scheduler';
 import { section } from '../../lib/probe-section';
 import { deriveOverallHealth, deriveSourceHealth } from '../../lib/job-monitor/health';
 import { getJobSource, listJobSources, type JobSourceRegistration } from '../../lib/job-monitor/registry';
@@ -68,18 +69,30 @@ export async function collectWorkers(): Promise<NonNullable<JobMonitorOverview['
 }
 
 async function collectQueues(): Promise<JobQueueRow[]> {
-  const tasks = await listSystemSchedulerTasks();
+  const [tasks, runtime] = await Promise.all([listSystemSchedulerTasks(), getSchedulerQueueRuntime().catch(() => [])]);
+  const runtimeByName = new Map(runtime.map((queue) => [queue.name, queue]));
   return tasks
     .filter((task) => task.taskType === 'queue')
-    .map((task) => ({
-      name: task.name,
-      title: task.title,
-      module: task.module,
-      queued: Math.max(0, task.queueQueuedCount - task.queueDeferredCount),
-      active: task.queueActiveCount,
-      deferred: task.queueDeferredCount,
-      failed: task.queueFailedCount,
-    }))
+    .map((task) => {
+      const info = runtimeByName.get(task.name);
+      return {
+        name: task.name,
+        title: task.title,
+        module: task.module,
+        queued: Math.max(0, task.queueQueuedCount - task.queueDeferredCount),
+        active: task.queueActiveCount,
+        deferred: task.queueDeferredCount,
+        failed: task.queueFailedCount,
+        paused: info?.paused ?? false,
+        deadLetter: info?.deadLetter ?? null,
+        deadLetterQueued: info?.deadLetter ? (runtimeByName.get(info.deadLetter)?.queued ?? 0) : 0,
+        partition: info?.partition ?? false,
+        notify: info?.notify ?? false,
+        readyOldestSeconds: info?.readyOldestSeconds ?? null,
+        waitP95Seconds: info?.waitP95Seconds ?? null,
+        runP95Seconds: info?.runP95Seconds ?? null,
+      };
+    })
     .sort((a, b) => b.queued - a.queued || b.deferred - a.deferred || a.name.localeCompare(b.name));
 }
 

@@ -91,6 +91,8 @@ export type SystemSchedulerTaskInfo = SystemSchedulerTaskBase;
 export interface SystemRecurringJobInfo extends SystemSchedulerTaskInfo {
   taskType: 'recurring';
   cronExpression: string;
+  missedPolicy?: 'skip' | 'once';
+  schedulePrecision?: 'minute' | 'second';
 }
 
 export interface SystemQueueWorkerInfo extends SystemSchedulerTaskInfo {
@@ -105,6 +107,10 @@ export interface SystemRecurringJobRegistration {
   module: string;
   cronExpression: string;
   description?: string;
+  /** 错过调度窗口后的补齐策略，默认 skip */
+  missedPolicy?: 'skip' | 'once';
+  /** 调度精度，默认 minute */
+  schedulePrecision?: 'minute' | 'second';
   allowManualRun?: boolean;
   logRetentionDays?: number;
   logRetentionRuns?: number;

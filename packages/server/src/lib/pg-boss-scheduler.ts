@@ -43,6 +43,7 @@ export {
   getRegisteredHandlers,
   getSchedulerIntrospection,
   inspectCronSchedules,
+  previewCronSchedule,
   purgeOrphanCronJobs,
   reconcileCronJobs,
   runJobOnce,

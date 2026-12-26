@@ -1,7 +1,8 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { cronJobContract } from '@zenith/shared/platform';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
-import { validateCronExpression, getRegisteredHandlers } from '../../lib/pg-boss-scheduler';
+import { formatDateTime } from '../../lib/datetime';
+import { validateCronExpression, previewCronSchedule, getRegisteredHandlers } from '../../lib/pg-boss-scheduler';
 import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import {
@@ -24,8 +25,17 @@ const handlersRoute = defineContractRoute(cronJobContract.handlers, {
 
 const validateRoute = defineContractRoute(cronJobContract.validate, {
   handler: async (c) => {
-    const { expression } = c.req.valid('json');
-    return c.json(okBody({ valid: validateCronExpression(expression) }), 200);
+    const { expression, precision } = c.req.valid('json');
+    const valid = validateCronExpression(expression, { precision });
+    let nextRuns: string[] = [];
+    if (valid) {
+      try {
+        nextRuns = previewCronSchedule(expression, { count: 5, precision }).map(formatDateTime);
+      } catch {
+        nextRuns = [];
+      }
+    }
+    return c.json(okBody({ valid, nextRuns }), 200);
   },
 });
 const runRoute = defineAutoDurableContractRoute(cronJobContract.run, {

@@ -3,7 +3,13 @@ import { mock } from '@/mocks/utils/contract';
 import { requireItem } from '@/mocks/utils/crud';
 import { badRequest, notFound } from '@/mocks/utils/handlers';
 import { removeWhere } from '@/mocks/utils/array';
-import type { SystemSchedulerNode, SystemSchedulerRun, SystemSchedulerTask } from '@zenith/shared/platform';
+import type {
+  SystemSchedulerInstance,
+  SystemSchedulerNode,
+  SystemSchedulerQueueRuntime,
+  SystemSchedulerRun,
+  SystemSchedulerTask,
+} from '@zenith/shared/platform';
 import { mockDateTime, mockDateTimeOffset } from '@/mocks/utils/date';
 import { matchesFilter, withinDateRange } from '@/mocks/utils/filter';
 
@@ -213,6 +219,144 @@ const nodes: SystemSchedulerNode[] = [
 ];
 
 let nextRunId = 5;
+
+const runtimeQueues: SystemSchedulerQueueRuntime[] = [
+  {
+    name: 'async-tasks.interactive',
+    paused: false,
+    pausedOn: null,
+    deadLetter: null,
+    partition: true,
+    notify: true,
+    queued: 2,
+    ready: 2,
+    deferred: 0,
+    active: 1,
+    failed: 0,
+    total: 14,
+    createdDelta: 6,
+    completedDelta: 5,
+    failedDelta: 0,
+    deltaSeconds: 60,
+    readyOldestSeconds: 12,
+    waitP95Seconds: 2.4,
+    runP95Seconds: 8.6,
+    createdOn: mockDateTimeOffset(-24 * 3600 * 1000),
+    updatedOn: mockDateTimeOffset(-60_000),
+  },
+  {
+    name: 'drive-renditions',
+    paused: false,
+    pausedOn: null,
+    deadLetter: 'drive-renditions-dlq',
+    partition: false,
+    notify: true,
+    queued: 1,
+    ready: 1,
+    deferred: 0,
+    active: 0,
+    failed: 2,
+    total: 9,
+    createdDelta: 3,
+    completedDelta: 2,
+    failedDelta: 1,
+    deltaSeconds: 60,
+    readyOldestSeconds: 31,
+    waitP95Seconds: 6.2,
+    runP95Seconds: 4.1,
+    createdOn: mockDateTimeOffset(-24 * 3600 * 1000),
+    updatedOn: mockDateTimeOffset(-60_000),
+  },
+  {
+    name: 'drive-renditions-dlq',
+    paused: false,
+    pausedOn: null,
+    deadLetter: null,
+    partition: false,
+    notify: false,
+    queued: 2,
+    ready: 2,
+    deferred: 0,
+    active: 0,
+    failed: 0,
+    total: 2,
+    createdDelta: 1,
+    completedDelta: 0,
+    failedDelta: 0,
+    deltaSeconds: 60,
+    readyOldestSeconds: 120,
+    waitP95Seconds: null,
+    runP95Seconds: null,
+    createdOn: mockDateTimeOffset(-24 * 3600 * 1000),
+    updatedOn: mockDateTimeOffset(-60_000),
+  },
+];
+
+const runtimeInstances: SystemSchedulerInstance[] = [
+  {
+    id: '00000000-0000-4000-8000-000000000101',
+    name: 'api',
+    host: 'dev-host',
+    pid: 3001,
+    version: '12.43.0',
+    nodeVersion: '26.15.1',
+    live: true,
+    supervise: false,
+    schedule: false,
+    migrate: false,
+    persistQueueStats: true,
+    persistWarnings: true,
+    poolMax: 2,
+    poolTotal: 1,
+    poolIdle: 1,
+    poolWaiting: 0,
+    crashRestarts: 0,
+    startedOn: mockDateTimeOffset(-6 * 3600 * 1000),
+    heartbeatOn: mockDateTimeOffset(-5_000),
+    stoppedOn: null,
+    workers: [{ queue: 'async-tasks/node/dev-host_3001', localConcurrency: 1, active: 0 }],
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000102',
+    name: 'worker',
+    host: 'dev-host',
+    pid: 3002,
+    version: '12.43.0',
+    nodeVersion: '26.15.1',
+    live: true,
+    supervise: true,
+    schedule: true,
+    migrate: false,
+    persistQueueStats: true,
+    persistWarnings: true,
+    poolMax: 6,
+    poolTotal: 4,
+    poolIdle: 2,
+    poolWaiting: 0,
+    crashRestarts: 1,
+    startedOn: mockDateTimeOffset(-6 * 3600 * 1000),
+    heartbeatOn: mockDateTimeOffset(-10_000),
+    stoppedOn: null,
+    workers: [
+      { queue: 'async-tasks.interactive', localConcurrency: 4, active: 1 },
+      { queue: 'drive-renditions', localConcurrency: 1, active: 0 },
+    ],
+  },
+];
+
+const runtimeWarnings = [
+  {
+    id: 'warning-1',
+    type: 'queue_paused',
+    message: '队列 drive-renditions-dlq 有 2 条待处理死信作业',
+    data: { name: 'drive-renditions-dlq' },
+    createdAt: mockDateTimeOffset(-3 * 60 * 1000),
+  },
+];
+
+function runtimeQueue(name: string) {
+  return runtimeQueues.find((queue) => queue.name === name);
+}
 
 function baseRun(extra: Partial<SystemSchedulerRun>): SystemSchedulerRun {
   return {
@@ -471,5 +615,39 @@ export const systemSchedulerHandlers = [
       },
       '清理完成',
     );
+  }),
+
+  mock(systemSchedulerContract.runtime, ({ ok }) =>
+    ok({ queues: runtimeQueues, instances: runtimeInstances, warnings: runtimeWarnings }),
+  ),
+
+  mock(systemSchedulerContract.pauseQueue, ({ params, ok }) => {
+    const queue = runtimeQueue(params.name);
+    if (!queue) return notFound('调度队列不存在');
+    queue.paused = true;
+    queue.pausedOn = mockDateTime();
+    return ok({ name: queue.name, paused: true, message: '队列已暂停' }, '队列已暂停');
+  }),
+
+  mock(systemSchedulerContract.resumeQueue, ({ params, ok }) => {
+    const queue = runtimeQueue(params.name);
+    if (!queue) return notFound('调度队列不存在');
+    queue.paused = false;
+    queue.pausedOn = null;
+    return ok({ name: queue.name, paused: false, message: '队列已恢复' }, '队列已恢复');
+  }),
+
+  mock(systemSchedulerContract.redriveQueue, ({ params, body, ok }) => {
+    const queue = runtimeQueue(params.name);
+    if (!queue) return notFound('调度队列不存在');
+    const affected = Math.min(queue.queued, body.limit);
+    queue.queued = Math.max(0, queue.queued - affected);
+    return ok({ name: queue.name, affected, message: `已重放 ${affected} 条死信作业` }, '重放完成');
+  }),
+
+  mock(systemSchedulerContract.failedJobs, ({ params, ok }) => {
+    const queue = runtimeQueue(params.name);
+    if (!queue) return notFound('调度队列不存在');
+    return ok([]);
   }),
 ];

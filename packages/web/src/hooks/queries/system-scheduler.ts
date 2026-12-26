@@ -2,6 +2,7 @@ import { keepPreviousData, type QueryClient } from '@tanstack/react-query';
 import type { QueryOf } from '@zenith/shared/core';
 import { systemSchedulerContract } from '@zenith/shared/platform';
 import { contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
+import { jobMonitorKeys } from './job-monitor';
 
 export type SystemSchedulerRunListParams = NonNullable<QueryOf<typeof systemSchedulerContract.runs>>;
 
@@ -16,6 +17,7 @@ export const systemSchedulerKeys = {
   runDetail: (id: number) => contractKey(systemSchedulerContract.runDetail, { params: { id } }),
   nodes: contractKey(systemSchedulerContract.nodes),
   nodeList: (params: SystemSchedulerNodeListParams) => contractKey(systemSchedulerContract.nodes, { query: params }),
+  runtime: contractKey(systemSchedulerContract.runtime),
 };
 
 export function useSystemSchedulerTasks() {
@@ -36,6 +38,34 @@ export function useSystemSchedulerRunDetail(id: number | undefined, enabled = tr
 
 export function useSystemSchedulerNodes(params: SystemSchedulerNodeListParams, enabled = true) {
   return useApiQuery(systemSchedulerContract.nodes, { query: params }, { enabled, placeholderData: keepPreviousData });
+}
+
+export function useSystemSchedulerRuntime(enabled = true, refetchInterval: number | false = false) {
+  return useApiQuery(systemSchedulerContract.runtime, undefined, { enabled, refetchInterval });
+}
+
+function invalidateQueueControl(qc: QueryClient) {
+  void qc.invalidateQueries({ queryKey: systemSchedulerKeys.runtime });
+  void qc.invalidateQueries({ queryKey: systemSchedulerKeys.tasks });
+  void qc.invalidateQueries({ queryKey: jobMonitorKeys.overview });
+}
+
+export function usePauseSystemQueue() {
+  return useApiMutation(systemSchedulerContract.pauseQueue, {
+    invalidate: (qc) => invalidateQueueControl(qc),
+  });
+}
+
+export function useResumeSystemQueue() {
+  return useApiMutation(systemSchedulerContract.resumeQueue, {
+    invalidate: (qc) => invalidateQueueControl(qc),
+  });
+}
+
+export function useRedriveSystemQueue() {
+  return useApiMutation(systemSchedulerContract.redriveQueue, {
+    invalidate: (qc) => invalidateQueueControl(qc),
+  });
 }
 
 /** 手动执行新增一条运行日志并改写任务行的最近运行状态；节点清单是心跳数据，与此无关 */

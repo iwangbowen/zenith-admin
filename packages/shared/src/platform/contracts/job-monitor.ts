@@ -71,6 +71,14 @@ export const jobQueueRowSchema = z
     active: z.int().nonnegative(),
     deferred: z.int().nonnegative(),
     failed: z.int().nonnegative(),
+    paused: z.boolean(),
+    deadLetter: z.string().nullable(),
+    deadLetterQueued: z.int().nonnegative(),
+    partition: z.boolean(),
+    notify: z.boolean(),
+    readyOldestSeconds: z.int().nullable(),
+    waitP95Seconds: z.number().nullable(),
+    runP95Seconds: z.number().nullable(),
   })
   .meta({ id: 'JobQueueRow' });
 export type JobQueueRow = z.infer<typeof jobQueueRowSchema>;

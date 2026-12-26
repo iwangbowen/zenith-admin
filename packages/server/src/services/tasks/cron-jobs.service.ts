@@ -25,7 +25,8 @@ import {
   isCronNearTimeout,
   isCronRunningTimeout,
   isCronSlowTail,
-  toMinuteCron,
+  isRecurrenceRule,
+  schedulerExpression,
 } from '@zenith/shared/platform';
 import { buildWhere, dateRangeConditions, withPagination, keywordCondition } from '../../lib/where-helpers';
 import { db, readSnapshot } from '../../db';
@@ -38,6 +39,7 @@ import {
   getSchedulerIntrospection,
   inspectCronSchedules,
   isSchedulerMaintaining,
+  previewCronSchedule,
   runJobOnce,
   scheduleJob,
   stopJob,
@@ -53,7 +55,24 @@ import type { JobSourceRawSummary } from '../../lib/job-monitor/registry';
 import { localDate, localDayStart, localTime } from '../../lib/datetime-sql';
 import { parseCronExpression } from '../../lib/lazy-cron-parser';
 
-export const mapCronJob = entityMapper(cronJobSchema);
+export const mapCronJob = entityMapper(cronJobSchema, (row: typeof cronJobs.$inferSelect) => ({
+  missedPolicy: row.missedPolicy,
+  schedulePrecision: row.schedulePrecision,
+  nextRunAt: nextRunAtFor(row),
+}));
+
+function nextRunAtFor(row: Pick<typeof cronJobs.$inferSelect, 'status' | 'cronExpression' | 'schedulePrecision'>) {
+  if (row.status !== 'enabled') return null;
+  try {
+    const [next] = previewCronSchedule(row.cronExpression, {
+      count: 1,
+      precision: row.schedulePrecision,
+    });
+    return next ? formatDateTime(next) : null;
+  } catch {
+    return null;
+  }
+}
 
 function mapLog(r: typeof cronJobLogs.$inferSelect) {
   return {
@@ -101,7 +120,8 @@ export const cronJobService = defineCrudService(cronJobContract, {
   }),
   create: {
     before: async (data) => {
-      if (!validateCronExpression(data.cronExpression)) throw new HTTPException(400, { message: 'Cron 表达式无效' });
+      if (!validateCronExpression(data.cronExpression, { precision: data.schedulePrecision }))
+        throw new HTTPException(400, { message: 'Cron 表达式无效' });
       const [existing] = await db.select().from(cronJobs).where(eq(cronJobs.name, data.name)).limit(1);
       if (existing) throw new HTTPException(400, { message: '任务名称已存在' });
     },
@@ -110,8 +130,12 @@ export const cronJobService = defineCrudService(cronJobContract, {
     },
   },
   update: {
-    before: (data) => {
-      if (data.cronExpression && !validateCronExpression(data.cronExpression))
+    before: (data, existing) => {
+      const precision = data.schedulePrecision ?? existing.schedulePrecision;
+      if (
+        (data.cronExpression || data.schedulePrecision) &&
+        !validateCronExpression(data.cronExpression ?? existing.cronExpression, { precision })
+      )
         throw new HTTPException(400, { message: 'Cron 表达式无效' });
     },
     after: async (_entity, row) => {
@@ -254,6 +278,8 @@ type JobRow = Pick<
   | 'name'
   | 'handler'
   | 'cronExpression'
+  | 'missedPolicy'
+  | 'schedulePrecision'
   | 'status'
   | 'monitorTimeout'
   | 'lastRunAt'
@@ -313,9 +339,10 @@ function toNullableInt(value: number | string | null | undefined): number | null
 }
 
 /** 与 pg-boss 同一口径：去掉秒位后按调度时区求值，否则「下次执行」会与实际触发对不上 */
-function parseCron(expression: string, currentDate?: Date) {
+function parseCron(expression: string, precision: 'minute' | 'second' = 'minute', currentDate?: Date) {
+  if (isRecurrenceRule(expression)) return null;
   try {
-    return parseCronExpression(toMinuteCron(expression), {
+    return parseCronExpression(schedulerExpression(expression, precision), {
       tz: CRON_SCHEDULE_TZ,
       ...(currentDate ? { currentDate } : {}),
     });
@@ -331,15 +358,18 @@ function calcUpcomingRuns(jobs: JobRow[], now: Date): CronJobUpcomingRun[] {
     [];
   for (const job of jobs) {
     if (job.status !== 'enabled') continue;
-    const interval = parseCron(job.cronExpression, now);
-    if (!interval) continue;
     let first: Date | null = null;
     let second: Date | null = null;
     try {
-      first = interval.next().toDate();
-      second = interval.next().toDate();
+      const [a, b] = previewCronSchedule(job.cronExpression, {
+        count: 2,
+        from: now,
+        precision: job.schedulePrecision,
+      });
+      first = a ?? null;
+      second = b ?? null;
     } catch {
-      // 表达式没有更多触发时刻：first 可能已取到，second 保持 null
+      continue;
     }
     if (!first || first.getTime() > deadline) continue;
     const gapMs = second ? second.getTime() - first.getTime() : 0;
@@ -368,7 +398,11 @@ function calcUpcomingRuns(jobs: JobRow[], now: Date): CronJobUpcomingRun[] {
  */
 function detectMissedRun(job: JobRow, now: Date): Date | null {
   if (job.status !== 'enabled') return null;
-  const interval = parseCron(job.cronExpression, new Date(now.getTime() - CRON_HEALTH_RULES.missedRunGraceMs));
+  const interval = parseCron(
+    job.cronExpression,
+    job.schedulePrecision,
+    new Date(now.getTime() - CRON_HEALTH_RULES.missedRunGraceMs),
+  );
   if (!interval) return null;
   let expected: Date;
   try {
@@ -418,6 +452,8 @@ export async function getCronJobHealth(): Promise<JobSourceRawSummary> {
         name: cronJobs.name,
         handler: cronJobs.handler,
         cronExpression: cronJobs.cronExpression,
+        missedPolicy: cronJobs.missedPolicy,
+        schedulePrecision: cronJobs.schedulePrecision,
         status: cronJobs.status,
         monitorTimeout: cronJobs.monitorTimeout,
         lastRunAt: cronJobs.lastRunAt,
@@ -609,6 +645,8 @@ const jobColumns = {
   name: cronJobs.name,
   handler: cronJobs.handler,
   cronExpression: cronJobs.cronExpression,
+  missedPolicy: cronJobs.missedPolicy,
+  schedulePrecision: cronJobs.schedulePrecision,
   status: cronJobs.status,
   monitorTimeout: cronJobs.monitorTimeout,
   lastRunAt: cronJobs.lastRunAt,
@@ -699,21 +737,15 @@ async function loadPerJobStats(
       const runs = Number(agg?.runs ?? 0);
       const successCount = Number(agg?.successCount ?? 0);
       const prevRuns = Number(agg?.prevRuns ?? 0);
-      const nextRun = job.status === 'enabled' ? parseCron(job.cronExpression, now) : null;
-      let nextRunAt: string | null = null;
-      if (nextRun) {
-        try {
-          nextRunAt = formatDateTime(nextRun.next().toDate());
-        } catch {
-          nextRunAt = null;
-        }
-      }
+      const nextRunAt = nextRunAtFor(job);
       return {
         jobId: job.id,
         jobName: job.name,
         handler: job.handler,
         enabled: job.status === 'enabled',
         cronExpression: job.cronExpression,
+        missedPolicy: job.missedPolicy,
+        schedulePrecision: job.schedulePrecision,
         monitorTimeout: job.monitorTimeout,
         nextRunAt,
         lastRunAt: formatNullableDateTime(job.lastRunAt),
@@ -1025,15 +1057,16 @@ export async function getCronJobDetailStats(
   const bucketCounts = new Map(snapshot.latencyRows.map((r) => [Number(r.bucket), Number(r.count)]));
   const nextRuns: string[] = [];
   if (job.enabled) {
-    const interval = parseCron(job.cronExpression, now);
-    if (interval) {
-      for (let i = 0; i < DETAIL_NEXT_RUNS; i++) {
-        try {
-          nextRuns.push(formatDateTime(interval.next().toDate()));
-        } catch {
-          break;
-        }
+    try {
+      for (const next of previewCronSchedule(job.cronExpression, {
+        count: DETAIL_NEXT_RUNS,
+        from: now,
+        precision: job.schedulePrecision,
+      })) {
+        nextRuns.push(formatDateTime(next));
       }
+    } catch {
+      /* 表达式无效或规则已到终期 */
     }
   }
 

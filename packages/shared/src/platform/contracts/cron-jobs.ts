@@ -16,8 +16,10 @@ import {
   CRON_ALERT_LEVELS,
   CRON_ALERT_TYPES,
   CRON_JOB_STATUSES,
+  CRON_MISSED_POLICIES,
   CRON_RUN_STATUSES,
   CRON_RUN_TRIGGERS,
+  CRON_SCHEDULE_PRECISIONS,
 } from '../constants';
 import { createCronJobSchema, cronJobStatusSchema, cronValidateSchema, updateCronJobSchema } from '../validation';
 
@@ -35,7 +37,10 @@ export const cronJobSchema = z
     retryCount: z.int(),
     retryInterval: z.int().meta({ description: '重试间隔，单位：秒' }),
     retryBackoff: z.boolean(),
+    missedPolicy: z.enum(CRON_MISSED_POLICIES).optional().meta({ description: '错过调度窗口后的补齐策略' }),
+    schedulePrecision: z.enum(CRON_SCHEDULE_PRECISIONS).optional().meta({ description: 'Cron 调度精度' }),
     monitorTimeout: z.int().nullable(),
+    nextRunAt: z.string().nullable().optional().meta({ description: '按当前表达式与时区计算的下次执行时刻' }),
     lastRunAt: z.string().nullable(),
     lastRunStatus: z.enum(CRON_RUN_STATUSES).nullable(),
     lastRunMessage: z.string().nullable(),
@@ -77,6 +82,8 @@ export const cronJobStatsPerJobSchema = z
     handler: z.string(),
     enabled: z.boolean(),
     cronExpression: z.string(),
+    missedPolicy: z.enum(['skip', 'once']).optional(),
+    schedulePrecision: z.enum(['minute', 'second']).optional(),
     monitorTimeout: z.int().nullable().meta({ description: '监控超时（秒）' }),
     nextRunAt: z.string().nullable().meta({ description: '下次计划执行时刻；停用或表达式无效时为 null' }),
     lastRunAt: z.string().nullable(),
@@ -308,7 +315,12 @@ export const cronJobDetailStatsSchema = z
 
 export type CronJobDetailStats = z.infer<typeof cronJobDetailStatsSchema>;
 
-export const cronValidateResultSchema = z.object({ valid: z.boolean() }).meta({ id: 'CronValidateResult' });
+export const cronValidateResultSchema = z
+  .object({
+    valid: z.boolean(),
+    nextRuns: z.array(z.string()).meta({ description: '按当前表达式与时区预览的未来执行时刻（最多 5 条）' }),
+  })
+  .meta({ id: 'CronValidateResult' });
 
 export type CronValidateResult = z.infer<typeof cronValidateResultSchema>;
 

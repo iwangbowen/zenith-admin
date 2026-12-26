@@ -1,7 +1,8 @@
 import { desc, eq, gte, or, sql } from 'drizzle-orm';
 import {
   JOB_DISPATCH_RECENT_WINDOW_MS,
-  toMinuteCron,
+  isRecurrenceRule,
+  schedulerExpression,
   type JobDispatchRun,
   type JobDispatchSchedule,
   type JobDispatchSnapshot,
@@ -11,7 +12,12 @@ import { db } from '../../db';
 import { asyncTasks, cronJobLogs, cronJobs, systemSchedulerRuns, systemSchedulerTaskConfigs } from '../../db/schema';
 import { APP_TIME_ZONE, formatDateTime, formatNullableDateTime } from '../../lib/datetime';
 import { parseCronExpression } from '../../lib/lazy-cron-parser';
-import { CRON_SCHEDULE_TZ, getQueueDepths, getSchedulerIntrospection } from '../../lib/pg-boss-scheduler';
+import {
+  CRON_SCHEDULE_TZ,
+  getSchedulerIntrospection,
+  getSchedulerQueueRuntime,
+  previewCronSchedule,
+} from '../../lib/pg-boss-scheduler';
 import { section } from '../../lib/probe-section';
 import { getTaskTypeMeta } from '../../lib/task-center/registry';
 import { collectWorkers, requireJobMonitorPlatformUser } from './job-monitor.service';
@@ -44,13 +50,21 @@ function schedule(
   enabled: boolean,
   source: JobDispatchSchedule['source'],
   now: Date,
+  precision: 'minute' | 'second' = 'minute',
 ): JobDispatchSchedule {
   let frequency = CUSTOM_DISPATCH_FREQUENCY;
   let next: Date | null = null;
   try {
-    const cron = parseCronExpression(toMinuteCron(expression), { currentDate: now, tz: CRON_SCHEDULE_TZ });
-    frequency = getDispatchFrequency(cron.fields);
-    if (enabled) next = cron.next().toDate();
+    if (!isRecurrenceRule(expression)) {
+      const cron = parseCronExpression(schedulerExpression(expression, precision), {
+        currentDate: now,
+        tz: CRON_SCHEDULE_TZ,
+      });
+      frequency = getDispatchFrequency(cron.fields);
+    }
+    if (enabled) {
+      [next] = previewCronSchedule(expression, { count: 1, from: now, precision });
+    }
   } catch {
     // Invalid or exhausted expressions have no next run.
   }
@@ -89,7 +103,13 @@ async function readDispatchSnapshot(now: Date): Promise<JobDispatchSnapshot> {
       .select({ name: systemSchedulerTaskConfigs.taskName, enabled: systemSchedulerTaskConfigs.enabled })
       .from(systemSchedulerTaskConfigs),
     db
-      .select({ id: cronJobs.id, name: cronJobs.name, cron: cronJobs.cronExpression, status: cronJobs.status })
+      .select({
+        id: cronJobs.id,
+        name: cronJobs.name,
+        cron: cronJobs.cronExpression,
+        schedulePrecision: cronJobs.schedulePrecision,
+        status: cronJobs.status,
+      })
       .from(cronJobs),
     db
       .select({
@@ -154,8 +174,8 @@ async function readDispatchSnapshot(now: Date): Promise<JobDispatchSnapshot> {
     section(async () => {
       const registered = new Map(scheduler.systemQueueWorkers.map((task) => [task.name, task]));
       const queueNames = [...registered.keys()];
-      const [depths, retryRows] = await Promise.all([
-        getQueueDepths(),
+      const [runtime, retryRows] = await Promise.all([
+        getSchedulerQueueRuntime(),
         queueNames.length
           ? db.execute<{ name: string; count: number }>(sql`
           select name, count(*)::int as count from pgboss.job
@@ -167,21 +187,30 @@ async function readDispatchSnapshot(now: Date): Promise<JobDispatchSnapshot> {
         `)
           : [],
       ]);
+      const runtimeByName = new Map(runtime.map((queue) => [queue.name, queue]));
       const retries = new Map(retryRows.map((row) => [row.name, row.count]));
-      return depths
+      return runtime
         .flatMap((row) => {
-          const task = registered.get(row.queue);
+          const task = registered.get(row.name);
           return task
             ? [
                 {
-                  name: row.queue,
+                  name: row.name,
                   title: task.title,
                   module: task.module,
                   queued: row.ready,
                   active: row.active,
                   deferred: row.deferred,
                   failed: row.failed,
-                  retry: retries.get(row.queue) ?? 0,
+                  paused: row.paused,
+                  deadLetter: row.deadLetter,
+                  deadLetterQueued: row.deadLetter ? (runtimeByName.get(row.deadLetter)?.queued ?? 0) : 0,
+                  partition: row.partition,
+                  notify: row.notify,
+                  readyOldestSeconds: row.readyOldestSeconds,
+                  waitP95Seconds: row.waitP95Seconds,
+                  runP95Seconds: row.runP95Seconds,
+                  retry: retries.get(row.name) ?? 0,
                 },
               ]
             : [];
@@ -199,9 +228,12 @@ async function readDispatchSnapshot(now: Date): Promise<JobDispatchSnapshot> {
         enabled.get(row.name) ?? row.enabled,
         recurringSource(row.name),
         now,
+        row.schedulePrecision,
       ),
     ),
-    ...custom.map((row) => schedule(String(row.id), row.name, row.cron, row.status === 'enabled', 'cron', now)),
+    ...custom.map((row) =>
+      schedule(String(row.id), row.name, row.cron, row.status === 'enabled', 'cron', now, row.schedulePrecision),
+    ),
   ].sort((a, b) => (a.nextAtMs ?? Infinity) - (b.nextAtMs ?? Infinity) || a.title.localeCompare(b.title));
 
   const runs = [

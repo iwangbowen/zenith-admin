@@ -26,7 +26,12 @@ export const cronJobsHandlers = [
     ok(['emailNotification', 'dataCleanup', 'reportGeneration', 'cacheRefresh']),
   ),
 
-  mock(cronJobContract.validate, ({ body, ok }) => ok({ valid: body.expression.trim().split(/\s+/).length >= 5 })),
+  mock(cronJobContract.validate, ({ body, ok }) =>
+    ok({
+      valid: body.expression.trim().split(/\s+/).length >= 5 || /FREQ=/.test(body.expression),
+      nextRuns: [],
+    }),
+  ),
 
   // 全量执行日志（必须在 :id 路由之前声明）：与执行概览共用同一份 Demo 日志
   mock(cronJobContract.logs, ({ query, ok, paginate }) => {
@@ -104,6 +109,8 @@ export const cronJobsHandlers = [
       retryCount: body.retryCount,
       retryInterval: body.retryInterval,
       retryBackoff: body.retryBackoff,
+      missedPolicy: body.missedPolicy,
+      schedulePrecision: body.schedulePrecision,
       monitorTimeout: body.monitorTimeout ?? null,
       lastRunAt: null,
       lastRunStatus: null,

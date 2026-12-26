@@ -36,6 +36,13 @@
       "when": 1798252575356,
       "tag": "0004_command_kernel_v2",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798277721829,
+      "tag": "0005_freezing_captain_america",
+      "breakpoints": true
     }
   ]
 }

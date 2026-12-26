@@ -2,6 +2,9 @@ import * as z from 'zod';
 import { partialForUpdate, validateTypedAlertDelivery, webhookUrlSchema } from '../core/validation';
 import {
   CRON_JOB_STATUSES,
+  CRON_MISSED_POLICIES,
+  CRON_MONITOR_TIMEOUT_MAX_SECONDS,
+  CRON_SCHEDULE_PRECISIONS,
   FILE_ACCESS_STRATEGIES,
   FILE_BUCKET_ACCESS_SUPPORT,
   FILE_DIRECT_UPLOAD_SUPPORT,
@@ -466,10 +469,13 @@ export const createCronJobSchema = z.object({
   /** 重试间隔，单位：秒 */
   retryInterval: z.number().int().min(0, '重试间隔不能为负').default(0),
   retryBackoff: z.boolean().default(false),
+  missedPolicy: z.enum(CRON_MISSED_POLICIES).default('skip'),
+  schedulePrecision: z.enum(CRON_SCHEDULE_PRECISIONS).default('minute'),
   monitorTimeout: z
     .number()
     .int()
     .min(0)
+    .max(CRON_MONITOR_TIMEOUT_MAX_SECONDS)
     .nullable()
     .optional()
     .meta({ description: '监控超时，单位：秒；到点仍未完成视为超时' }),
@@ -484,6 +490,7 @@ export type UpdateCronJobInput = z.infer<typeof updateCronJobSchema>;
 /** 校验 Cron 表达式 */
 export const cronValidateSchema = z.object({
   expression: z.string(),
+  precision: z.enum(CRON_SCHEDULE_PRECISIONS).optional(),
 });
 
 export type CronValidateInput = z.infer<typeof cronValidateSchema>;

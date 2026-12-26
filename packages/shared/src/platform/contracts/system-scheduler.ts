@@ -194,6 +194,124 @@ export const systemSchedulerTaskNameParam = z.object({
   name: z.string().min(1).meta({ description: '系统调度任务标识', example: 'export-file-cleanup' }),
 });
 
+export const systemSchedulerQueueNameParam = z.object({
+  name: z.string().min(1).max(128).meta({ description: 'pg-boss 队列名', example: 'async-tasks.batch' }),
+});
+
+export const systemSchedulerQueueRuntimeSchema = z
+  .object({
+    name: z.string(),
+    paused: z.boolean(),
+    pausedOn: z.string().nullable(),
+    deadLetter: z.string().nullable(),
+    partition: z.boolean(),
+    notify: z.boolean(),
+    queued: z.int().nonnegative(),
+    ready: z.int().nonnegative(),
+    deferred: z.int().nonnegative(),
+    active: z.int().nonnegative(),
+    failed: z.int().nonnegative(),
+    total: z.int().nonnegative(),
+    createdDelta: z.int(),
+    completedDelta: z.int(),
+    failedDelta: z.int(),
+    deltaSeconds: z.int().nullable(),
+    readyOldestSeconds: z.int().nullable(),
+    waitP95Seconds: z.number().nullable(),
+    runP95Seconds: z.number().nullable(),
+    createdOn: z.string().nullable(),
+    updatedOn: z.string().nullable(),
+  })
+  .meta({ id: 'SystemSchedulerQueueRuntime' });
+
+export type SystemSchedulerQueueRuntime = z.infer<typeof systemSchedulerQueueRuntimeSchema>;
+
+export const systemSchedulerInstanceSchema = z
+  .object({
+    id: z.string(),
+    name: z.string().nullable(),
+    host: z.string(),
+    pid: z.int(),
+    version: z.string(),
+    nodeVersion: z.string(),
+    live: z.boolean(),
+    supervise: z.boolean(),
+    schedule: z.boolean(),
+    migrate: z.boolean(),
+    persistQueueStats: z.boolean(),
+    persistWarnings: z.boolean(),
+    poolMax: z.int().nullable(),
+    poolTotal: z.int().nullable(),
+    poolIdle: z.int().nullable(),
+    poolWaiting: z.int().nullable(),
+    crashRestarts: z.int(),
+    startedOn: z.string(),
+    heartbeatOn: z.string(),
+    stoppedOn: z.string().nullable(),
+    workers: z.array(
+      z.object({
+        queue: z.string(),
+        localConcurrency: z.int().nullable(),
+        active: z.int().nullable(),
+      }),
+    ),
+  })
+  .meta({ id: 'SystemSchedulerInstance' });
+
+export type SystemSchedulerInstance = z.infer<typeof systemSchedulerInstanceSchema>;
+
+export const systemSchedulerPersistedWarningSchema = z
+  .object({
+    id: z.string(),
+    type: z.string(),
+    message: z.string(),
+    data: z.record(z.string(), z.unknown()),
+    createdAt: z.string(),
+  })
+  .meta({ id: 'SystemSchedulerPersistedWarning' });
+
+export const systemSchedulerRuntimeSchema = z
+  .object({
+    queues: z.array(systemSchedulerQueueRuntimeSchema),
+    instances: z.array(systemSchedulerInstanceSchema),
+    warnings: z.array(systemSchedulerPersistedWarningSchema),
+  })
+  .meta({ id: 'SystemSchedulerRuntime' });
+
+export type SystemSchedulerRuntime = z.infer<typeof systemSchedulerRuntimeSchema>;
+
+export const systemSchedulerQueueActionSchema = z
+  .object({
+    name: z.string(),
+    paused: z.boolean().optional(),
+    affected: z.int().nonnegative().optional(),
+    message: z.string(),
+  })
+  .meta({ id: 'SystemSchedulerQueueAction' });
+
+export type SystemSchedulerQueueAction = z.infer<typeof systemSchedulerQueueActionSchema>;
+
+export const systemSchedulerRedriveBodySchema = z.object({
+  limit: z.int().min(1).max(10_000).default(1000),
+  sourceName: z.string().min(1).max(128).optional(),
+});
+
+export const systemSchedulerQueueFailedJobSchema = z
+  .object({
+    id: z.string(),
+    state: z.string(),
+    retryCount: z.int(),
+    createdOn: z.string(),
+    completedOn: z.string().nullable(),
+    data: z.record(z.string(), z.unknown()),
+    output: z.unknown().nullable(),
+    sourceName: z.string().nullable(),
+    sourceId: z.string().nullable(),
+  })
+  .meta({ id: 'SystemSchedulerQueueFailedJob' });
+
+export type SystemSchedulerQueueFailedJob = z.infer<typeof systemSchedulerQueueFailedJobSchema>;
+
 export const systemSchedulerContract = defineContract(
   '/api/system-scheduler',
   {
@@ -268,6 +386,58 @@ export const systemSchedulerContract = defineContract(
       body: updateSystemSchedulerTaskConfigSchema,
       response: systemSchedulerTaskConfigSchema,
       summary: '更新系统调度任务策略',
+    }),
+    runtime: op.get('/runtime', {
+      access: { permission: 'system:scheduler:view', platformOnly: 'multi-tenant' },
+      response: systemSchedulerRuntimeSchema,
+      summary: 'pg-boss 队列、实例与持久化警告',
+    }),
+    pauseQueue: op.post('/queues/{name}/pause', {
+      command: {
+        type: 'platform.system-scheduler.pause-queue',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
+      access: { permission: 'system:scheduler:run', platformOnly: 'multi-tenant' },
+      audit: '暂停系统队列消费',
+      params: systemSchedulerQueueNameParam,
+      response: systemSchedulerQueueActionSchema,
+      summary: '暂停队列消费',
+    }),
+    resumeQueue: op.post('/queues/{name}/resume', {
+      command: {
+        type: 'platform.system-scheduler.resume-queue',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
+      access: { permission: 'system:scheduler:run', platformOnly: 'multi-tenant' },
+      audit: '恢复系统队列消费',
+      params: systemSchedulerQueueNameParam,
+      response: systemSchedulerQueueActionSchema,
+      summary: '恢复队列消费',
+    }),
+    redriveQueue: op.post('/queues/{name}/redrive', {
+      command: {
+        type: 'platform.system-scheduler.redrive-queue',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
+      access: { permission: 'system:scheduler:run', platformOnly: 'multi-tenant' },
+      audit: '重放死信队列作业',
+      params: systemSchedulerQueueNameParam,
+      body: systemSchedulerRedriveBodySchema,
+      response: systemSchedulerQueueActionSchema,
+      summary: '重放死信队列作业',
+    }),
+    failedJobs: op.get('/queues/{name}/failed-jobs', {
+      access: { permission: 'system:scheduler:view', platformOnly: 'multi-tenant' },
+      params: systemSchedulerQueueNameParam,
+      query: z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) }),
+      response: z.array(systemSchedulerQueueFailedJobSchema),
+      summary: '查询队列失败作业',
     }),
   },
   { auditModule: '系统调度', tags: ['SystemScheduler'] },

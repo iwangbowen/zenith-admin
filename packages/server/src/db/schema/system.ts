@@ -109,6 +109,8 @@ export const cronRunStatusEnum = pgEnum('cron_run_status', ['success', 'fail', '
 
 /** 执行触发方式：计划触发 / 手动执行 / pg-boss 失败重试 */
 export const cronRunTriggerEnum = pgEnum('cron_run_trigger', ['schedule', 'manual', 'retry']);
+export const cronMissedPolicyEnum = pgEnum('cron_missed_policy', ['skip', 'once']);
+export const cronSchedulePrecisionEnum = pgEnum('cron_schedule_precision', ['minute', 'second']);
 
 export const cronJobs = pgTable('cron_jobs', {
   id: idColumn(),
@@ -123,6 +125,10 @@ export const cronJobs = pgTable('cron_jobs', {
   retryInterval: integer().notNull().default(0),
   /** 是否启用指数退避重试（每次翻倍延迟） */
   retryBackoff: boolean().notNull().default(false),
+  /** 错过调度窗口后的补齐策略：skip 跳过；once 恢复后补跑一次 */
+  missedPolicy: cronMissedPolicyEnum().notNull().default('skip'),
+  /** Cron 调度精度：minute 分钟级；second 秒级（仅 6 段表达式） */
+  schedulePrecision: cronSchedulePrecisionEnum().notNull().default('minute'),
   monitorTimeout: integer(),
   lastRunAt: timestamptz(),
   lastRunStatus: cronRunStatusEnum(),

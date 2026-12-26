@@ -2,7 +2,7 @@
  * 调度器初始化/停机与公开的 scheduleJob / stopJob / runJobOnce。 */
 import { and, desc, eq, gte, inArray, isNull, notInArray, or, sql } from 'drizzle-orm';
 import type { JobWithMetadata, SendOptions } from 'pg-boss';
-import { CRON_HEALTH_RULES, toMinuteCron } from '@zenith/shared/platform';
+import { CRON_HEALTH_RULES, isRecurrenceRule, schedulerExpression } from '@zenith/shared/platform';
 import type { CronRunStatus, CronRunTrigger, ProcessRole } from '@zenith/shared/platform';
 import { config } from '../../config';
 import { db } from '../../db';
@@ -634,12 +634,20 @@ export async function purgeOrphanCronJobs(): Promise<void> {
 
 async function _scheduleOne(job: typeof cronJobs.$inferSelect): Promise<boolean> {
   const b = getBoss();
+  const precision = job.schedulePrecision ?? 'minute';
   // 同名 key 的 schedule 已存在时 pg-boss 直接更新表达式与选项
-  await b.schedule(CRON_JOBS_QUEUE, toMinuteCron(job.cronExpression), cronJobPayload(job, 'schedule'), {
-    tz: CRON_SCHEDULE_TZ,
-    key: cronScheduleKey(job.id),
-    ...cronJobSendOptions(job),
-  });
+  await b.schedule(
+    CRON_JOBS_QUEUE,
+    schedulerExpression(job.cronExpression, precision),
+    cronJobPayload(job, 'schedule'),
+    {
+      tz: CRON_SCHEDULE_TZ,
+      key: cronScheduleKey(job.id),
+      missed: job.missedPolicy ?? 'skip',
+      ...(isRecurrenceRule(job.cronExpression) ? {} : { precision }),
+      ...cronJobSendOptions(job),
+    },
+  );
   return true;
 }
 
@@ -762,12 +770,53 @@ export function getSchedulerIntrospection(): {
   };
 }
 
-/** 校验 cron 表达式（兼容 5 段标准格式和带秒的 6 段格式） */
-export function validateCronExpression(expression: string): boolean {
+/** 按精度归一化并用 pg-boss 同源校验；RRULE 需调度器已初始化后走 previewSchedule 校验 */
+export function validateCronExpression(expression: string, options?: { precision?: 'minute' | 'second' }): boolean {
+  const trimmed = expression.trim();
+  if (!trimmed) return false;
+  const precision = options?.precision ?? 'minute';
+  const normalized = schedulerExpression(trimmed, precision);
+  const boss = getBossOrNull();
+  if (boss) {
+    try {
+      boss.previewSchedule(normalized, { tz: CRON_SCHEDULE_TZ, count: 1 });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (isRecurrenceRule(trimmed)) return false;
   try {
-    parseCronExpression(expression.trim());
+    parseCronExpression(normalized, { tz: CRON_SCHEDULE_TZ });
     return true;
   } catch {
     return false;
   }
+}
+
+/** 与 pg-boss schedule()/previewSchedule() 同源的未来触发时刻；未初始化时回退 cron-parser 处理普通 Cron。 */
+export function previewCronSchedule(
+  expression: string,
+  options?: { count?: number; from?: Date; precision?: 'minute' | 'second' },
+): Date[] {
+  const trimmed = expression.trim();
+  const precision = options?.precision ?? 'minute';
+  const normalized = schedulerExpression(trimmed, precision);
+  const count = Math.min(Math.max(options?.count ?? 5, 1), 1000);
+  const boss = getBossOrNull();
+  if (boss) {
+    return boss.previewSchedule(normalized, {
+      tz: CRON_SCHEDULE_TZ,
+      count,
+      ...(options?.from ? { from: options.from } : {}),
+    });
+  }
+  if (isRecurrenceRule(trimmed)) throw new Error('RRULE preview requires initialized scheduler');
+  const interval = parseCronExpression(normalized, {
+    tz: CRON_SCHEDULE_TZ,
+    ...(options?.from ? { currentDate: options.from } : {}),
+  });
+  const result: Date[] = [];
+  for (let i = 0; i < count; i++) result.push(interval.next().toDate());
+  return result;
 }

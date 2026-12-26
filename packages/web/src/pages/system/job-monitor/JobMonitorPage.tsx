@@ -7,6 +7,7 @@ import DateTimeText from '@/components/DateTimeText';
 import PageLoading from '@/components/PageLoading';
 import { RefreshButton } from '@/components/toolbar-controls';
 import { useJobMonitorOverview } from '@/hooks/queries/job-monitor';
+import { useSystemSchedulerRuntime } from '@/hooks/queries/system-scheduler';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
 import JobSourceList from './JobSourceList';
 import QueueBacklogTable from './QueueBacklogTable';
@@ -43,6 +44,7 @@ export default function JobMonitorPage() {
   const [refreshValue, setRefreshValue] = useState('30000');
   const [stuckSource, setStuckSource] = useState<JobSourceSummary | null>(null);
   const overview = useJobMonitorOverview({ refetchInterval: refreshValue === 'off' ? false : Number(refreshValue) });
+  const schedulerRuntime = useSystemSchedulerRuntime(true, refreshValue === 'off' ? false : 30_000);
   const data = overview.data;
   const refresh = () => {
     void overview.refetch();
@@ -241,7 +243,7 @@ export default function JobMonitorPage() {
         )}
       </section>
 
-      <WorkerNodesStrip workers={data.workers} />
+      <WorkerNodesStrip workers={data.workers} runtime={schedulerRuntime.data} />
 
       <section className="job-monitor-section job-monitor-sources" aria-label="作业源状态">
         <div className="job-monitor-section__header">

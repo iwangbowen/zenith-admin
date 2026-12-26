@@ -43,8 +43,9 @@ const fake = vi.hoisted(() => {
       enumDrift: false,
     });
     getQueue = async () => null;
-    getQueues = async () =>
-      businessQueuesEmpty
+    getQueues = async (...args: unknown[]) => {
+      const names = args[0] as string[] | undefined;
+      const all = businessQueuesEmpty
         ? []
         : [
             {
@@ -78,6 +79,8 @@ const fake = vi.hoisted(() => {
             },
             ...extraQueues,
           ];
+      return names ? all.filter((queue) => names.includes(queue.name as string)) : all;
+    };
     createQueue = async (...args: unknown[]) => {
       record('createQueue')(...args);
     };
@@ -101,7 +104,10 @@ const fake = vi.hoisted(() => {
     deleteQueue = async (...args: unknown[]) => {
       record('deleteQueue')(...args);
     };
-    findJobs = async () => [];
+    findJobs = async (...args: unknown[]) => {
+      record('findJobs')(...args);
+      return [];
+    };
     cancel = async () => undefined;
     send = async (...args: unknown[]) => {
       record('send')(...args);
@@ -110,6 +116,36 @@ const fake = vi.hoisted(() => {
     sendAfter = async () => 'job-2';
     deleteJob = async () => undefined;
     notifyWorker = record('notifyWorker');
+    pauseQueue = async (...args: unknown[]) => {
+      record('pauseQueue')(...args);
+    };
+    resumeQueue = async (...args: unknown[]) => {
+      record('resumeQueue')(...args);
+    };
+    redrive = async (...args: unknown[]) => {
+      record('redrive')(...args);
+      return 3;
+    };
+    previewRedrive = async (...args: unknown[]) => {
+      record('previewRedrive')(...args);
+      return { total: 3, destinations: [{ name: 'demo-queue', count: 3 }], unroutable: 0 };
+    };
+    getQueueStats = async (...args: unknown[]) => {
+      record('getQueueStats')(...args);
+      return [];
+    };
+    getWarnings = async (...args: unknown[]) => {
+      record('getWarnings')(...args);
+      return [];
+    };
+    getInstances = async (...args: unknown[]) => {
+      record('getInstances')(...args);
+      return [];
+    };
+    previewSchedule = (...args: unknown[]) => {
+      record('previewSchedule')(...args);
+      return [new Date('2026-12-26T00:00:00.000Z')];
+    };
     getWipData = () => [];
     isMaintaining = () => false;
     getBamStatus = async () => [];
@@ -499,5 +535,74 @@ describe('ensureLocalNodeQueue（节点队列被误删后的自愈）', () => {
     ).toBe(true);
     expect(s.isQueueNotFoundError(new Error('connection refused'))).toBe(false);
     expect(s.isQueueNotFoundError('not an error')).toBe(false);
+  });
+});
+
+describe('队列运维包装（暂停 / 重放 / 服务端过滤查询）', () => {
+  it('pause / resume / redrive / findJobs 原样透传 pg-boss', async () => {
+    const s = await loadScheduler('api');
+    await s.connectScheduler();
+    await s.pauseSchedulerQueue('demo-queue');
+    await s.resumeSchedulerQueue('demo-queue');
+    await expect(s.redriveSchedulerQueue('demo-dlq', { limit: 50, sourceName: 'demo-queue' })).resolves.toBe(3);
+    await expect(
+      s.findSchedulerJobs('demo-queue', {
+        where: { state: 'failed' },
+        orderBy: { completedOn: 'desc' },
+        limit: 20,
+      }),
+    ).resolves.toEqual([]);
+    expect(fake.calls.pauseQueue).toEqual([['demo-queue']]);
+    expect(fake.calls.resumeQueue).toEqual([['demo-queue']]);
+    expect(fake.calls.redrive).toEqual([['demo-dlq', { limit: 50, sourceName: 'demo-queue' }]]);
+    expect(fake.calls.findJobs).toEqual([
+      ['demo-queue', { where: { state: 'failed' }, orderBy: { completedOn: 'desc' }, limit: 20 }],
+    ]);
+  });
+
+  it('getSchedulerQueueRuntime 暴露暂停、死信与等待 / 执行分位', async () => {
+    const s = await loadScheduler('api');
+    await s.connectScheduler();
+    fake.extraQueues.push({
+      name: 'demo-queue',
+      paused: true,
+      pausedOn: new Date('2026-12-26T01:00:00.000Z'),
+      deadLetter: 'demo-dlq',
+      partition: true,
+      notify: true,
+      queuedCount: 7,
+      deferredCount: 2,
+      readyCount: 5,
+      activeCount: 1,
+      failedCount: 2,
+      totalCount: 10,
+      createdDelta: 4,
+      completedDelta: 3,
+      failedDelta: 1,
+      deltaSeconds: 60,
+      readyOldestSeconds: 90,
+      waitBins: [1, 2, 3],
+      runBins: [0, 1, 1],
+      createdOn: new Date('2026-12-25T00:00:00.000Z'),
+      updatedOn: new Date('2026-12-26T00:30:00.000Z'),
+    });
+    const runtime = await s.getSchedulerQueueRuntime(['demo-queue']);
+    expect(runtime).toEqual([
+      expect.objectContaining({
+        name: 'demo-queue',
+        paused: true,
+        pausedOn: '2026-12-26T01:00:00.000Z',
+        deadLetter: 'demo-dlq',
+        partition: true,
+        notify: true,
+        ready: 5,
+        active: 1,
+        failed: 2,
+        total: 10,
+        readyOldestSeconds: 90,
+        waitP95Seconds: null,
+        runP95Seconds: null,
+      }),
+    ]);
   });
 });

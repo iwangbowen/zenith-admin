@@ -109,6 +109,7 @@ export function declareSystemTasks(): void {
     title: '数据保留清理',
     module: '系统管理',
     cronExpression: '0 3 * * *',
+    missedPolicy: 'once',
     description: '每天按「数据保留策略」逐表分批清理超期数据；保留天数为 0 的策略跳过。',
     allowManualRun: true,
     run: async () => {
@@ -430,6 +431,7 @@ export function declareSystemTasks(): void {
     title: '租户到期巡检',
     module: '租户管理',
     cronExpression: '30 1 * * *',
+    missedPolicy: 'once',
     description: '每天自动停用已过期租户（并吊销其用户会话），到期前 7/3/1 天向租户管理员与平台超管发送站内信提醒。',
     allowManualRun: true,
     run: async () => (await import('../services/identity/tenant-lifecycle.service')).runTenantExpiryCheck(),
@@ -440,6 +442,7 @@ export function declareSystemTasks(): void {
     title: 'License 授权巡检',
     module: '系统设置',
     cronExpression: '10 1 * * *',
+    missedPolicy: 'once',
     description:
       '每天重新验签当前 License 并同步状态（宽限/过期迁移、时钟回拨检测），到期前 30/7/3/1 天及状态变化时通知平台超管。LICENSE_MODE=off 时自动跳过。',
     allowManualRun: true,

@@ -7,9 +7,14 @@ const {
   acknowledgeSystemSchedulerRunAlert,
   cleanupSystemSchedulerRuns,
   getSystemSchedulerRun,
+  getSystemSchedulerRuntime,
+  listSystemQueueFailedJobs,
   listSystemSchedulerNodes,
   listSystemSchedulerRuns,
   listSystemSchedulerTasks,
+  pauseSystemQueue,
+  redriveSystemQueue,
+  resumeSystemQueue,
   updateSystemSchedulerTaskConfig,
 } = lazyService(() => import('../../services/tasks/system-scheduler.service'));
 
@@ -47,6 +52,36 @@ const cleanupRunsRoute = defineContractRoute(systemSchedulerContract.cleanupRuns
   handler: async (c) => c.json(okBody(await cleanupSystemSchedulerRuns(c.req.valid('query')), '清理完成'), 200),
 });
 
+const runtimeRoute = defineContractRoute(systemSchedulerContract.runtime, {
+  handler: async (c) => c.json(okBody(await getSystemSchedulerRuntime()), 200),
+});
+
+const pauseQueueRoute = defineContractRoute(systemSchedulerContract.pauseQueue, {
+  handler: async (c) => {
+    const data = await pauseSystemQueue(c.req.valid('param').name);
+    return c.json(okBody(data, data.message), 200);
+  },
+});
+
+const resumeQueueRoute = defineContractRoute(systemSchedulerContract.resumeQueue, {
+  handler: async (c) => {
+    const data = await resumeSystemQueue(c.req.valid('param').name);
+    return c.json(okBody(data, data.message), 200);
+  },
+});
+
+const redriveQueueRoute = defineContractRoute(systemSchedulerContract.redriveQueue, {
+  handler: async (c) => {
+    const data = await redriveSystemQueue(c.req.valid('param').name, c.req.valid('json'));
+    return c.json(okBody(data, data.message), 200);
+  },
+});
+
+const failedJobsRoute = defineContractRoute(systemSchedulerContract.failedJobs, {
+  handler: async (c) =>
+    c.json(okBody(await listSystemQueueFailedJobs(c.req.valid('param').name, c.req.valid('query').limit)), 200),
+});
+
 systemSchedulerRoutes.openapiRoutes([
   tasksRoute,
   runsRoute,
@@ -54,6 +89,11 @@ systemSchedulerRoutes.openapiRoutes([
   runDetailRoute,
   acknowledgeAlertRoute,
   nodesRoute,
+  runtimeRoute,
+  pauseQueueRoute,
+  resumeQueueRoute,
+  redriveQueueRoute,
+  failedJobsRoute,
   runRoute,
   updateConfigRoute,
 ] as const);

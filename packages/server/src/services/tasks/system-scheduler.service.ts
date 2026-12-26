@@ -10,15 +10,23 @@ import { systemSchedulerNodes, systemSchedulerRuns, systemSchedulerTaskConfigs, 
 import { currentUserOrNull } from '../../lib/context';
 import { formatDateTime, formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
 import {
+  findSchedulerJobs,
+  getSchedulerInstances,
   getSchedulerIntrospection,
+  getSchedulerQueueRuntime,
+  getSchedulerWarnings,
   getSystemQueueMetrics,
   getQueueDepths,
+  pauseSchedulerQueue,
+  redriveSchedulerQueue,
+  resumeSchedulerQueue,
   runSystemRecurringJobNow,
   updateSystemTaskRuntimePolicy,
   type SystemSchedulerAlertChannel,
   type SystemSchedulerTaskPolicy,
   type SystemSchedulerTaskInfo,
 } from '../../lib/pg-boss-scheduler';
+import type { SystemSchedulerQueueAction, SystemSchedulerRuntime } from '@zenith/shared/platform';
 import { buildWhere, dateRangeConditions, withPagination } from '../../lib/where-helpers';
 import type { JobSourceRawSummary } from '../../lib/job-monitor/registry';
 import { deleteLogRows } from '../platform/log-cleanup';
@@ -523,4 +531,118 @@ export async function cleanupSystemSchedulerRuns(input: CleanupSystemSchedulerRu
     totalBefore: beforeAge,
     totalAfter: afterCount,
   };
+}
+
+function requireManagedQueueName(name: string): string {
+  if (name.startsWith('__pgboss__')) throw new HTTPException(400, { message: '不能操作系统内部队列' });
+  return name;
+}
+
+async function assertManagedQueue(name: string): Promise<void> {
+  requireManagedQueueName(name);
+  const queues = await getSchedulerQueueRuntime([name]);
+  if (!queues.some((queue) => queue.name === name)) throw new HTTPException(404, { message: '调度队列不存在' });
+}
+
+export async function getSystemSchedulerRuntime(): Promise<SystemSchedulerRuntime> {
+  const [queues, instances, warnings] = await Promise.all([
+    getSchedulerQueueRuntime(),
+    getSchedulerInstances({ limit: 50 }),
+    getSchedulerWarnings({ limit: 50 }),
+  ]);
+  const formatIso = (value: string | null) => (value ? formatDateTime(new Date(value)) : null);
+  return {
+    queues: queues.map((queue) => ({
+      ...queue,
+      pausedOn: formatIso(queue.pausedOn),
+      createdOn: formatIso(queue.createdOn),
+      updatedOn: formatIso(queue.updatedOn),
+    })),
+    instances: instances.map((instance) => ({
+      id: instance.id,
+      name: instance.name,
+      host: instance.host,
+      pid: instance.pid,
+      version: instance.version,
+      nodeVersion: instance.nodeVersion,
+      live: instance.live,
+      supervise: instance.supervise,
+      schedule: instance.schedule,
+      migrate: instance.migrate,
+      persistQueueStats: instance.persistQueueStats,
+      persistWarnings: instance.persistWarnings,
+      poolMax: instance.poolMax,
+      poolTotal: instance.poolTotal,
+      poolIdle: instance.poolIdle,
+      poolWaiting: instance.poolWaiting,
+      crashRestarts: instance.crashRestarts,
+      startedOn: formatDateTime(instance.startedOn),
+      heartbeatOn: formatDateTime(instance.heartbeatOn),
+      stoppedOn: formatNullableDateTime(instance.stoppedOn),
+      workers: instance.workers.map((worker) => ({
+        queue: worker.queue,
+        localConcurrency: worker.localConcurrency ?? null,
+        active: worker.active ?? null,
+      })),
+    })),
+    warnings: warnings.map((warning) => ({
+      id: warning.id,
+      type: warning.type,
+      message: warning.message,
+      data: (warning.data ?? {}) as Record<string, unknown>,
+      createdAt: formatDateTime(warning.createdOn),
+    })),
+  };
+}
+
+export async function pauseSystemQueue(name: string): Promise<SystemSchedulerQueueAction> {
+  await assertManagedQueue(name);
+  await pauseSchedulerQueue(name);
+  return {
+    name,
+    paused: true,
+    message: '队列已暂停：进行中的作业继续完成，新作业暂不领取（仍可继续入队）',
+  };
+}
+
+export async function resumeSystemQueue(name: string): Promise<SystemSchedulerQueueAction> {
+  await assertManagedQueue(name);
+  await resumeSchedulerQueue(name);
+  return { name, paused: false, message: '队列已恢复消费' };
+}
+
+export async function redriveSystemQueue(
+  name: string,
+  input: { limit: number; sourceName?: string },
+): Promise<SystemSchedulerQueueAction> {
+  await assertManagedQueue(name);
+  const affected = await redriveSchedulerQueue(name, {
+    limit: input.limit,
+    ...(input.sourceName ? { sourceName: input.sourceName } : {}),
+  });
+  return {
+    name,
+    affected,
+    message: affected > 0 ? `已重放 ${affected} 条死信作业` : '没有可重放的死信作业',
+  };
+}
+
+export async function listSystemQueueFailedJobs(name: string, limit: number) {
+  await assertManagedQueue(name);
+  const jobs = await findSchedulerJobs<Record<string, unknown>>(name, {
+    where: { state: 'failed' },
+    orderBy: { completedOn: 'desc' },
+    limit,
+  });
+  return jobs.map((job) => ({
+    id: job.id,
+    state: job.state,
+    retryCount: job.retryCount,
+    createdOn: formatDateTime(job.createdOn),
+    completedOn: formatNullableDateTime(job.completedOn),
+    data: job.data ?? {},
+    output: job.output ?? null,
+    sourceName: job.sourceName ?? null,
+    sourceId: job.sourceId ?? null,
+  }));
 }

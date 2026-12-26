@@ -10,10 +10,14 @@ import {
   type CronRunTrigger,
 } from '@zenith/shared/platform';
 import {
+  CRON_MISSED_POLICY_LABELS,
+  CRON_MISSED_POLICY_OPTIONS,
   CRON_RUN_STATUS_LABELS,
   CRON_RUN_TRIGGER_LABELS,
+  CRON_SCHEDULE_PRECISION_OPTIONS,
   cronSecondsIgnored,
-  toMinuteCron,
+  isRecurrenceRule,
+  schedulerExpression,
 } from '@zenith/shared/platform';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import DateTimeText from '@/components/DateTimeText';
@@ -170,7 +174,14 @@ export default function CronJobsPage() {
     entityName: '定时任务',
     save: saveMutation,
     useDetail: useCronJobDetail,
-    defaults: { status: 'enabled', retryCount: 0, retryInterval: 0, retryBackoff: false },
+    defaults: {
+      status: 'enabled',
+      retryCount: 0,
+      retryInterval: 0,
+      retryBackoff: false,
+      missedPolicy: 'skip',
+      schedulePrecision: 'minute',
+    },
     toValues: (job) => ({
       name: job.name,
       cronExpression: job.cronExpression,
@@ -181,6 +192,8 @@ export default function CronJobsPage() {
       retryCount: job.retryCount,
       retryInterval: job.retryInterval,
       retryBackoff: job.retryBackoff,
+      missedPolicy: job.missedPolicy ?? 'skip',
+      schedulePrecision: job.schedulePrecision ?? 'minute',
       monitorTimeout: job.monitorTimeout,
     }),
     labelWidth: 110,
@@ -290,43 +303,56 @@ export default function CronJobsPage() {
     { title: 'ID', dataIndex: 'id', width: 70 },
     { title: '任务名称', dataIndex: 'name', width: 180, render: renderEllipsis },
     {
-      title: 'Cron 表达式',
+      title: 'Cron / 规则表达式',
       dataIndex: 'cronExpression',
       width: 200,
-      render: (v: string) => {
-        let scheduleContent: React.ReactNode = '表达式无效';
-        const secondsIgnored = cronSecondsIgnored(v);
-        try {
-          // pg-boss 按分钟调度，秒位不参与计算，与服务端「下次执行」保持一致
-          const interval = CronExpressionParser.parse(toMinuteCron(v));
-          const times = Array.from({ length: 5 }, () => {
-            const d = dayjs(interval.next().toDate());
-            const dateStr = d.format('YYYY-MM-DD');
-            const today = dayjs().format('YYYY-MM-DD');
-            const tomorrow = dayjs().add(1, 'day').format('YYYY-MM-DD');
-            let prefix: string;
-            if (dateStr === today) prefix = '今天';
-            else if (dateStr === tomorrow) prefix = '明天';
-            else prefix = d.format('MM-DD');
-            return `${prefix} ${d.format('HH:mm')}`;
-          });
+      render: (v: string, record: CronJob) => {
+        const precision = record.schedulePrecision ?? 'minute';
+        const isRule = isRecurrenceRule(v);
+        const secondsIgnored = precision === 'minute' && cronSecondsIgnored(v);
+        let scheduleContent: React.ReactNode = record.nextRunAt
+          ? `下次执行：${record.nextRunAt}`
+          : '调度表达式无效或暂无后续触发时刻';
+        if (!isRule) {
+          try {
+            // 与服务端一致：分钟级忽略秒位；秒级按 6 段表达式预览
+            const interval = CronExpressionParser.parse(schedulerExpression(v, precision));
+            const times = Array.from({ length: 5 }, () => {
+              const d = dayjs(interval.next().toDate());
+              const dateStr = d.format('YYYY-MM-DD');
+              const today = dayjs().format('YYYY-MM-DD');
+              const tomorrow = dayjs().add(1, 'day').format('YYYY-MM-DD');
+              let prefix: string;
+              if (dateStr === today) prefix = '今天';
+              else if (dateStr === tomorrow) prefix = '明天';
+              else prefix = d.format('MM-DD');
+              return `${prefix} ${precision === 'second' ? d.format('HH:mm:ss') : d.format('HH:mm')}`;
+            });
+            scheduleContent = (
+              <div style={{ fontSize: 12, lineHeight: 1.8 }}>
+                <div style={{ marginBottom: 4, color: 'var(--semi-color-text-2)' }}>未来 5 次执行时间：</div>
+                {times.map((t) => (
+                  <div key={t} style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    {t}
+                  </div>
+                ))}
+                {secondsIgnored && (
+                  <div style={{ marginTop: 6, color: 'var(--semi-color-warning)' }}>
+                    当前为分钟级调度，秒位仅对秒级精度生效
+                  </div>
+                )}
+              </div>
+            );
+          } catch {
+            /* invalid */
+          }
+        } else if (record.nextRunAt) {
           scheduleContent = (
             <div style={{ fontSize: 12, lineHeight: 1.8 }}>
-              <div style={{ marginBottom: 4, color: 'var(--semi-color-text-2)' }}>最近 5 次执行时间：</div>
-              {times.map((t) => (
-                <div key={t} style={{ fontVariantNumeric: 'tabular-nums' }}>
-                  {t}
-                </div>
-              ))}
-              {secondsIgnored && (
-                <div style={{ marginTop: 6, color: 'var(--semi-color-warning)' }}>
-                  秒位不生效：调度器按分钟触发，实际在整分钟执行
-                </div>
-              )}
+              <div>RRULE 规则由 pg-boss 调度</div>
+              <div style={{ fontVariantNumeric: 'tabular-nums' }}>下次执行：{record.nextRunAt}</div>
             </div>
           );
-        } catch {
-          /* invalid */
         }
         return (
           <Space spacing={4}>
@@ -375,32 +401,20 @@ export default function CronJobsPage() {
     {
       title: '下次执行',
       dataIndex: 'nextRunAt',
-      width: 160,
+      width: 170,
       render: (_: unknown, record: CronJob) => {
         if (record.status !== 'enabled')
           return <span style={{ color: 'var(--semi-color-text-2)', fontSize: 12 }}>已停用</span>;
+        if (record.nextRunAt) return <DateTimeText value={record.nextRunAt} />;
+        if (isRecurrenceRule(record.cronExpression))
+          return <span style={{ color: 'var(--semi-color-text-2)', fontSize: 12 }}>由调度器计算</span>;
         try {
-          const next = CronExpressionParser.parse(toMinuteCron(record.cronExpression)).next().toDate();
-          const t = dayjs(next);
-          const dateStr = t.format('YYYY-MM-DD');
-          const today = dayjs().format('YYYY-MM-DD');
-          const tomorrow = dayjs().add(1, 'day').format('YYYY-MM-DD');
-          let prefix: string;
-          if (dateStr === today) prefix = '今天';
-          else if (dateStr === tomorrow) prefix = '明天';
-          else prefix = t.format('MM-DD');
-          return (
-            <span
-              style={{
-                fontSize: 12,
-                color: 'var(--semi-color-text-1)',
-                fontVariantNumeric: 'tabular-nums',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {prefix} {t.format('HH:mm')}
-            </span>
-          );
+          const next = CronExpressionParser.parse(
+            schedulerExpression(record.cronExpression, record.schedulePrecision ?? 'minute'),
+          )
+            .next()
+            .toDate();
+          return <DateTimeText value={dayjs(next).format('YYYY-MM-DD HH:mm:ss')} />;
         } catch {
           return <span style={{ color: 'var(--semi-color-text-2)', fontSize: 12 }}>表达式无效</span>;
         }
@@ -486,9 +500,10 @@ export default function CronJobsPage() {
         </Row>
         <Form.Input
           field="cronExpression"
-          label="Cron 表达式"
-          rules={[{ required: true, message: '请输入 Cron 表达式' }]}
-          placeholder="如 0 */5 * * * *"
+          label="Cron / 规则表达式"
+          rules={[{ required: true, message: '请输入 Cron 或 RRULE 表达式' }]}
+          placeholder="5/6 段 Cron，或 FREQ=MONTHLY;BYDAY=-1FR;BYHOUR=17"
+          extraText="支持 5/6 段 Cron 与 RFC 5545 RRULE；秒级触发需搭配下方「秒级」精度"
           addonAfter={
             <CronBuilderPopover
               value={cronExprValue}
@@ -499,6 +514,25 @@ export default function CronJobsPage() {
             />
           }
         />
+        <Row gutter={16}>
+          <Col span={12}>
+            <Form.Select
+              field="schedulePrecision"
+              label="调度精度"
+              optionList={CRON_SCHEDULE_PRECISION_OPTIONS}
+              style={{ width: '100%' }}
+            />
+          </Col>
+          <Col span={12}>
+            <Form.Select
+              field="missedPolicy"
+              label="错过周期策略"
+              optionList={CRON_MISSED_POLICY_OPTIONS}
+              style={{ width: '100%' }}
+              extraText={CRON_MISSED_POLICY_LABELS.once}
+            />
+          </Col>
+        </Row>
         <Form.Select
           field="handler"
           label="处理器"
