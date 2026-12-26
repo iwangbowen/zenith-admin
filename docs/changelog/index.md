@@ -4,6 +4,30 @@
 
 ---
 
+## v4.20.0 - 2026-12-26
+
+### Added
+
+#### 前后端 OpenTelemetry 可观测性
+- 后端接入 OpenTelemetry Trace / Metrics / Logs：通过 OTLP/HTTP 导出，支持按信号独立启停与通用 / 专用 endpoint 配置；资源属性补充 `zenith.process.role`、`service.instance.id`、`deployment.environment.name` 与 `service.version`，默认关闭。
+- 服务端采集覆盖 HTTP（`@hono/otel` Span、请求耗时与计数 / 活跃请求指标）、Pino 日志桥接、主业务库（postgres-js）、`pg`、Redis、Undici 出站与 pg-boss 原生上下文传播；导出前剥离 SQL 文本 / 参数，并对服务端 URL 与数据库错误文案脱敏。
+- 任务提交、领域事件、工作流作业、通知、命令副作用与应用 Webhook 持久化 W3C Trace Context；直接队列作业优先保留 pg-boss 活跃链路，账本型 Worker 恢复业务 Trace 并通过 Span Link 关联触发 Span，领域事件批量消费支持多来源 Trace 与触发 Span 的 Span Link。
+- 浏览器端（管理端 / 会员端 / 移动审批 / Electron 渲染端）按需动态加载遥测：路由与 fetch CLIENT Span、`traceparent` / `tracestate` 传播、前端错误 Span + 关联日志 + 指标、Web Vitals、全局错误监听与 `PageErrorBoundary` 接入；默认关闭，支持按信号、采样率与导出周期配置。
+- 新增 [OpenTelemetry 观测](../ops/opentelemetry.md) 规范，提供可选 OpenTelemetry Collector 配置、Docker Compose `observability` profile 与 Nginx 受限 `/otel` 转发（仅 POST `v1/{traces,metrics,logs}`，带请求体限制与限流）。
+
+### Changed
+
+- 服务退出流程改为先排空 Worker 与运行时，再刷新并关闭 OpenTelemetry SDK；浏览器在页面隐藏 / 卸载时刷新 Trace / Metrics / Logs。
+- 补充服务端与浏览器环境变量示例、Docker / Nginx 部署说明与可观测性文档导航。
+
+### Fixed
+
+- 修复 OpenTelemetry 指标重复导出、HTTP 5xx 异常重复记录、出站请求重复 `traceparent`、无效持久化 Trace 回退异常、批量 Span Link 自引用、结构化日志嵌套 Error 丢失以及数据库错误信息泄漏风险等问题。
+
+### 数据库说明
+
+- 本版本包含迁移 `0006_square_catseye.sql`：为 `command_effects` 与 `app_webhook_deliveries` 增加 `trace_parent` / `trace_state` 列；升级前执行 `pnpm run db:migrate`。
+
 ## v4.19.0 - 2026-12-26
 
 ### Added
