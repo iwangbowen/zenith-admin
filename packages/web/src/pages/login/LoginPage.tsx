@@ -688,7 +688,7 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
   const renderCardBody = () => {
     if (mfaChallenge) {
       return (
-        <div style={{ marginBottom: 20 }}>
+        <div style={{ marginBottom: 12 }}>
           <MfaLoginForm
             challenge={mfaChallenge}
             code={mfaCode}
@@ -706,9 +706,9 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
         </div>
       );
     }
-    if (isDemoMode || !allowRegistration) return <div style={{ marginBottom: 20 }}>{renderLoginForm()}</div>;
+    if (isDemoMode || !allowRegistration) return <div style={{ marginBottom: 12 }}>{renderLoginForm()}</div>;
     return (
-      <div style={{ marginBottom: 20 }}>
+      <div style={{ marginBottom: 12 }}>
         <div className="login-tabs" role="tablist" aria-label="登录或注册">
           {(
             [
