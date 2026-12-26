@@ -30,7 +30,7 @@ export function CaptchaChallengeField({
   if (challenge.provider === 'slider') {
     if (!challenge.slider) return null;
     return (
-      <div style={{ marginTop: 12 }}>
+      <div style={{ marginTop: 8 }}>
         <SliderCaptcha
           key={challenge.captchaId}
           slider={challenge.slider}

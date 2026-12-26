@@ -182,14 +182,23 @@ export function AuthModal({ visible, onClose, onSuccess, defaultTab = 'login', r
   };
 
   return (
-    <Modal visible={visible} onCancel={onClose} footer={null} closeOnEsc title={null} width={440} centered>
+    <Modal
+      visible={visible}
+      onCancel={onClose}
+      footer={null}
+      closeOnEsc
+      title={null}
+      width={440}
+      centered
+      className="mc-auth-modal"
+    >
       <div style={{ padding: '8px 0 4px' }}>
-        <div className="mc-auth-logo" style={{ margin: '0 auto 12px' }}>
+        <div className="mc-auth-logo" style={{ margin: '0 auto 8px' }}>
           <Crown size={26} />
         </div>
 
         {/* Login / Register mode tabs */}
-        <div className="mc-auth-tabs" style={{ justifyContent: 'center', marginBottom: 24 }}>
+        <div className="mc-auth-tabs" style={{ justifyContent: 'center', marginBottom: 16 }}>
           <button
             type="button"
             className={`mc-auth-tab${mode === 'login' ? ' active' : ''}`}
@@ -285,7 +294,7 @@ export function AuthModal({ visible, onClose, onSuccess, defaultTab = 'login', r
               </>
             )}
 
-            <div style={{ textAlign: 'right', margin: '10px 0 20px' }}>
+            <div style={{ textAlign: 'right', margin: '8px 0 14px' }}>
               <button
                 type="button"
                 className="mc-auth-link"
