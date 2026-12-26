@@ -1,0 +1,100 @@
+.zx-slider-captcha {
+  width: 100%;
+  user-select: none;
+}
+
+.zx-slider-captcha__stage {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--semi-border-radius-medium);
+  border: 1px solid var(--semi-color-border);
+  background: var(--semi-color-fill-0);
+  line-height: 0;
+}
+
+.zx-slider-captcha__bg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+
+.zx-slider-captcha__piece {
+  position: absolute;
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.4));
+  transition: left 0.04s linear;
+}
+
+.zx-slider-captcha__refresh {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--semi-border-radius-small);
+  background: var(--semi-color-fill-2);
+  color: var(--semi-color-text-0);
+  cursor: pointer;
+}
+
+.zx-slider-captcha__refresh:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.zx-slider-captcha__track {
+  position: relative;
+  height: 44px;
+  margin-top: 10px;
+  border-radius: var(--semi-border-radius-small);
+  border: 1px solid var(--semi-color-border);
+  background: var(--semi-color-fill-0);
+  overflow: hidden;
+}
+
+.zx-slider-captcha__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--semi-color-primary) 12%, transparent);
+  pointer-events: none;
+}
+
+.zx-slider-captcha__handle {
+  position: absolute;
+  top: -1px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--semi-border-radius-small);
+  background: var(--semi-color-bg-2);
+  box-shadow: var(--semi-shadow-elevated);
+  color: var(--semi-color-primary);
+  cursor: grab;
+  touch-action: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zx-slider-captcha__handle--dragging {
+  cursor: grabbing;
+}
+
+.zx-slider-captcha__handle:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.zx-slider-captcha__handle-icon {
+  font-size: 18px;
+  line-height: 1;
+}

@@ -10,6 +10,10 @@ export type AuthResponse<T> = ApiResponse<T> & { retryAfterSeconds?: number };
 export interface LoginOptions {
   /** 添加账号模式：保留当前登录，成功后停靠原账号并整页切换为新账号 */
   addAccount?: boolean;
+  /** 滑块验证码横向偏移（逻辑像素） */
+  captchaOffset?: number;
+  /** 滑块验证码耗时（毫秒） */
+  captchaDurationMs?: number;
 }
 
 export interface SwitchAccountResult {

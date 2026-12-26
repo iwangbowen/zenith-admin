@@ -36,6 +36,7 @@ import { useLoginForm, type FieldRules } from './login-form';
 import { LoginField, LoginFormError } from './LoginField';
 import type { DirectoryLoginValues } from './DirectoryLoginModal';
 import { CAPTCHA_BOX_STYLE, PRIMARY_BUTTON_STYLE } from './login-styles';
+import SliderCaptcha, { type SliderCaptchaResult } from '@/components/captcha/SliderCaptcha';
 import './LoginPage.css';
 
 // 登录页静态打包在关键路径里（见 App.tsx），因此这里只能用轻量控件：
@@ -180,25 +181,42 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
   const [directoryLoginLoading, setDirectoryLoginLoading] = useState(false);
 
   const captchaEnabled = captchaQuery.data?.enabled ?? false;
-  const captchaId = captchaQuery.data?.captchaId ?? '';
-  const captchaSvg = captchaQuery.data?.svg ?? '';
-  const fetchCaptcha = () => {
-    void captchaQuery.refetch();
-  };
 
   // 失败防护命中时服务端随响应下发验证码挑战（全局开关关闭也能用；账号永不被锁定）
   const [captchaChallenge, setCaptchaChallenge] = useState<LoginCaptchaChallenge | null>(null);
+  const [sliderAnswer, setSliderAnswer] = useState<SliderCaptchaResult | null>(null);
+  const initialCaptcha: LoginCaptchaChallenge | null =
+    captchaEnabled && captchaQuery.data
+      ? {
+          captchaRequired: true,
+          provider: captchaQuery.data.provider,
+          captchaId: captchaQuery.data.captchaId,
+          svg: captchaQuery.data.svg,
+          slider: captchaQuery.data.slider,
+          message: '',
+        }
+      : null;
+  const activeCaptcha = captchaChallenge ?? initialCaptcha;
   const captchaRequired = captchaEnabled || captchaChallenge !== null;
-  const effectiveCaptchaId = captchaChallenge?.captchaId ?? captchaId;
-  const effectiveCaptchaSvg = captchaChallenge?.svg ?? captchaSvg;
+  const captchaProvider = activeCaptcha?.provider ?? captchaQuery.data?.provider ?? 'math';
+  const effectiveCaptchaId = activeCaptcha?.captchaId ?? '';
+  const effectiveCaptchaSvg = activeCaptcha?.svg ?? '';
+  const fetchCaptcha = () => {
+    setSliderAnswer(null);
+    void captchaQuery.refetch();
+  };
+
+  useEffect(() => {
+    setSliderAnswer(null);
+  }, [effectiveCaptchaId]);
 
   const loginRules = useMemo<FieldRules<LoginFormValues>>(
     () => ({
       username: [{ required: true, message: '请输入用户名/手机号' }],
       password: [{ required: true, message: '请输入密码' }],
-      captchaCode: captchaRequired ? [{ required: true, message: '请输入验证码' }] : [],
+      captchaCode: captchaRequired && captchaProvider === 'math' ? [{ required: true, message: '请输入验证码' }] : [],
     }),
-    [captchaRequired],
+    [captchaRequired, captchaProvider],
   );
   const loginInitial = useMemo<LoginFormValues>(
     () => ({ tenantCode: '', username: prefillUsername, password: '', captchaCode: '' }),
@@ -241,13 +259,21 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
     if (retrySeconds > 0) return;
     setLoading(true);
     try {
+      const submitOptions =
+        captchaRequired && captchaProvider === 'slider' && sliderAnswer
+          ? {
+              ...(loginOptions ?? {}),
+              captchaOffset: sliderAnswer.offset,
+              captchaDurationMs: sliderAnswer.durationMs,
+            }
+          : loginOptions;
       const res = await onLogin(
         values.username,
         values.password,
         effectiveCaptchaId,
-        captchaRequired ? values.captchaCode : undefined,
+        captchaRequired && captchaProvider === 'math' ? values.captchaCode : undefined,
         config.multiTenantMode && values.tenantCode ? values.tenantCode : undefined,
-        loginOptions,
+        submitOptions,
       );
       if (res.code === 0) {
         if (handleLoginResult(res.data)) return;
@@ -259,7 +285,8 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
       }
       // 登录失败原因行内展示在字段下方（不再顶部 Toast），用户再次输入即清除
       loginForm.setFormError(res.message);
-      if (captchaEnabled) fetchCaptcha();
+      setCaptchaChallenge(null);
+      fetchCaptcha();
     } finally {
       setLoading(false);
     }
@@ -280,6 +307,8 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
     }
     if (isLoginCaptchaChallenge(data)) {
       setCaptchaChallenge(data);
+      setSliderAnswer(null);
+      loginForm.setValue('captchaCode', '');
       loginForm.setFormError(data.message);
       return true;
     }
@@ -308,7 +337,12 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
   const handleLoginSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     const values = loginForm.validate();
-    if (values) void handleLogin(values);
+    if (!values) return;
+    if (captchaRequired && captchaProvider === 'slider' && !sliderAnswer) {
+      loginForm.setFormError('请拖动滑块完成验证');
+      return;
+    }
+    void handleLogin(values);
   };
 
   const handleMfaVerify = async () => {
@@ -411,7 +445,19 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
         size="large"
         autoComplete="current-password"
       />
-      {captchaRequired && (
+      {captchaRequired && captchaProvider === 'slider' ? (
+        activeCaptcha?.slider ? (
+          <SliderCaptcha
+            key={activeCaptcha.captchaId}
+            slider={activeCaptcha.slider}
+            disabled={loading}
+            onChange={setSliderAnswer}
+            onRefresh={captchaEnabled ? fetchCaptcha : undefined}
+          />
+        ) : (
+          <div style={{ fontSize: 13, color: 'var(--semi-color-text-2)', marginTop: 8 }}>验证码加载中…</div>
+        )
+      ) : captchaRequired ? (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
           <div style={{ flex: 1 }}>
             <LoginField
@@ -439,7 +485,7 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
             />
           )}
         </div>
-      )}
+      ) : null}
       <LoginFormError message={loginForm.formError} />
       <Button
         htmlType="submit"

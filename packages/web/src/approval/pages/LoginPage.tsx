@@ -2,10 +2,12 @@ import { FormPasswordInput } from '@/components/PasswordInput';
 import { useEffect, useRef, useState } from 'react';
 import { Banner, Button, Form, Input, Toast, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
-import { authContract, type LoginResult } from '@zenith/shared/identity';
+import { authContract, type LoginCaptchaChallenge, type LoginResult } from '@zenith/shared/identity';
 import { api } from '@/lib/contract-query';
 import { ApiError } from '@/lib/query';
 import { getPreciseOs } from '@/utils/client-os';
+import { usePublicCaptcha } from '@/hooks/queries/auth-public';
+import SliderCaptcha, { type SliderCaptchaResult } from '@/components/captcha/SliderCaptcha';
 import { approvalRequest } from '../lib/approval-request';
 import { activateApprovalSession, approvalReturnTo, getApprovalAuthSnapshot } from '../lib/session';
 import { useApprovalNavigate } from '../router';
@@ -19,6 +21,32 @@ export default function LoginPage({ returnTo: returnToParam }: Readonly<{ return
   const formApi = useRef<FormApi | null>(null);
   const [challenge, setChallenge] = useState<Exclude<LoginResult, { token: unknown }> | null>(null);
   const [code, setCode] = useState('');
+  const [sliderAnswer, setSliderAnswer] = useState<SliderCaptchaResult | null>(null);
+  const captchaQuery = usePublicCaptcha({ client: approvalRequest, skipAuth: true, silent: true });
+  const captchaEnabled = captchaQuery.data?.enabled ?? false;
+  const initialCaptcha: LoginCaptchaChallenge | null =
+    captchaEnabled && captchaQuery.data
+      ? {
+          captchaRequired: true,
+          provider: captchaQuery.data.provider,
+          captchaId: captchaQuery.data.captchaId,
+          svg: captchaQuery.data.svg,
+          slider: captchaQuery.data.slider,
+          message: '',
+        }
+      : null;
+  const activeCaptcha = challenge && 'captchaRequired' in challenge ? challenge : initialCaptcha;
+  const captchaProvider = activeCaptcha?.provider ?? captchaQuery.data?.provider ?? 'math';
+
+  useEffect(() => {
+    setSliderAnswer(null);
+  }, [activeCaptcha?.captchaId]);
+
+  const refreshCaptcha = () => {
+    setSliderAnswer(null);
+    if (captchaEnabled) void captchaQuery.refetch();
+  };
+
   const accept = (result: LoginResult) => {
     if ('token' in result) {
       activateApprovalSession(result.token);
@@ -26,6 +54,7 @@ export default function LoginPage({ returnTo: returnToParam }: Readonly<{ return
     } else {
       setChallenge(result);
       setCode('');
+      setSliderAnswer(null);
     }
   };
 
@@ -41,6 +70,16 @@ export default function LoginPage({ returnTo: returnToParam }: Readonly<{ return
       values = (await formApi.current.validate()) as { username: string; password: string };
     } catch {
       return;
+    }
+    if (activeCaptcha) {
+      if (captchaProvider === 'slider' && !sliderAnswer) {
+        Toast.warning('请拖动滑块完成验证');
+        return;
+      }
+      if (captchaProvider === 'math' && !code.trim()) {
+        Toast.warning('请输入验证码');
+        return;
+      }
     }
     setSubmitting(true);
     try {
@@ -64,8 +103,14 @@ export default function LoginPage({ returnTo: returnToParam }: Readonly<{ return
               body: {
                 ...values,
                 os: await getPreciseOs(),
-                ...(challenge && 'captchaRequired' in challenge
-                  ? { captchaId: challenge.captchaId, captchaCode: code }
+                ...(activeCaptcha
+                  ? activeCaptcha.provider === 'slider' && sliderAnswer
+                    ? {
+                        captchaId: activeCaptcha.captchaId,
+                        captchaOffset: sliderAnswer.offset,
+                        captchaDurationMs: sliderAnswer.durationMs,
+                      }
+                    : { captchaId: activeCaptcha.captchaId, captchaCode: code }
                   : {}),
               },
             },
@@ -73,6 +118,11 @@ export default function LoginPage({ returnTo: returnToParam }: Readonly<{ return
           ),
         );
     } catch (err) {
+      if (activeCaptcha) {
+        setChallenge(null);
+        setCode('');
+        refreshCaptcha();
+      }
       Toast.error((err instanceof ApiError && err.message) || '登录失败');
     } finally {
       setSubmitting(false);
@@ -107,11 +157,32 @@ export default function LoginPage({ returnTo: returnToParam }: Readonly<{ return
           placeholder="密码"
           rules={[{ required: true, message: '请输入密码' }]}
         />
-        {challenge && 'captchaRequired' in challenge && (
+        {activeCaptcha && (
           <>
-            <Banner type="warning" description={challenge.message} />
-            <img alt="登录验证码" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(challenge.svg)}`} />
-            <Input value={code} onChange={setCode} placeholder="请输入图片验证码" />
+            {challenge && 'captchaRequired' in challenge && challenge.message ? (
+              <Banner type="warning" description={challenge.message} />
+            ) : null}
+            {captchaProvider === 'slider' ? (
+              activeCaptcha.slider ? (
+                <SliderCaptcha
+                  key={activeCaptcha.captchaId}
+                  slider={activeCaptcha.slider}
+                  disabled={submitting}
+                  onChange={setSliderAnswer}
+                  onRefresh={captchaEnabled ? refreshCaptcha : undefined}
+                />
+              ) : (
+                <Typography.Text type="tertiary">验证码加载中…</Typography.Text>
+              )
+            ) : (
+              <>
+                <img
+                  alt="登录验证码"
+                  src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(activeCaptcha.svg)}`}
+                />
+                <Input value={code} onChange={setCode} placeholder="请输入图片验证码" autoComplete="one-time-code" />
+              </>
+            )}
           </>
         )}
         {challenge && 'mfaRequired' in challenge && (

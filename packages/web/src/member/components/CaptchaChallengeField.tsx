@@ -1,23 +1,41 @@
 import { Input } from '@douyinfe/semi-ui';
 import type { LoginCaptchaChallenge } from '@zenith/shared/identity';
+import SliderCaptcha, { type SliderCaptchaResult } from '@/components/captcha/SliderCaptcha';
 
 interface CaptchaChallengeFieldProps {
   challenge: LoginCaptchaChallenge;
   value: string;
   onChange: (value: string) => void;
+  onSliderChange: (value: SliderCaptchaResult) => void;
+  disabled?: boolean;
   onEnterPress?: () => void;
 }
 
 /**
- * 登录失败防护命中后的验证码输入（会员端登录表单共用）。
- * 图片由服务端随挑战下发，一次性使用；答错重新提交即可拿到新图（不会锁定账号）。
+ * 登录失败防线命中后展示验证码（会员端登录用）。
+ * 图片由失败挑战响应一并下发；按 provider 展示算术题或滑动拼图。
  */
 export function CaptchaChallengeField({
   challenge,
   value,
   onChange,
+  onSliderChange,
+  disabled = false,
   onEnterPress,
 }: Readonly<CaptchaChallengeFieldProps>) {
+  if (challenge.provider === 'slider') {
+    if (!challenge.slider) return null;
+    return (
+      <div style={{ marginTop: 12 }}>
+        <SliderCaptcha
+          key={challenge.captchaId}
+          slider={challenge.slider}
+          disabled={disabled}
+          onChange={onSliderChange}
+        />
+      </div>
+    );
+  }
   return (
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12 }}>
       <Input
@@ -25,11 +43,12 @@ export function CaptchaChallengeField({
         placeholder="请输入验证码"
         value={value}
         onChange={onChange}
+        disabled={disabled}
         onEnterPress={onEnterPress}
         autoComplete="one-time-code"
       />
       <div
-        title="验证码错误时重新提交会刷新"
+        title="验证码错误时重新提交会换新图"
         style={{
           flexShrink: 0,
           lineHeight: 0,
@@ -42,3 +61,5 @@ export function CaptchaChallengeField({
     </div>
   );
 }
+
+export type { SliderCaptchaResult };

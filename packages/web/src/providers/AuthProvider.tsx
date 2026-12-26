@@ -480,6 +480,8 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
             password,
             captchaId,
             captchaCode,
+            ...(options?.captchaOffset !== undefined ? { captchaOffset: options.captchaOffset } : {}),
+            ...(options?.captchaDurationMs !== undefined ? { captchaDurationMs: options.captchaDurationMs } : {}),
             tenantCode,
             deviceInfo: collectDeviceInfo(),
             deviceId: getDeviceId(),

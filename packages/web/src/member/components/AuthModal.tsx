@@ -5,7 +5,7 @@ import { Crown } from 'lucide-react';
 import type { LoginCaptchaChallenge } from '@zenith/shared/identity';
 import { useMemberAuth } from '../hooks/useMemberAuth';
 import { useSmsCode } from '../hooks/useSmsCode';
-import { CaptchaChallengeField } from './CaptchaChallengeField';
+import { CaptchaChallengeField, type SliderCaptchaResult } from './CaptchaChallengeField';
 import { memberAuthSearch } from '../utils/member-auth-return';
 import { usePageLocation } from '@/lib/page-route-context';
 import { useMemberNavigate } from '../router';
@@ -42,6 +42,7 @@ export function AuthModal({ visible, onClose, onSuccess, defaultTab = 'login', r
   // 登录失败防护命中后服务端下发的验证码挑战（不锁定账号，答对即可继续登录）
   const [captcha, setCaptcha] = useState<LoginCaptchaChallenge | null>(null);
   const [captchaCode, setCaptchaCode] = useState('');
+  const [sliderAnswer, setSliderAnswer] = useState<SliderCaptchaResult | null>(null);
   // 邀请码：支持从邀请链接 #/?invite=XXXX 预填
   const [inviteCode, setInviteCode] = useState(
     () =>
@@ -60,7 +61,11 @@ export function AuthModal({ visible, onClose, onSuccess, defaultTab = 'login', r
         Toast.warning('请输入账号和密码');
         return;
       }
-      if (captcha && !captchaCode.trim()) {
+      if (captcha?.provider === 'slider' && !sliderAnswer) {
+        Toast.warning('请拖动滑块完成验证');
+        return;
+      }
+      if (captcha?.provider === 'math' && !captchaCode.trim()) {
         Toast.warning('请输入验证码');
         return;
       }
@@ -75,7 +80,15 @@ export function AuthModal({ visible, onClose, onSuccess, defaultTab = 'login', r
             loginType: 'password',
             account,
             password,
-            ...(captcha ? { captchaId: captcha.captchaId, captchaCode } : {}),
+            ...(captcha
+              ? captcha.provider === 'slider' && sliderAnswer
+                ? {
+                    captchaId: captcha.captchaId,
+                    captchaOffset: sliderAnswer.offset,
+                    captchaDurationMs: sliderAnswer.durationMs,
+                  }
+                : { captchaId: captcha.captchaId, captchaCode }
+              : {}),
           }
         : { loginType: 'sms', phone: loginPhone, smsCode: loginSmsCode },
     );
@@ -84,12 +97,18 @@ export function AuthModal({ visible, onClose, onSuccess, defaultTab = 'login', r
       if ('captchaRequired' in res.data) {
         setCaptcha(res.data);
         setCaptchaCode('');
+        setSliderAnswer(null);
         Toast.warning(res.data.message);
         return;
       }
       Toast.success('登录成功');
       onSuccess();
     } else {
+      if (captcha) {
+        setCaptcha(null);
+        setCaptchaCode('');
+        setSliderAnswer(null);
+      }
       Toast.error(res.message || '登录失败');
     }
   };
@@ -191,6 +210,8 @@ export function AuthModal({ visible, onClose, onSuccess, defaultTab = 'login', r
                     challenge={captcha}
                     value={captchaCode}
                     onChange={setCaptchaCode}
+                    onSliderChange={setSliderAnswer}
+                    disabled={loading}
                     onEnterPress={handleLogin}
                   />
                 )}

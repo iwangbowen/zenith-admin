@@ -5,7 +5,7 @@ import { Crown } from 'lucide-react';
 import type { LoginCaptchaChallenge } from '@zenith/shared/identity';
 import { useMemberAuth } from '../../hooks/useMemberAuth';
 import { useSmsCode } from '../../hooks/useSmsCode';
-import { CaptchaChallengeField } from '../../components/CaptchaChallengeField';
+import { CaptchaChallengeField, type SliderCaptchaResult } from '../../components/CaptchaChallengeField';
 import { useMemberNavigate } from '../../router';
 
 const PHONE_REGEX = /^1[3-9]\d{9}$/;
@@ -23,6 +23,7 @@ export default function LoginPage() {
   // 登录失败防护命中后服务端下发的验证码挑战（不锁定账号，答对即可继续登录）
   const [captcha, setCaptcha] = useState<LoginCaptchaChallenge | null>(null);
   const [captchaCode, setCaptchaCode] = useState('');
+  const [sliderAnswer, setSliderAnswer] = useState<SliderCaptchaResult | null>(null);
 
   const handleLogin = async () => {
     if (tab === 'password') {
@@ -30,7 +31,11 @@ export default function LoginPage() {
         Toast.warning('请输入账号和密码');
         return;
       }
-      if (captcha && !captchaCode.trim()) {
+      if (captcha?.provider === 'slider' && !sliderAnswer) {
+        Toast.warning('请拖动滑块完成验证');
+        return;
+      }
+      if (captcha?.provider === 'math' && !captchaCode.trim()) {
         Toast.warning('请输入验证码');
         return;
       }
@@ -45,7 +50,15 @@ export default function LoginPage() {
             loginType: 'password',
             account,
             password,
-            ...(captcha ? { captchaId: captcha.captchaId, captchaCode } : {}),
+            ...(captcha
+              ? captcha.provider === 'slider' && sliderAnswer
+                ? {
+                    captchaId: captcha.captchaId,
+                    captchaOffset: sliderAnswer.offset,
+                    captchaDurationMs: sliderAnswer.durationMs,
+                  }
+                : { captchaId: captcha.captchaId, captchaCode }
+              : {}),
           }
         : { loginType: 'sms', phone, smsCode },
     );
@@ -54,12 +67,18 @@ export default function LoginPage() {
       if ('captchaRequired' in res.data) {
         setCaptcha(res.data);
         setCaptchaCode('');
+        setSliderAnswer(null);
         Toast.warning(res.data.message);
         return;
       }
       Toast.success('登录成功');
       navigate('/home', { replace: true });
     } else {
+      if (captcha) {
+        setCaptcha(null);
+        setCaptchaCode('');
+        setSliderAnswer(null);
+      }
       Toast.error(res.message || '登录失败');
     }
   };
@@ -111,6 +130,8 @@ export default function LoginPage() {
                 challenge={captcha}
                 value={captchaCode}
                 onChange={setCaptchaCode}
+                onSliderChange={setSliderAnswer}
+                disabled={loading}
                 onEnterPress={handleLogin}
               />
             )}
