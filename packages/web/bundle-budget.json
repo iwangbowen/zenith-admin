@@ -18,7 +18,7 @@
       },
       "authenticatedFirstScreen": {
         "maxFiles": 60,
-        "maxGzKB": 1060
+        "maxGzKB": 1070
       },
       "maxTotalJsChunks": 880,
       "maxTotalJsMB": 49
@@ -32,7 +32,7 @@
     },
     "approval.html": {
       "maxCriticalFiles": 8,
-      "maxCriticalGzKB": 240,
+      "maxCriticalGzKB": 255,
       "maxCriticalCssFiles": 4,
       "maxTotalJsChunks": 190,
       "maxTotalJsMB": 23

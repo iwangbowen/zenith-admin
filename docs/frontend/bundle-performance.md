@@ -99,10 +99,12 @@ HTML 入口使用重新验证缓存策略，带哈希的静态资源使用长期
 | --- | --- | --- | --- |
 | `index.html` | ≤ 8 个，≤ 340 KB gz | ≤ 4 | ≤ 880 个，≤ 49 MB |
 | `member.html` | ≤ 8 个，≤ 285 KB gz | ≤ 4 | ≤ 75 个，≤ 2.2 MB |
-| `approval.html` | ≤ 8 个，≤ 240 KB gz | ≤ 4 | ≤ 190 个，≤ 23 MB |
+| `approval.html` | ≤ 8 个，≤ 255 KB gz | ≤ 4 | ≤ 190 个，≤ 23 MB |
 
-全部入口 JS 合计最多 1,160 个 chunk。后台 `AdminLayout` 增量最多 48 个文件和 730 KB gz，`DashboardPage` 增量最多 30 个文件和 680 KB gz，认证首屏去重后最多 60 个文件和 1,060 KB gz。
+全部入口 JS 合计最多 1,160 个 chunk。后台 `AdminLayout` 增量最多 48 个文件和 730 KB gz，`DashboardPage` 增量最多 30 个文件和 680 KB gz，认证首屏去重后最多 60 个文件和 1,070 KB gz。
 
 React Compiler 全量接入时，用同一份源码按 CI 的 sourcemap 配置构建对照。后台全部 JS 从 46.1 MB 增至 47.9 MB，`AdminLayout` 增量从 684.6 KB gz 增至 717 KB gz，认证首屏从 1,004.2 KB gz 增至 1,044.7 KB gz。三项硬预算分别从 47 MB、690 KB gz、1,020 KB gz 调至 48 MB、720 KB gz、1,050 KB gz。历史基线保留原值，六项编译器例外记录在 `packages/web/bundle-budget.baseline.json`，有效期至 2027-06-30。
 
 v4.14.0 统一写命令与幂等（Command Kernel）接入后，Web 端公共请求层新增幂等键生成、durable 命令轮询与命令状态恢复，全量写接口契约补充 `command` 元数据；按 CI 同一配置构建实测：`index.html` 全部 JS 48.1 MB、`AdminLayout` 增量 726.1 KB gz、`DashboardPage` 增量 652.3 KB gz、认证首屏 1,057.1 KB gz、`member.html` 全部 JS 2.2 MB、`approval.html` 关键路径 236.5 KB gz / 全部 JS 22.1 MB。预算与基线例外据此校准为 `index.html` 49 MB / 730 KB gz / 1,060 KB gz、`approval.html` 240 KB gz / 23 MB，其余基线例外同步记录在 `packages/web/bundle-budget.baseline.json`。
+
+v4.17.0 命令恢复账本与统一客户端接入后，按 CI 同一配置构建实测：`index.html` 关键路径 337.9 KB gz / 认证首屏 1,064.3 KB gz，`approval.html` 关键路径 250.3 KB gz。预算校准为 `index.html` 认证首屏 1,070 KB gz、`approval.html` 关键路径 255 KB gz，对应基线例外同步记录在 `packages/web/bundle-budget.baseline.json`。

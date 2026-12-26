@@ -148,10 +148,14 @@ describe('direct apiRaw intent key lifecycle', () => {
 
     // 显式传入 Idempotency-Key 由调用方控制，apiRaw 不覆盖
     const explicit = fakeClient({ post: async () => successful({ id: 3 }) });
-    await apiRaw(contract.create, { body: { name: 'a' } }, {
-      client: explicit,
-      headers: { 'idempotency-key': 'caller-key-0001' },
-    });
+    await apiRaw(
+      contract.create,
+      { body: { name: 'a' } },
+      {
+        client: explicit,
+        headers: { 'idempotency-key': 'caller-key-0001' },
+      },
+    );
     expect(idempotencyKeyOf(explicit, 0)).toBe('caller-key-0001');
   });
 

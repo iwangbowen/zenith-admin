@@ -66,19 +66,19 @@
     },
     {
       "metric": "index.html.authenticatedFirstScreen.maxGzKB",
-      "value": 1058,
+      "value": 1070,
       "owner": "@frontend",
-      "reason": "全量启用 React Compiler 后后台认证首屏实测 1044.7 KB gz；v4.14.0 Command Kernel 客户端后实测 1057.1 KB gz",
+      "reason": "全量启用 React Compiler 后后台认证首屏实测 1044.7 KB gz；v4.14.0 Command Kernel 客户端后实测 1057.1 KB gz；v4.17.0 命令恢复账本与统一客户端后实测 1064.3 KB gz",
       "expires": "2027-06-30",
-      "tracking": "React Compiler 全量接入 / v4.14.0 Command Kernel 客户端"
+      "tracking": "React Compiler 全量接入 / v4.14.0 Command Kernel 客户端 / v4.17.0 命令恢复账本"
     },
     {
       "metric": "approval.html.maxCriticalGzKB",
-      "value": 237,
+      "value": 255,
       "owner": "@frontend",
-      "reason": "全量启用 React Compiler 后移动审批关键路径实测 233.3 KB gz；v4.14.0 Command Kernel 客户端后实测 236.5 KB gz",
+      "reason": "全量启用 React Compiler 后移动审批关键路径实测 233.3 KB gz；v4.14.0 Command Kernel 客户端后实测 236.5 KB gz；v4.17.0 命令恢复账本与统一客户端后实测 250.3 KB gz",
       "expires": "2027-06-30",
-      "tracking": "React Compiler 全量接入 / v4.14.0 Command Kernel 客户端"
+      "tracking": "React Compiler 全量接入 / v4.14.0 Command Kernel 客户端 / v4.17.0 命令恢复账本"
     },
     {
       "metric": "approval.html.maxTotalJsMB",
@@ -90,11 +90,11 @@
     },
     {
       "metric": "index.html.maxCriticalGzKB",
-      "value": 335,
+      "value": 340,
       "owner": "@frontend",
-      "reason": "Phase3 WS 可靠投递客户端逻辑(hello/ack/游标)与 v3.86.0 TanStack Hotkeys 统一全局快捷键层引入使关键路径实测 330.8KB gz，统一放宽以容纳快捷键运行时",
+      "reason": "Phase3 WS 可靠投递客户端逻辑(hello/ack/游标)与 v3.86.0 TanStack Hotkeys 统一全局快捷键层引入使关键路径实测 330.8KB gz；v4.17.0 命令恢复账本接入后实测 337.9KB gz，统一放宽至硬预算上限 340KB",
       "expires": "2027-12-31",
-      "tracking": "② Phase3 WS reliable client / v3.86.0 TanStack Hotkeys 引入"
+      "tracking": "② Phase3 WS reliable client / v3.86.0 TanStack Hotkeys 引入 / v4.17.0 命令恢复账本"
     },
     {
       "metric": "index.html.authenticatedFirstScreen.maxGzKB",
