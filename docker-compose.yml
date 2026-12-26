@@ -57,6 +57,20 @@ x-server-env: &server-env
   OAUTH_GITHUB_CLIENT_ID: ${OAUTH_GITHUB_CLIENT_ID:-}
   OAUTH_GITHUB_CLIENT_SECRET: ${OAUTH_GITHUB_CLIENT_SECRET:-}
   OAUTH_CALLBACK_BASE_URL: ${OAUTH_CALLBACK_BASE_URL:-http://localhost}
+  # ── OpenTelemetry（默认关闭；启用后通过 OTLP/HTTP 上报到 otel-collector）──
+  OTEL_ENABLED: ${OTEL_ENABLED:-false}
+  OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-zenith-admin-server}
+  OTEL_SERVICE_VERSION: ${OTEL_SERVICE_VERSION:-}
+  OTEL_DEPLOYMENT_ENVIRONMENT: ${OTEL_DEPLOYMENT_ENVIRONMENT:-production}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
+  OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:-}
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: ${OTEL_EXPORTER_OTLP_LOGS_ENDPOINT:-}
+  OTEL_TRACES_EXPORTER: ${OTEL_TRACES_EXPORTER:-otlp}
+  OTEL_METRICS_EXPORTER: ${OTEL_METRICS_EXPORTER:-otlp}
+  OTEL_LOGS_EXPORTER: ${OTEL_LOGS_EXPORTER:-otlp}
+  OTEL_METRIC_EXPORT_INTERVAL: ${OTEL_METRIC_EXPORT_INTERVAL:-60000}
+  OTEL_SHUTDOWN_TIMEOUT_MS: ${OTEL_SHUTDOWN_TIMEOUT_MS:-10000}
 
 x-server-image: &server-image
   build:
@@ -198,6 +212,22 @@ services:
         condition: service_healthy
     ports:
       - '${WEB_PORT:-80}:80'
+
+  # 可观测性：按需启用 OTLP Collector（docker compose --profile observability up -d）
+  # 接收 Server OTLP/HTTP 与 Nginx 转发的浏览器 /otel 上报；生产将 docker/otel/collector.yaml
+  # 的 exporters 替换为实际后端。端口仅绑定本机，避免绕过 Nginx 直接暴露。
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    container_name: zenith-otel-collector
+    restart: unless-stopped
+    profiles: ['observability']
+    command: ['--config=/etc/otelcol-contrib/config.yaml']
+    volumes:
+      - ./docker/otel/collector.yaml:/etc/otelcol-contrib/config.yaml:ro
+    ports:
+      - '${OTEL_COLLECTOR_BIND:-127.0.0.1}:${OTEL_COLLECTOR_PORT:-4318}:4318'
+      - '${OTEL_COLLECTOR_BIND:-127.0.0.1}:${OTEL_COLLECTOR_GRPC_PORT:-4317}:4317'
+      - '${OTEL_COLLECTOR_BIND:-127.0.0.1}:${OTEL_COLLECTOR_HEALTH_PORT:-13133}:13133'
 
 volumes:
   postgres_data:

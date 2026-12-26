@@ -276,18 +276,28 @@ export const { list: listXxxs, get: getXxx, ensure: ensureXxxExists, create: cre
 
 Command 执行日志自动附带 `commandId`（与 `correlationId` 并列）；`GET /api/commands/{id}` 按请求凭证自动解析管理端 / 会员 / 开放平台 / public 作用域，公开命令仅允许查询 `public:` scope。
 
-## OpenTelemetry Trace
+## OpenTelemetry
 
-服务端通过 `@hono/otel` 接入 Hono 请求 Trace。`OTEL_ENABLED=true` 时启用；未显式设置 `OTEL_ENABLED` 但配置了 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 或 `OTEL_EXPORTER_OTLP_ENDPOINT` 时也会启用。`@hono/otel` 与 OTel SDK 在首次启用时加载，未开启时不计入启动模块图。采集请求 / 响应头包括 `x-request-id`、`user-agent`。
+服务端以 `OTEL_*` 环境变量控制 Trace / Metrics / Logs 三类信号，均经 OTLP/HTTP 导出到 Collector；默认关闭，首次启用时动态加载 SDK，不进入默认启动模块图。完整采集范围、异步上下文规则、浏览器端配置与部署约束见 [OpenTelemetry 观测](../ops/opentelemetry.md)。
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `OTEL_ENABLED` | `false` | 是否启用 Trace |
+| `OTEL_ENABLED` | 空（自动检测） | 显式 `true` 打开总开关；显式 `false` 强制关闭；未设置时配置任一 endpoint / exporter 自动启用 |
 | `OTEL_SERVICE_NAME` | `zenith-admin-server` | 服务名 |
-| `OTEL_SERVICE_VERSION` | `npm_package_version`（包版本） | 服务版本 |
-| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | 空 | OTLP traces 专用导出地址 |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | 空 | 通用 OTLP 导出地址 |
-| `OTEL_EXPORTER_OTLP_HEADERS` | 空 | 导出请求头 |
+| `OTEL_SERVICE_VERSION` | `npm_package_version` 或 `unknown` | 服务版本 |
+| `OTEL_DEPLOYMENT_ENVIRONMENT` | `NODE_ENV` 或 `development` | 部署环境 |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | 空 | 通用 OTLP/HTTP 基础地址，自动拼接 `/v1/{traces,metrics,logs}` |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | 空 | Trace 专用导出地址（原样使用） |
+| `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | 空 | Metrics 专用导出地址 |
+| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | 空 | Logs 专用导出地址 |
+| `OTEL_TRACES_EXPORTER` | 自动 | `otlp` / `none` |
+| `OTEL_METRICS_EXPORTER` | 自动 | `otlp` / `none`；配置 `otlp` 或专用 metrics endpoint 时启用 Metrics |
+| `OTEL_LOGS_EXPORTER` | 自动 | `otlp` / `none`；配置 `otlp` 或专用 logs endpoint 时启用 Logs |
+| `OTEL_METRIC_EXPORT_INTERVAL` | `60000` | Metrics 导出间隔（毫秒） |
+| `OTEL_SHUTDOWN_TIMEOUT_MS` | `10000` | 停机刷新超时（毫秒） |
+| `OTEL_EXPORTER_OTLP_HEADERS` | 空 | 导出请求头（鉴权凭证仅保存在服务端） |
+
+`OTEL_ENABLED=true` 时默认启用 Trace；Metrics / Logs 需显式配置对应 exporter 或专用 endpoint。`@hono/otel` 采集请求 Span（附带 `x-request-id`、`user-agent`），全局错误边界在活动 Span 上记录异常与 ERROR 状态；Pino 日志经主线程桥接写入 OTel Logs，pg-boss、postgres-js、`pg`、Redis 与出站 HTTP 的 Span / Metrics 以及账本型 Worker 的持久化 Trace 上下文与 Span Link 规则见 [OpenTelemetry 观测](../ops/opentelemetry.md)。
 
 ## 共享约定
 

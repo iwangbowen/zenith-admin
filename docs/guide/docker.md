@@ -19,9 +19,10 @@ pnpm run secret:generate --docker
 | `ALLOWED_ORIGINS` / `CORS_ORIGIN` | 按实际前端 Origin 设置 CSRF 和 CORS 来源 |
 | `APP_TIME_ZONE` | `Asia/Shanghai`，Compose 同时用该值设置容器的 `TZ` |
 | `TAG` | `latest`，本地 Server 和 Web 镜像的标签 |
+| `OTEL_ENABLED` | `false`，设为 `true` 后 Server 与 Worker 向 Compose Collector 导出三类信号 |
 | `PDF_FONT` | 镜像构建参数，`subset` 为默认 CJK 字体子集，`full` 为全量。 [PDF 字体](./deployment.md#_7-pdf-字体-子集-全量) |
 
-根 `.env` 为 Compose 插值提供值。需要 `PUBLIC_BASE_URL`、`FRONTEND_BASE_URL`、`TRUSTED_PROXY_CIDRS` 或其他 Server 参数时，用 Compose 覆盖文件将所需变量传入对应服务的 `environment`。同源 CMS 和会员前台还需在 Server 服务中使用与前端构建一致的 `VITE_DEPLOYMENT_ID`。 [服务端配置](./deployment.md#安装与配置)
+根 `.env` 为 Compose 插值提供值。需要 `PUBLIC_BASE_URL`、`FRONTEND_BASE_URL`、`TRUSTED_PROXY_CIDRS` 或其他 Server 参数时，用 Compose 覆盖文件将所需变量传入对应服务的 `environment`。同源 CMS 和会员前台还需在 Server 服务中使用与前端构建一致的 `VITE_DEPLOYMENT_ID`。 [服务端配置](./deployment.md#安装与配置) OpenTelemetry 的 `OTEL_*` 变量说明见 [OpenTelemetry 观测](../ops/opentelemetry.md)。
 
 ## 配置 Web 镜像构建
 
@@ -29,6 +30,9 @@ pnpm run secret:generate --docker
 
 ```dotenv
 VITE_DEPLOYMENT_ID=zenith-admin
+# 浏览器 OpenTelemetry 可选：启用后经同源 /otel 转发到 Collector
+# VITE_OTEL_ENABLED=true
+# VITE_OTEL_ENDPOINT=/otel
 ```
 
 Docker 构建上下文默认排除环境文件。在该构建目录的 `.dockerignore` 末尾加入这一个文件的例外，确保它随 `packages/web` 被复制到构建阶段。数据库连接和密钥继续保存在根 `.env` 中。
@@ -69,7 +73,8 @@ docker compose ps -a
 | `migrate` | 使用 Server 镜像执行 `node dist/db/migrate.js` |
 | `api` | 使用 Server 镜像、角色为 `api`，通过 `/api/health/readyz` 检查就绪 |
 | `worker` | 使用 Server 镜像、角色为 `worker`，通过容器内 `3301/readyz` 检查就绪 |
-| `web` | Nginx 静态站，向 API 转发 `/api` 与 WebSocket |
+| `web` | Nginx 静态站，向 API 转发 `/api` 与 WebSocket，向 Collector 转发 `/otel/v1/*` |
+| `otel-collector` | 可选（`observability` profile）：OTLP/HTTP `4318`、gRPC `4317`、健康检查 `13133` |
 
 API 和 Worker 以 `node` 用户运行，共享 `api_storage`（本地文件、上传暂存及 CMS 静态化产物）和 `server_logs`。Worker 声明 `STORAGE_SHARED=true`，默认停机等待 130 秒，大于 `WORKER_SHUTDOWN_GRACE_MS` 的默认 120 秒。
 
@@ -85,9 +90,19 @@ docker compose -f docker-compose.yml -f docker-compose.single.yml up -d
 docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d
 ```
 
+## OpenTelemetry Collector
+
+默认 Compose 不启动 Collector。需要本地或单机观测时启用 `observability` profile：
+
+```bash
+docker compose --profile observability up -d
+```
+
+`otel-collector` 使用 [docker/otel/collector.yaml](../../docker/otel/collector.yaml)，默认以 `debug` exporter 输出 Trace / Metrics / Logs；生产将该文件的 `exporters` 与 `service.pipelines` 替换为实际观测后端。端口仅绑定 `127.0.0.1`。在 `.env` 设置 `OTEL_ENABLED=true` 后，Compose 会把 `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318` 与三类 `OTEL_*_EXPORTER=otlp` 注入 Server / Worker；浏览器构建开启 `VITE_OTEL_ENABLED=true` 后经 Nginx 同源 `/otel` 上报。Nginx 仅允许 `POST /otel/v1/{traces,metrics,logs}`，限制 1 MiB 请求体与按 IP 限流，Collector 未启动时仅 `/otel` 返回 502。 [OpenTelemetry 观测](../ops/opentelemetry.md)
+
 ## Nginx 行为
 
-`docker/nginx.conf` 在容器内监听 HTTP 80，代理 `/api` 与 WebSocket，托管三个 Web 入口和 `/studio/`。管理后台路由回退到 `index.html`。对外部署时，可在前置 TLS 代理上启用 HTTPS 和 HTTP/2。
+`docker/nginx.conf` 在容器内监听 HTTP 80，代理 `/api` 与 WebSocket，托管三个 Web 入口和 `/studio/`，并可选转发浏览器 `/otel` 上报。管理后台路由回退到 `index.html`。对外部署时，可在前置 TLS 代理上启用 HTTPS 和 HTTP/2。
 
 入口 HTML 要求重新验证。静态资源使用长期缓存，响应优先使用构建生成的 `.gz` 副本。启用 PWA 时，为 Service Worker 和 Manifest 设置单独的缓存策略。页面默认使用同源帧保护，公开仪表盘嵌入路径 `/public/report/` 的访问来源由报表配置控制。 [PWA 部署](./pwa.md) [公开嵌入](../report/sharing.md)
 

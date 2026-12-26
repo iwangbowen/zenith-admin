@@ -2,6 +2,8 @@
 
 监控与告警位于 platform 路由域，面向服务运行态、历史趋势、WebSocket 连接、告警规则、告警事件与通知闭环。
 
+OpenTelemetry 三类信号（Trace / Metrics / Logs）的配置、采集范围、浏览器上报与 Collector 部署见 [OpenTelemetry 观测](./opentelemetry.md)。
+
 ---
 
 ## 服务监控

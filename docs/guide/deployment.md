@@ -36,10 +36,13 @@ FRONTEND_BASE_URL=https://admin.example.com
 ALLOWED_ORIGINS=https://admin.example.com
 REQUEST_BODY_LIMIT=67108864
 VITE_DEPLOYMENT_ID=zenith-admin
+# OTEL_ENABLED=true
+# OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
 ```
 
 - `JWT_SECRET` 使用至少 32 字符的随机值。接受同一登录会话的 API 副本需要使用同一签名密钥。`FIELD_ENCRYPTION_KEY` 使用 64 位十六进制值，连接同一个数据库的进程共用它以读取入库密文。
 - `PUBLIC_BASE_URL` 用于短链、验真二维码等公开地址，`FRONTEND_BASE_URL` 用于邮件和通知里的前端页面链接。同源部署可设为同一个对外地址。
+- OpenTelemetry 默认关闭；设置 `OTEL_ENABLED=true` 后按信号向 Collector 导出 Trace / Metrics / Logs，完整环境变量、采样与异步链路语义见 [OpenTelemetry 观测](../ops/opentelemetry.md)。导出凭证仅存于服务端环境（如 `OTEL_EXPORTER_OTLP_HEADERS`），不进入浏览器构建。
 - 数据库迁移需要 `pg_trgm`。涉及 SQL 监控时，在数据库启动配置中预加载 `pg_stat_statements`。业务时区由 `APP_TIME_ZONE` 配置，默认 `Asia/Shanghai`。
 - 数据库使用四个角色：`zenith_owner`（迁移 / DDL）、`zenith_app`（运行时，`NOBYPASSRLS`，受 RLS 约束）、`zenith_admin`（备份 / 数据库管理特权运维）、`zenith_readonly`（`NOLOGIN`，仅只读 SQL）。首次部署通过 `DATABASE_BOOTSTRAP_URL`（或 `pnpm run db:migrate` 自动调用 bootstrap、`pnpm run db:bootstrap`）创建角色；角色密码通过 `ZENITH_OWNER_PASSWORD` / `ZENITH_APP_PASSWORD` / `ZENITH_ADMIN_PASSWORD` 注入，不要复用示例默认值。
 - `REQUEST_BODY_LIMIT` 与反向代理的请求体限制须容纳一次上传分片和 multipart 开销。后端只采用来自 `TRUSTED_PROXY_CIDRS` 中代理的转发地址来识别客户端 IP。 [IP 访问控制](../backend/ip-access.md)
@@ -127,11 +130,14 @@ VITE_DEPLOYMENT_ID=zenith-admin pnpm run build
 
 跨域部署时，在 `packages/web/.env.production.local` 配置 `VITE_API_BASE_URL=https://api.example.com`、`VITE_WS_BASE_URL=wss://api.example.com` 与部署标识，再构建前端。API 与 WebSocket 的基地址在各自的 `/api` 路径之前。后端的 `CORS_ORIGIN` 和 `ALLOWED_ORIGINS` 填写 Web 的 Origin。子路径部署需同时配置静态资源路径与代理路由。 [子路径部署与存储隔离](./browser-storage-isolation.md)
 
+浏览器 OpenTelemetry 默认关闭且 SDK 动态加载。启用时在 `packages/web/.env.production.local` 增加 `VITE_OTEL_ENABLED=true`（默认同源 `/otel` 上报，可用 `VITE_OTEL_ENDPOINT` 覆盖；信号与采样参数见 [OpenTelemetry 观测](../ops/opentelemetry.md)），并重新构建 Web；未配置为 `true` 时构建产物不请求 `/otel`。Electron 渲染端默认使用 `VITE_API_BASE_URL` 对应的 `/otel`，也可显式配置 `VITE_OTEL_ENDPOINT`。
+
 ### Nginx 配置要点 {#_2-nginx-配置要点}
 
 以仓库的 `docker/nginx.conf` 为模板，用手动部署的静态目录和 API upstream 替换容器路径和 `api:3300`。
 
 - `/api` 按原路径反代，转发 WebSocket Upgrade 和代理来源头。TLS 终结层启用 HTTPS 与 HTTP/2。
+- 启用浏览器 OpenTelemetry 时，将 `/otel/v1/{traces,metrics,logs}` 的 `POST` 请求去掉 `/otel` 前缀转发到 Collector 的 `4318` 端口（如 `http://otel-collector:4318`），并限制方法、请求体大小与来源 IP 限流；浏览器不暴露 Collector 地址与凭证。参考 `docker/nginx.conf`。 [OpenTelemetry 观测](../ops/opentelemetry.md)
 - 管理后台前端路由回退到 `index.html`，`member.html` 和 `approval.html` 直接提供对应入口。HTML 使用 `Cache-Control: no-cache, must-revalidate`，带哈希的静态资源可以长缓存。
 - `gzip_static on` 可利用预生成的 `.gz`，其余响应按代理配置动态压缩。`.br` 需要支持 Brotli 的 Nginx 模块。
 - Mastra Studio 使用 `/studio/` 的静态入口和 `/api/mastra`。CMS 自定义域名站点应在代理层转发给 Server 渲染。 [CMS 渲染与静态化](../cms/static-and-render.md)

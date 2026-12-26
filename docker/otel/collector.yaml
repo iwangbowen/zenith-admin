@@ -1,0 +1,55 @@
+# Zenith Admin 本地/单机 OTLP Collector 配置（docker compose --profile observability）
+#
+# 浏览器与 Web 服务统一通过 Nginx 的 /otel/v1/{traces,metrics,logs} 或服务端
+# OTLP/HTTP 直连到本 Collector 的 4318 端口；生产环境将 exporters 替换为实际的
+# Trace / Metrics / Logs 后端，并保留 memory_limiter + batch 处理器。
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+    spike_limit_mib: 128
+  batch:
+    send_batch_size: 1024
+    timeout: 5s
+
+exporters:
+  # 默认输出到 Collector 标准输出，便于本地验证三类信号；生产替换为下方示例之一。
+  debug:
+    verbosity: basic
+  # 示例：Tempo / 兼容 OTLP 的 Trace 后端
+  # otlphttp/traces:
+  #   endpoint: http://tempo:4318
+  # 示例：Prometheus 兼容远程写后端（Mimir / VictoriaMetrics / Prometheus）
+  # prometheusremotewrite:
+  #   endpoint: http://mimir:9009/api/v1/push
+  # 示例：Loki / 兼容 OTLP 的日志后端
+  # otlphttp/logs:
+  #   endpoint: http://loki:3100/otlp
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [debug]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [debug]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [debug]
