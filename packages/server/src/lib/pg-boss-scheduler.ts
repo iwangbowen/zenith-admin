@@ -37,20 +37,18 @@ export type {
 } from './pg-boss-scheduler/state';
 
 // ─── 业务定时任务（cron）─────────────────────────────────────────────────────
+export { CRON_SCHEDULE_TZ, previewCronSchedule, validateCronExpression } from './pg-boss-scheduler/cron-schedule';
 export {
-  CRON_SCHEDULE_TZ,
   connectScheduler,
   getRegisteredHandlers,
   getSchedulerIntrospection,
   inspectCronSchedules,
-  previewCronSchedule,
   purgeOrphanCronJobs,
   reconcileCronJobs,
   runJobOnce,
   scheduleJob,
   stopAllJobs,
   stopJob,
-  validateCronExpression,
 } from './pg-boss-scheduler/cron';
 export type { CronScheduleReconcileResult } from './pg-boss-scheduler/cron';
 

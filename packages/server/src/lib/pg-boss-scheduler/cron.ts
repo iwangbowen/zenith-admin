@@ -47,7 +47,7 @@ import {
   type SystemRecurringJobInfo,
 } from './state';
 import { heartbeatSystemSchedulerNode } from './system-tasks';
-import { parseCronExpression } from '../lazy-cron-parser';
+import { CRON_SCHEDULE_TZ } from './cron-schedule';
 
 /** 定时任务失败 → 推送告警卡片给任务创建者（无则推给系统管理员） */
 async function pushCronFailureAlert(jobId: number, jobName: string, message: string): Promise<void> {
@@ -80,9 +80,6 @@ async function pushCronFailureAlert(jobId: number, jobName: string, message: str
     logger.error('[cron] 失败告警卡片推送异常', err);
   }
 }
-
-/** 业务定时任务的 Cron 求值时区（pg-boss 调度与统计侧的下次执行 / 漏跑判定共用） */
-export const CRON_SCHEDULE_TZ = 'Asia/Shanghai';
 
 // ─── Handler 注册表 ──────────────────────────────────────────────────────────
 
@@ -768,55 +765,4 @@ export function getSchedulerIntrospection(): {
     wip,
     warnings: getRecentSchedulerWarnings(),
   };
-}
-
-/** 按精度归一化并用 pg-boss 同源校验；RRULE 需调度器已初始化后走 previewSchedule 校验 */
-export function validateCronExpression(expression: string, options?: { precision?: 'minute' | 'second' }): boolean {
-  const trimmed = expression.trim();
-  if (!trimmed) return false;
-  const precision = options?.precision ?? 'minute';
-  const normalized = schedulerExpression(trimmed, precision);
-  const boss = getBossOrNull();
-  if (boss) {
-    try {
-      boss.previewSchedule(normalized, { tz: CRON_SCHEDULE_TZ, count: 1 });
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  if (isRecurrenceRule(trimmed)) return false;
-  try {
-    parseCronExpression(normalized, { tz: CRON_SCHEDULE_TZ });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** 与 pg-boss schedule()/previewSchedule() 同源的未来触发时刻；未初始化时回退 cron-parser 处理普通 Cron。 */
-export function previewCronSchedule(
-  expression: string,
-  options?: { count?: number; from?: Date; precision?: 'minute' | 'second' },
-): Date[] {
-  const trimmed = expression.trim();
-  const precision = options?.precision ?? 'minute';
-  const normalized = schedulerExpression(trimmed, precision);
-  const count = Math.min(Math.max(options?.count ?? 5, 1), 1000);
-  const boss = getBossOrNull();
-  if (boss) {
-    return boss.previewSchedule(normalized, {
-      tz: CRON_SCHEDULE_TZ,
-      count,
-      ...(options?.from ? { from: options.from } : {}),
-    });
-  }
-  if (isRecurrenceRule(trimmed)) throw new Error('RRULE preview requires initialized scheduler');
-  const interval = parseCronExpression(normalized, {
-    tz: CRON_SCHEDULE_TZ,
-    ...(options?.from ? { currentDate: options.from } : {}),
-  });
-  const result: Date[] = [];
-  for (let i = 0; i < count; i++) result.push(interval.next().toDate());
-  return result;
 }

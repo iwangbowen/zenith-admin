@@ -16,11 +16,10 @@ import {
   CRON_ALERT_LEVELS,
   CRON_ALERT_TYPES,
   CRON_JOB_STATUSES,
-  CRON_MISSED_POLICIES,
   CRON_RUN_STATUSES,
   CRON_RUN_TRIGGERS,
-  CRON_SCHEDULE_PRECISIONS,
 } from '../constants';
+import { CRON_MISSED_POLICIES, CRON_SCHEDULE_PRECISIONS } from '../cron-constants';
 import { createCronJobSchema, cronJobStatusSchema, cronValidateSchema, updateCronJobSchema } from '../validation';
 
 // ─── 实体 ────────────────────────────────────────────────────────────────────

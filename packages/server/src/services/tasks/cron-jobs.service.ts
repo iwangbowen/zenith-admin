@@ -9,7 +9,6 @@ import type {
   CronJobSchedulerWarning,
   CronJobStats,
   CronJobStatsPerJob,
-  CronJobUpcomingRun,
   CronRunStatus,
   JobStuckItem,
 } from '@zenith/shared/platform';
@@ -25,15 +24,12 @@ import {
   isCronNearTimeout,
   isCronRunningTimeout,
   isCronSlowTail,
-  isRecurrenceRule,
-  schedulerExpression,
 } from '@zenith/shared/platform';
 import { buildWhere, dateRangeConditions, withPagination, keywordCondition } from '../../lib/where-helpers';
 import { db, readSnapshot } from '../../db';
 import type { DbTransaction } from '../../db/types';
 import { cronJobs, cronJobLogs, systemSchedulerNodes } from '../../db/schema';
 import {
-  CRON_SCHEDULE_TZ,
   getSchedulerBamSummary,
   getSchedulerHealth,
   getSchedulerIntrospection,
@@ -53,26 +49,13 @@ import { defineCrudService } from '../../lib/crud-service';
 import { entityMapper } from '../../lib/entity-map';
 import type { JobSourceRawSummary } from '../../lib/job-monitor/registry';
 import { localDate, localDayStart, localTime } from '../../lib/datetime-sql';
-import { parseCronExpression } from '../../lib/lazy-cron-parser';
+import { calcUpcomingRuns, detectMissedRun, nextRunAtFor, type JobRow } from './cron-jobs-schedule';
 
 export const mapCronJob = entityMapper(cronJobSchema, (row: typeof cronJobs.$inferSelect) => ({
   missedPolicy: row.missedPolicy,
   schedulePrecision: row.schedulePrecision,
   nextRunAt: nextRunAtFor(row),
 }));
-
-function nextRunAtFor(row: Pick<typeof cronJobs.$inferSelect, 'status' | 'cronExpression' | 'schedulePrecision'>) {
-  if (row.status !== 'enabled') return null;
-  try {
-    const [next] = previewCronSchedule(row.cronExpression, {
-      count: 1,
-      precision: row.schedulePrecision,
-    });
-    return next ? formatDateTime(next) : null;
-  } catch {
-    return null;
-  }
-}
 
 function mapLog(r: typeof cronJobLogs.$inferSelect) {
   return {
@@ -250,7 +233,6 @@ export async function clearCronJobLogs(days: number, jobId?: number) {
 // ─── 执行概览统计 ────────────────────────────────────────────────────────────
 
 const RECENT_RESULTS_LIMIT = 20;
-const UPCOMING_WINDOW_MS = 24 * 60 * 60_000;
 const TOP_ERRORS_LIMIT = 10;
 
 const RUNNING_STATUS: CronRunStatus = 'running';
@@ -271,22 +253,6 @@ function readNodeWarnings(
       typeof (w as { at?: unknown }).at === 'string',
   );
 }
-
-type JobRow = Pick<
-  typeof cronJobs.$inferSelect,
-  | 'id'
-  | 'name'
-  | 'handler'
-  | 'cronExpression'
-  | 'missedPolicy'
-  | 'schedulePrecision'
-  | 'status'
-  | 'monitorTimeout'
-  | 'lastRunAt'
-  | 'lastRunStatus'
-  | 'createdAt'
-  | 'updatedAt'
->;
 
 /** APP_TIME_ZONE「n 天前」零点 */
 function dateBefore(days: number) {
@@ -336,85 +302,6 @@ async function runSummary(tx: DbTransaction, window: SQL | undefined): Promise<C
 
 function toNullableInt(value: number | string | null | undefined): number | null {
   return value == null ? null : Number(value);
-}
-
-/** 与 pg-boss 同一口径：去掉秒位后按调度时区求值，否则「下次执行」会与实际触发对不上 */
-function parseCron(expression: string, precision: 'minute' | 'second' = 'minute', currentDate?: Date) {
-  if (isRecurrenceRule(expression)) return null;
-  try {
-    return parseCronExpression(schedulerExpression(expression, precision), {
-      tz: CRON_SCHEDULE_TZ,
-      ...(currentDate ? { currentDate } : {}),
-    });
-  } catch {
-    return null;
-  }
-}
-
-/** 每个启用任务在未来 24 小时内的下一次执行；日频次按相邻两次触发间隔估算，避免逐分钟任务迭代上千次 */
-function calcUpcomingRuns(jobs: JobRow[], now: Date): CronJobUpcomingRun[] {
-  const deadline = now.getTime() + UPCOMING_WINDOW_MS;
-  const runs: Array<{ jobId: number; jobName: string; cronExpression: string; at: Date; runsPerDay: number | null }> =
-    [];
-  for (const job of jobs) {
-    if (job.status !== 'enabled') continue;
-    let first: Date | null = null;
-    let second: Date | null = null;
-    try {
-      const [a, b] = previewCronSchedule(job.cronExpression, {
-        count: 2,
-        from: now,
-        precision: job.schedulePrecision,
-      });
-      first = a ?? null;
-      second = b ?? null;
-    } catch {
-      continue;
-    }
-    if (!first || first.getTime() > deadline) continue;
-    const gapMs = second ? second.getTime() - first.getTime() : 0;
-    runs.push({
-      jobId: job.id,
-      jobName: job.name,
-      cronExpression: job.cronExpression,
-      at: first,
-      runsPerDay: gapMs > 0 ? Math.max(1, Math.round(UPCOMING_WINDOW_MS / gapMs)) : null,
-    });
-  }
-  return runs
-    .sort((a, b) => a.at.getTime() - b.at.getTime())
-    .map((r) => ({
-      jobId: r.jobId,
-      jobName: r.jobName,
-      cronExpression: r.cronExpression,
-      runAt: formatDateTime(r.at),
-      runsPerDay: r.runsPerDay,
-    }));
-}
-
-/**
- * 未按计划执行：启用中的任务，按表达式在「now - 容差」之前应有一次执行，
- * 但最近执行时刻早于该应执行时刻（或从未执行），且任务在该时刻之前就已存在并保持当前配置。
- */
-function detectMissedRun(job: JobRow, now: Date): Date | null {
-  if (job.status !== 'enabled') return null;
-  const interval = parseCron(
-    job.cronExpression,
-    job.schedulePrecision,
-    new Date(now.getTime() - CRON_HEALTH_RULES.missedRunGraceMs),
-  );
-  if (!interval) return null;
-  let expected: Date;
-  try {
-    expected = interval.prev().toDate();
-  } catch {
-    return null;
-  }
-  // 任务在应执行时刻之后才创建 / 修改（含启停切换），本轮不评估
-  const configuredAt = Math.max(job.createdAt.getTime(), job.updatedAt.getTime());
-  if (expected.getTime() <= configuredAt) return null;
-  if (job.lastRunAt && job.lastRunAt.getTime() >= expected.getTime()) return null;
-  return expected;
 }
 
 export function stuckCronRunCondition(asOf = new Date()) {
