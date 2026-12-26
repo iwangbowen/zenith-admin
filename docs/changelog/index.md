@@ -4,6 +4,32 @@
 
 ---
 
+## v4.19.0 - 2026-12-26
+
+### Added
+
+#### 调度队列（pg-boss）运维与治理
+- 调度器接入 LISTEN/NOTIFY 与持久化队列统计，启用 `useListenNotify`、`persistQueueStats`（统计保留 7 天）、`burstWhenBatchFull`、OpenTelemetry 上下文传播与实例名注册；作业完成态按队列分级清理，LISTEN 连接纳入数据库连接预算。
+- 新增 `GET /api/system-scheduler/runtime`、队列失败作业查询接口及队列暂停 / 恢复 / 死信重放能力；作业监控页展示暂停态、NOTIFY、独立分区、等待 / 执行 P95、死信与实例 / 持久化警告摘要，并支持队列运维操作。
+- `drive-renditions` 接入死信队列 `drive-renditions-dlq`；任务三车道启用独立 `partition`、LISTEN/NOTIFY、租户组并发（`group.id = tenant:<tenantId>`）和按 handler 执行超时推导的 `expireInSeconds`。
+
+#### 定时任务高级调度
+- Cron / 规则表达式支持 5/6 段 Cron、秒级调度精度（`schedulePrecision: minute | second`）与 RFC 5545 RRULE，校验与未来触发时间预览统一走 pg-boss `previewSchedule`。
+- 新增错过周期策略 `missedPolicy: skip | once`（默认 `skip`），系统周期任务 `data-retention`、`license-inspection`、`tenant-expiry-check` 开启补跑一次；管理端表单支持调度精度与错过策略配置，列表展示 `nextRunAt`、RRULE 与秒级触发。
+
+### Changed
+
+- 调度器启动重试按环境区分（开发环境 1 次、其他环境 5 次）；Cron 未配置监控超时时 `expireInSeconds` 对齐 pg-boss 上限 14 天，`CRON_MONITOR_TIMEOUT_MAX_SECONDS` 同步调整。
+- 系统调度队列声明校验扩展至 `policy`、`partition`、`notify` 与死信队列，运行目录不一致时在迁移 / 启动阶段明确报错。
+
+### Fixed
+
+- 统一 Cron 校验、列表下次执行、统计概览与漏跑检测的表达式时区与精度口径，避免秒级 / RRULE 任务的下次执行与实际触发不一致。
+
+### 数据库说明
+
+- 本版本包含迁移 `0005_freezing_captain_america.sql`：新增 `cron_missed_policy` / `cron_schedule_precision` 枚举及 `cron_jobs.missed_policy`、`cron_jobs.schedule_precision` 列；部署前执行 `pnpm run db:migrate`。
+
 ## v4.18.0 - 2026-12-26
 
 ### Added
