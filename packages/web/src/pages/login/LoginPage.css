@@ -4,6 +4,7 @@
    ===================================================================== */
 
 /* ===== 整体布局 ===== */
+/* 视口不足时卡片可滚动，窄屏切换单列，避免被 body overflow:hidden 裁切；紧凑间距保证常规笔记本视口完整展示登录卡片 */
 .login-page {
   display: flex;
   flex-direction: column;
@@ -56,7 +57,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 20px 48px;
+  padding: 10px 48px;
   flex-shrink: 0;
 }
 
@@ -76,7 +77,7 @@
   align-items: center;
   justify-content: center;
   gap: clamp(48px, 9vw, 140px);
-  padding: 8px 48px 32px;
+  padding: 4px 48px 6px;
 }
 
 /* ===== 左侧 Hero 文案 ===== */
@@ -165,7 +166,7 @@
   background: var(--semi-color-bg-2);
   border: 1px solid color-mix(in srgb, var(--semi-color-border) 50%, transparent);
   border-radius: 18px;
-  padding: 40px 40px 26px;
+  padding: 24px 40px 16px;
   box-shadow:
     0 1px 2px rgba(30, 55, 90, 0.03),
     0 20px 56px -16px rgba(30, 55, 90, 0.14);
@@ -203,7 +204,7 @@
   position: relative;
   z-index: 1;
   text-align: center;
-  padding: 18px 24px;
+  padding: 2px 24px;
   font-size: 12.5px;
   color: var(--semi-color-text-3);
   flex-shrink: 0;
@@ -214,17 +215,17 @@
 /* 登录页不用 Semi Form（见 login-form.tsx），字段容器 / 错误提示为自绘结构。
    校验错误提示绝对定位，不参与布局流：预留固定下边距，避免出错时卡片高度变化引发页面抖动 */
 .login-form {
-  margin-top: 12px;
+  margin-top: 8px;
 }
 
 /* 滑块验证码与输入字段保持相同的底部间距，避免表单错误提示被负外边距拉进轨道 */
 .login-form > .zx-slider-captcha {
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 
 .login-field {
   position: relative;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
   overflow: visible;
 }
 
@@ -259,7 +260,7 @@
   position: absolute;
   top: 100%;
   left: 2px;
-  padding-top: 2px;
+  padding-top: 1px;
   font-size: 12px;
   line-height: 1.5;
   color: var(--semi-color-danger);
