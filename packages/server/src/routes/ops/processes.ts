@@ -1,14 +1,12 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { streamSSE } from 'hono/streaming';
 import { processContract } from '@zenith/shared/ops';
-import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute } from '../../lib/contract-route';
+import { setAuditBeforeData } from '../../middleware/guard';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { assertRemoteHostAccess } from '../../lib/host-access';
 import { lazyService } from '../../lib/lazy-service';
-const { listProcesses, getProcessDetail, killProcess, setProcessPriority } = lazyService(
-  () => import('../../services/ops/processes.service'),
-);
+const { listProcesses, getProcessDetail } = lazyService(() => import('../../services/ops/processes.service'));
 
 const processesRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -86,29 +84,21 @@ const detailRoute = defineContractRoute(processContract.detail, {
   },
 });
 
-const killRoute = defineContractRoute(processContract.kill, {
-  handler: async (c) => {
+const killRoute = defineAutoDurableContractRoute(processContract.kill, {
+  prepare: async (c) => {
     const { pid } = c.req.valid('param');
     const { hostId } = c.req.valid('query');
-    const { signal } = c.req.valid('json');
     await assertRemoteHostAccess(c, hostId);
     setAuditBeforeData(c, await getProcessDetail(pid, hostId));
-    await killProcess(pid, signal, hostId);
-    setAuditAfterData(c, { pid, signal, hostId: hostId ?? null, killed: true });
-    return c.json(okBody(null, '已发送结束信号'), 200);
   },
 });
 
-const priorityRoute = defineContractRoute(processContract.setPriority, {
-  handler: async (c) => {
+const priorityRoute = defineAutoDurableContractRoute(processContract.setPriority, {
+  prepare: async (c) => {
     const { pid } = c.req.valid('param');
     const { hostId } = c.req.valid('query');
     await assertRemoteHostAccess(c, hostId);
-    const input = c.req.valid('json');
     setAuditBeforeData(c, await getProcessDetail(pid, hostId));
-    await setProcessPriority(pid, input, hostId);
-    setAuditAfterData(c, await getProcessDetail(pid, hostId));
-    return c.json(okBody(null, '优先级已调整'), 200);
   },
 });
 

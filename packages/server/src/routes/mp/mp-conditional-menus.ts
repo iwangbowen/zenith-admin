@@ -1,7 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { mpConditionalMenuContract } from '@zenith/shared/mp';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
@@ -11,7 +11,6 @@ const {
   createMpConditionalMenu,
   updateMpConditionalMenu,
   deleteMpConditionalMenu,
-  publishMpConditionalMenu,
   tryMatchMpMenu,
   getMpConditionalMenuBeforeAudit,
 } = lazyService(() => import('../../services/mp/mp-conditional-menu.service'));
@@ -28,11 +27,9 @@ const tryMatchRoute = defineContractRoute(mpConditionalMenuContract.tryMatch, {
     return c.json(okBody(await tryMatchMpMenu(b.accountId, b.userId)), 200);
   },
 });
-const publishRoute = defineContractRoute(mpConditionalMenuContract.publish, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    setAuditBeforeData(c, await getMpConditionalMenuBeforeAudit(id));
-    return c.json(okBody(await publishMpConditionalMenu(id), '发布成功'), 200);
+const publishRoute = defineAutoDurableContractRoute(mpConditionalMenuContract.publish, {
+  prepare: async (c) => {
+    setAuditBeforeData(c, await getMpConditionalMenuBeforeAudit(c.req.valid('param').id));
   },
 });
 

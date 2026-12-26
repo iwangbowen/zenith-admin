@@ -1,7 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { paymentOpsContract } from '@zenith/shared/payment';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { getClientIp } from '../../lib/request-helpers';
 
@@ -16,7 +16,7 @@ const {
   redispatchEvent,
   simulateOrderPaid,
 } = lazyService(() => import('../../services/payment/payment-ops.service'));
-const { listPaymentExceptionActions, listPaymentExceptions, resolvePaymentException } = lazyService(
+const { ensurePaymentException, listPaymentExceptionActions, listPaymentExceptions } = lazyService(
   () => import('../../services/payment/payment-exception.service'),
 );
 
@@ -58,11 +58,9 @@ const exceptionsRoute = defineContractRoute(paymentOpsContract.exceptions, {
   handler: async (c) => c.json(okBody(await listPaymentExceptions(c.req.valid('query'))), 200),
 });
 
-const handleExceptionRoute = defineContractRoute(paymentOpsContract.handleException, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    const body = c.req.valid('json');
-    return c.json(okBody(await resolvePaymentException(id, body), '处理动作已记录'), 200);
+const handleExceptionRoute = defineAutoDurableContractRoute(paymentOpsContract.handleException, {
+  prepare: async (c) => {
+    await ensurePaymentException(c.req.valid('param').id);
   },
 });
 

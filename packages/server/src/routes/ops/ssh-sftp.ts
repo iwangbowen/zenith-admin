@@ -3,23 +3,14 @@ import { Readable } from 'node:stream';
 import { HTTPException } from 'hono/http-exception';
 import { sshSftpContract } from '@zenith/shared/ops';
 import { currentUser } from '../../lib/context';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { attachmentDisposition } from '../../lib/content-disposition';
 import { lazyService } from '../../lib/lazy-service';
-const {
-  sftpHome,
-  sftpList,
-  sftpReadText,
-  sftpWriteText,
-  sftpCreate,
-  sftpDelete,
-  sftpRename,
-  sftpChmod,
-  sftpDownload,
-  sftpUpload,
-} = lazyService(() => import('../../services/ops/ssh-sftp.service'));
+const { sftpHome, sftpList, sftpReadText, sftpDownload, sftpUpload } = lazyService(
+  () => import('../../services/ops/ssh-sftp.service'),
+);
 const { assertContentLengthWithinLimit } = lazyService(() => import('../../services/ops/terminal-files.service'));
 
 /**
@@ -58,59 +49,17 @@ const readContentRoute = defineContractRoute(sshSftpContract.content, {
   },
 });
 
-const writeContentRoute = defineContractRoute(sshSftpContract.saveContent, {
+const writeContentRoute = defineAutoDurableContractRoute(sshSftpContract.saveContent, {
   responses: { 409: { content: jsonContent(ErrorResponse), description: '文件已被他人修改' } },
-  handler: async (c) => {
-    const user = currentUser();
-    const { path: filePath, content, baseEtag } = c.req.valid('json');
-    return c.json(
-      okBody(
-        await sftpWriteText(user.userId, Number(c.req.valid('param').profileId), filePath, content, baseEtag),
-        '保存成功',
-      ),
-      200,
-    );
-  },
 });
 
-const createEntryRoute = defineContractRoute(sshSftpContract.create, {
-  handler: async (c) => {
-    const user = currentUser();
-    const { path: targetPath, type } = c.req.valid('json');
-    return c.json(
-      okBody(await sftpCreate(user.userId, Number(c.req.valid('param').profileId), targetPath, type), '创建成功'),
-      200,
-    );
-  },
-});
+const createEntryRoute = defineAutoDurableContractRoute(sshSftpContract.create, {});
 
-const renameEntryRoute = defineContractRoute(sshSftpContract.rename, {
-  handler: async (c) => {
-    const user = currentUser();
-    const { from, to } = c.req.valid('json');
-    return c.json(
-      okBody(await sftpRename(user.userId, Number(c.req.valid('param').profileId), from, to), '操作成功'),
-      200,
-    );
-  },
-});
+const renameEntryRoute = defineAutoDurableContractRoute(sshSftpContract.rename, {});
 
-const deleteEntryRoute = defineContractRoute(sshSftpContract.remove, {
-  handler: async (c) => {
-    const user = currentUser();
-    await sftpDelete(user.userId, Number(c.req.valid('param').profileId), c.req.valid('query').path);
-    return c.json(okBody(null, '删除成功'), 200);
-  },
-});
+const deleteEntryRoute = defineAutoDurableContractRoute(sshSftpContract.remove, {});
 
-const chmodEntryRoute = defineContractRoute(sshSftpContract.chmod, {
-  handler: async (c) => {
-    const user = currentUser();
-    const { path: targetPath, mode } = c.req.valid('json');
-    await sftpChmod(user.userId, Number(c.req.valid('param').profileId), targetPath, mode);
-    return c.json(okBody(null, '权限已修改'), 200);
-  },
-});
+const chmodEntryRoute = defineAutoDurableContractRoute(sshSftpContract.chmod, {});
 
 const downloadRoute = defineContractRoute(sshSftpContract.download, {
   responses: { 404: { content: jsonContent(ErrorResponse), description: '文件不存在' } },

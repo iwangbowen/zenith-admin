@@ -1,15 +1,13 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
 import { MP_MATERIAL_TYPES, mpMaterialContract, type MpMaterialType } from '@zenith/shared/mp';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { mpMaterialService, syncMpMaterials, uploadMpMaterial } from '../../services/mp/mp-material.service';
+import { mpMaterialService, uploadMpMaterial } from '../../services/mp/mp-material.service';
 import { mountCrud } from '../_crud';
 
 const mpMaterialsRouter = new OpenAPIHono({ defaultHook: validationHook });
-const syncRoute = defineContractRoute(mpMaterialContract.sync, {
-  handler: async (c) => c.json(okBody(await syncMpMaterials(c.req.valid('json').accountId), '同步完成'), 200),
-});
+const syncRoute = defineAutoDurableContractRoute(mpMaterialContract.sync, {});
 const uploadRoute = defineContractRoute(mpMaterialContract.upload, {
   handler: async (c) => {
     const body = await c.req.parseBody();

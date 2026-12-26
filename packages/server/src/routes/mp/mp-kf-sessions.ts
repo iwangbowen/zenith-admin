@@ -1,7 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { mpKfSessionContract } from '@zenith/shared/mp';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
@@ -10,10 +10,6 @@ const {
   listMpKfSessions,
   getMpKfSessionDetail,
   getMpKfSessionStats,
-  acceptMpKfSession,
-  transferMpKfSession,
-  closeMpKfSession,
-  replyMpKfSession,
   getMpKfRoutingConfig,
   updateMpKfRoutingConfig,
   rateMpKfSession,
@@ -40,39 +36,31 @@ const updateConfigRoute = defineContractRoute(mpKfSessionContract.updateConfig, 
   },
 });
 
-const acceptRoute = defineContractRoute(mpKfSessionContract.accept, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    const before = await getMpKfSessionBeforeAudit(id);
+const acceptRoute = defineAutoDurableContractRoute(mpKfSessionContract.accept, {
+  prepare: async (c) => {
+    const before = await getMpKfSessionBeforeAudit(c.req.valid('param').id);
     if (before) setAuditBeforeData(c, before);
-    return c.json(okBody(await acceptMpKfSession(id, c.req.valid('json')), '接入成功'), 200);
   },
 });
 
-const transferRoute = defineContractRoute(mpKfSessionContract.transfer, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    const before = await getMpKfSessionBeforeAudit(id);
+const transferRoute = defineAutoDurableContractRoute(mpKfSessionContract.transfer, {
+  prepare: async (c) => {
+    const before = await getMpKfSessionBeforeAudit(c.req.valid('param').id);
     if (before) setAuditBeforeData(c, before);
-    return c.json(okBody(await transferMpKfSession(id, c.req.valid('json')), '转接成功'), 200);
   },
 });
 
-const closeRoute = defineContractRoute(mpKfSessionContract.close, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    const before = await getMpKfSessionBeforeAudit(id);
+const closeRoute = defineAutoDurableContractRoute(mpKfSessionContract.close, {
+  prepare: async (c) => {
+    const before = await getMpKfSessionBeforeAudit(c.req.valid('param').id);
     if (before) setAuditBeforeData(c, before);
-    return c.json(okBody(await closeMpKfSession(id, c.req.valid('json')), '已结束'), 200);
   },
 });
 
-const replyRoute = defineContractRoute(mpKfSessionContract.reply, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    const before = await getMpKfSessionBeforeAudit(id);
+const replyRoute = defineAutoDurableContractRoute(mpKfSessionContract.reply, {
+  prepare: async (c) => {
+    const before = await getMpKfSessionBeforeAudit(c.req.valid('param').id);
     if (before) setAuditBeforeData(c, before);
-    return c.json(okBody(await replyMpKfSession(id, c.req.valid('json')), '已发送'), 200);
   },
 });
 

@@ -4,7 +4,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { iotDeviceContract } from '@zenith/shared/iot';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import {
   listIotDevices,
@@ -20,13 +20,9 @@ import {
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { listIotTelemetry, listIotCommands, sendIotCommand } = lazyService(
-  () => import('../../services/iot/iot-telemetry.service'),
-);
+const { listIotTelemetry, listIotCommands } = lazyService(() => import('../../services/iot/iot-telemetry.service'));
 const { listIotTelemetryAgg } = lazyService(() => import('../../services/iot/iot-rollup.service'));
-const { clearIotDesired, getIotDeviceShadow, setIotDesired } = lazyService(
-  () => import('../../services/iot/iot-shadow.service'),
-);
+const { getIotDeviceShadow } = lazyService(() => import('../../services/iot/iot-shadow.service'));
 const { listIotDeviceEvents } = lazyService(() => import('../../services/iot/iot-events.service'));
 const { listIotDeviceLogs } = lazyService(() => import('../../services/iot/iot-device-logs.service'));
 const { getIotDeviceTopology } = lazyService(() => import('../../services/iot/iot-topology.service'));
@@ -68,11 +64,9 @@ const listCommandsRoute = defineContractRoute(iotDeviceContract.listCommands, {
   },
 });
 
-const sendCommandRoute = defineContractRoute(iotDeviceContract.sendCommand, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    const row = await sendIotCommand(id, c.req.valid('json'));
-    return c.json(okBody(row, row.status === 'delivered' ? '指令已实时送达设备' : '设备离线，指令将在上线后送达'), 200);
+const sendCommandRoute = defineAutoDurableContractRoute(iotDeviceContract.sendCommand, {
+  prepare: async (c) => {
+    await ensureIotDeviceExists(c.req.valid('param').id);
   },
 });
 
@@ -101,18 +95,15 @@ const getShadowRoute = defineContractRoute(iotDeviceContract.shadow, {
   },
 });
 
-const setDesiredRoute = defineContractRoute(iotDeviceContract.setDesired, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    const row = await setIotDesired(id, c.req.valid('json'));
-    return c.json(okBody(row, '期望属性已下发，设备确认后自动收敛'), 200);
+const setDesiredRoute = defineAutoDurableContractRoute(iotDeviceContract.setDesired, {
+  prepare: async (c) => {
+    await ensureIotDeviceExists(c.req.valid('param').id);
   },
 });
 
-const clearDesiredRoute = defineContractRoute(iotDeviceContract.clearDesired, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    return c.json(okBody(await clearIotDesired(id), '期望属性已清空'), 200);
+const clearDesiredRoute = defineAutoDurableContractRoute(iotDeviceContract.clearDesired, {
+  prepare: async (c) => {
+    await ensureIotDeviceExists(c.req.valid('param').id);
   },
 });
 

@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { hasPermission } from '../../lib/context';
 import { driveNodeContract } from '@zenith/shared/drive';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import { parseRangeHeader, rangeNotSatisfiable, supportsRange } from '../../lib/http-range';
 
@@ -20,7 +20,7 @@ const { ensureDriveNodeExists, getDriveNodeDetail, renameDriveNode } = lazyServi
 );
 const { getDriveNodePermissions, getDriveNodePermissionsBeforeAudit, saveDriveNodePermissions, setDriveNodeInherit } =
   lazyService(() => import('../../services/drive/drive-permissions.service'));
-const { deleteDriveNodeVersion, listDriveNodeVersions, restoreDriveNodeVersion, uploadDriveNodeVersion } = lazyService(
+const { listDriveNodeVersions, uploadDriveNodeVersion } = lazyService(
   () => import('../../services/drive/drive-upload.service'),
 );
 const { setDriveNodeStar } = lazyService(() => import('../../services/drive/drive-views.service'));
@@ -143,20 +143,9 @@ const versionContentRoute = defineContractRoute(driveNodeContract.versionContent
   },
 });
 
-const versionRestoreRoute = defineContractRoute(driveNodeContract.restoreVersion, {
-  handler: async (c) => {
-    const { id, version } = c.req.valid('param');
-    return c.json(okBody(await restoreDriveNodeVersion(id, version), '已回滚'), 200);
-  },
-});
+const versionRestoreRoute = defineAutoDurableContractRoute(driveNodeContract.restoreVersion, {});
 
-const versionDeleteRoute = defineContractRoute(driveNodeContract.removeVersion, {
-  handler: async (c) => {
-    const { id, version } = c.req.valid('param');
-    await deleteDriveNodeVersion(id, version);
-    return c.json(okBody(null, '已删除'), 200);
-  },
-});
+const versionDeleteRoute = defineAutoDurableContractRoute(driveNodeContract.removeVersion, {});
 
 // ─── 授权 ─────────────────────────────────────────────────────────────────────
 

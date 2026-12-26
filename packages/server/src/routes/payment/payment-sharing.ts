@@ -1,14 +1,17 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { paymentSharingContract } from '@zenith/shared/payment';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute, defineDurableContractRoute } from '../../lib/contract-route';
+import {
+  defineContractRoute,
+  defineDurableContractRoute,
+  defineAutoDurableContractRoute,
+} from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import {
   getSharingReversal,
   listSharingReversals,
   prepareSharingReversal,
-  querySharingReversal,
 } from '../../services/payment/payment-sharing-reversal.service';
 import { lazyService } from '../../lib/lazy-service';
 const {
@@ -19,7 +22,6 @@ const {
   deleteReceiver,
   listSharingOrders,
   getSharingOrder,
-  dispatchSharing,
 } = lazyService(() => import('../../services/payment/payment-sharing.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -62,9 +64,7 @@ const orderDetailRoute = defineContractRoute(paymentSharingContract.orderDetail,
   handler: async (c) => c.json(okBody(await getSharingOrder(c.req.valid('param').id)), 200),
 });
 
-const dispatchRoute = defineContractRoute(paymentSharingContract.dispatch, {
-  handler: async (c) => c.json(okBody(await dispatchSharing(c.req.valid('json')), '分账已发起'), 200),
-});
+const dispatchRoute = defineAutoDurableContractRoute(paymentSharingContract.dispatch, {});
 
 const reversalListRoute = defineContractRoute(paymentSharingContract.reversals, {
   handler: async (c) => c.json(okBody(await listSharingReversals(c.req.valid('query'))), 200),
@@ -95,8 +95,10 @@ const reversalCreateRoute = defineDurableContractRoute(paymentSharingContract.re
   },
 });
 
-const reversalQueryRoute = defineContractRoute(paymentSharingContract.queryReversal, {
-  handler: async (c) => c.json(okBody(await querySharingReversal(c.req.valid('param').id), '查单完成'), 200),
+const reversalQueryRoute = defineAutoDurableContractRoute(paymentSharingContract.queryReversal, {
+  prepare: async (c) => {
+    await getSharingReversal(c.req.valid('param').id);
+  },
 });
 
 router.openapiRoutes([

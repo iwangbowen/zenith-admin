@@ -1,6 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { aiEvalContract } from '@zenith/shared/ai';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
@@ -13,7 +13,6 @@ const {
   listEvalItems,
   addEvalItems,
   deleteEvalItem,
-  runEvalExperiment,
   listEvalExperiments,
   getEvalExperimentResults,
 } = lazyService(() => import('../../services/ai/ai-eval.service'));
@@ -57,12 +56,7 @@ const removeItem = defineContractRoute(aiEvalContract.removeItem, {
   },
 });
 
-const runExperiment = defineContractRoute(aiEvalContract.runExperiment, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    return c.json(okBody(await runEvalExperiment(id, c.req.valid('json')), '实验已发起'), 200);
-  },
-});
+const runExperiment = defineAutoDurableContractRoute(aiEvalContract.runExperiment, {});
 
 const experiments = defineContractRoute(aiEvalContract.experiments, {
   handler: async (c) => {

@@ -1,23 +1,15 @@
 import { OpenAPIHono, z } from '@hono/zod-openapi';
 import { DRIVE_UPLOAD_CONFLICT_POLICIES, driveNodeContract } from '@zenith/shared/drive';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, apiResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import { supportsRange, rangeContentHeaders } from '../../lib/http-range';
 
 import { attachmentDisposition, inlineOrAttachmentDisposition } from '../../lib/content-disposition';
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const {
-  copyDriveNodes,
-  createDriveFolder,
-  deleteDriveNodes,
-  emptyRecycle,
-  listDriveNodes,
-  listRecycleNodes,
-  moveDriveNodes,
-  purgeDriveNodes,
-  restoreDriveNodes,
-} = lazyService(() => import('../../services/drive/drive-nodes.service'));
+const { createDriveFolder, listDriveNodes, listRecycleNodes, moveDriveNodes } = lazyService(
+  () => import('../../services/drive/drive-nodes.service'),
+);
 const {
   abortDriveUpload,
   completeDriveUpload,
@@ -92,26 +84,11 @@ const recycleListRoute = defineContractRoute(driveNodeContract.recycle, {
   handler: async (c) => c.json(okBody(await listRecycleNodes(c.req.valid('query'))), 200),
 });
 
-const recycleRestoreRoute = defineContractRoute(driveNodeContract.restore, {
-  handler: async (c) => {
-    const count = await restoreDriveNodes(c.req.valid('json').ids);
-    return c.json(okBody(null, `已还原 ${count} 个项目`), 200);
-  },
-});
+const recycleRestoreRoute = defineAutoDurableContractRoute(driveNodeContract.restore, {});
 
-const recyclePurgeRoute = defineContractRoute(driveNodeContract.purge, {
-  handler: async (c) => {
-    const count = await purgeDriveNodes(c.req.valid('json').ids);
-    return c.json(okBody(null, `已彻底删除 ${count} 个节点`), 200);
-  },
-});
+const recyclePurgeRoute = defineAutoDurableContractRoute(driveNodeContract.purge, {});
 
-const recycleEmptyRoute = defineContractRoute(driveNodeContract.emptyRecycle, {
-  handler: async (c) => {
-    const count = await emptyRecycle(c.req.valid('query').spaceId);
-    return c.json(okBody(null, `已彻底删除 ${count} 个节点`), 200);
-  },
-});
+const recycleEmptyRoute = defineAutoDurableContractRoute(driveNodeContract.emptyRecycle, {});
 
 // ─── 新建 / 移动 / 复制 / 删除 ─────────────────────────────────────────────────
 
@@ -126,16 +103,9 @@ const moveRoute = defineContractRoute(driveNodeContract.move, {
   },
 });
 
-const copyRoute = defineContractRoute(driveNodeContract.copy, {
-  handler: async (c) => c.json(okBody(await copyDriveNodes(c.req.valid('json'))), 200),
-});
+const copyRoute = defineAutoDurableContractRoute(driveNodeContract.copy, {});
 
-const batchDeleteRoute = defineContractRoute(driveNodeContract.removeBatch, {
-  handler: async (c) => {
-    const count = await deleteDriveNodes(c.req.valid('json').ids);
-    return c.json(okBody(null, `已删除 ${count} 个项目到回收站`), 200);
-  },
-});
+const batchDeleteRoute = defineAutoDurableContractRoute(driveNodeContract.removeBatch, {});
 
 const batchDownloadRoute = defineContractRoute(driveNodeContract.batchDownload, {
   // 同步打包返回 zip 流；超过阈值以 JSON 信封返回任务信息

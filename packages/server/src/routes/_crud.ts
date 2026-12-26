@@ -19,7 +19,7 @@
 import type { OpenAPIHono, RouteConfig } from '@hono/zod-openapi';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { AnyOperation } from '@zenith/shared/core';
-import { defineContractRoute } from '../lib/contract-route';
+import { defineAutoDurableContractRoute, defineContractRoute } from '../lib/contract-route';
 import type {
   CrudContractLike,
   CrudCreateInputOf,
@@ -99,11 +99,21 @@ function route(
   options: CrudMountOptions,
   handler: Handler,
   responses?: ExtraResponses,
+  durablePrepare?: (c: Context) => Promise<void>,
 ): ContractRoute {
-  return defineContractRoute(op, {
+  const shared = {
     ...(options.middleware?.length ? { middleware: options.middleware } : {}),
-    handler,
     ...(responses ? { responses } : {}),
+  };
+  if (op.command?.execution === 'durable') {
+    return defineAutoDurableContractRoute(op, {
+      ...shared,
+      ...(durablePrepare ? { prepare: durablePrepare } : {}),
+    } as never) as unknown as ContractRoute;
+  }
+  return defineContractRoute(op, {
+    ...shared,
+    handler,
   } as never) as unknown as ContractRoute;
 }
 
@@ -197,6 +207,10 @@ export function crudRoutes<C extends CrudContractLike>(
               return c.json(okBody(await update(id, valid(c, 'json')), message('update', '更新成功')), 200);
             },
             options.responses?.update,
+            async (c) => {
+              const { id } = valid<{ id: CrudIdOf<C> }>(c, 'param');
+              setAuditBeforeData(c, await get(id));
+            },
           ),
         );
         break;
@@ -220,6 +234,11 @@ export function crudRoutes<C extends CrudContractLike>(
               return c.json(okBody(null, message), 200);
             },
             options.responses?.removeBatch,
+            async (c) => {
+              const { ids } = valid<{ ids: CrudIdOf<C>[] }>(c, 'json');
+              const before = await snapshot(ids);
+              if (before.length > 0) setAuditBeforeData(c, before);
+            },
           ),
         );
         break;
@@ -238,6 +257,10 @@ export function crudRoutes<C extends CrudContractLike>(
               return c.json(okBody(null, message('remove', '删除成功')), 200);
             },
             options.responses?.remove,
+            async (c) => {
+              const { id } = valid<{ id: CrudIdOf<C> }>(c, 'param');
+              setAuditBeforeData(c, await get(id));
+            },
           ),
         );
         break;

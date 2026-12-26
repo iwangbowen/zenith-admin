@@ -1,7 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { monitorAlertContract } from '@zenith/shared/platform';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
@@ -18,7 +18,6 @@ const {
   handleEvent,
   handleEvents,
   getAlertOverview,
-  testRule,
   getMonitorAlertRuleBeforeAudit,
   getMonitorAlertEventBeforeAudit,
 } = lazyService(() => import('../../services/platform/monitor-alert.service'));
@@ -66,9 +65,7 @@ const ruleBatchToggle = defineContractRoute(monitorAlertContract.setEnabledBatch
     return c.json(okBody(null, `已${enabled ? '启用' : '停用'} ${count} 条规则`), 200);
   },
 });
-const ruleTest = defineContractRoute(monitorAlertContract.test, {
-  handler: async (c) => c.json(okBody(await testRule(c.req.valid('param').id), '测试通知已发送'), 200),
-});
+const ruleTest = defineAutoDurableContractRoute(monitorAlertContract.test, {});
 
 mountCrud(
   monitorAlertsRouter,

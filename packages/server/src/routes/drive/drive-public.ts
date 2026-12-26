@@ -1,7 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
 import { drivePublicShareContract, drivePublicUploadFieldsSchema } from '@zenith/shared/drive';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import { parseRangeHeader, rangeNotSatisfiable, supportsRange } from '../../lib/http-range';
 
@@ -13,7 +13,6 @@ const {
   listDrivePublicChildren,
   prepareDrivePublicContent,
   openDrivePublicContent,
-  saveFromDriveShare,
   uploadToDriveCollect,
 } = lazyService(() => import('../../services/drive/drive-share.service'));
 
@@ -109,14 +108,7 @@ const uploadRoute = defineContractRoute(drivePublicShareContract.upload, {
   },
 });
 
-const saveRoute = defineContractRoute(drivePublicShareContract.save, {
-  handler: async (c) => {
-    const { token } = c.req.valid('param');
-    const session = readSession(c.req.header('session'), c.req.query('session'));
-    const copied = await saveFromDriveShare(token, session, c.req.valid('json'));
-    return c.json(okBody(null, `已转存 ${copied} 个节点`), 200);
-  },
-});
+const saveRoute = defineAutoDurableContractRoute(drivePublicShareContract.save, {});
 
 router.openapiRoutes([accessRoute, metaRoute, childrenRoute, contentRoute, uploadRoute, saveRoute] as const);
 

@@ -3,12 +3,15 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { openPaymentContract } from '@zenith/shared/payment';
-import { defineContractRoute, defineDurableContractRoute } from '../../lib/contract-route';
+import {
+  defineContractRoute,
+  defineDurableContractRoute,
+  defineAutoDurableContractRoute,
+} from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { requireOpenScope, requireOpenSignatureChannel, type OpenPrincipal } from '../../middleware/open-gateway';
 import { getClientIp } from '../../lib/request-helpers';
 import {
-  cancelOpenPaymentIntent,
   getOpenPaymentCapabilities,
   getOpenPaymentIntent,
   getOpenPaymentIntentByBusiness,
@@ -73,10 +76,11 @@ const getIntentByBusinessRoute = defineContractRoute(openPaymentContract.intentB
   handler: async (c) => c.json(okBody(await getOpenPaymentIntentByBusiness(principalOf(c), c.req.valid('query'))), 200),
 });
 
-const cancelIntentRoute = defineContractRoute(openPaymentContract.cancelIntent, {
+const cancelIntentRoute = defineAutoDurableContractRoute(openPaymentContract.cancelIntent, {
   middleware: [requireOpenSignatureChannel, requireOpenScope(OPEN_PAYMENT_SCOPES.cancelIntent)],
-  handler: async (c) =>
-    c.json(okBody(await cancelOpenPaymentIntent(principalOf(c), c.req.valid('param').paymentNo)), 200),
+  prepare: async (c) => {
+    await getOpenPaymentIntent(principalOf(c), c.req.valid('param').paymentNo);
+  },
 });
 
 const createRefundRoute = defineDurableContractRoute(openPaymentContract.createRefund, {

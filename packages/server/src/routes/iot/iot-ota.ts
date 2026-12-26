@@ -3,7 +3,7 @@
  */
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { iotDashboardContract, iotFirmwareContract, iotOtaTaskContract } from '@zenith/shared/iot';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
@@ -21,16 +21,9 @@ const {
   updateIotFirmware,
   uploadIotFirmwareChunk,
 } = lazyService(() => import('../../services/iot/iot-firmware.service'));
-const {
-  cancelIotOtaTask,
-  createIotOtaTask,
-  getIotOtaTask,
-  getIotOtaTaskDevice,
-  listIotOtaTaskDevices,
-  listIotOtaTasks,
-  releaseNextIotOtaBatch,
-  resumeIotOtaTask,
-} = lazyService(() => import('../../services/iot/iot-ota.service'));
+const { createIotOtaTask, getIotOtaTask, getIotOtaTaskDevice, listIotOtaTaskDevices, listIotOtaTasks } = lazyService(
+  () => import('../../services/iot/iot-ota.service'),
+);
 
 const notFound = { 404: { content: jsonContent(ErrorResponse), description: '不存在' } } as const;
 
@@ -127,27 +120,24 @@ const listTaskDevicesRoute = defineContractRoute(iotOtaTaskContract.devices, {
   },
 });
 
-const cancelTaskRoute = defineContractRoute(iotOtaTaskContract.cancel, {
+const cancelTaskRoute = defineAutoDurableContractRoute(iotOtaTaskContract.cancel, {
   responses: { 400: { content: jsonContent(ErrorResponse), description: '任务已结束' } },
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    return c.json(okBody(await cancelIotOtaTask(id), '任务已取消'), 200);
+  prepare: async (c) => {
+    await getIotOtaTask(c.req.valid('param').id);
   },
 });
 
-const releaseBatchRoute = defineContractRoute(iotOtaTaskContract.releaseNextBatch, {
+const releaseBatchRoute = defineAutoDurableContractRoute(iotOtaTaskContract.releaseNextBatch, {
   responses: { 400: { content: jsonContent(ErrorResponse), description: '任务已结束或无可放量批次' } },
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    return c.json(okBody(await releaseNextIotOtaBatch(id), '下一批已放量'), 200);
+  prepare: async (c) => {
+    await getIotOtaTask(c.req.valid('param').id);
   },
 });
 
-const resumeTaskRoute = defineContractRoute(iotOtaTaskContract.resume, {
+const resumeTaskRoute = defineAutoDurableContractRoute(iotOtaTaskContract.resume, {
   responses: { 400: { content: jsonContent(ErrorResponse), description: '仅暂停中的任务可恢复' } },
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    return c.json(okBody(await resumeIotOtaTask(id), '任务已恢复'), 200);
+  prepare: async (c) => {
+    await getIotOtaTask(c.req.valid('param').id);
   },
 });
 

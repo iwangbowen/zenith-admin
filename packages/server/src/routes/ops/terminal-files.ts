@@ -2,7 +2,7 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { Readable } from 'node:stream';
 import { HTTPException } from 'hono/http-exception';
 import { terminalFileContract } from '@zenith/shared/ops';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import { mapAsyncTask, submitAsyncTask } from '../../lib/task-center';
 import { COMPRESS_TASK_TYPE, EXTRACT_TASK_TYPE } from '../../services/ops/terminal-file-tasks';
@@ -13,14 +13,7 @@ import {
   assertContentLengthWithinLimit,
   listShells,
   readTextFile,
-  writeTextFile,
-  createEntry,
-  deleteEntry,
-  renameEntry,
   getRootInfo,
-  moveEntry,
-  copyEntry,
-  chmodEntry,
   computeChecksum,
   computeDirSize,
   searchFiles,
@@ -83,48 +76,19 @@ const readContentRoute = defineContractRoute(terminalFileContract.content, {
   handler: async (c) => c.json(okBody(await readTextFile(c.req.valid('query').path)), 200),
 });
 
-const writeContentRoute = defineContractRoute(terminalFileContract.saveContent, {
+const writeContentRoute = defineAutoDurableContractRoute(terminalFileContract.saveContent, {
   responses: { 409: { content: jsonContent(ErrorResponse), description: '文件已被他人修改' } },
-  handler: async (c) => {
-    const { path: filePath, content, baseEtag } = c.req.valid('json');
-    return c.json(okBody(await writeTextFile(filePath, content, baseEtag), '保存成功'), 200);
-  },
 });
 
-const createEntryRoute = defineContractRoute(terminalFileContract.create, {
-  handler: async (c) => {
-    const { path: targetPath, type } = c.req.valid('json');
-    return c.json(okBody(await createEntry(targetPath, type), '创建成功'), 200);
-  },
-});
+const createEntryRoute = defineAutoDurableContractRoute(terminalFileContract.create, {});
 
-const renameEntryRoute = defineContractRoute(terminalFileContract.rename, {
-  handler: async (c) => {
-    const { from, to } = c.req.valid('json');
-    return c.json(okBody(await renameEntry(from, to), '操作成功'), 200);
-  },
-});
+const renameEntryRoute = defineAutoDurableContractRoute(terminalFileContract.rename, {});
 
-const deleteEntryRoute = defineContractRoute(terminalFileContract.remove, {
-  handler: async (c) => {
-    await deleteEntry(c.req.valid('query').path);
-    return c.json(okBody(null, '删除成功'), 200);
-  },
-});
+const deleteEntryRoute = defineAutoDurableContractRoute(terminalFileContract.remove, {});
 
-const moveEntryRoute = defineContractRoute(terminalFileContract.move, {
-  handler: async (c) => {
-    const { from, to } = c.req.valid('json');
-    return c.json(okBody(await moveEntry(from, to), '移动成功'), 200);
-  },
-});
+const moveEntryRoute = defineAutoDurableContractRoute(terminalFileContract.move, {});
 
-const copyEntryRoute = defineContractRoute(terminalFileContract.copy, {
-  handler: async (c) => {
-    const { from, to } = c.req.valid('json');
-    return c.json(okBody(await copyEntry(from, to), '复制成功'), 200);
-  },
-});
+const copyEntryRoute = defineAutoDurableContractRoute(terminalFileContract.copy, {});
 
 const compressRoute = defineContractRoute(terminalFileContract.compress, {
   handler: async (c) => {
@@ -138,13 +102,7 @@ const compressRoute = defineContractRoute(terminalFileContract.compress, {
   },
 });
 
-const chmodRoute = defineContractRoute(terminalFileContract.chmod, {
-  handler: async (c) => {
-    const { path: filePath, mode } = c.req.valid('json');
-    await chmodEntry(filePath, mode);
-    return c.json(okBody(null, '权限已修改'), 200);
-  },
-});
+const chmodRoute = defineAutoDurableContractRoute(terminalFileContract.chmod, {});
 
 const extractRoute = defineContractRoute(terminalFileContract.extract, {
   handler: async (c) => {

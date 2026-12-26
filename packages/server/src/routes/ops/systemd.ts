@@ -2,14 +2,15 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
 import { systemdContract } from '@zenith/shared/ops';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { assertRemoteHostAccess } from '../../lib/host-access';
 import { streamProcessOutput } from '../../lib/http-stream';
 import { lazyService } from '../../lib/lazy-service';
-const { isSystemdAvailable, listServices, controlService, getServiceLogs, tailServiceLogs, getServiceDetail } =
-  lazyService(() => import('../../services/ops/systemd.service'));
+const { isSystemdAvailable, listServices, getServiceLogs, tailServiceLogs, getServiceDetail } = lazyService(
+  () => import('../../services/ops/systemd.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -47,15 +48,13 @@ const listRoute = defineContractRoute(systemdContract.list, {
   },
 });
 
-const controlRoute = defineContractRoute(systemdContract.control, {
-  handler: async (c) => {
-    const { name, action } = c.req.valid('param');
+const controlRoute = defineAutoDurableContractRoute(systemdContract.control, {
+  prepare: async (c) => {
+    const { name } = c.req.valid('param');
     const { hostId } = c.req.valid('query');
     await assertRemoteHostAccess(c, hostId);
     validateServiceName(name);
     setAuditBeforeData(c, { name, hostId: hostId ?? null, detail: await getServiceDetail(name, hostId) });
-    await controlService(name, action, hostId);
-    return c.json(okBody(null, '操作成功'), 200);
   },
 });
 

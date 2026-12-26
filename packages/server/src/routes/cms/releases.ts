@@ -1,12 +1,11 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { cmsReleaseContract } from '@zenith/shared/cms';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
 const {
-  activateCmsRelease,
   buildCmsRelease,
   cancelCmsRelease,
   createCmsRelease,
@@ -43,17 +42,8 @@ const routes = [
   defineContractRoute(cmsReleaseContract.build, {
     handler: async (c) => c.json(okBody(await buildCmsRelease(c.req.valid('param').id)), 200),
   }),
-  defineContractRoute(cmsReleaseContract.activate, {
-    handler: async (c) =>
-      c.json(okBody(await activateCmsRelease(c.req.valid('param').id, c.req.valid('json').expectedGenerationId)), 200),
-  }),
-  defineContractRoute(cmsReleaseContract.rollback, {
-    handler: async (c) =>
-      c.json(
-        okBody(await activateCmsRelease(c.req.valid('param').id, c.req.valid('json').expectedGenerationId, true)),
-        200,
-      ),
-  }),
+  defineAutoDurableContractRoute(cmsReleaseContract.activate, {}),
+  defineAutoDurableContractRoute(cmsReleaseContract.rollback, {}),
   defineContractRoute(cmsReleaseContract.cancel, {
     handler: async (c) => c.json(okBody(await cancelCmsRelease(c.req.valid('param').id)), 200),
   }),

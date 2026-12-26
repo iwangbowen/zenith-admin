@@ -1,5 +1,11 @@
 import * as z from 'zod';
 import { COMMAND_MAX_SYNC_TIMEOUT_MS, type CommandDefinition } from './command';
+import {
+  COMMAND_IDEMPOTENCY_OPT_OUT_ALLOWLIST,
+  COMMAND_IDEMPOTENCY_OPT_OUT_REASONS,
+  MULTIPART_OPT_OUT_REASONS,
+  type CommandIdempotencyReason,
+} from './command-idempotency-policy';
 import type { Permission } from './permissions';
 
 /**
@@ -282,6 +288,25 @@ export type InputOf<Op extends AnyOperation> = Prettify<
 
 // ─── 构造 ────────────────────────────────────────────────────────────────────
 
+function assertCommandOptOutReason(command: CommandDefinition, body: z.ZodType | undefined, path: string): void {
+  const reason: CommandIdempotencyReason | undefined =
+    command.idempotencyReason ?? COMMAND_IDEMPOTENCY_OPT_OUT_ALLOWLIST[command.type];
+  if (!reason || !(COMMAND_IDEMPOTENCY_OPT_OUT_REASONS as readonly string[]).includes(reason)) {
+    throw new Error(
+      `natural/protocol Command 必须声明有效 idempotencyReason 或登记在 COMMAND_IDEMPOTENCY_OPT_OUT_ALLOWLIST：${command.type}（${path}）`,
+    );
+  }
+  if (isMultipart(body) && !MULTIPART_OPT_OUT_REASONS.includes(reason)) {
+    throw new Error(`multipart Command 不能使用 ${reason} 作为 natural/protocol 理由：${command.type}（${path}）`);
+  }
+  if (
+    command.idempotency === 'protocol' &&
+    !['auth-protocol', 'device-ingest-protocol', 'callback-protocol', 'upload-session-protocol'].includes(reason)
+  ) {
+    throw new Error(`protocol Command 只能用于认证 / 回调 / 设备接入 / 上传会话协议：${command.type}（${path}）`);
+  }
+}
+
 function createOperation<
   TMethod extends HttpMethod,
   TPath extends string,
@@ -318,6 +343,17 @@ function createOperation<
       config.kind !== 'json'
     ) {
       throw new Error(`幂等 Command 只支持 JSON 响应：${path}`);
+    }
+    if (config.command.execution === 'durable') {
+      if (config.command.idempotency === 'natural' || config.command.idempotency === 'protocol') {
+        throw new Error(`durable Command 必须使用 required/derived 幂等模式：${path}`);
+      }
+      if (isMultipart(config.body)) {
+        throw new Error(`durable Command 不支持 multipart 请求体（无法持久化文件快照）：${path}`);
+      }
+    }
+    if (config.command.idempotency === 'natural' || config.command.idempotency === 'protocol') {
+      assertCommandOptOutReason(config.command, config.body, path);
     }
   }
   return {

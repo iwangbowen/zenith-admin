@@ -3,22 +3,18 @@
  */
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { pushConfigContract } from '@zenith/shared/messaging';
-import { defineContractRoute } from '../../lib/contract-route';
-import { okBody, validationHook } from '../../lib/openapi-schemas';
+import { defineAutoDurableContractRoute } from '../../lib/contract-route';
+import { validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { createPushConfig, deletePushConfig, getPushConfig, listPushConfigs, testPushSend, updatePushConfig } =
-  lazyService(() => import('../../services/messaging/push-configs.service'));
+const { createPushConfig, deletePushConfig, getPushConfig, listPushConfigs, updatePushConfig } = lazyService(
+  () => import('../../services/messaging/push-configs.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
-const testSendRoute = defineContractRoute(pushConfigContract.testSend, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    return c.json(okBody(await testPushSend(id, c.req.valid('json')), '发送成功'), 200);
-  },
-});
+const testSendRoute = defineAutoDurableContractRoute(pushConfigContract.testSend, {});
 
 mountCrud(
   router,

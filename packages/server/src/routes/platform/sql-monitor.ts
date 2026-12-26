@@ -1,16 +1,14 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { sqlMonitorContract } from '@zenith/shared/platform';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
 const {
-  actOnSqlMonitorSession,
   getSqlMonitorHistory,
   getSqlMonitorOverview,
   listSqlMonitorLocks,
   listSqlMonitorQueries,
   listSqlMonitorSessions,
-  resetSqlMonitorStats,
 } = lazyService(() => import('../../services/platform/sql-monitor.service'));
 
 const sqlMonitorRouter = new OpenAPIHono({ defaultHook: validationHook });
@@ -35,13 +33,9 @@ const historyRoute = defineContractRoute(sqlMonitorContract.history, {
   handler: async (c) => c.json(okBody(await getSqlMonitorHistory(c.req.valid('query')), 'success'), 200),
 });
 
-const sessionActionRoute = defineContractRoute(sqlMonitorContract.sessionAction, {
-  handler: async (c) => c.json(okBody(await actOnSqlMonitorSession(c.req.valid('json')), 'success'), 200),
-});
+const sessionActionRoute = defineAutoDurableContractRoute(sqlMonitorContract.sessionAction, {});
 
-const resetRoute = defineContractRoute(sqlMonitorContract.reset, {
-  handler: async (c) => c.json(okBody(await resetSqlMonitorStats(), 'success'), 200),
-});
+const resetRoute = defineAutoDurableContractRoute(sqlMonitorContract.reset, {});
 
 sqlMonitorRouter.openapiRoutes([
   overviewRoute,

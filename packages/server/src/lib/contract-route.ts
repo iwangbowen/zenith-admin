@@ -373,15 +373,17 @@ export function defineContractRoute<
   const Extra extends ExtraResponses = Record<never, never>,
 >(op: Op, def: ContractRouteDefinition<Op, M, Extra>): Registered<RouteOf<Op, M, Extra>> {
   const { middleware, preAuth, responses, hide, handler, resolveContext, hook } = def;
+  if (op.command?.execution === 'durable') {
+    throw new Error(
+      `durable Command 必须使用 defineDurableContractRoute / defineAutoDurableContractRoute：${op.method.toUpperCase()} ${op.fullPath}`,
+    );
+  }
   const route = toRoute(op, { middleware, preAuth, responses, hide });
-  const commandHandler =
-    op.command?.execution === 'durable'
-      ? wrapDurableCommandRoute(op, autoDurableCommandAccept(op), resolveContext as never)
-      : wrapSyncCommandRoute(
-          op,
-          handler as unknown as (c: Context) => Response | Promise<Response>,
-          resolveContext as never,
-        );
+  const commandHandler = wrapSyncCommandRoute(
+    op,
+    handler as unknown as (c: Context) => Response | Promise<Response>,
+    resolveContext as never,
+  );
   const masked = withDataMasking(op, commandHandler);
   // 同 toRoute：泛型 Op 下 RouteOf 无法静态满足 RouteConfig 约束，具体实例的类型由返回类型给出
   return defineOpenAPIRoute({
@@ -402,6 +404,41 @@ export type DurableRouteDefinition<
     ctx: CommandRunContext,
   ) => Promise<DurableCommandAcceptResult>;
 };
+
+export type AutoDurableRouteDefinition<
+  Op extends AnyOperation,
+  M extends readonly MiddlewareHandler[],
+  Extra extends ExtraResponses,
+> = Omit<DurableRouteDefinition<Op, M, Extra>, 'accept'> & {
+  /** 在受理事务内执行的同步预检 / 受理前审计快照；不得调用外部系统或执行最终业务副作用。 */
+  readonly prepare?: (
+    c: Parameters<HandlerFor<RouteOf<Op, M, Extra>>>[0],
+    ctx: CommandRunContext,
+  ) => Promise<void> | void;
+};
+
+/**
+ * 显式注册使用统一 payload effect 的 durable 路由。
+ * prepare 在命令受理事务内同步执行，用于资源存在性与审计前快照校验。
+ */
+export function defineAutoDurableContractRoute<
+  Op extends AnyOperation,
+  const M extends readonly MiddlewareHandler[] = readonly [],
+  const Extra extends ExtraResponses = Record<never, never>,
+>(op: Op, def: AutoDurableRouteDefinition<Op, M, Extra> = {}): Registered<RouteOf<Op, M, Extra>> {
+  if (op.command?.execution !== 'durable') {
+    throw new Error(`auto durable 路由只接受 durable Command：${op.method.toUpperCase()} ${op.fullPath}`);
+  }
+  const { prepare, ...rest } = def;
+  const autoAccept = autoDurableCommandAccept(op);
+  return defineDurableContractRoute(op, {
+    ...rest,
+    accept: async (c, ctx) => {
+      if (prepare) await prepare(c, ctx);
+      return autoAccept(c, ctx);
+    },
+  } as DurableRouteDefinition<Op, M, Extra>);
+}
 
 /**
  * 由契约定义一条 durable 命令路由：只执行 accept 并返回 202 Accepted；

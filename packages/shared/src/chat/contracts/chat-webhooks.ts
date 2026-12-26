@@ -96,7 +96,12 @@ export const chatWebhookPublicContract = defineContract(
       public: true,
       summary: '入站 Webhook 推送消息（公开，无需登录，由外部系统调用）',
       description: '令牌在路由处理内校验；命中后以 webhook 身份向其目标会话投递一条文本或卡片消息。',
-      command: { type: 'public.chat.webhook.token.post', execution: 'sync', idempotency: 'natural' },
+      command: {
+        type: 'public.chat.webhook.token.post',
+        execution: 'sync',
+        idempotency: 'required',
+        maxExecutionMs: 2000,
+      },
     }),
   },
   { tags: ['聊天 Webhook（公开）'] },

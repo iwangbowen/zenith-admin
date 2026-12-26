@@ -5,6 +5,8 @@
  * `COMMAND_REQUEST_HASH_VERSION` 只在破坏性调整规范化规则时递增。
  */
 
+import type { CommandIdempotencyReason } from './command-idempotency-policy';
+
 export const COMMAND_IDEMPOTENCY_KEY_HEADER = 'idempotency-key';
 export const COMMAND_IDEMPOTENCY_KEY_HEADER_DISPLAY = 'Idempotency-Key';
 export const COMMAND_REQUEST_HASH_VERSION = 1;
@@ -78,6 +80,8 @@ export interface CommandDefinition {
   readonly type: string;
   readonly execution: CommandExecutionMode;
   readonly idempotency: CommandIdempotencyMode;
+  /** natural / protocol 的语义理由；缺省时必须登记在 COMMAND_IDEMPOTENCY_OPT_OUT_ALLOWLIST。 */
+  readonly idempotencyReason?: CommandIdempotencyReason;
   /** 异步命令 / 派生 key 等需要从校验后的输入派生幂等键 */
   readonly deriveKey?: (input: unknown, context?: unknown) => string;
   /** 对校验后的输入做额外规范化（例如声明无序数组排序）后再计算 request hash */
@@ -94,8 +98,8 @@ export function syncCommand(type: string, maxExecutionMs: number = COMMAND_MAX_S
 }
 
 /** 同步且天然幂等的写命令（只读预览、multipart、协议/只读诊断）。 */
-export function naturalSyncCommand(type: string): CommandDefinition {
-  return { type, execution: 'sync', idempotency: 'natural' };
+export function naturalSyncCommand(type: string, reason?: CommandIdempotencyReason): CommandDefinition {
+  return { type, execution: 'sync', idempotency: 'natural', ...(reason ? { idempotencyReason: reason } : {}) };
 }
 
 /** 异步 durable 写命令（外部副作用由 Worker 执行）。 */

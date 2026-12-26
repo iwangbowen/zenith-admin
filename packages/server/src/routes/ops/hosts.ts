@@ -1,53 +1,41 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { opsHostContract } from '@zenith/shared/ops';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { platformHostOnly } from '../../lib/host-access';
 
 import { currentUser } from '../../lib/context';
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const {
-  createOpsHost,
-  deleteOpsHost,
-  getOpsHost,
-  importOpsHostFromSshProfile,
-  listOpsHosts,
-  probeAllOpsHosts,
-  probeOpsHost,
-  resetOpsHostKey,
-  testOpsHostConnection,
-  updateOpsHost,
-} = lazyService(() => import('../../services/ops/hosts.service'));
+const { createOpsHost, deleteOpsHost, getOpsHost, importOpsHostFromSshProfile, listOpsHosts, updateOpsHost } =
+  lazyService(() => import('../../services/ops/hosts.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
-const testRoute = defineContractRoute(opsHostContract.test, {
+const testRoute = defineAutoDurableContractRoute(opsHostContract.test, {
   middleware: [platformHostOnly],
-  handler: async (c) => c.json(okBody(await testOpsHostConnection(c.req.valid('param').id)), 200),
-});
-
-const probeRoute = defineContractRoute(opsHostContract.probe, {
-  middleware: [platformHostOnly],
-  handler: async (c) => c.json(okBody(await probeOpsHost(c.req.valid('param').id)), 200),
-});
-
-const probeAllRoute = defineContractRoute(opsHostContract.probeAll, {
-  middleware: [platformHostOnly],
-  handler: async (c) => {
-    await probeAllOpsHosts();
-    return c.json(okBody(await listOpsHosts()), 200);
+  prepare: async (c) => {
+    await getOpsHost(c.req.valid('param').id);
   },
 });
 
-const resetKeyRoute = defineContractRoute(opsHostContract.resetHostKey, {
+const probeRoute = defineAutoDurableContractRoute(opsHostContract.probe, {
   middleware: [platformHostOnly],
-  handler: async (c) => {
+  prepare: async (c) => {
+    await getOpsHost(c.req.valid('param').id);
+  },
+});
+
+const probeAllRoute = defineAutoDurableContractRoute(opsHostContract.probeAll, {
+  middleware: [platformHostOnly],
+});
+
+const resetKeyRoute = defineAutoDurableContractRoute(opsHostContract.resetHostKey, {
+  middleware: [platformHostOnly],
+  prepare: async (c) => {
     const { id } = c.req.valid('param');
     setAuditBeforeData(c, await getOpsHost(id));
-    await resetOpsHostKey(id);
-    return c.json(okBody(null, '已重置,下次连接将重新记录指纹'), 200);
   },
 });
 

@@ -8,7 +8,7 @@
  */
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { openIotContract } from '@zenith/shared/iot';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { requireRow } from '../../lib/db-assert';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import { requireOpenScope } from '../../middleware/open-gateway';
@@ -53,48 +53,19 @@ const getDeviceRoute = defineContractRoute(openIotContract.deviceDetail, {
 
 // ─── 设备控制（iot:write）────────────────────────────────────────────────────
 
-const sendCommandRoute = defineContractRoute(openIotContract.sendCommand, {
+const sendCommandRoute = defineAutoDurableContractRoute(openIotContract.sendCommand, {
   middleware: [requireOpenScope(OPEN_IOT_SCOPES.sendCommand)],
   responses: deviceNotFound,
-  handler: async (c) => {
-    const device = await requireDevice(c.req.valid('param').sn);
-    const { sendIotCommandToDevice } = await import('../../services/iot/iot-telemetry.service');
-    const cmd = await sendIotCommandToDevice(device, c.req.valid('json'));
-    return c.json(
-      okBody(
-        {
-          commandId: cmd.id,
-          service: cmd.service,
-          status: cmd.status,
-          expireAt: cmd.expireAt,
-        },
-        '指令已受理',
-      ),
-      200,
-    );
+  prepare: async (c) => {
+    await requireDevice(c.req.valid('param').sn);
   },
 });
 
-const setDesiredRoute = defineContractRoute(openIotContract.setDesired, {
+const setDesiredRoute = defineAutoDurableContractRoute(openIotContract.setDesired, {
   middleware: [requireOpenScope(OPEN_IOT_SCOPES.setDesired)],
   responses: deviceNotFound,
-  handler: async (c) => {
-    const device = await requireDevice(c.req.valid('param').sn);
-    const { setIotDesiredForDevice } = await import('../../services/iot/iot-shadow.service');
-    const shadow = await setIotDesiredForDevice(device, c.req.valid('json'));
-    return c.json(
-      okBody(
-        {
-          reported: shadow.reported,
-          desired: shadow.desired,
-          desiredVersion: shadow.desiredVersion,
-          reportedAt: shadow.reportedAt,
-          desiredAt: shadow.desiredAt,
-        },
-        '期望属性已写入',
-      ),
-      200,
-    );
+  prepare: async (c) => {
+    await requireDevice(c.req.valid('param').sn);
   },
 });
 

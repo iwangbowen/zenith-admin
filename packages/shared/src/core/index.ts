@@ -5,6 +5,12 @@
  * 注意：本入口刻意不导出种子数据，seed 请走 '@zenith/shared/seed'。
  */
 export * from './api-schemas';
+export {
+  COMMAND_IDEMPOTENCY_OPT_OUT_REASONS,
+  COMMAND_IDEMPOTENCY_OPT_OUT_ALLOWLIST,
+  MULTIPART_OPT_OUT_REASONS,
+  type CommandIdempotencyReason,
+} from './command-idempotency-policy';
 export * from './command';
 export * from './compare';
 export * from './csv';

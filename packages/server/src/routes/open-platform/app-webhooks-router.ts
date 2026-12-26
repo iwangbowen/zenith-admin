@@ -1,7 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { AppWebhookContract } from '@zenith/shared/open-platform';
 import { setAuditAfterData } from '../../middleware/guard';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
 import { mountCrud } from '../_crud';
 import {
@@ -15,7 +15,6 @@ import {
   regenerateSubscriptionSecret,
   retryDelivery,
   scheduleBatchRetryDeliveries,
-  testSubscription,
   updateSubscription,
   type AppWebhookDomain,
 } from '../../services/open-platform/app-webhooks.service';
@@ -70,9 +69,10 @@ export function createAppWebhookRouter(contract: AppWebhookContract, options: Ap
     },
   });
 
-  const test = defineContractRoute(contract.test, {
-    handler: async (c) =>
-      c.json(okBody(await testSubscription(c.req.valid('param').id, domain), '已发送测试投递'), 200),
+  const test = defineAutoDurableContractRoute(contract.test, {
+    prepare: async (c) => {
+      await getSubscription(c.req.valid('param').id, domain);
+    },
   });
 
   mountCrud(

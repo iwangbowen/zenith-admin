@@ -1,30 +1,20 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { mpFanContract } from '@zenith/shared/mp';
-import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute } from '../../lib/contract-route';
+import { setAuditBeforeData } from '../../middleware/guard';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const {
-  listMpFans,
-  updateMpFan,
-  getMpFanBeforeAudit,
-  syncMpFans,
-  blacklistMpFans,
-  unblacklistMpFans,
-  syncMpBlacklist,
-  getMpFansBlacklistAudit,
-  getMpBlacklistStateAudit,
-} = lazyService(() => import('../../services/mp/mp-fan.service'));
+const { listMpFans, updateMpFan, getMpFanBeforeAudit, getMpFansBlacklistAudit, getMpBlacklistStateAudit } = lazyService(
+  () => import('../../services/mp/mp-fan.service'),
+);
 const { createMemberForFan, bindFanToMember, unbindFanMember } = lazyService(
   () => import('../../services/mp/mp-member.service'),
 );
 
 const mpFansRouter = new OpenAPIHono({ defaultHook: validationHook });
-const syncRoute = defineContractRoute(mpFanContract.sync, {
-  handler: async (c) => c.json(okBody(await syncMpFans(c.req.valid('json').accountId), '同步完成'), 200),
-});
+const syncRoute = defineAutoDurableContractRoute(mpFanContract.sync, {});
 const createMemberRoute = defineContractRoute(mpFanContract.createMember, {
   handler: async (c) => {
     const { id } = c.req.valid('param');
@@ -49,33 +39,23 @@ const unbindMemberRoute = defineContractRoute(mpFanContract.unbindMember, {
   },
 });
 
-const blacklistRoute = defineContractRoute(mpFanContract.blacklist, {
-  handler: async (c) => {
+const blacklistRoute = defineAutoDurableContractRoute(mpFanContract.blacklist, {
+  prepare: async (c) => {
     const b = c.req.valid('json');
     setAuditBeforeData(c, await getMpFansBlacklistAudit(b.accountId, b.openids));
-    const result = await blacklistMpFans(b.accountId, b.openids);
-    setAuditAfterData(c, await getMpFansBlacklistAudit(b.accountId, b.openids));
-    return c.json(okBody(result, '已拉黑'), 200);
   },
 });
 
-const unblacklistRoute = defineContractRoute(mpFanContract.unblacklist, {
-  handler: async (c) => {
+const unblacklistRoute = defineAutoDurableContractRoute(mpFanContract.unblacklist, {
+  prepare: async (c) => {
     const b = c.req.valid('json');
     setAuditBeforeData(c, await getMpFansBlacklistAudit(b.accountId, b.openids));
-    const result = await unblacklistMpFans(b.accountId, b.openids);
-    setAuditAfterData(c, await getMpFansBlacklistAudit(b.accountId, b.openids));
-    return c.json(okBody(result, '已移出'), 200);
   },
 });
 
-const syncBlacklistRoute = defineContractRoute(mpFanContract.syncBlacklist, {
-  handler: async (c) => {
-    const { accountId } = c.req.valid('json');
-    setAuditBeforeData(c, await getMpBlacklistStateAudit(accountId));
-    const r = await syncMpBlacklist(accountId);
-    setAuditAfterData(c, await getMpBlacklistStateAudit(accountId));
-    return c.json(okBody({ success: r.success, synced: r.total, total: r.total }, '同步完成'), 200);
+const syncBlacklistRoute = defineAutoDurableContractRoute(mpFanContract.syncBlacklist, {
+  prepare: async (c) => {
+    setAuditBeforeData(c, await getMpBlacklistStateAudit(c.req.valid('json').accountId));
   },
 });
 

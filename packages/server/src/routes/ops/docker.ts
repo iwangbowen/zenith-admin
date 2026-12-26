@@ -1,33 +1,19 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
 import { dockerContract } from '@zenith/shared/ops';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
 const {
   listContainers,
-  startContainer,
-  stopContainer,
-  restartContainer,
   getContainerLogs,
   getContainerStats,
   inspectContainer,
   listImages,
-  removeImage,
-  pullImage,
   listNetworks,
-  removeNetwork,
-  createNetwork,
   listVolumes,
-  removeVolume,
-  createVolume,
   listContainerFiles,
   readContainerFile,
-  pruneContainers,
-  pruneImages,
-  pruneNetworks,
-  pruneVolumes,
-  pruneSystem,
 } = lazyService(() => import('../../services/ops/docker.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -48,26 +34,11 @@ const listRoute = defineContractRoute(dockerContract.containers, {
   handler: async (c) => c.json(okBody(await unavailableAs503(listContainers)), 200),
 });
 
-const startRoute = defineContractRoute(dockerContract.start, {
-  handler: async (c) => {
-    await startContainer(c.req.valid('param').id);
-    return c.json(okBody(null, '启动成功'), 200);
-  },
-});
+const startRoute = defineAutoDurableContractRoute(dockerContract.start, {});
 
-const stopRoute = defineContractRoute(dockerContract.stop, {
-  handler: async (c) => {
-    await stopContainer(c.req.valid('param').id);
-    return c.json(okBody(null, '停止成功'), 200);
-  },
-});
+const stopRoute = defineAutoDurableContractRoute(dockerContract.stop, {});
 
-const restartRoute = defineContractRoute(dockerContract.restart, {
-  handler: async (c) => {
-    await restartContainer(c.req.valid('param').id);
-    return c.json(okBody(null, '重启成功'), 200);
-  },
-});
+const restartRoute = defineAutoDurableContractRoute(dockerContract.restart, {});
 
 const logsRoute = defineContractRoute(dockerContract.logs, {
   handler: async (c) => {
@@ -98,20 +69,9 @@ const listImagesRoute = defineContractRoute(dockerContract.images, {
   handler: async (c) => c.json(okBody(await unavailableAs503(listImages)), 200),
 });
 
-const removeImageRoute = defineContractRoute(dockerContract.removeImage, {
-  handler: async (c) => {
-    await removeImage(c.req.valid('param').id);
-    return c.json(okBody(null, '删除成功'), 200);
-  },
-});
+const removeImageRoute = defineAutoDurableContractRoute(dockerContract.removeImage, {});
 
-const pullImageRoute = defineContractRoute(dockerContract.pullImage, {
-  handler: async (c) => {
-    const { repoTag } = c.req.valid('json');
-    await pullImage(repoTag);
-    return c.json(okBody(null, '拉取成功'), 200);
-  },
-});
+const pullImageRoute = defineAutoDurableContractRoute(dockerContract.pullImage, {});
 
 // ─── Networks ─────────────────────────────────────────────────────────────────
 
@@ -119,20 +79,9 @@ const listNetworksRoute = defineContractRoute(dockerContract.networks, {
   handler: async (c) => c.json(okBody(await unavailableAs503(listNetworks)), 200),
 });
 
-const removeNetworkRoute = defineContractRoute(dockerContract.removeNetwork, {
-  handler: async (c) => {
-    await removeNetwork(c.req.valid('param').id);
-    return c.json(okBody(null, '删除成功'), 200);
-  },
-});
+const removeNetworkRoute = defineAutoDurableContractRoute(dockerContract.removeNetwork, {});
 
-const createNetworkRoute = defineContractRoute(dockerContract.createNetwork, {
-  handler: async (c) => {
-    const { name, driver, internal } = c.req.valid('json');
-    await createNetwork(name, driver, internal);
-    return c.json(okBody(null, '创建成功'), 200);
-  },
-});
+const createNetworkRoute = defineAutoDurableContractRoute(dockerContract.createNetwork, {});
 
 // ─── Volumes ──────────────────────────────────────────────────────────────────
 
@@ -140,20 +89,9 @@ const listVolumesRoute = defineContractRoute(dockerContract.volumes, {
   handler: async (c) => c.json(okBody(await unavailableAs503(listVolumes)), 200),
 });
 
-const removeVolumeRoute = defineContractRoute(dockerContract.removeVolume, {
-  handler: async (c) => {
-    await removeVolume(c.req.valid('param').name);
-    return c.json(okBody(null, '删除成功'), 200);
-  },
-});
+const removeVolumeRoute = defineAutoDurableContractRoute(dockerContract.removeVolume, {});
 
-const createVolumeRoute = defineContractRoute(dockerContract.createVolume, {
-  handler: async (c) => {
-    const { name, driver } = c.req.valid('json');
-    await createVolume(name, driver);
-    return c.json(okBody(null, '创建成功'), 200);
-  },
-});
+const createVolumeRoute = defineAutoDurableContractRoute(dockerContract.createVolume, {});
 
 // ─── Container file browsing ──────────────────────────────────────────────────
 
@@ -177,25 +115,15 @@ const readContainerFileRoute = defineContractRoute(dockerContract.containerFileC
 
 // ─── Prune ────────────────────────────────────────────────────────────────────
 
-const pruneContainersRoute = defineContractRoute(dockerContract.pruneContainers, {
-  handler: async (c) => c.json(okBody(await pruneContainers(), '清理完成'), 200),
-});
+const pruneContainersRoute = defineAutoDurableContractRoute(dockerContract.pruneContainers, {});
 
-const pruneImagesRoute = defineContractRoute(dockerContract.pruneImages, {
-  handler: async (c) => c.json(okBody(await pruneImages(c.req.valid('query').all ?? false), '清理完成'), 200),
-});
+const pruneImagesRoute = defineAutoDurableContractRoute(dockerContract.pruneImages, {});
 
-const pruneNetworksRoute = defineContractRoute(dockerContract.pruneNetworks, {
-  handler: async (c) => c.json(okBody(await pruneNetworks(), '清理完成'), 200),
-});
+const pruneNetworksRoute = defineAutoDurableContractRoute(dockerContract.pruneNetworks, {});
 
-const pruneVolumesRoute = defineContractRoute(dockerContract.pruneVolumes, {
-  handler: async (c) => c.json(okBody(await pruneVolumes(), '清理完成'), 200),
-});
+const pruneVolumesRoute = defineAutoDurableContractRoute(dockerContract.pruneVolumes, {});
 
-const pruneSystemRoute = defineContractRoute(dockerContract.pruneSystem, {
-  handler: async (c) => c.json(okBody(await pruneSystem(), '清理完成'), 200),
-});
+const pruneSystemRoute = defineAutoDurableContractRoute(dockerContract.pruneSystem, {});
 
 router.openapiRoutes([
   listRoute,

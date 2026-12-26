@@ -1,6 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { aiKnowledgeBaseContract } from '@zenith/shared/ai';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
@@ -12,9 +12,6 @@ const {
   deleteKnowledgeBase,
   listKbDocuments,
   listKbChunks,
-  addKbDocument,
-  importKbUrl,
-  deleteKbDocument,
 } = lazyService(() => import('../../services/ai/ai-knowledge.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -45,19 +42,9 @@ const listDocs = defineContractRoute(aiKnowledgeBaseContract.documents, {
   },
 });
 
-const addDoc = defineContractRoute(aiKnowledgeBaseContract.addDocument, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    return c.json(okBody(await addKbDocument(id, c.req.valid('json')), '文档已入库'), 200);
-  },
-});
+const addDoc = defineAutoDurableContractRoute(aiKnowledgeBaseContract.addDocument, {});
 
-const importUrl = defineContractRoute(aiKnowledgeBaseContract.importUrl, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    return c.json(okBody(await importKbUrl(id, c.req.valid('json')), '网页已入库'), 200);
-  },
-});
+const importUrl = defineAutoDurableContractRoute(aiKnowledgeBaseContract.importUrl, {});
 
 const listChunks = defineContractRoute(aiKnowledgeBaseContract.chunks, {
   handler: async (c) => {
@@ -66,13 +53,7 @@ const listChunks = defineContractRoute(aiKnowledgeBaseContract.chunks, {
   },
 });
 
-const removeDoc = defineContractRoute(aiKnowledgeBaseContract.removeDocument, {
-  handler: async (c) => {
-    const { id, docId } = c.req.valid('param');
-    await deleteKbDocument(id, docId);
-    return c.json(okBody(null, '删除成功'), 200);
-  },
-});
+const removeDoc = defineAutoDurableContractRoute(aiKnowledgeBaseContract.removeDocument, {});
 
 mountCrud(
   router,

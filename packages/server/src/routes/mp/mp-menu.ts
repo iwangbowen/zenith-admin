@@ -1,12 +1,10 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { mpMenuContract } from '@zenith/shared/mp';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
-const { getMpMenu, saveMpMenu, publishMpMenu, pullMpMenu, deleteMpMenu } = lazyService(
-  () => import('../../services/mp/mp-menu.service'),
-);
+const { getMpMenu, saveMpMenu } = lazyService(() => import('../../services/mp/mp-menu.service'));
 
 const mpMenuRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -22,27 +20,21 @@ const saveRoute = defineContractRoute(mpMenuContract.save, {
   },
 });
 
-const publishRoute = defineContractRoute(mpMenuContract.publish, {
-  handler: async (c) => {
-    const { accountId } = c.req.valid('json');
-    setAuditBeforeData(c, await getMpMenu(accountId));
-    return c.json(okBody(await publishMpMenu(accountId), '发布成功'), 200);
+const publishRoute = defineAutoDurableContractRoute(mpMenuContract.publish, {
+  prepare: async (c) => {
+    setAuditBeforeData(c, await getMpMenu(c.req.valid('json').accountId));
   },
 });
 
-const pullRoute = defineContractRoute(mpMenuContract.pull, {
-  handler: async (c) => {
-    const { accountId } = c.req.valid('json');
-    setAuditBeforeData(c, await getMpMenu(accountId));
-    return c.json(okBody(await pullMpMenu(accountId), '拉取成功'), 200);
+const pullRoute = defineAutoDurableContractRoute(mpMenuContract.pull, {
+  prepare: async (c) => {
+    setAuditBeforeData(c, await getMpMenu(c.req.valid('json').accountId));
   },
 });
 
-const deleteRoute = defineContractRoute(mpMenuContract.remove, {
-  handler: async (c) => {
-    const { accountId } = c.req.valid('json');
-    setAuditBeforeData(c, await getMpMenu(accountId));
-    return c.json(okBody(await deleteMpMenu(accountId), '删除成功'), 200);
+const deleteRoute = defineAutoDurableContractRoute(mpMenuContract.remove, {
+  prepare: async (c) => {
+    setAuditBeforeData(c, await getMpMenu(c.req.valid('json').accountId));
   },
 });
 

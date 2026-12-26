@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import { logFileContract, logLocatorContract } from '@zenith/shared/ops';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, apiResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import { streamLogTail } from '../../lib/http-stream';
 
@@ -11,15 +11,9 @@ import { TAIL_REPLAY_LINES, readTailLinesStream, watchTail } from '../../service
 import { attachmentDisposition } from '../../lib/content-disposition';
 import { orderRoutes } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const {
-  listLogFiles,
-  readLogFileLines,
-  deleteLogFile,
-  resolveLogFile,
-  getLogFileBeforeAudit,
-  batchDeleteLogFiles,
-  getLogFilesBeforeAudit,
-} = lazyService(() => import('../../services/ops/log-files.service'));
+const { listLogFiles, readLogFileLines, resolveLogFile, getLogFileBeforeAudit, getLogFilesBeforeAudit } = lazyService(
+  () => import('../../services/ops/log-files.service'),
+);
 const { locateCorrelationLogs } = lazyService(() => import('../../services/ops/log-locator.service'));
 const { batchDownloadLogFiles } = lazyService(() => import('../../services/ops/log-files-download.service'));
 
@@ -52,25 +46,19 @@ const contentRoute = defineContractRoute(logFileContract.content, {
   },
 });
 
-const deleteApiRoute = defineContractRoute(logFileContract.remove, {
+const deleteApiRoute = defineAutoDurableContractRoute(logFileContract.remove, {
   responses: fileErrorResponses,
-  handler: async (c) => {
-    const { filename } = c.req.valid('param');
-    setAuditBeforeData(c, await getLogFileBeforeAudit(filename));
-    await deleteLogFile(filename);
-    return c.json(okBody(null, '删除成功'), 200);
+  prepare: async (c) => {
+    setAuditBeforeData(c, await getLogFileBeforeAudit(c.req.valid('param').filename));
   },
 });
 
-// 批量删除：一次请求删掉面板里勾选的多个文件，日志轮转导致的「文件已不在」按跳过处理
-const batchDeleteRoute = defineContractRoute(logFileContract.removeBatch, {
+// 批量删除：一次请求删掉面板里勾选的多个文件，日志轮转导致的「文件已不在」按跳过处理。
+const batchDeleteRoute = defineAutoDurableContractRoute(logFileContract.removeBatch, {
   responses: fileErrorResponses,
-  handler: async (c) => {
-    const { filenames } = c.req.valid('json');
-    const before = await getLogFilesBeforeAudit(filenames);
+  prepare: async (c) => {
+    const before = await getLogFilesBeforeAudit(c.req.valid('json').filenames);
     if (before.length > 0) setAuditBeforeData(c, before);
-    const deleted = await batchDeleteLogFiles(filenames);
-    return c.json(okBody({ deleted }, `已删除 ${deleted} 个日志文件`), 200);
   },
 });
 

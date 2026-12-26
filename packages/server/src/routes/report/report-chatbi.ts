@@ -1,12 +1,11 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { reportChatbiContract } from '@zenith/shared/report';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { namedRateLimit } from '../../middleware/rate-limit';
 import { lazyService } from '../../lib/lazy-service';
 const {
   archiveChatbiSession,
-  askChatbi,
   createChatbiSession,
   deleteChatbiSession,
   getChatbiQuotaStats,
@@ -51,10 +50,8 @@ const deleteRouteDef = defineContractRoute(reportChatbiContract.removeSession, {
   },
 });
 
-const askRoute = defineContractRoute(reportChatbiContract.ask, {
+const askRoute = defineAutoDurableContractRoute(reportChatbiContract.ask, {
   middleware: [namedRateLimit('chatbi_ask')],
-  handler: async (c) =>
-    c.json(okBody(await askChatbi(c.req.valid('param').id, c.req.valid('json'), c.req.raw.signal)), 200),
 });
 
 const saveRoute = defineContractRoute(reportChatbiContract.saveMessage, {

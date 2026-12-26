@@ -1,7 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { identityProviderContract } from '@zenith/shared/identity';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
@@ -15,7 +15,6 @@ const {
   importIdentityProviderSamlMetadata,
   listIdentityProviders,
   searchIdentityProviderUsers,
-  syncIdentityProviderUsers,
   testIdentityProviderConnection,
   updateIdentityProvider,
 } = lazyService(() => import('../../services/identity/identity-providers.service'));
@@ -31,9 +30,10 @@ const searchDirectoryUsersRoute = defineContractRoute(identityProviderContract.l
     c.json(okBody(await searchIdentityProviderUsers(c.req.valid('param').id, c.req.valid('query'))), 200),
 });
 
-const syncDirectoryUsersRoute = defineContractRoute(identityProviderContract.sync, {
-  handler: async (c) =>
-    c.json(okBody(await syncIdentityProviderUsers(c.req.valid('param').id, c.req.valid('json')), '同步完成'), 200),
+const syncDirectoryUsersRoute = defineAutoDurableContractRoute(identityProviderContract.sync, {
+  prepare: async (c) => {
+    await getIdentityProvider(c.req.valid('param').id);
+  },
 });
 
 const samlMetadataRoute = defineContractRoute(identityProviderContract.samlMetadata, {

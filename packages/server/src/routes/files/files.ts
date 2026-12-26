@@ -1,7 +1,7 @@
 import { OpenAPIHono, z } from '@hono/zod-openapi';
 import { fileContract } from '@zenith/shared/platform';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { extractBucketName, readStoredFile } from '../../lib/file-storage';
@@ -15,7 +15,6 @@ const {
   getManagedFile,
   uploadManagedFileFromBody,
   deleteManagedFile,
-  batchDeleteFiles,
   getManagedFilesBeforeAudit,
   batchDownloadFilesAsZip,
   browseStorageFiles,
@@ -44,8 +43,6 @@ const {
   readStorageObject,
   registerStorageObject,
   registerStorageObjects,
-  removeStorageObject,
-  removeStorageObjects,
 } = lazyService(() => import('../../services/files/storage-browse.service'));
 const { recordCmsDownloadResponse } = lazyService(() => import('../../services/cms/cms-telemetry-download'));
 
@@ -182,20 +179,16 @@ const registerStorageObjectsRoute = defineContractRoute(fileContract.registerSto
   handler: async (c) => c.json(okBody(await registerStorageObjects(c.req.valid('json')), '批量收录完成'), 200),
 });
 
-const removeStorageObjectRoute = defineContractRoute(fileContract.removeStorageObject, {
-  handler: async (c) => {
-    const body = c.req.valid('json');
-    setAuditBeforeData(c, body);
-    await removeStorageObject(body);
-    return c.json(okBody(null, '已删除'), 200);
+const removeStorageObjectRoute = defineAutoDurableContractRoute(fileContract.removeStorageObject, {
+  prepare: async (c) => {
+    setAuditBeforeData(c, c.req.valid('json'));
   },
 });
 
-const removeStorageObjectsRoute = defineContractRoute(fileContract.removeStorageObjects, {
-  handler: async (c) => {
+const removeStorageObjectsRoute = defineAutoDurableContractRoute(fileContract.removeStorageObjects, {
+  prepare: async (c) => {
     const body = c.req.valid('json');
     setAuditBeforeData(c, { storageConfigId: body.storageConfigId, keys: body.keys });
-    return c.json(okBody(await removeStorageObjects(body), '批量删除完成'), 200);
   },
 });
 
@@ -212,13 +205,10 @@ const uploadRoute = defineContractRoute(fileContract.upload, {
     return c.json(okBody(results, `成功上传 ${results.length} 个文件`), 200);
   },
 });
-const batchDeleteRoute = defineContractRoute(fileContract.removeBatch, {
-  handler: async (c) => {
-    const { ids } = c.req.valid('json');
-    const before = await getManagedFilesBeforeAudit(ids);
+const batchDeleteRoute = defineAutoDurableContractRoute(fileContract.removeBatch, {
+  prepare: async (c) => {
+    const before = await getManagedFilesBeforeAudit(c.req.valid('json').ids);
     if (before.length > 0) setAuditBeforeData(c, before);
-    const count = await batchDeleteFiles(ids);
-    return c.json(okBody(null, `已删除 ${count} 个文件`), 200);
   },
 });
 

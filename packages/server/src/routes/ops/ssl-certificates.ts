@@ -1,28 +1,19 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { sslCertificateContract } from '@zenith/shared/ops';
-import { defineContractRoute } from '../../lib/contract-route';
-import { fileBody, okBody, validationHook } from '../../lib/openapi-schemas';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
+import { fileBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const {
-  deleteSslCertificate,
-  generateSelfSignedCert,
-  getSslCertificate,
-  getSslCertificateDownload,
-  listSslCertificates,
-  uploadCert,
-} = lazyService(() => import('../../services/ops/ssl-certificates.service'));
+const { deleteSslCertificate, getSslCertificate, getSslCertificateDownload, listSslCertificates } = lazyService(
+  () => import('../../services/ops/ssl-certificates.service'),
+);
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
-const generateRoute = defineContractRoute(sslCertificateContract.generate, {
-  handler: async (c) => c.json(okBody(await generateSelfSignedCert(c.req.valid('json')), '证书已生成'), 200),
-});
+const generateRoute = defineAutoDurableContractRoute(sslCertificateContract.generate, {});
 
-const uploadRoute = defineContractRoute(sslCertificateContract.upload, {
-  handler: async (c) => c.json(okBody(await uploadCert(c.req.valid('json')), '证书已上传'), 200),
-});
+const uploadRoute = defineAutoDurableContractRoute(sslCertificateContract.upload, {});
 const downloadRoute = defineContractRoute(sslCertificateContract.download, {
   handler: async (c) => {
     const { id } = c.req.valid('param');

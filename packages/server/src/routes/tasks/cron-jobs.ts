@@ -2,15 +2,13 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { cronJobContract } from '@zenith/shared/platform';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { validateCronExpression, getRegisteredHandlers } from '../../lib/pg-boss-scheduler';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import {
-  runCronJob,
-  setCronJobStatus,
+  getCronJob,
   listAllCronJobLogs,
   listCronJobLogs,
   clearCronJobLogs,
-  getCronJobBeforeAudit,
   getClearCronJobLogsBeforeAudit,
   cronJobService,
   getCronJobStats,
@@ -30,24 +28,15 @@ const validateRoute = defineContractRoute(cronJobContract.validate, {
     return c.json(okBody({ valid: validateCronExpression(expression) }), 200);
   },
 });
-const runRoute = defineContractRoute(cronJobContract.run, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    const msg = await runCronJob(id);
-    return c.json(okBody(null, msg), 200);
+const runRoute = defineAutoDurableContractRoute(cronJobContract.run, {
+  prepare: async (c) => {
+    await getCronJob(c.req.valid('param').id);
   },
 });
 
-const statusRoute = defineContractRoute(cronJobContract.setStatus, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    const { status } = c.req.valid('json');
-    const before = await getCronJobBeforeAudit(id);
-    if (before) setAuditBeforeData(c, before);
-    const msg = await setCronJobStatus(id, status);
-    const after = await getCronJobBeforeAudit(id);
-    if (after) setAuditAfterData(c, after);
-    return c.json(okBody(null, msg), 200);
+const statusRoute = defineAutoDurableContractRoute(cronJobContract.setStatus, {
+  prepare: async (c) => {
+    setAuditBeforeData(c, await getCronJob(c.req.valid('param').id));
   },
 });
 

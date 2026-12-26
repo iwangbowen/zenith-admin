@@ -13,7 +13,11 @@ import {
   paymentStatsContract,
 } from '@zenith/shared/payment';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute, defineDurableContractRoute } from '../../lib/contract-route';
+import {
+  defineContractRoute,
+  defineDurableContractRoute,
+  defineAutoDurableContractRoute,
+} from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { getClientIp } from '../../lib/request-helpers';
 
@@ -26,14 +30,11 @@ const {
   getOrderWebhookDeliveries,
   getOrderDetailByNo,
   preparePaymentAttempt,
-  refreshOrderById,
-  closeOrderById,
   listOrderRefunds,
   prepareRefund,
   prepareApproveRefund,
   listRefunds,
   getRefundDetail,
-  refreshRefundById,
   rejectRefund,
   listNotifyLogs,
   getNotifyLog,
@@ -181,21 +182,15 @@ const orderDeliveriesRoute = defineContractRoute(paymentOrderContract.orderDeliv
   handler: async (c) => c.json(okBody(await getOrderWebhookDeliveries(c.req.valid('param').id)), 200),
 });
 
-const orderQueryRoute = defineContractRoute(paymentOrderContract.queryOrder, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    setAuditBeforeData(c, await getOrderDetail(id));
-    return c.json(okBody(await refreshOrderById(id), '已同步'), 200);
+const orderQueryRoute = defineAutoDurableContractRoute(paymentOrderContract.queryOrder, {
+  prepare: async (c) => {
+    setAuditBeforeData(c, await getOrderDetail(c.req.valid('param').id));
   },
 });
 
-const orderCloseRoute = defineContractRoute(paymentOrderContract.closeOrder, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    setAuditBeforeData(c, await getOrderDetail(id));
-    await closeOrderById(id);
-    setAuditAfterData(c, await getOrderDetail(id));
-    return c.json(okBody(null, '订单已关闭'), 200);
+const orderCloseRoute = defineAutoDurableContractRoute(paymentOrderContract.closeOrder, {
+  prepare: async (c) => {
+    setAuditBeforeData(c, await getOrderDetail(c.req.valid('param').id));
   },
 });
 
@@ -233,12 +228,9 @@ const refundGetRoute = defineContractRoute(paymentRefundContract.refundDetail, {
   handler: async (c) => c.json(okBody(await getRefundDetail(c.req.valid('param').id)), 200),
 });
 
-const refundQueryRoute = defineContractRoute(paymentRefundContract.queryRefund, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    const refundRow = await getRefundDetail(id);
-    setAuditBeforeData(c, refundRow);
-    return c.json(okBody(await refreshRefundById(id), '已同步'), 200);
+const refundQueryRoute = defineAutoDurableContractRoute(paymentRefundContract.queryRefund, {
+  prepare: async (c) => {
+    setAuditBeforeData(c, await getRefundDetail(c.req.valid('param').id));
   },
 });
 

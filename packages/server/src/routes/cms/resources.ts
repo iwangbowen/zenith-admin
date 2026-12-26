@@ -1,7 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
 import { cmsResourceContract } from '@zenith/shared/cms';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mapAsyncTask } from '../../lib/task-center';
@@ -15,7 +15,6 @@ const {
   updateCmsResource,
   deleteCmsResources,
   listCmsResourceReferences,
-  cropCmsResource,
   replaceCmsResource,
 } = lazyService(() => import('../../services/cms/cms-resources.service'));
 const { createCmsResourceFolder, deleteCmsResourceFolder, listCmsResourceFolderTree, updateCmsResourceFolder } =
@@ -52,13 +51,7 @@ const referencesRoute = defineContractRoute(cmsResourceContract.references, {
   handler: async (c) => c.json(okBody(await listCmsResourceReferences(c.req.valid('param').id)), 200),
 });
 
-const cropRoute = defineContractRoute(cmsResourceContract.crop, {
-  handler: async (c) =>
-    c.json(
-      okBody(await cropCmsResource(c.req.valid('param').id, c.req.valid('json')), '裁剪成功，已另存为新素材'),
-      200,
-    ),
-});
+const cropRoute = defineAutoDurableContractRoute(cmsResourceContract.crop, {});
 
 const deleteRoute = defineContractRoute(cmsResourceContract.batchDelete, {
   handler: async (c) => {

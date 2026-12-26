@@ -4,20 +4,17 @@
  */
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { paymentTransferContract } from '@zenith/shared/payment';
-import { defineContractRoute, defineDurableContractRoute } from '../../lib/contract-route';
+import {
+  defineContractRoute,
+  defineDurableContractRoute,
+  defineAutoDurableContractRoute,
+} from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const {
-  prepareTransfer,
-  prepareApproveTransfer,
-  getTransfer,
-  getTransferSummary,
-  listTransfers,
-  rejectTransfer,
-  syncTransferStatus,
-} = lazyService(() => import('../../services/payment/payment-transfer.service'));
+const { prepareTransfer, prepareApproveTransfer, getTransfer, getTransferSummary, listTransfers, rejectTransfer } =
+  lazyService(() => import('../../services/payment/payment-transfer.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 const summaryRoute = defineContractRoute(paymentTransferContract.summary, {
@@ -69,8 +66,10 @@ const rejectRoute = defineContractRoute(paymentTransferContract.reject, {
     c.json(okBody(await rejectTransfer(c.req.valid('param').id, c.req.valid('json')), '转账已驳回'), 200),
 });
 
-const queryRoute = defineContractRoute(paymentTransferContract.query, {
-  handler: async (c) => c.json(okBody(await syncTransferStatus(c.req.valid('param').id), '查单完成'), 200),
+const queryRoute = defineAutoDurableContractRoute(paymentTransferContract.query, {
+  prepare: async (c) => {
+    await getTransfer(c.req.valid('param').id);
+  },
 });
 
 mountCrud(router, paymentTransferContract, { list: listTransfers, get: getTransfer }, { exclude: ['create'] }, [

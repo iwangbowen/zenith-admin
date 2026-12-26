@@ -1,6 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { systemSchedulerContract } from '@zenith/shared/platform';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
 const {
@@ -10,7 +10,6 @@ const {
   listSystemSchedulerNodes,
   listSystemSchedulerRuns,
   listSystemSchedulerTasks,
-  runSystemSchedulerTask,
   updateSystemSchedulerTaskConfig,
 } = lazyService(() => import('../../services/tasks/system-scheduler.service'));
 
@@ -37,9 +36,7 @@ const nodesRoute = defineContractRoute(systemSchedulerContract.nodes, {
   handler: async (c) => c.json(okBody(await listSystemSchedulerNodes(c.req.valid('query'))), 200),
 });
 
-const runRoute = defineContractRoute(systemSchedulerContract.runTask, {
-  handler: async (c) => c.json(okBody(await runSystemSchedulerTask(c.req.valid('param').name), '执行完成'), 200),
-});
+const runRoute = defineAutoDurableContractRoute(systemSchedulerContract.runTask, {});
 
 const updateConfigRoute = defineContractRoute(systemSchedulerContract.updateTaskConfig, {
   handler: async (c) =>

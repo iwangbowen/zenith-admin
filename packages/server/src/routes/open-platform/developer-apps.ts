@@ -1,7 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { developerAppContract } from '@zenith/shared/open-platform';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
 import {
   createMyOAuth2Client,
@@ -16,8 +16,6 @@ import {
 
 import { OPEN_GATEWAY_ENDPOINTS } from './open-gateway';
 import { mountCrud } from '../_crud';
-import { lazyService } from '../../lib/lazy-service';
-const { executeOpenApiDebugRequest } = lazyService(() => import('../../services/open-platform/open-api-debug.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -71,10 +69,9 @@ const endpointCatalog = defineContractRoute(developerAppContract.debugEndpoints,
   handler: (c) => c.json(okBody(OPEN_GATEWAY_ENDPOINTS), 200),
 });
 
-const debugRequest = defineContractRoute(developerAppContract.debug, {
-  handler: async (c) => {
-    const { id } = c.req.valid('param');
-    return c.json(okBody(await executeOpenApiDebugRequest(id, c.req.valid('json'))), 200);
+const debugRequest = defineAutoDurableContractRoute(developerAppContract.debug, {
+  prepare: async (c) => {
+    await getMyOAuth2Client(c.req.valid('param').id);
   },
 });
 

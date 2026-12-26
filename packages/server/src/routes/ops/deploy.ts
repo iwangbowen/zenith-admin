@@ -1,12 +1,12 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { deployReleaseContract, deployRunContract, deployTargetContract } from '@zenith/shared/ops';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { platformHostOnly } from '../../lib/host-access';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
 import { mountCrud } from '../_crud';
 import { lazyService } from '../../lib/lazy-service';
-const { cancelDeployRun, createDeployRun, deleteDeployRelease, retryDeployRun, syncDeployTarget } = lazyService(
+const { cancelDeployRun, createDeployRun, getDeployReleaseBeforeAudit, retryDeployRun } = lazyService(
   () => import('../../services/ops/deploy-engine.service'),
 );
 const { listDeployReleases } = lazyService(() => import('../../services/ops/deploy-releases.service'));
@@ -33,9 +33,11 @@ mountCrud(
   { messages: { create: '已创建', update: '已更新', remove: '已删除' }, middleware: [platformHostOnly] },
 );
 
-const targetSyncRoute = defineContractRoute(deployTargetContract.sync, {
+const targetSyncRoute = defineAutoDurableContractRoute(deployTargetContract.sync, {
   middleware: [platformHostOnly],
-  handler: async (c) => c.json(okBody(await syncDeployTarget(c.req.valid('param').id), '已与主机对账'), 200),
+  prepare: async (c) => {
+    await getDeployTarget(c.req.valid('param').id);
+  },
 });
 
 deployTargetsRouter.openapiRoutes([targetSyncRoute] as const);
@@ -90,11 +92,10 @@ const releaseListRoute = defineContractRoute(deployReleaseContract.list, {
   handler: async (c) => c.json(okBody(await listDeployReleases(c.req.valid('query'))), 200),
 });
 
-const releaseRemoveRoute = defineContractRoute(deployReleaseContract.remove, {
+const releaseRemoveRoute = defineAutoDurableContractRoute(deployReleaseContract.remove, {
   middleware: [platformHostOnly],
-  handler: async (c) => {
-    await deleteDeployRelease(c.req.valid('param').id);
-    return c.json(okBody(null, '已删除'), 200);
+  prepare: async (c) => {
+    await getDeployReleaseBeforeAudit(c.req.valid('param').id);
   },
 });
 

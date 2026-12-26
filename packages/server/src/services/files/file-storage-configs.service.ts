@@ -695,6 +695,17 @@ export async function readUploadCorsRules(input: z.output<typeof configureUpload
   return { revision, ruleLimit, rules };
 }
 
+/** 读取现有 CORS 来源供 durable 受理事务写入审计前快照；不执行修改。 */
+export async function getUploadCorsOriginsAuditSnapshot(input: z.output<typeof updateUploadCorsOriginsSchema>) {
+  const { storage, destination } = await resolveUploadCorsStorage(input.destination);
+  const snapshot = await readStorageCorsSnapshot(storage, destination);
+  return {
+    provider: destination.provider,
+    storageName: uploadCorsScope(destination),
+    origins: snapshot.rules.map((rule) => rule.origins),
+  };
+}
+
 export async function saveUploadCorsOrigins(input: z.output<typeof updateUploadCorsOriginsSchema>) {
   const { storage, destination } = await resolveUploadCorsStorage(input.destination);
   return withStorageCorsLock(`${destination.provider}:${uploadCorsScope(destination)}`, async () => {

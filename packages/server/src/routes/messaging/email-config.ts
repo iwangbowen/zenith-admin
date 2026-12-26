@@ -1,10 +1,10 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { emailConfigContract } from '@zenith/shared/messaging';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { lazyService } from '../../lib/lazy-service';
-const { getEmailConfig, updateEmailConfig, sendTestEmail, getEmailConfigBeforeAudit } = lazyService(
+const { getEmailConfig, updateEmailConfig, getEmailConfigBeforeAudit } = lazyService(
   () => import('../../services/messaging/email-config.service'),
 );
 
@@ -22,12 +22,7 @@ const updateRoute = defineContractRoute(emailConfigContract.save, {
   },
 });
 
-const testRoute = defineContractRoute(emailConfigContract.test, {
-  handler: async (c) => {
-    await sendTestEmail(c.req.valid('json').email);
-    return c.json(okBody(null, '测试邮件发送成功'), 200);
-  },
-});
+const testRoute = defineAutoDurableContractRoute(emailConfigContract.test, {});
 
 emailConfigRouter.openapiRoutes([getRoute, updateRoute, testRoute] as const);
 

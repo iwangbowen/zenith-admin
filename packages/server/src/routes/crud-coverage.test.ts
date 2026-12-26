@@ -26,14 +26,21 @@ function scanExplicitBlocks(): Map<string, Map<string, string[]>> {
   const result = new Map<string, Map<string, string[]>>();
   for (const file of listRouteFiles(ROUTES_DIR)) {
     const src = readFileSync(file, 'utf8');
-    if (!src.includes('defineContractRoute(') && !src.includes('defineDurableContractRoute(')) continue;
+    if (
+      !src.includes('defineContractRoute(') &&
+      !src.includes('defineDurableContractRoute(') &&
+      !src.includes('defineAutoDurableContractRoute(')
+    )
+      continue;
     const program = parseProgram(file, src);
     const rel = relative(ROUTES_DIR, file).replace(/\\/g, '/');
     const visit = (node: AstNode) => {
       if (
         node.type === 'CallExpression' &&
         node.callee?.type === 'Identifier' &&
-        (node.callee.name === 'defineContractRoute' || node.callee.name === 'defineDurableContractRoute')
+        (node.callee.name === 'defineContractRoute' ||
+          node.callee.name === 'defineDurableContractRoute' ||
+          node.callee.name === 'defineAutoDurableContractRoute')
       ) {
         const target = node.arguments?.[0];
         if (

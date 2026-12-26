@@ -1,7 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { cmsSeoContract } from '@zenith/shared/cms';
 import { setAuditBeforeData } from '../../middleware/guard';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import {
   listCmsRedirects,
@@ -22,7 +22,7 @@ import {
 
 import { mapAsyncTask, submitAsyncTask } from '../../lib/task-center';
 import { lazyService } from '../../lib/lazy-service';
-const { pushCmsUrls, listCmsPushLogs } = lazyService(() => import('../../services/cms/cms-push.service'));
+const { listCmsPushLogs } = lazyService(() => import('../../services/cms/cms-push.service'));
 const { assertSiteAccess, ensureCmsSiteExists } = lazyService(() => import('../../services/cms/cms-sites.service'));
 const { assertAllCmsSiteChannelsAccess } = lazyService(() => import('../../services/cms/cms-channels.service'));
 
@@ -81,12 +81,7 @@ const deleteLinkWord = defineContractRoute(cmsSeoContract.linkWordRemove, {
 });
 
 // ─── 搜索引擎推送 ─────────────────────────────────────────────────────────────
-const pushRoute = defineContractRoute(cmsSeoContract.push, {
-  handler: async (c) => {
-    const { siteId, urls, engines } = c.req.valid('json');
-    return c.json(okBody(await pushCmsUrls(siteId, urls, engines), '推送完成'), 200);
-  },
-});
+const pushRoute = defineAutoDurableContractRoute(cmsSeoContract.push, {});
 
 const pushLogsRoute = defineContractRoute(cmsSeoContract.pushLogs, {
   handler: async (c) => c.json(okBody(await listCmsPushLogs(c.req.valid('query'))), 200),

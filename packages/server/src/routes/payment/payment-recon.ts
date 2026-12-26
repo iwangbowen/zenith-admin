@@ -1,6 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { paymentReconContract } from '@zenith/shared/payment';
-import { defineContractRoute } from '../../lib/contract-route';
+import { defineContractRoute, defineAutoDurableContractRoute } from '../../lib/contract-route';
 import { attachmentDisposition } from '../../lib/content-disposition';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 
@@ -19,8 +19,9 @@ const {
   listStatementPeriods,
   listStatements,
 } = lazyService(() => import('../../services/payment/payment-recon.service'));
-const { retryStatementPeriod, submitCompensation, submitReconRun, submitStatementDownload, submitStatementImport } =
-  lazyService(() => import('../../services/payment/payment-recon-tasks'));
+const { retryStatementPeriod, submitCompensation, submitReconRun, submitStatementDownload } = lazyService(
+  () => import('../../services/payment/payment-recon-tasks'),
+);
 const { downloadStatementFile } = lazyService(() => import('../../services/payment/payment-statement-storage.service'));
 const { matchBankEntries } = lazyService(() => import('../../services/payment/payment-recon-funds.service'));
 const {
@@ -42,9 +43,7 @@ const routes = [
   defineContractRoute(paymentReconContract.retry, {
     handler: async (c) => c.json(okBody(await retryStatementPeriod(c.req.valid('param').id)), 200),
   }),
-  defineContractRoute(paymentReconContract.importBill, {
-    handler: async (c) => c.json(okBody(await submitStatementImport(c.req.valid('json'))), 200),
-  }),
+  defineAutoDurableContractRoute(paymentReconContract.importBill, {}),
   defineContractRoute(paymentReconContract.statements, {
     handler: async (c) => c.json(okBody(await listStatements(c.req.valid('param').id)), 200),
   }),
