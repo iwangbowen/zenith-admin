@@ -4,7 +4,7 @@
   "entries": {
     "index.html": {
       "maxCriticalFiles": 8,
-      "maxCriticalGzKB": 340,
+      "maxCriticalGzKB": 345,
       "maxCriticalCssFiles": 4,
       "routes": {
         "AdminLayout": {

@@ -1,6 +1,6 @@
 {
   "name": "@zenith/electron",
-  "version": "4.17.0",
+  "version": "4.18.0",
   "private": true,
   "description": "Zenith Admin Electron Client",
   "author": "Zenith Admin",

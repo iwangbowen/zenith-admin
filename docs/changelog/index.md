@@ -4,6 +4,25 @@
 
 ---
 
+## v4.18.0 - 2026-12-26
+
+### Added
+
+#### 自研滑动拼图验证码
+- 新增本地 `math` / `slider` 双验证码方案：`auth.captchaProvider` 可切换验证码类型（默认 `math`），`auth.captchaComplexity` 同时控制算术题难度与滑块拼图尺寸 / 容错 / 噪点；服务端复用 `sharp` 合成 PNG 底图与拼图块，不引入第三方服务或新依赖。
+- `GET /api/auth/captcha` 按配置返回 `{ enabled, provider, captchaId, svg, slider }` 并禁用缓存；目标坐标、容差与签发时间仅保存 Redis（5 分钟 TTL、`GETDEL` 一次性消费），响应不泄漏答案。
+- 新增 `POST /api/auth/captcha/verify` 滑块松手预校验：消费挑战并在通过后签发绑定 `captchaId` 的一次性 `captchaToken`；失败返回新挑战与提示，Redis 异常 fail-closed。
+- 登录接口支持 `captchaToken` 凭证（并保留 `captchaOffset` / `captchaDurationMs` 直接提交兼容）；管理后台、移动审批与会员密码登录统一接入公共 `SliderCaptcha` 组件。
+- 滑块支持指针拖拽与键盘操作（方向键调整、`Enter` / 空格校验）：拖拽实时跟手，松手自动校验，成功显示绿色对勾与缺口成功标记，失败自动回弹、刷新挑战并提示。
+
+### Fixed
+- 登录页适配常见笔记本视口与窄屏：页面内部可滚动、窄屏提前切换单列并隐藏 Hero、压缩卡片纵向留白与间距，避免登录卡片和登录按钮溢出。
+- 会员登录弹窗修复内容整体左偏（关闭按钮脱离 flex 占位）并支持矮视口内部滚动。
+- 修复滑块验证码在窄容器下未居中、错误提示与轨道重叠及拖拽过渡延迟问题。
+
+### 说明
+- 本版本无数据库迁移；新增公开端点 `POST /api/auth/captcha/verify`（受 `captchaRateLimit` 限流）。
+
 ## v4.17.0 - 2026-12-26
 
 ### Changed
