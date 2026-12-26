@@ -29,12 +29,18 @@ describe('Command Kernel encoding', () => {
     expect(unordered.requestHash).toBe(ordered.requestHash);
   });
 
-  it('encrypts and decrypts JSON payloads with size limits', () => {
-    const encrypted = encryptJsonPayload({ orderNo: 'P001', items: [1, 2] }, '输入');
+  it('encrypts and decrypts JSON payloads with AAD context and size limits', () => {
+    const encrypted = encryptJsonPayload({ orderNo: 'P001', items: [1, 2] }, '输入', 'command:c1:result');
     expect(encrypted.bytes).toBeGreaterThan(0);
-    expect(encrypted.encrypted).not.toContain('P001');
-    expect(decryptJsonPayload(encrypted.encrypted)).toEqual({ orderNo: 'P001', items: [1, 2] });
-    expect(decryptJsonPayload('not-valid-ciphertext')).toBeNull();
+    expect(encrypted.encrypted.toString('utf8')).not.toContain('P001');
+    expect(decryptJsonPayload(encrypted.encrypted, 'command:c1:result')).toEqual({ orderNo: 'P001', items: [1, 2] });
+    expect(() => decryptJsonPayload(encrypted.encrypted, 'command:c2:result')).toThrow(
+      expect.objectContaining({ status: 500, reason: 'command_payload_corrupt' }),
+    );
+    expect(() => decryptJsonPayload(Buffer.from('not-valid-ciphertext'), 'command:c1:result')).toThrow(
+      expect.objectContaining({ status: 500, reason: 'command_payload_corrupt' }),
+    );
+    expect(decryptJsonPayload(null, 'command:c1:result')).toBeNull();
   });
 
   it('rejects oversized payloads', () => {
@@ -55,10 +61,12 @@ describe('Command Kernel encoding', () => {
     expect(hashIdempotencyKey('payment-order-0001')).not.toBe(hashIdempotencyKey('payment-order-0002'));
   });
 
-  it('derives database scopes for stored commands', () => {
-    expect(dbScopeForStoredCommand(7, 'user:7:12')).toEqual({ mode: 'tenant', tenantId: 7 });
-    expect(dbScopeForStoredCommand(null, 'user:platform:1')).toEqual({ mode: 'platform' });
-    expect(dbScopeForStoredCommand(null, 'member:platform:2')).toEqual({ mode: 'tenantless' });
+  it('derives database scopes from explicit stored scope modes', () => {
+    expect(dbScopeForStoredCommand('tenant', 7)).toEqual({ mode: 'tenant', tenantId: 7 });
+    expect(dbScopeForStoredCommand('platform', null)).toEqual({ mode: 'platform' });
+    expect(dbScopeForStoredCommand('tenantless', null)).toEqual({ mode: 'tenantless' });
+    expect(dbScopeForStoredCommand('system', null)).toEqual({ mode: 'system', reason: 'stored-command' });
+    expect(() => dbScopeForStoredCommand('tenant', null)).toThrow();
   });
 
   it('exposes structured command errors', () => {

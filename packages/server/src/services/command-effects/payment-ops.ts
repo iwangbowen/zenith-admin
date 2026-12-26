@@ -191,9 +191,9 @@ export function registerPaymentOpsCommandEffects(): void {
     };
   });
 
-  registerCommandEffectHandler('payment.link.pay', async ({ payload }) => {
+  registerCommandEffectHandler('payment.link.pay', async ({ commandId, payload }) => {
     const p = payload as { token: string; input: PayByLinkInput };
-    const result = await payByLink(p.token, p.input);
+    const result = await payByLink(p.token, p.input, commandId);
     return { data: result, resourceRef: { type: 'payment.link_session', id: result.sessionToken } };
   });
 }

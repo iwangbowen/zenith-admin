@@ -17,7 +17,6 @@ import {
 } from './pg-core';
 import { sql } from 'drizzle-orm';
 import { auditColumns, users, tenantIdColumn } from './core';
-import { commands } from './commands';
 import { managedFiles } from './files';
 import { EXPORT_JOB_FORMATS } from '@zenith/shared/tasks';
 import { entitySubjectRoleEnum } from './entity-relations';
@@ -147,8 +146,6 @@ export const asyncTasks = pgTable(
     nextRunAt: timestamptz(),
     /** One durable queue-message identity per execution round; changed on retry/recovery/restart. */
     dispatchToken: pgUuid().notNull().defaultRandom(),
-    /** 触发本任务的 Command Kernel 命令 ID（HTTP 写命令或 durable effect 内提交）。 */
-    commandId: pgUuid().references(() => commands.id, { onDelete: 'set null' }),
     /**
      * 业务去重键：供内部事件消费者 / 定时任务在同一租户、提交人、任务类型内去重。
      * HTTP 请求幂等由 Command Kernel 承担，不把请求幂等键写入任务表。
@@ -183,7 +180,6 @@ export const asyncTasks = pgTable(
     index('async_tasks_created_by_idx').on(t.createdBy),
     index('async_tasks_created_at_idx').on(t.createdAt),
     index('async_tasks_correlation_idx').on(t.correlationId),
-    index('async_tasks_command_idx').on(t.commandId),
     // payload / result 内容检索：jsonb 需先转 text 再挂 gin_trgm_ops
     // （pg_trgm 扩展由迁移基线 0001_baseline.sql 顶部创建）
     index('async_tasks_payload_trgm_idx').using('gin', sql`(${t.payload}::text) gin_trgm_ops`),

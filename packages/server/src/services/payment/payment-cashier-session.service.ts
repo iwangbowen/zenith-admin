@@ -70,6 +70,7 @@ export async function createCashierSession(input: {
   payMethod: PaymentCashierMethod;
   amount: number;
   expiresAt: Date;
+  commandId?: string;
 }): Promise<PaymentCashierSessionRow> {
   const sessionToken = randomBytes(32).toString('base64url');
   return db.transaction(async (tx) => {
@@ -80,6 +81,21 @@ export async function createCashierSession(input: {
       .for('update')
       .limit(1);
     if (!link || link.token !== input.linkToken) throw new HTTPException(404, { message: '支付链接不存在或已失效' });
+
+    if (input.commandId) {
+      const [existing] = await tx
+        .select()
+        .from(paymentCashierSessions)
+        .where(
+          and(
+            eq(paymentCashierSessions.commandId, input.commandId),
+            eq(paymentCashierSessions.linkId, link.id),
+            exactTenantCondition(paymentCashierSessions.tenantId, link.tenantId),
+          ),
+        )
+        .limit(1);
+      if (existing) return existing;
+    }
 
     const released = await tx
       .update(paymentCashierSessions)
@@ -124,6 +140,7 @@ export async function createCashierSession(input: {
       .insert(paymentCashierSessions)
       .values({
         sessionToken,
+        commandId: input.commandId ?? null,
         linkId: link.id,
         appId: link.appId,
         payMethod: input.payMethod,

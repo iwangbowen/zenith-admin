@@ -16,11 +16,21 @@ export const COMMAND_ABSOLUTE_MAX_PAYLOAD_BYTES = 128 * 1024;
 
 export const COMMAND_DEFAULT_SYNC_TIMEOUT_MS = 1500;
 export const COMMAND_MAX_SYNC_TIMEOUT_MS = 2000;
+/** durable 受理回调（accept）的总事务时间预算，防止 HTTP 线程被慢回调长期占用。 */
+export const COMMAND_DURABLE_ACCEPT_TIMEOUT_MS = 2000;
 export const COMMAND_LOCK_TIMEOUT_MS = 250;
 export const COMMAND_DEFAULT_RETENTION_SECONDS = 24 * 60 * 60;
 export const COMMAND_DURABLE_DEFAULT_RETENTION_SECONDS = 7 * 24 * 60 * 60;
-export const COMMAND_EFFECT_DEFAULT_MAX_ATTEMPTS = 5;
-export const COMMAND_EFFECT_LEASE_MS = 30_000;
+/** 未声明幂等策略的 effect 默认只执行一次；只有显式声明 idempotent 的才允许自动重试。 */
+export const COMMAND_EFFECT_DEFAULT_MAX_ATTEMPTS = 1;
+export const COMMAND_EFFECT_IDEMPOTENT_DEFAULT_MAX_ATTEMPTS = 5;
+export const COMMAND_EFFECT_MAX_ATTEMPTS_CAP = 10;
+export const COMMAND_EFFECT_LEASE_MS = 60_000;
+export const COMMAND_EFFECT_HEARTBEAT_MS = 15_000;
+export const COMMAND_EFFECT_HANDLER_TIMEOUT_MS = 120_000;
+
+export const COMMAND_SCOPE_MODES = ['tenant', 'platform', 'tenantless', 'system'] as const;
+export type CommandScopeMode = (typeof COMMAND_SCOPE_MODES)[number];
 
 export const COMMAND_EXECUTION_MODES = ['sync', 'durable'] as const;
 export type CommandExecutionMode = (typeof COMMAND_EXECUTION_MODES)[number];
@@ -28,10 +38,13 @@ export type CommandExecutionMode = (typeof COMMAND_EXECUTION_MODES)[number];
 export const COMMAND_IDEMPOTENCY_MODES = ['required', 'derived', 'natural', 'protocol'] as const;
 export type CommandIdempotencyMode = (typeof COMMAND_IDEMPOTENCY_MODES)[number];
 
-export const COMMAND_STATUSES = ['pending', 'running', 'succeeded', 'failed', 'cancelled'] as const;
+export const COMMAND_EFFECT_RETRY_POLICIES = ['none', 'idempotent'] as const;
+export type CommandEffectRetryPolicy = (typeof COMMAND_EFFECT_RETRY_POLICIES)[number];
+
+export const COMMAND_STATUSES = ['pending', 'succeeded', 'failed'] as const;
 export type CommandStatus = (typeof COMMAND_STATUSES)[number];
 
-export const COMMAND_EFFECT_STATUSES = ['pending', 'leased', 'succeeded', 'failed', 'dead'] as const;
+export const COMMAND_EFFECT_STATUSES = ['pending', 'leased', 'succeeded', 'dead'] as const;
 export type CommandEffectStatus = (typeof COMMAND_EFFECT_STATUSES)[number];
 
 export const COMMAND_ERROR_REASONS = {
@@ -41,12 +54,18 @@ export const COMMAND_ERROR_REASONS = {
   inProgress: 'idempotency_in_progress',
   commandTimeout: 'command_timeout',
   payloadTooLarge: 'command_payload_too_large',
+  payloadCorrupt: 'command_payload_corrupt',
 } as const;
 
-export const COMMAND_TERMINAL_STATUSES = ['succeeded', 'failed', 'cancelled'] as const;
+export const COMMAND_TERMINAL_STATUSES = ['succeeded', 'failed'] as const;
 
 export function isCommandTerminal(status: CommandStatus): boolean {
   return (COMMAND_TERMINAL_STATUSES as readonly string[]).includes(status);
+}
+
+/** 命令契约操作键：用于状态查询时找回原始响应 schema 与脱敏策略。 */
+export function commandOperationKey(method: string, fullPath: string): string {
+  return `${method.toUpperCase()} ${fullPath}`;
 }
 
 export interface CommandResourceRef {

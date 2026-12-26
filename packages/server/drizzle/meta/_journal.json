@@ -29,6 +29,13 @@
       "when": 1798231900714,
       "tag": "0003_rls-enforcement",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798252575356,
+      "tag": "0004_command_kernel_v2",
+      "breakpoints": true
     }
   ]
 }

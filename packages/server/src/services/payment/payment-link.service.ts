@@ -376,7 +376,11 @@ export interface PayByLinkInput {
 }
 
 /** 公开下单：先持久化 Cashier Session，再创建支付并保存订单与支付参数。 */
-export async function payByLink(token: string, input: PayByLinkInput): Promise<PaymentCashierSession> {
+export async function payByLink(
+  token: string,
+  input: PayByLinkInput,
+  commandId: string,
+): Promise<PaymentCashierSession> {
   let row = await getLinkRowByToken(token);
   if (row.maxUses != null && row.reservedCount > 0) {
     await releaseExpiredCashierUseSlots(row.id);
@@ -404,9 +408,17 @@ export async function payByLink(token: string, input: PayByLinkInput): Promise<P
     allowedMethods: PUBLIC_LINK_PAY_METHOD_LIST,
   });
   const expiresAt = buildCashierSessionExpiry(row);
-  if (expiresAt <= new Date()) throw new HTTPException(400, { message: '该支付链接已过期' });
-  const session = await createCashierSession({ link: row, linkToken: token, payMethod, amount, expiresAt });
-  const bizId = `link:${row.id}:session:${session.id}`;
+  if (expiresAt <= new Date()) throw new HTTPException(400, { message: '支付链接已过期' });
+  const session = await createCashierSession({
+    link: row,
+    linkToken: token,
+    payMethod,
+    amount,
+    expiresAt,
+    commandId,
+  });
+  if (session.orderNo) return getPublicCashierSession(token, session.sessionToken);
+  const bizId = `link:${row.id}:command:${commandId}`;
   const expireMinutes = Math.max(1, Math.ceil((expiresAt.getTime() - Date.now()) / 60_000));
   try {
     const result = await createPayment({
@@ -421,6 +433,7 @@ export async function payByLink(token: string, input: PayByLinkInput): Promise<P
       clientIp: input.clientIp,
       tenantId: row.tenantId,
       applicationId: row.appId,
+      allocationKey: `command:${commandId}`,
       idempotencyKey: `cashier:${session.sessionToken}`,
       returnUrl: session.returnUrl,
     });

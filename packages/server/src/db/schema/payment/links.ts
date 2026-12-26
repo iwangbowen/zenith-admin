@@ -5,7 +5,7 @@ import { paymentApps } from './apps-contracts';
 import { paymentMethodEnum } from './channels';
 import { type CreatePaymentResult } from '@zenith/shared/payment';
 import { sql } from 'drizzle-orm';
-import { pgTable, varchar, pgEnum, integer, uniqueIndex, index, jsonb } from '../pg-core';
+import { pgTable, varchar, pgEnum, integer, uniqueIndex, index, jsonb, uuid } from '../pg-core';
 
 // ─── 支付链接/收款码 ─────────────────────────────────────────────────────────
 export const paymentLinkStatusEnum = pgEnum('payment_link_status', ['active', 'disabled', 'expired']);
@@ -86,6 +86,7 @@ export const paymentCashierSessions = pgTable(
   {
     id: idColumn(),
     sessionToken: varchar({ length: 64 }).notNull().unique('payment_cashier_sessions_session_token_unique'),
+    commandId: uuid(),
     linkId: integer()
       .notNull()
       .references(() => paymentLinks.id, { onDelete: 'restrict' }),
@@ -109,6 +110,9 @@ export const paymentCashierSessions = pgTable(
     uniqueIndex('payment_cashier_sessions_order_no_unique')
       .on(t.orderNo)
       .where(sql`${t.orderNo} is not null`),
+    uniqueIndex('payment_cashier_sessions_command_id_unique')
+      .on(t.commandId)
+      .where(sql`${t.commandId} is not null`),
     index('payment_cashier_sessions_link_idx').on(t.linkId),
     index('payment_cashier_sessions_link_slot_idx').on(t.linkId, t.useSlotStatus, t.expiresAt),
     index('payment_cashier_sessions_status_expiry_idx').on(t.status, t.expiresAt),

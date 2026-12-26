@@ -87,6 +87,7 @@ const reversalCreateRoute = defineDurableContractRoute(paymentSharingContract.re
           effectKey: `channel:${prepared.reversal.id}`,
           effectType: 'payment.sharing.reversal.channel',
           payload: { reversalId: prepared.reversal.id },
+          retryPolicy: 'idempotent',
           maxAttempts: 3,
         },
       ],

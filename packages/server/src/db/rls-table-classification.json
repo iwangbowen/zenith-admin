@@ -58,7 +58,7 @@
     "checkin_rules",
     "checkin_settings",
     "command_effects",
-    "command_payloads",
+    "command_results",
     "commands",
     "departments",
     "directory_sync_conflicts",

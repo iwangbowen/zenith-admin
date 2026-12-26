@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import {
   InvalidCommandKeyError,
+  commandOperationKey,
   isMultipart,
   normalizeIdempotencyKey,
   type AnyOperation,
@@ -150,6 +151,7 @@ export function wrapSyncCommandRoute(
       const context = resolveContext ? await resolveContext(c) : resolveCommandContext(c);
       const outcome = await executeSyncCommand({
         context,
+        operationKey: commandOperationKey(op.method, op.fullPath),
         commandType: command.type,
         idempotencyKey,
         idempotencyMode,
@@ -233,6 +235,7 @@ export function wrapDurableCommandRoute(
       const context = resolveContext ? await resolveContext(c) : resolveCommandContext(c);
       const outcome = await createDurableCommand({
         context,
+        operationKey: commandOperationKey(op.method, op.fullPath),
         commandType: command.type,
         idempotencyKey,
         idempotencyMode,

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import { HTTPException } from 'hono/http-exception';
 
 const databaseUrl = process.env.COMMAND_KERNEL_TEST_DATABASE_URL;
 
@@ -77,6 +78,7 @@ describe.skipIf(!databaseUrl)('Command Kernel real PostgreSQL integration', () =
     const key = `sync-${randomUUID()}`;
     const first = await kernel.executeSyncCommand({
       context: contextA,
+      operationKey: 'POST /api/test',
       commandType: 'test.sync.echo',
       idempotencyKey: key,
       input: { body: { amount: 100 } },
@@ -86,6 +88,7 @@ describe.skipIf(!databaseUrl)('Command Kernel real PostgreSQL integration', () =
 
     const replay = await kernel.executeSyncCommand({
       context: contextA,
+      operationKey: 'POST /api/test',
       commandType: 'test.sync.echo',
       idempotencyKey: key,
       input: { body: { amount: 100 } },
@@ -98,6 +101,7 @@ describe.skipIf(!databaseUrl)('Command Kernel real PostgreSQL integration', () =
     await expect(
       kernel.executeSyncCommand({
         context: contextA,
+        operationKey: 'POST /api/test',
         commandType: 'test.sync.echo',
         idempotencyKey: key,
         input: { body: { amount: 200 } },
@@ -108,6 +112,7 @@ describe.skipIf(!databaseUrl)('Command Kernel real PostgreSQL integration', () =
     // 另一个租户即使拿到相同 key 和 commandId，也被作用域与 RLS 隔离。
     const otherTenant = await kernel.executeSyncCommand({
       context: contextB,
+      operationKey: 'POST /api/test',
       commandType: 'test.sync.echo',
       idempotencyKey: key,
       input: { body: { amount: 100 } },
@@ -125,6 +130,7 @@ describe.skipIf(!databaseUrl)('Command Kernel real PostgreSQL integration', () =
     const key = `sync-lock-${randomUUID()}`;
     const first = kernel.executeSyncCommand({
       context,
+      operationKey: 'POST /api/test',
       commandType: 'test.sync.slow',
       idempotencyKey: key,
       input: { body: {} },
@@ -137,6 +143,7 @@ describe.skipIf(!databaseUrl)('Command Kernel real PostgreSQL integration', () =
     await expect(
       kernel.executeSyncCommand({
         context,
+        operationKey: 'POST /api/test',
         commandType: 'test.sync.slow',
         idempotencyKey: key,
         input: { body: {} },
@@ -147,6 +154,7 @@ describe.skipIf(!databaseUrl)('Command Kernel real PostgreSQL integration', () =
     expect(settled.replayed).toBe(false);
     const replay = await kernel.executeSyncCommand({
       context,
+      operationKey: 'POST /api/test',
       commandType: 'test.sync.slow',
       idempotencyKey: key,
       input: { body: {} },
@@ -168,11 +176,19 @@ describe.skipIf(!databaseUrl)('Command Kernel real PostgreSQL integration', () =
     const okKey = `durable-ok-${randomUUID()}`;
     const accepted = await kernel.createDurableCommand({
       context,
+      operationKey: 'POST /api/test',
       commandType: 'test.durable.ok',
       idempotencyKey: okKey,
       input: { body: { x: 1 } },
       accept: async () => ({
-        effects: [{ effectKey: 'e1', effectType: 'test.effect.ok', payload: { x: 1 } }],
+        effects: [
+          {
+            effectKey: 'e1',
+            effectType: 'test.effect.ok',
+            payload: { x: 1 },
+            retryPolicy: 'idempotent',
+          },
+        ],
         resourceRef: { type: 'test.resource', id: 42 },
       }),
     });
@@ -199,6 +215,7 @@ describe.skipIf(!databaseUrl)('Command Kernel real PostgreSQL integration', () =
 
     const replay = await kernel.createDurableCommand({
       context,
+      operationKey: 'POST /api/test',
       commandType: 'test.durable.ok',
       idempotencyKey: okKey,
       input: { body: { x: 1 } },
@@ -210,6 +227,7 @@ describe.skipIf(!databaseUrl)('Command Kernel real PostgreSQL integration', () =
 
     const dead = await kernel.createDurableCommand({
       context,
+      operationKey: 'POST /api/test',
       commandType: 'test.durable.dead',
       idempotencyKey: `durable-dead-${randomUUID()}`,
       input: { body: {} },
@@ -235,10 +253,235 @@ describe.skipIf(!databaseUrl)('Command Kernel real PostgreSQL integration', () =
     expect(storedEffect?.status).toBe('dead');
   });
 
+  it('rolls back failed sync commands so the same key can be retried cleanly', async () => {
+    const context = actorContext(tenantA, 101);
+    const key = `sync-fail-${randomUUID()}`;
+    const commandType = `test.sync.fail.${randomUUID().slice(0, 8)}`;
+    await expect(
+      kernel.executeSyncCommand({
+        context,
+        operationKey: 'POST /api/test',
+        commandType,
+        idempotencyKey: key,
+        input: { body: { amount: 1 } },
+        run: async () => {
+          await Promise.resolve();
+          throw new HTTPException(422, { message: 'business failure' });
+        },
+      }),
+    ).rejects.toMatchObject({ status: 422 });
+    const storedAfterFailure = await scopeModule.withSystemDbScope('command-kernel-test:failed-sync', async () => {
+      return database.db
+        .select({ id: schema.commands.id })
+        .from(schema.commands)
+        .where(
+          sql`${schema.commands.scopeKey} = ${context.scopeKey} and ${schema.commands.commandType} = ${commandType}`,
+        );
+    });
+    expect(storedAfterFailure).toEqual([]);
+
+    const retried = await kernel.executeSyncCommand({
+      context,
+      operationKey: 'POST /api/test',
+      commandType,
+      idempotencyKey: key,
+      input: { body: { amount: 1 } },
+      run: async () => ({ data: { ok: true } }),
+    });
+    expect(retried).toMatchObject({ replayed: false, data: { ok: true } });
+  });
+
+  it('enforces the total sync transaction budget and durable accept timeout', async () => {
+    const context = actorContext(tenantA, 101);
+    await expect(
+      kernel.executeSyncCommand({
+        context,
+        operationKey: 'POST /api/test',
+        commandType: 'test.sync.total-timeout',
+        idempotencyKey: `sync-total-timeout-${randomUUID()}`,
+        input: { body: {} },
+        maxExecutionMs: 200,
+        run: async ({ tx }) => {
+          for (let index = 0; index < 4; index++) {
+            await tx.execute(sql`select pg_sleep(0.06)`);
+          }
+          return { data: { shouldNotCommit: true } };
+        },
+      }),
+    ).rejects.toMatchObject({ status: 503, reason: 'command_timeout' });
+
+    await expect(
+      kernel.createDurableCommand({
+        context,
+        operationKey: 'POST /api/test',
+        commandType: 'test.durable.accept-timeout',
+        idempotencyKey: `durable-accept-timeout-${randomUUID()}`,
+        input: { body: {} },
+        accept: async ({ tx }) => {
+          await tx.execute(sql`select pg_sleep(2.2)`);
+          return { effects: [] };
+        },
+      }),
+    ).rejects.toMatchObject({ status: 503, reason: 'command_timeout' });
+
+    const recovered = await kernel.executeSyncCommand({
+      context,
+      operationKey: 'POST /api/test',
+      commandType: 'test.sync.after-timeout',
+      idempotencyKey: `sync-after-timeout-${randomUUID()}`,
+      input: { body: {} },
+      run: async () => ({ data: { recovered: true } }),
+    });
+    expect(recovered.data).toEqual({ recovered: true });
+  });
+
+  it('reaps exhausted expired leases to dead and fails the command', async () => {
+    const context = actorContext(tenantA, 101);
+    worker.registerCommandEffectHandler('test.effect.lease-drop', async () => ({ data: { ok: true } }));
+    const accepted = await kernel.createDurableCommand({
+      context,
+      operationKey: 'POST /api/test',
+      commandType: 'test.durable.lease-drop',
+      idempotencyKey: `lease-drop-${randomUUID()}`,
+      input: { body: {} },
+      accept: async () => ({
+        effects: [
+          {
+            effectKey: 'e1',
+            effectType: 'test.effect.lease-drop',
+            payload: null,
+            retryPolicy: 'idempotent',
+            maxAttempts: 1,
+          },
+        ],
+      }),
+    });
+    const claimed = await kernel.claimDueCommandEffects(64);
+    const effect = claimed.find((item) => item.commandId === accepted.commandId);
+    expect(effect?.attempts).toBe(1);
+    await scopeModule.withSystemDbScope('command-kernel-test:expire-exhausted', async () => {
+      await database.db
+        .update(schema.commandEffects)
+        .set({ leaseExpiresAt: new Date(Date.now() - 5000) })
+        .where(eq(schema.commandEffects.id, effect!.id));
+    });
+    await kernel.claimDueCommandEffects(64);
+    const status = await readStatus(tenantA, accepted.commandId, context.scopeKey);
+    expect(status?.command).toMatchObject({ status: 'failed', resultStatus: 504 });
+    const storedEffect = await scopeModule.withSystemDbScope('command-kernel-test:exhausted-effect', async () => {
+      const [row] = await database.db
+        .select()
+        .from(schema.commandEffects)
+        .where(eq(schema.commandEffects.id, effect!.id))
+        .limit(1);
+      return row;
+    });
+    expect(storedEffect?.status).toBe('dead');
+  });
+
+  it('retries only explicitly idempotent effects and passes deterministic idempotency keys', async () => {
+    const context = actorContext(tenantA, 101);
+    const seenKeys: string[] = [];
+    let failureCount = 0;
+    worker.registerCommandEffectHandler('test.effect.idempotent-retry', async ({ idempotencyKey, payload }) => {
+      seenKeys.push(idempotencyKey);
+      expect(payload).toEqual({ attempt: true });
+      if (failureCount === 0) {
+        failureCount += 1;
+        throw new Error('transient failure');
+      }
+      return { data: { eventually: true } };
+    });
+    const accepted = await kernel.createDurableCommand({
+      context,
+      operationKey: 'POST /api/test',
+      commandType: 'test.durable.idempotent-retry',
+      idempotencyKey: `idempotent-retry-${randomUUID()}`,
+      input: { body: {} },
+      accept: async () => ({
+        effects: [
+          {
+            effectKey: 'e1',
+            effectType: 'test.effect.idempotent-retry',
+            payload: { attempt: true },
+            retryPolicy: 'idempotent',
+            maxAttempts: 2,
+          },
+        ],
+      }),
+    });
+    const firstClaim = await kernel.claimDueCommandEffects(256);
+    const firstEffect = firstClaim.find((item) => item.commandId === accepted.commandId);
+    expect(firstEffect).toBeDefined();
+    await kernel.executeClaimedCommandEffect(firstEffect!);
+    await scopeModule.withSystemDbScope('command-kernel-test:retry-due', async () => {
+      await database.db
+        .update(schema.commandEffects)
+        .set({ nextRunAt: new Date(Date.now() - 1000) })
+        .where(eq(schema.commandEffects.id, firstEffect!.id));
+    });
+    const secondClaim = await kernel.claimDueCommandEffects(256);
+    const secondEffect = secondClaim.find((item) => item.commandId === accepted.commandId);
+    expect(secondEffect).toMatchObject({ id: firstEffect!.id, attempts: 2 });
+    await kernel.executeClaimedCommandEffect(secondEffect!);
+    const status = await readStatus(tenantA, accepted.commandId, context.scopeKey);
+    expect(status?.command).toMatchObject({ status: 'succeeded' });
+    expect(status?.result).toEqual({ eventually: true });
+    expect(seenKeys).toEqual([`command:${accepted.commandId}:effect:e1`, `command:${accepted.commandId}:effect:e1`]);
+  });
+
+  it('finalizes multi-effect commands once and never reruns succeeded effects when a finalizer fails', async () => {
+    const context = actorContext(tenantA, 101);
+    let effectRuns = 0;
+    worker.registerCommandEffectHandler('test.effect.multi', async () => {
+      effectRuns += 1;
+      return { data: { run: effectRuns } };
+    });
+    let finalizerShouldFail = true;
+    kernel.registerCommandFinalizer('test.durable.finalizer', async () => {
+      if (finalizerShouldFail) throw new Error('finalizer failure');
+    });
+    const accepted = await kernel.createDurableCommand({
+      context,
+      operationKey: 'POST /api/test',
+      commandType: 'test.durable.finalizer',
+      idempotencyKey: `finalizer-${randomUUID()}`,
+      input: { body: {} },
+      accept: async () => ({
+        effects: [
+          { effectKey: 'e1', effectType: 'test.effect.multi', payload: null },
+          { effectKey: 'e2', effectType: 'test.effect.multi', payload: null },
+        ],
+      }),
+    });
+    const claimed = await kernel.claimDueCommandEffects(512);
+    const effects = claimed.filter((item) => item.commandId === accepted.commandId);
+    expect(effects).toHaveLength(2);
+    await Promise.all(effects.map((item) => kernel.executeClaimedCommandEffect(item)));
+    const failedStatus = await readStatus(tenantA, accepted.commandId, context.scopeKey);
+    expect(failedStatus?.command).toMatchObject({ status: 'failed', lastError: 'finalizer failure' });
+    expect(effectRuns).toBe(2);
+
+    finalizerShouldFail = false;
+    await scopeModule.withDbScope({ mode: 'tenant', tenantId: tenantA }, () =>
+      database.db.transaction(async (tx) => {
+        await tx
+          .update(schema.commands)
+          .set({ status: 'pending', lastError: null, completedAt: null })
+          .where(eq(schema.commands.id, accepted.commandId));
+        await kernel.finalizeDurableCommand(tx, accepted.commandId, null);
+      }),
+    );
+    const recoveredStatus = await readStatus(tenantA, accepted.commandId, context.scopeKey);
+    expect(recoveredStatus?.command).toMatchObject({ status: 'succeeded' });
+    expect(effectRuns).toBe(2);
+  });
+
   it('cleans up expired terminal commands without deleting active ones', async () => {
     const context = actorContext(tenantA, 101);
     const expired = await kernel.executeSyncCommand({
       context,
+      operationKey: 'POST /api/test',
       commandType: 'test.sync.expiring',
       idempotencyKey: `expire-${randomUUID()}`,
       input: { body: {} },

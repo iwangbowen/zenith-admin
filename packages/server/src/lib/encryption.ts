@@ -57,3 +57,36 @@ export function decryptField(ciphertext: string | null | undefined): string | nu
     return null;
   }
 }
+
+const BINARY_VERSION = 1;
+
+/**
+ * 二进制密文（命令账本 bytea 字段使用）：`[version(1B)][iv(12B)][tag(16B)][ciphertext]`。
+ * GCM AAD 绑定调用方上下文（命令 ID / 载荷类别），错误或损坏时抛出而不是静默返回 null。
+ */
+export function encryptFieldBytes(plaintext: string, context: string): Buffer {
+  const key = getKey();
+  const iv = randomBytes(IV_BYTES);
+  const cipher = createCipheriv(ALGORITHM, key, iv);
+  cipher.setAAD(Buffer.from(context, 'utf8'));
+  const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return Buffer.concat([Buffer.from([BINARY_VERSION]), iv, tag, encrypted]);
+}
+
+export function decryptFieldBytes(ciphertext: Buffer, context: string): string {
+  if (ciphertext.length < 1 + IV_BYTES + TAG_BYTES) {
+    throw new Error('命令载荷密文长度非法');
+  }
+  if (ciphertext[0] !== BINARY_VERSION) {
+    throw new Error(`不支持的命令载荷密文版本：${ciphertext[0]}`);
+  }
+  const key = getKey();
+  const iv = ciphertext.subarray(1, 1 + IV_BYTES);
+  const tag = ciphertext.subarray(1 + IV_BYTES, 1 + IV_BYTES + TAG_BYTES);
+  const encrypted = ciphertext.subarray(1 + IV_BYTES + TAG_BYTES);
+  const decipher = createDecipheriv(ALGORITHM, key, iv);
+  decipher.setAAD(Buffer.from(context, 'utf8'));
+  decipher.setAuthTag(tag);
+  return decipher.update(encrypted) + decipher.final('utf8');
+}

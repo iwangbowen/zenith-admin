@@ -52,9 +52,7 @@ describe('Command contract metadata', () => {
 
   it('identifies terminal command statuses', () => {
     expect(isCommandTerminal('pending')).toBe(false);
-    expect(isCommandTerminal('running')).toBe(false);
     expect(isCommandTerminal('succeeded')).toBe(true);
     expect(isCommandTerminal('failed')).toBe(true);
-    expect(isCommandTerminal('cancelled')).toBe(true);
   });
 });

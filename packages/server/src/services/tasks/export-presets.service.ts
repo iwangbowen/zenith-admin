@@ -1,6 +1,7 @@
 import { and, eq, isNull, lte, or } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { exportPresetInputSchema } from '@zenith/shared/tasks';
+import { commandOperationKey } from '@zenith/shared/core';
+import { exportJobContract, exportPresetInputSchema } from '@zenith/shared/tasks';
 import type * as z from 'zod';
 import { db } from '../../db';
 import { exportPresets, users } from '../../db/schema';
@@ -178,6 +179,7 @@ export async function dispatchExportPresets() {
             actorId: actor.userId,
             actorUserId: actor.userId,
           }),
+          operationKey: commandOperationKey(exportJobContract.create.method, exportJobContract.create.fullPath),
           commandType: 'export.job.create',
           idempotencyKey: `schedule:${preset.id}:${preset.nextRunAt!.getTime()}`,
           idempotencyMode: 'derived',

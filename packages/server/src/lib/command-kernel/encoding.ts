@@ -2,12 +2,17 @@ import { createHash } from 'node:crypto';
 import {
   COMMAND_ABSOLUTE_MAX_PAYLOAD_BYTES,
   COMMAND_PAYLOAD_MAX_BYTES,
+  COMMAND_ERROR_REASONS,
   canonicalizeCommandValue,
   serializeCanonicalCommandInput,
   type CommandRequestInput,
 } from '@zenith/shared/core';
-import { decryptField, encryptField } from '../encryption';
-import { commandPayloadTooLargeError } from './errors';
+import { decryptFieldBytes, encryptFieldBytes } from '../encryption';
+import { CommandKernelError, commandPayloadTooLargeError } from './errors';
+
+export function commandPayloadContext(kind: 'result' | 'effect', commandId: string, effectKey?: string): string {
+  return effectKey ? `command:${commandId}:effect:${effectKey}` : `command:${commandId}:${kind}`;
+}
 
 export function sha256Hex(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
@@ -60,26 +65,45 @@ export function serializePayloadForStorage(
 export function encryptJsonPayload(
   value: unknown,
   label: '输入' | '结果' | '副作用',
+  context: string,
   maxBytes?: number,
 ): {
-  encrypted: string;
+  encrypted: Buffer;
   plaintext: string;
   bytes: number;
 } {
   const plaintext = serializePayloadForStorage(value, label, maxBytes);
   const bytes = Buffer.byteLength(plaintext, 'utf8');
-  const encrypted = encryptField(plaintext);
-  if (!encrypted) throw new Error(`命令${label}加密失败`);
+  const encrypted = encryptFieldBytes(plaintext, context);
   return { encrypted, plaintext, bytes };
 }
 
-export function decryptJsonPayload<T>(encrypted: string | null | undefined): T | null {
-  if (!encrypted) return null;
-  const plaintext = decryptField(encrypted);
-  if (plaintext == null) return null;
-  return JSON.parse(plaintext) as T;
+export function decryptJsonPayload<T>(encrypted: Buffer | null | undefined, context: string): T | null {
+  if (encrypted == null) return null;
+  try {
+    const plaintext = decryptFieldBytes(encrypted, context);
+    return JSON.parse(plaintext) as T;
+  } catch (error) {
+    throw new CommandKernelError(
+      500,
+      `命令载荷解密失败：${error instanceof Error ? error.message : String(error)}`,
+      COMMAND_ERROR_REASONS.payloadCorrupt,
+    );
+  }
 }
 
-export function parseEncryptedPayload<T>(encrypted: string | null | undefined): T | null {
-  return decryptJsonPayload<T>(encrypted);
+/** 结果快照超过大小上限时返回 null，由调用方记录降级结果，绝不回滚已完成的副作用。 */
+export function tryEncryptJsonPayload(
+  value: unknown,
+  label: '结果',
+  context: string,
+  maxBytes?: number,
+): { encrypted: Buffer; bytes: number } | null {
+  try {
+    const payload = encryptJsonPayload(value, label, context, maxBytes);
+    return { encrypted: payload.encrypted, bytes: payload.bytes };
+  } catch (error) {
+    if (error instanceof CommandKernelError && error.reason === COMMAND_ERROR_REASONS.payloadTooLarge) return null;
+    throw error;
+  }
 }
