@@ -9,11 +9,11 @@
 | `tenantChildTables`（无 `tenant_id`，经父表可追溯） | 0 | 当前不存在无 `tenant_id` 的租户子表 | 保持为空；新增无 `tenant_id` 子表必须显式补租户列或登记为平台全局表 |
 | `platformGlobalTables`（平台级全局表） | 168 | 不属于某一租户的平台配置、目录、运维、监控、审计或明确按平台级设计的模块数据；含 7 张平台级 `channels` 子表 | 不启用租户 RLS；平台共享配置与平台运维接口必须限制为平台管理员写 |
 
-当前 schema 表总数：**559 张**（全部由 `0001_baseline.sql` 基线创建，含 `commands`、`command_payloads`、`command_effects` 三张命令表与清理后的任务中心结构）。
+当前 schema 表总数：**559 张**（全部由 `0001_baseline.sql` 基线创建，含 `commands`、`command_results`、`command_effects` 三张命令表与清理后的任务中心结构）。
 
 ## 一、直接带 `tenant_id` 的表（391）
 
-全部由 Drizzle 原生 RLS DSL 声明：`0001_baseline.sql`（drizzle-kit 从 schema 元数据生成）为 391 张表启用 `ENABLE ROW LEVEL SECURITY` 并创建静态策略（`tenant_isolation` 及 33 张表的 `tenant_isolation_read`，另含 `users` 的 `tenant_self_update` 与 `numbering_counters` 的 `tenant_platform_global_counter`，共 426 条策略），包含 `commands`、`command_payloads`、`command_effects` 三张严格租户命令表；`0003_rls-enforcement.sql` 补齐基线表的 `FORCE ROW LEVEL SECURITY` 与分区子表策略（当前共 391 张租户表 / 426 条策略）；后续增量迁移中的新租户表由 `db:generate` 自动追加 `FORCE ROW LEVEL SECURITY`，并由 `migrate.ts` 和动态迁移链门禁校验。
+全部由 Drizzle 原生 RLS DSL 声明：`0001_baseline.sql`（drizzle-kit 从 schema 元数据生成）为 391 张表启用 `ENABLE ROW LEVEL SECURITY` 并创建静态策略（`tenant_isolation` 及 33 张表的 `tenant_isolation_read`，另含 `users` 的 `tenant_self_update` 与 `numbering_counters` 的 `tenant_platform_global_counter`，共 426 条策略），包含 `commands`、`command_results`、`command_effects` 三张严格租户命令表；`0003_rls-enforcement.sql` 补齐基线表的 `FORCE ROW LEVEL SECURITY` 与分区子表策略（当前共 391 张租户表 / 426 条策略）；后续增量迁移中的新租户表由 `db:generate` 自动追加 `FORCE ROW LEVEL SECURITY`，并由 `migrate.ts` 和动态迁移链门禁校验。
 完整严格 / 继承分类见 `rls-table-classification.json`（strict 358 / inherited 33 / noTenant 168），由 `schema/rls.ts` / `schema/pg-core.ts` 与 `rls-baseline.test.ts` 校验一致性。
 
 ### 1. 平台继承只读表（33 张）

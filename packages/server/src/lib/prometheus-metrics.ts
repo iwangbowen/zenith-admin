@@ -393,7 +393,7 @@ export function registerZenithMetrics(registry: Registry): void {
   });
   new Gauge({
     name: 'zenith_command_backlog',
-    help: 'Commands currently pending or running in the database',
+    help: 'Commands currently pending in the database',
     registers: [registry],
     async collect() {
       this.reset();
@@ -406,7 +406,7 @@ export function registerZenithMetrics(registry: Registry): void {
   });
   new Gauge({
     name: 'zenith_command_oldest_active_seconds',
-    help: 'Age in seconds of the oldest pending or running command',
+    help: 'Age in seconds of the oldest pending command',
     registers: [registry],
     async collect() {
       this.reset();

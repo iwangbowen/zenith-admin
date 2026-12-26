@@ -5173,12 +5173,6 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "command_id": {
-          "name": "command_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "dedupe_key": {
           "name": "dedupe_key",
           "type": "varchar(128)",
@@ -5439,21 +5433,6 @@
           "method": "btree",
           "concurrently": false
         },
-        "async_tasks_command_idx": {
-          "name": "async_tasks_command_idx",
-          "columns": [
-            {
-              "expression": "command_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
         "async_tasks_payload_trgm_idx": {
           "name": "async_tasks_payload_trgm_idx",
           "columns": [
@@ -5548,19 +5527,6 @@
         }
       },
       "foreignKeys": {
-        "async_tasks_command_id_commands_id_fk": {
-          "name": "async_tasks_command_id_commands_id_fk",
-          "tableFrom": "async_tasks",
-          "columnsFrom": [
-            "command_id"
-          ],
-          "tableTo": "commands",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
-        },
         "async_tasks_tenant_id_tenants_id_fk": {
           "name": "async_tasks_tenant_id_tenants_id_fk",
           "tableFrom": "async_tasks",
@@ -6610,7 +6576,7 @@
         },
         "payload_encrypted": {
           "name": "payload_encrypted",
-          "type": "text",
+          "type": "bytea",
           "primaryKey": false,
           "notNull": false
         },
@@ -6634,13 +6600,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "default": 5
+          "default": 1
         },
         "next_run_at": {
           "name": "next_run_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "default": "now()"
         },
         "lease_owner": {
@@ -6680,37 +6646,16 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "retry_policy": {
+          "name": "retry_policy",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'none'"
         }
       },
       "indexes": {
-        "command_effects_active_idx": {
-          "name": "command_effects_active_idx",
-          "columns": [
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "next_run_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lease_expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "where": "\"command_effects\".\"status\" in ('pending', 'leased')",
-          "concurrently": false
-        },
         "command_effects_command_idx": {
           "name": "command_effects_command_idx",
           "columns": [
@@ -6740,6 +6685,44 @@
           "with": {},
           "method": "btree",
           "concurrently": false
+        },
+        "command_effects_pending_idx": {
+          "name": "command_effects_pending_idx",
+          "columns": [
+            {
+              "expression": "next_run_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"command_effects\".\"status\" = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "command_effects_leased_idx": {
+          "name": "command_effects_leased_idx",
+          "columns": [
+            {
+              "expression": "lease_expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"command_effects\".\"status\" = 'leased'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -6798,134 +6781,14 @@
         "command_effects_attempts_check": {
           "name": "command_effects_attempts_check",
           "value": "\"command_effects\".\"attempts\" >= 0 and \"command_effects\".\"max_attempts\" >= 1"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.command_payloads": {
-      "name": "command_payloads",
-      "schema": "",
-      "columns": {
-        "command_id": {
-          "name": "command_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
         },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
+        "command_effects_retry_policy_check": {
+          "name": "command_effects_retry_policy_check",
+          "value": "\"command_effects\".\"retry_policy\" in ('none', 'idempotent')"
         },
-        "input_encrypted": {
-          "name": "input_encrypted",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "input_bytes": {
-          "name": "input_bytes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "result_encrypted": {
-          "name": "result_encrypted",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "result_bytes": {
-          "name": "result_bytes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "error_encrypted": {
-          "name": "error_encrypted",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "command_payloads_tenant_id_idx": {
-          "name": "command_payloads_tenant_id_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "command_payloads_command_id_commands_id_fk": {
-          "name": "command_payloads_command_id_commands_id_fk",
-          "tableFrom": "command_payloads",
-          "columnsFrom": [
-            "command_id"
-          ],
-          "tableTo": "commands",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        },
-        "command_payloads_tenant_id_tenants_id_fk": {
-          "name": "command_payloads_tenant_id_tenants_id_fk",
-          "tableFrom": "command_payloads",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "tableTo": "tenants",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {
-        "tenant_isolation": {
-          "name": "tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "zenith_app",
-            "zenith_readonly"
-          ],
-          "using": "app_security.is_exempt() OR \"command_payloads\".\"tenant_id\" = app_security.tenant_id() OR (app_security.is_tenantless() AND \"command_payloads\".\"tenant_id\" IS NULL)",
-          "withCheck": "app_security.is_exempt() OR \"command_payloads\".\"tenant_id\" = app_security.tenant_id() OR (app_security.is_tenantless() AND \"command_payloads\".\"tenant_id\" IS NULL)"
-        }
-      },
-      "checkConstraints": {
-        "command_payloads_input_bytes_check": {
-          "name": "command_payloads_input_bytes_check",
-          "value": "\"command_payloads\".\"input_bytes\" between 0 and 131072"
-        },
-        "command_payloads_result_bytes_check": {
-          "name": "command_payloads_result_bytes_check",
-          "value": "\"command_payloads\".\"result_bytes\" between 0 and 131072"
+        "command_effects_retry_policy_attempts_check": {
+          "name": "command_effects_retry_policy_attempts_check",
+          "value": "\"command_effects\".\"retry_policy\" = 'idempotent' or \"command_effects\".\"max_attempts\" = 1"
         }
       },
       "isRLSEnabled": true
@@ -6993,38 +6856,6 @@
           "notNull": true,
           "default": "'pending'"
         },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "max_attempts": {
-          "name": "max_attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "lease_owner": {
-          "name": "lease_owner",
-          "type": "varchar(128)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lease_expires_at": {
-          "name": "lease_expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "next_run_at": {
-          "name": "next_run_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "result_status": {
           "name": "result_status",
           "type": "integer",
@@ -7080,6 +6911,19 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "scope_mode": {
+          "name": "scope_mode",
+          "type": "command_scope_mode",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operation_key": {
+          "name": "operation_key",
+          "type": "varchar(220)",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {
@@ -7111,34 +6955,6 @@
           "where": "\"commands\".\"idempotency_key_hash\" is not null",
           "concurrently": false
         },
-        "commands_active_idx": {
-          "name": "commands_active_idx",
-          "columns": [
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "next_run_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lease_expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "where": "\"commands\".\"status\" in ('pending', 'running')",
-          "concurrently": false
-        },
         "commands_expires_idx": {
           "name": "commands_expires_idx",
           "columns": [
@@ -7147,12 +6963,18 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
           "isUnique": false,
           "with": {},
           "method": "btree",
-          "where": "\"commands\".\"expires_at\" is not null",
+          "where": "\"commands\".\"status\" in ('succeeded', 'failed')",
           "concurrently": false
         },
         "commands_scope_created_idx": {
@@ -7231,9 +7053,9 @@
           "name": "commands_request_hash_length",
           "value": "length(\"commands\".\"request_hash\") = 64"
         },
-        "commands_attempts_check": {
-          "name": "commands_attempts_check",
-          "value": "\"commands\".\"attempts\" >= 0 and \"commands\".\"max_attempts\" >= 1"
+        "commands_scope_mode_tenant_check": {
+          "name": "commands_scope_mode_tenant_check",
+          "value": "(\"commands\".\"scope_mode\" = 'tenant' and \"commands\".\"tenant_id\" is not null) or (\"commands\".\"scope_mode\" <> 'tenant' and \"commands\".\"tenant_id\" is null)"
         }
       },
       "isRLSEnabled": true
@@ -43363,6 +43185,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "command_id": {
+          "name": "command_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -43459,6 +43287,22 @@
           "with": {},
           "method": "btree",
           "concurrently": false
+        },
+        "payment_cashier_sessions_command_id_unique": {
+          "name": "payment_cashier_sessions_command_id_unique",
+          "columns": [
+            {
+              "expression": "command_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"payment_cashier_sessions\".\"command_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -115737,6 +115581,111 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
+    },
+    "public.command_results": {
+      "name": "command_results",
+      "schema": "",
+      "columns": {
+        "command_id": {
+          "name": "command_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "result_encrypted": {
+          "name": "result_encrypted",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "result_bytes": {
+          "name": "result_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "command_results_tenant_id_idx": {
+          "name": "command_results_tenant_id_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "command_results_command_id_commands_id_fk": {
+          "name": "command_results_command_id_commands_id_fk",
+          "tableFrom": "command_results",
+          "tableTo": "commands",
+          "columnsFrom": [
+            "command_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "command_results_tenant_id_tenants_id_fk": {
+          "name": "command_results_tenant_id_tenants_id_fk",
+          "tableFrom": "command_results",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "zenith_app",
+            "zenith_readonly"
+          ],
+          "using": "app_security.is_exempt() OR \"command_results\".\"tenant_id\" = app_security.tenant_id() OR (app_security.is_tenantless() AND \"command_results\".\"tenant_id\" IS NULL)",
+          "withCheck": "app_security.is_exempt() OR \"command_results\".\"tenant_id\" = app_security.tenant_id() OR (app_security.is_tenantless() AND \"command_results\".\"tenant_id\" IS NULL)"
+        }
+      },
+      "checkConstraints": {
+        "command_results_result_bytes_check": {
+          "name": "command_results_result_bytes_check",
+          "value": "\"command_results\".\"result_bytes\" between 0 and 131072"
+        }
+      },
+      "isRLSEnabled": true
     }
   },
   "enums": {
@@ -115960,7 +115909,6 @@
         "pending",
         "leased",
         "succeeded",
-        "failed",
         "dead"
       ]
     },
@@ -115977,10 +115925,8 @@
       "schema": "public",
       "values": [
         "pending",
-        "running",
         "succeeded",
-        "failed",
-        "cancelled"
+        "failed"
       ]
     },
     "public.cron_run_status": {
@@ -119391,6 +119337,16 @@
         "available",
         "purging",
         "purged"
+      ]
+    },
+    "public.command_scope_mode": {
+      "name": "command_scope_mode",
+      "schema": "public",
+      "values": [
+        "tenant",
+        "platform",
+        "tenantless",
+        "system"
       ]
     }
   },

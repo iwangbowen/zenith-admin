@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import * as z from 'zod';
 import { defineContract, op } from '@zenith/shared/core';
-import { defineContractRoute, defineDurableContractRoute } from '../contract-route';
+import { defineAutoDurableContractRoute, defineContractRoute, defineDurableContractRoute } from '../contract-route';
 import { validationHook } from '../openapi-schemas';
 
 const probe = defineContract('/api/command-route-probe', {
@@ -104,5 +104,17 @@ describe('Command Kernel 契约路由包装', () => {
     };
     expect(route.request.headers?.shape?.['idempotency-key']).toBeDefined();
     expect(route.responses[202]).toBeDefined();
+  });
+
+  it('defineContractRoute 拒绝 durable 操作，避免静默丢弃 handler', () => {
+    expect(() =>
+      defineContractRoute(durableProbe.create, {
+        handler: vi.fn() as never,
+      }),
+    ).toThrow(/defineDurableContractRoute/);
+    const auto = defineAutoDurableContractRoute(durableProbe.create, {
+      prepare: () => undefined,
+    }) as unknown as { route: { responses: Record<number, unknown> } };
+    expect(auto.route.responses[202]).toBeDefined();
   });
 });

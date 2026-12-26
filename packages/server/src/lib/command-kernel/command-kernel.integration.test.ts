@@ -13,6 +13,8 @@ describe.skipIf(!databaseUrl)('Command Kernel real PostgreSQL integration', () =
   let worker: typeof import('./worker');
   let contextModule: typeof import('./context');
   let scopeModule: typeof import('../../db/scope');
+  let commandService: typeof import('../../services/platform/commands.service');
+  let principalModule: typeof import('../../lib/context');
   let tenantA: number;
   let tenantB: number;
   const label = `ck-${randomUUID().slice(0, 8)}`;
@@ -31,6 +33,8 @@ describe.skipIf(!databaseUrl)('Command Kernel real PostgreSQL integration', () =
     worker = await import('./worker');
     contextModule = await import('./context');
     scopeModule = await import('../../db/scope');
+    commandService = await import('../../services/platform/commands.service');
+    principalModule = await import('../../lib/context');
     const rows = await scopeModule.withSystemDbScope('command-kernel-test:fixtures', async () => {
       const inserted = await database.db
         .insert(schema.tenants)
@@ -475,6 +479,79 @@ describe.skipIf(!databaseUrl)('Command Kernel real PostgreSQL integration', () =
     const recoveredStatus = await readStatus(tenantA, accepted.commandId, context.scopeKey);
     expect(recoveredStatus?.command).toMatchObject({ status: 'succeeded' });
     expect(effectRuns).toBe(2);
+  });
+
+  it('masks status results for non-super viewers, fails closed without an operation mapping, and isolates public lookup', async () => {
+    const context = actorContext(tenantA, 101);
+    const created = await kernel.executeSyncCommand({
+      context,
+      operationKey: 'POST /api/users',
+      commandType: 'identity.users.create',
+      idempotencyKey: `mask-${randomUUID()}`,
+      input: { body: { username: 'mask-probe' } },
+      run: async () => ({
+        data: { id: 1, username: 'mask-probe', nickname: '掩码探针', phone: '13900139000' },
+        message: '创建成功',
+      }),
+    });
+
+    const nonSuperView = await principalModule.runWithCurrentUser(
+      { userId: 101, username: 'mask-viewer', tenantId: tenantA, roles: [] },
+      () =>
+        scopeModule.withDbScope({ mode: 'tenant', tenantId: tenantA }, () =>
+          commandService.getCommandStatus(created.commandId, context),
+        ),
+    );
+    expect(nonSuperView.result).toMatchObject({ phone: '139****9000' });
+
+    const superView = await principalModule.runWithCurrentUser(
+      { userId: 1, username: 'root', tenantId: null, roles: ['super_admin'] },
+      () =>
+        scopeModule.withDbScope({ mode: 'platform' }, () =>
+          commandService.getCommandStatus(created.commandId, context),
+        ),
+    );
+    expect(superView.result).toMatchObject({ phone: '13900139000' });
+
+    const unmapped = await kernel.executeSyncCommand({
+      context,
+      operationKey: `POST /api/unmapped-${randomUUID()}`,
+      commandType: 'test.sync.unmapped',
+      idempotencyKey: `unmapped-${randomUUID()}`,
+      input: { body: {} },
+      run: async () => ({ data: { phone: '13900139000' } }),
+    });
+    await expect(
+      principalModule.runWithCurrentUser({ userId: 101, username: 'mask-viewer', tenantId: tenantA, roles: [] }, () =>
+        scopeModule.withDbScope({ mode: 'tenant', tenantId: tenantA }, () =>
+          commandService.getCommandStatus(unmapped.commandId, context),
+        ),
+      ),
+    ).rejects.toMatchObject({ status: 500 });
+
+    // 租户命令不能被公开状态入口读取；公开作用域命令按 id 可查询并走脱敏。
+    await expect(commandService.getPublicCommandStatus(created.commandId)).rejects.toMatchObject({ status: 404 });
+    const publicContext = contextModule.buildCommandContext({
+      tenantId: null,
+      kind: 'public',
+      actorId: '127.0.0.1',
+    });
+    const publicCreated = await kernel.executeSyncCommand({
+      context: publicContext,
+      operationKey: 'POST /api/users',
+      commandType: 'identity.users.create',
+      idempotencyKey: `public-mask-${randomUUID()}`,
+      input: { body: { username: 'public-probe' } },
+      run: async () => ({ data: { id: 2, username: 'public-probe', phone: '13900139000' } }),
+    });
+    try {
+      const publicView = await commandService.getPublicCommandStatus(publicCreated.commandId);
+      expect(publicView.result).toMatchObject({ phone: '139****9000' });
+    } finally {
+      await scopeModule.withSystemDbScope('command-kernel-test:cleanup-public-probe', async () => {
+        await database.db.delete(schema.commands).where(eq(schema.commands.id, publicCreated.commandId));
+      });
+    }
   });
 
   it('cleans up expired terminal commands without deleting active ones', async () => {

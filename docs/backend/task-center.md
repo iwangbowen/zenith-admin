@@ -54,7 +54,7 @@ data-retention（每天 03:00）:
 
 | 表 | 说明 |
 | --- | --- |
-| `async_tasks` | 任务实例、状态、进度、断点、结果、错误、重试策略快照、触发命令 `command_id`、内部业务去重键 `dedupe_key`、租户、创建者；`node_id` 记录节点亲和任务的目标进程（`hostname:pid`），普通任务为 `null` |
+| `async_tasks` | 任务实例、状态、进度、断点、结果、错误、重试策略快照、内部业务去重键 `dedupe_key`、租户、创建者；`node_id` 记录节点亲和任务的目标进程（`hostname:pid`），普通任务为 `null` |
 | `async_task_items` | 可选的行级处理明细，按 `task_id + item_key` 幂等覆盖 |
 | `async_task_type_configs` | 任务类型运行时策略，覆盖注册默认值 |
 
@@ -120,7 +120,7 @@ return c.json(okBody(mapAsyncTask(row), '任务已提交'), 200);
 - 任务类型必须已注册；
 - `enabled=false` 时拒绝新提交；
 - `allowConcurrent=false` 时，同一创建者未结束的同类型任务会阻止重复提交；
-- HTTP 请求幂等由 Command Kernel 承担；任务在命令事务 / durable effect 中提交时自动写入 `command_id` 关联触发命令；
+- HTTP 请求幂等由 Command Kernel 承担；`async_tasks` 不再保存触发命令外键，异步任务依靠自身业务幂等键、`dedupe_key` 与任务中心状态约束；
 - `dedupeKey` 用于内部事件消费者 / 定时任务等业务去重，按「租户 + 创建者 + 任务类型 + key」命中已有任务，避免跨租户或跨用户泄漏；不得把客户端请求幂等键写入任务表；
 - 策略读取失败会中止并回滚提交，只有策略表确实没有覆盖行时才使用注册默认值；
 - `maxAttempts` 与 `retryDelayMs` 写入任务快照，后续策略调整不会改变已提交任务的重试计划。

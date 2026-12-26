@@ -86,9 +86,9 @@ export async function getCommandRuntimeStatus(): Promise<CommandRuntimeStatus> {
       dead: number;
     }>(sql`
       select
-        (select count(*)::int from commands where status in ('pending', 'running')) as active,
+        (select count(*)::int from commands where status = 'pending') as active,
         (select extract(epoch from now() - min(created_at))::double precision
-           from commands where status in ('pending', 'running')) as oldest,
+           from commands where status = 'pending') as oldest,
         (select count(*)::int from command_effects where status in ('pending', 'leased')) as pending,
         (select count(*)::int from command_effects where status = 'dead') as dead
     `);
