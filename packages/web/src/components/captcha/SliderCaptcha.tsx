@@ -112,6 +112,9 @@ export default function SliderCaptcha({
   const pieceLeft = `${(offset / slider.width) * 100}%`;
   const pieceTop = `${(slider.pieceTop / slider.height) * 100}%`;
   const pieceWidth = `${(slider.pieceSize / slider.width) * 100}%`;
+  const successSize = Math.min(30, Math.max(22, Math.round(slider.pieceSize * 0.62)));
+  const successLeft = `${((offset + slider.pieceSize / 2) / slider.width) * 100}%`;
+  const successTop = `${((slider.pieceTop + slider.pieceSize / 2) / slider.height) * 100}%`;
 
   return (
     <div
@@ -131,6 +134,17 @@ export default function SliderCaptcha({
           draggable={false}
           style={{ left: pieceLeft, top: pieceTop, width: pieceWidth }}
         />
+        {verified ? (
+          <span
+            className="zx-slider-captcha__success"
+            role="status"
+            aria-label="验证通过"
+            title="验证通过"
+            style={{ left: successLeft, top: successTop, width: successSize, height: successSize }}
+          >
+            <Check size={Math.round(successSize * 0.62)} strokeWidth={3} aria-hidden="true" />
+          </span>
+        ) : null}
         {onRefresh ? (
           <button
             type="button"

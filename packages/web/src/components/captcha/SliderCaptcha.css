@@ -29,6 +29,35 @@
   filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.4));
 }
 
+.zx-slider-captcha__success {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--semi-color-success);
+  color: var(--semi-color-white, #fff);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--semi-color-success) 22%, transparent),
+    var(--semi-shadow-elevated);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: zx-slider-success-pop 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  z-index: 2;
+}
+
+@keyframes zx-slider-success-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.45);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
 .zx-slider-captcha__refresh {
   position: absolute;
   top: 6px;
