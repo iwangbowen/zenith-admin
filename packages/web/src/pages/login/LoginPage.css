@@ -214,6 +214,11 @@
   margin-top: 12px;
 }
 
+/* 滑块验证码与输入字段保持相同的底部间距，避免表单错误提示被负外边距拉进轨道 */
+.login-form > .zx-slider-captcha {
+  margin-bottom: 24px;
+}
+
 .login-field {
   position: relative;
   margin-bottom: 24px;
