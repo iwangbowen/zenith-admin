@@ -77,7 +77,7 @@ export const authHandlers = [
   }),
   // 验证码（演示模式永远禁用）
   mock(authContract.captcha, ({ ok }) => {
-    return ok({ enabled: false, captchaId: '', svg: '' });
+    return ok({ enabled: false, provider: 'math', captchaId: '', svg: '', slider: null });
   }),
 
   // 登录：Demo 模式按身份安全设置演示拒绝模式——名额已满时返回冲突票据，确认后 resolveSessionConflict 签发

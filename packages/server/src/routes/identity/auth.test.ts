@@ -147,6 +147,8 @@ import { verifyToken } from '../../lib/jwt';
 import { resetAdminSubjectCache, authMiddleware } from '../../middleware/auth';
 import { dispatchInvalidation } from '../../lib/invalidation-bus';
 import { isSuperAdmin } from '../../lib/permissions';
+import { getSettings } from '../../lib/settings';
+import { SETTINGS_MODULES } from '@zenith/shared/settings';
 
 const dbMock = vi.mocked(db);
 
@@ -234,14 +236,44 @@ beforeEach(() => {
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
 describe('GET /api/auth/captcha', () => {
-  it('验证码关闭时返回 enabled: false', async () => {
+  it('验证码关闭时返回 enabled: false 与当前 provider，且禁用缓存', async () => {
     const app = buildApp();
     const res = await app.request('/api/auth/captcha');
     const body = await res.json();
 
     expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
     expect(body.code).toBe(0);
-    expect(body.data.enabled).toBe(false);
+    expect(body.data).toMatchObject({
+      enabled: false,
+      provider: 'math',
+      captchaId: '',
+      svg: '',
+      slider: null,
+    });
+  });
+
+  it('滑动拼图开启时返回背景图与拼图块，不泄漏目标坐标', async () => {
+    vi.mocked(getSettings).mockResolvedValueOnce({
+      ...SETTINGS_MODULES.auth.schema.parse({}),
+      captchaEnabled: true,
+      captchaProvider: 'slider',
+      captchaComplexity: 'medium',
+    });
+    const app = buildApp();
+    const res = await app.request('/api/auth/captcha');
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data).toMatchObject({
+      enabled: true,
+      provider: 'slider',
+      svg: '',
+    });
+    expect(body.data.slider.image).toMatch(/^data:image\/png;base64,/);
+    expect(body.data.slider.pieceImage).toMatch(/^data:image\/png;base64,/);
+    expect(body.data.slider).not.toHaveProperty('targetX');
+    expect(body.data.slider).not.toHaveProperty('tolerance');
   });
 });
 
@@ -261,10 +293,26 @@ describe('POST /api/auth/login - 失败防护', () => {
 
     expect(res.status).toBe(200);
     expect(body.code).toBe(0);
-    expect(body.data).toMatchObject({ captchaRequired: true });
+    expect(body.data).toMatchObject({ captchaRequired: true, provider: 'math', slider: null });
     expect(body.data.svg).toContain('<svg');
     // 挑战在凭据校验之前返回：既不算一次失败，也不锁定账号
     expect(recordLoginFailure).not.toHaveBeenCalled();
+  });
+
+  it('失败防线在滑动拼图模式下返回滑块挑战', async () => {
+    const authDefaults = SETTINGS_MODULES.auth.schema.parse({});
+    vi.mocked(getSettings)
+      .mockResolvedValueOnce({ ...authDefaults, captchaProvider: 'slider' })
+      .mockResolvedValueOnce(SETTINGS_MODULES.identitySecurity.schema.parse({}))
+      .mockResolvedValueOnce({ ...authDefaults, captchaProvider: 'slider' });
+    vi.mocked(checkLoginGuard).mockResolvedValueOnce(true);
+    const app = buildApp();
+    const res = await app.request('/api/auth/login', post(CREDENTIALS));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data).toMatchObject({ captchaRequired: true, provider: 'slider', svg: '' });
+    expect(body.data.slider.image).toMatch(/^data:image\/png;base64,/);
   });
 
   it('携带的验证码校验失败 → 400 验证码错误或已过期', async () => {

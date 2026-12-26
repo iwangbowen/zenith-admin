@@ -133,7 +133,7 @@ import { randomBytes } from 'node:crypto';
 import { config } from '../../config';
 import { sendMail } from '../../lib/email';
 import { isSuperAdmin, getUserPermissions, getUserPermissionBoundary } from '../../lib/permissions';
-import { verifyCaptcha } from '../../lib/captcha';
+import { hasCaptchaAnswer, verifyCaptcha } from '../../lib/captcha';
 import { issueLoginCaptchaChallenge } from '../../lib/login-captcha-challenge';
 import { isPlatformAdmin, isTenantActive, isTenantExpired } from '../../lib/tenant';
 import { checkSubjectLiveness, loadSubjectRow } from '../../lib/subject-liveness';
@@ -165,6 +165,8 @@ export interface LoginInput {
   password: string;
   captchaId?: string;
   captchaCode?: string;
+  captchaOffset?: number;
+  captchaDurationMs?: number;
   tenantCode?: string;
   ip: string;
   ua: string;
@@ -394,9 +396,8 @@ export async function login(input: LoginInput) {
   // 全局开关开启时本次请求已消费一次验证码，失败防护命中时不再要求第二次
   const captchaSatisfied = auth.captchaEnabled;
   if (auth.captchaEnabled) {
-    if (!input.captchaId || !input.captchaCode) throw new HTTPException(400, { message: '请输入验证码' });
-    if (!(await verifyCaptcha(input.captchaId, input.captchaCode)))
-      throw new HTTPException(400, { message: '验证码错误或已过期' });
+    if (!hasCaptchaAnswer(input)) throw new HTTPException(400, { message: '请输入验证码' });
+    if (!(await verifyCaptcha(input))) throw new HTTPException(400, { message: '验证码错误或已过期' });
   }
 
   let tenantId: number | null = null;
@@ -414,10 +415,10 @@ export async function login(input: LoginInput) {
   // 失败防护：该来源（或整个账号）失败过多时要求验证码。账号永不被锁定——
   // 否则攻击者只要知道用户名，用任意 IP 刷失败次数就能把真正的用户关在门外。
   if (!captchaSatisfied && (await checkLoginGuard(input.username, input.ip, tenantId))) {
-    if (!input.captchaId || !input.captchaCode) {
+    if (!hasCaptchaAnswer(input)) {
       return issueLoginCaptchaChallenge('为确认真实用户操作，请先输入验证码');
     }
-    if (!(await verifyCaptcha(input.captchaId, input.captchaCode))) {
+    if (!(await verifyCaptcha(input))) {
       throw new HTTPException(400, { message: '验证码错误或已过期' });
     }
   }

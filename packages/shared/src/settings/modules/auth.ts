@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { CAPTCHA_PROVIDERS } from '../../core/captcha';
 import { CAPTCHA_COMPLEXITIES } from '../constants';
 import { defineSettingsModule } from '../module-def';
 
@@ -13,6 +14,10 @@ export const authSettingsSchema = z
       .enum(CAPTCHA_COMPLEXITIES)
       .default('medium')
       .meta({ title: '验证码复杂度', description: '仅在开启登录验证码后生效' }),
+    captchaProvider: z
+      .enum(CAPTCHA_PROVIDERS)
+      .default('math')
+      .meta({ title: '验证码类型', description: '登录验证码使用算术题或滑动拼图' }),
     allowRegistration: z.boolean().default(false).meta({ title: '开放注册', description: '是否允许新用户自助注册' }),
     forgotPasswordEnabled: z
       .boolean()
@@ -34,6 +39,7 @@ export const authSettingsModule = defineSettingsModule({
   visibility: {
     captchaEnabled: 'public',
     captchaComplexity: 'public',
+    captchaProvider: 'public',
     allowRegistration: 'public',
     forgotPasswordEnabled: 'public',
   },

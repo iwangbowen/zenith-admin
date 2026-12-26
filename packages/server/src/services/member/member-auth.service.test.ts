@@ -63,12 +63,21 @@ vi.mock('../../lib/member-context', () => ({
 vi.mock('../../lib/login-captcha-challenge', () => ({
   issueLoginCaptchaChallenge: vi.fn(async (message: string) => ({
     captchaRequired: true,
+    provider: 'math',
     captchaId: 'mock-captcha-id',
     svg: '<svg/>',
+    slider: null,
     message,
   })),
 }));
-vi.mock('../../lib/captcha', () => ({ verifyCaptcha: vi.fn().mockResolvedValue(false) }));
+vi.mock('../../lib/captcha', () => ({
+  verifyCaptcha: vi.fn().mockResolvedValue(false),
+  hasCaptchaAnswer: (input: { captchaId?: string; captchaCode?: string; captchaOffset?: number }) =>
+    Boolean(
+      input.captchaId?.trim() &&
+      (input.captchaCode?.trim() || (typeof input.captchaOffset === 'number' && Number.isInteger(input.captchaOffset))),
+    ),
+}));
 
 vi.mock('../../lib/logger', () => ({
   default: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
@@ -251,7 +260,12 @@ describe('loginMember - 账号密码', () => {
   it('该来源已进入验证码防护 → 返回验证码挑战（不锁定账号、不查库）', async () => {
     vi.mocked(checkMemberLoginGuard).mockResolvedValueOnce(true);
     const result = await loginMember(input);
-    expect(result).toMatchObject({ captchaRequired: true, captchaId: 'mock-captcha-id' });
+    expect(result).toMatchObject({
+      captchaRequired: true,
+      provider: 'math',
+      captchaId: 'mock-captcha-id',
+      slider: null,
+    });
     expect(dbMock.select).not.toHaveBeenCalled();
   });
 
@@ -267,6 +281,26 @@ describe('loginMember - 账号密码', () => {
     dbMock.select.mockReturnValueOnce(createChain([makeMember()]));
     const result = await loginMember({ ...input, captchaId: 'x', captchaCode: '1234' });
     expect(result).toMatchObject({ member: { id: 1 } });
+  });
+
+  it('滑块挑战按 captchaOffset 校验并透传耗时', async () => {
+    vi.mocked(checkMemberLoginGuard).mockResolvedValueOnce(true);
+    vi.mocked(verifyCaptcha).mockResolvedValueOnce(true);
+    dbMock.select.mockReturnValueOnce(createChain([makeMember()]));
+    const result = await loginMember({
+      ...input,
+      captchaId: 'slider-id',
+      captchaOffset: 128,
+      captchaDurationMs: 420,
+    });
+    expect(result).toMatchObject({ member: { id: 1 } });
+    expect(verifyCaptcha).toHaveBeenCalledWith(
+      expect.objectContaining({
+        captchaId: 'slider-id',
+        captchaOffset: 128,
+        captchaDurationMs: 420,
+      }),
+    );
   });
 
   it('封禁账号 → 403 账号已被封禁', async () => {

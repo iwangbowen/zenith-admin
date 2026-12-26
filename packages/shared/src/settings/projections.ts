@@ -13,6 +13,7 @@ export const publicSettingsSchema = z
     auth: authSettingsSchema.pick({
       captchaEnabled: true,
       captchaComplexity: true,
+      captchaProvider: true,
       allowRegistration: true,
       forgotPasswordEnabled: true,
     }),
@@ -27,6 +28,7 @@ export const mySettingsSchema = z
     auth: authSettingsSchema.pick({
       captchaEnabled: true,
       captchaComplexity: true,
+      captchaProvider: true,
       allowRegistration: true,
       forgotPasswordEnabled: true,
     }),

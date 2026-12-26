@@ -9,6 +9,7 @@ import {
   queryBool,
   queryEnum,
 } from '../../core/api-schemas';
+import { captchaChallengeSchema } from '../../core/captcha';
 import { defineContract, op } from '../../core/contract';
 import { userPreferencesDocumentSchema } from '../../preferences';
 import { operationLogSchema } from '../../platform/contracts/operation-logs';
@@ -47,8 +48,7 @@ import { userSchema } from './users';
 export const captchaSchema = z
   .object({
     enabled: z.boolean().meta({ example: true }),
-    captchaId: z.string().meta({ example: 'uuid-xxx' }),
-    svg: z.string().meta({ example: '<svg>...</svg>' }),
+    ...captchaChallengeSchema.shape,
   })
   .meta({ id: 'Captcha' });
 
@@ -96,8 +96,7 @@ export type MfaLoginChallenge = z.infer<typeof mfaLoginChallengeSchema>;
 export const loginCaptchaChallengeSchema = z
   .object({
     captchaRequired: z.literal(true),
-    captchaId: z.string().meta({ example: 'uuid-xxx' }),
-    svg: z.string().meta({ example: '<svg>...</svg>' }),
+    ...captchaChallengeSchema.shape,
     message: z.string().meta({ description: '给用户的说明文案' }),
   })
   .meta({ id: 'LoginCaptchaChallenge' });

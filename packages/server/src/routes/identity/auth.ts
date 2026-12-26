@@ -1,7 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { authContract } from '@zenith/shared/identity';
 import { authRateLimit, captchaRateLimit, sensitiveRateLimit } from '../../middleware/rate-limit';
-import { generateCaptcha, resolveCaptchaComplexity } from '../../lib/captcha';
+import { generateCaptcha, resolveCaptchaComplexity, resolveCaptchaProvider } from '../../lib/captcha';
 import { getSettings } from '../../lib/settings';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
@@ -53,10 +53,14 @@ const auth = new OpenAPIHono({ defaultHook: validationHook });
 const captchaRoute = defineContractRoute(authContract.captcha, {
   middleware: [captchaRateLimit] as const,
   handler: async (c) => {
-    const { captchaEnabled, captchaComplexity } = await getSettings('auth');
-    if (!captchaEnabled) return c.json(okBody({ enabled: false, captchaId: '', svg: '' }), 200);
-    const result = await generateCaptcha(resolveCaptchaComplexity(captchaComplexity));
-    return c.json(okBody({ enabled: true, captchaId: result.captchaId, svg: result.captchaImage }), 200);
+    const { captchaEnabled, captchaComplexity, captchaProvider } = await getSettings('auth');
+    const provider = resolveCaptchaProvider(captchaProvider);
+    c.header('Cache-Control', 'no-store');
+    if (!captchaEnabled) {
+      return c.json(okBody({ enabled: false, provider, captchaId: '', svg: '', slider: null }), 200);
+    }
+    const result = await generateCaptcha(provider, resolveCaptchaComplexity(captchaComplexity));
+    return c.json(okBody({ enabled: true, ...result }), 200);
   },
 });
 

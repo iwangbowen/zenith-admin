@@ -49,7 +49,7 @@ import {
   type MemberLoginResult,
   type MemberLoginResponse,
 } from '@zenith/shared/member';
-import { verifyCaptcha } from '../../lib/captcha';
+import { hasCaptchaAnswer, verifyCaptcha } from '../../lib/captcha';
 import { issueLoginCaptchaChallenge } from '../../lib/login-captcha-challenge';
 import { ANALYTICS_EVENT_NAMES } from '@zenith/shared/analytics';
 import { isTenantActive } from '../../lib/tenant';
@@ -381,10 +381,10 @@ export async function loginMember(input: MemberLoginServiceInput): Promise<Membe
     // 达阈值要求验证码而不是锁定账号——否则任何知道会员账号的人都能把他关在门外
     const account = input.account.trim().toLowerCase();
     if (await checkMemberLoginGuard(account, input.ip)) {
-      if (!input.captchaId || !input.captchaCode) {
+      if (!hasCaptchaAnswer(input)) {
         return issueLoginCaptchaChallenge('为确认真实用户操作，请先输入验证码');
       }
-      if (!(await verifyCaptcha(input.captchaId, input.captchaCode))) {
+      if (!(await verifyCaptcha(input))) {
         throw new HTTPException(400, { message: '验证码错误或已过期' });
       }
     }

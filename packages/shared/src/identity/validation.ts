@@ -30,6 +30,8 @@ export const loginSchema = z.object({
   password: z.string().min(6, '密码至少6个字符').max(64),
   captchaId: z.string().optional(),
   captchaCode: z.string().optional(),
+  captchaOffset: z.number().int().min(0).max(1000).optional(),
+  captchaDurationMs: z.number().int().min(0).max(600000).optional(),
   tenantCode: z.string().max(50).optional(),
   deviceInfo: loginDeviceInfoSchema.optional(),
   deviceId: z.string().max(128).optional(),

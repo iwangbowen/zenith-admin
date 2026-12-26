@@ -30,5 +30,10 @@ export const CAPTCHA_COMPLEXITY_LABELS: Record<CaptchaComplexity, string> = {
   high: '高（干扰强、识别难度高）',
 };
 
+export const CAPTCHA_PROVIDER_LABELS: Record<'math' | 'slider', string> = {
+  math: '算术验证码',
+  slider: '滑动拼图',
+};
+
 /** 模块名保留字：与 `/api/settings` 下的固定端点路径冲突，禁止用作模块 key / 路径 */
 export const SETTINGS_RESERVED_MODULE_NAMES = ['public', 'me'] as const;

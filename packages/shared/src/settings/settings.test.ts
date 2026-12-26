@@ -38,6 +38,13 @@ import {
 } from './resolve';
 
 describe('settings registry', () => {
+  it('登录验证码提供方默认 math，并进入公开设置投影', () => {
+    const defaults = SETTINGS_MODULES.auth.schema.parse({});
+    expect(defaults.captchaProvider).toBe('math');
+    expect(publicSettingsSchema.shape.auth.shape.captchaProvider).toBeDefined();
+    expect(mySettingsSchema.shape.auth.shape.captchaProvider).toBeDefined();
+  });
+
   it('通过全部启动自检（默认文档可解析且幂等、无敏感字段名、路径唯一）', () => {
     expect(validateSettingsRegistry()).toEqual([]);
   });
