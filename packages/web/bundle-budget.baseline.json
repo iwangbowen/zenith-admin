@@ -170,11 +170,11 @@
     },
     {
       "metric": "member.html.maxTotalJsChunks",
-      "value": 62,
+      "value": 64,
       "owner": "@frontend",
-      "reason": "v4.6.0 TanStack Router 入口分包使 member 入口全部 JS chunk 数实测 62（预算上限 75）",
+      "reason": "v4.6.0 TanStack Router 入口分包使 member 入口全部 JS chunk 数实测 62；v4.20.0 浏览器 OpenTelemetry 按需加载新增 2 个 chunk，实测 64（预算上限 75）",
       "expires": "2027-12-31",
-      "tracking": "v4.6.0 TanStack Router 入口预算例外"
+      "tracking": "v4.6.0 TanStack Router 入口预算例外 / v4.20.0 浏览器 OpenTelemetry 遥测"
     },
     {
       "metric": "member.html.maxTotalJsMB",
@@ -194,11 +194,11 @@
     },
     {
       "metric": "approval.html.maxTotalJsChunks",
-      "value": 165,
+      "value": 167,
       "owner": "@frontend",
-      "reason": "v4.6.0 TanStack Router 入口分包与工作区直接依赖显式声明后 approval 入口全部 JS chunk 数实测 165（预算上限 190）",
+      "reason": "v4.6.0 TanStack Router 入口分包与工作区直接依赖显式声明后 approval 入口全部 JS chunk 数实测 165；v4.20.0 浏览器 OpenTelemetry 按需加载新增 2 个 chunk，实测 167（预算上限 190）",
       "expires": "2027-12-31",
-      "tracking": "v4.6.0 TanStack Router 入口预算例外"
+      "tracking": "v4.6.0 TanStack Router 入口预算例外 / v4.20.0 浏览器 OpenTelemetry 遥测"
     },
     {
       "metric": "totals.maxJsChunks",

@@ -110,3 +110,5 @@ v4.14.0 统一写命令与幂等（Command Kernel）接入后，Web 端公共请
 v4.17.0 命令恢复账本与统一客户端接入后，按 CI 同一配置构建实测：`index.html` 关键路径 337.9 KB gz / 认证首屏 1,064.3 KB gz，`approval.html` 关键路径 250.3 KB gz。预算校准为 `index.html` 认证首屏 1,070 KB gz、`approval.html` 关键路径 255 KB gz，对应基线例外同步记录在 `packages/web/bundle-budget.baseline.json`。
 
 v4.18.0 自研滑动拼图验证码接入登录首屏后，按 CI 同一配置构建实测：`index.html` 关键路径 341.3 KB gz。预算校准为 `index.html` 关键路径 345 KB gz，对应基线例外同步记录在 `packages/web/bundle-budget.baseline.json`。
+
+v4.20.0 浏览器端 OpenTelemetry 遥测按需加载接入后，按 CI 同一配置构建实测：`member.html` 全部 JS 64 个 chunk、`approval.html` 全部 JS 167 个 chunk（各新增 2 个按需加载 chunk），均仍在硬预算内；基线例外同步放宽至 64 / 167，记录在 `packages/web/bundle-budget.baseline.json`。
