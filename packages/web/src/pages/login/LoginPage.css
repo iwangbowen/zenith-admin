@@ -7,7 +7,10 @@
 .login-page {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
   position: relative;
   background: linear-gradient(180deg, #f8fbfe 0%, #f4f8fc 55%, #f1f5fa 100%);
 }
@@ -625,12 +628,8 @@ body[theme-mode='dark'] .oauth-btn {
   }
 }
 
-@media (--md-down) {
-  .login-topbar {
-    padding: 18px 24px;
-    justify-content: center;
-  }
-
+/* 视口不足时隐藏左侧品牌区，避免卡片与 Hero 横向溢出 */
+@media (--lg-down) {
   .login-main {
     flex-direction: column;
     padding: 8px 20px 32px;
@@ -644,6 +643,13 @@ body[theme-mode='dark'] .oauth-btn {
   .login-card {
     width: 100%;
     max-width: 440px;
+  }
+}
+
+@media (--md-down) {
+  .login-topbar {
+    padding: 18px 24px;
+    justify-content: center;
   }
 }
 
