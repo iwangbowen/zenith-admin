@@ -10,7 +10,7 @@
 | 数据粒度 | 每个执行器与每次运行日志 | 每次任务的状态、进度、断点、结果、行级明细 |
 | 主要使用者 | 管理员 / 运维 | 业务用户查看自己的任务，管理员监控全局任务 |
 
-任务中心使用 `async-tasks.interactive`、`async-tasks.batch` 和 `async-tasks.maintenance` 三条共享队列。本地并发默认分别为 4、2、1，可通过 `ASYNC_TASK_CONCURRENCY_*` 调整。任务实例在「系统设置 → 任务中心」查看。
+任务中心使用 `async-tasks.interactive`、`async-tasks.batch` 和 `async-tasks.maintenance` 三条共享队列。队列启用独立 `partition`、`notify: true`（Worker 监听 LISTEN/NOTIFY），完成态保留 1 天。本地并发默认分别为 4、2、1，可通过 `ASYNC_TASK_CONCURRENCY_*` 调整；跨节点租户组并发默认同为 4、2、1，可通过 `ASYNC_TASK_GROUP_CONCURRENCY_*` 调低，按 `group.id = tenant:<tenantId>` 限制单租户在全部节点上的并发，避免占满整条车道。作业级 `expireInSeconds` 按 handler 执行超时加 60 秒余量推导（上限 14 天），租户任务不附组时不设组并发。任务实例在「系统设置 → 任务中心」查看。
 
 ## 架构
 

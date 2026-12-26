@@ -55,19 +55,18 @@ Worker 对账时将失联节点的 `running` 记录关闭为失败。
 
 | 概念 | 实现 |
 | --- | --- |
-| 队列 | `cron-jobs`（业务定时任务）与 `system-recurring`（系统级周期任务），policy `stately`，`heartbeatSeconds: 60`，排队保留 7 天、完成后 1 天删除（执行历史以 `cron_job_logs` / `system_scheduler_runs` 为准），积压超过 200 条触发 `queue_backlog` 警告 |
+| 队列 | `cron-jobs`（业务定时任务）与 `system-recurring`（系统级周期任务），policy `stately`，`heartbeatSeconds: 60`，排队保留 7 天、完成后 1 天删除（执行历史以 `cron_job_logs` / `system_scheduler_runs` 为准），积压超过 200 条触发 `queue_backlog` 警告；队列启用 `notify: true` 配合 LISTEN/NOTIFY 低延迟唤醒，Worker 启用 `burstWhenBatchFull` 在取满时连续取空 |
 | 任务 → schedule | 每个启用任务是所属队列上的一条 keyed schedule（业务任务 `key = jobId`，系统任务 `key = 任务名`），`schedule()` 按 (队列, key) 幂等 upsert；停用 / 删除时 `unschedule(key)` 并取消其尚未开始的作业 |
 | 不重叠执行 | 作业带 `singletonKey = key`，`stately` 保证同一任务最多「1 条排队 + 1 条执行中」：执行时间超过周期只补跑一次，不会无限积压 |
-| 重试 / 超时 | 作业级参数显式下发，不依赖队列默认值：业务任务按自身 `retryLimit` / `retryDelay` / `retryBackoff`（含 `retryLimit: 0`），系统任务固定 `retryLimit: 0`（幂等扫描，等下一周期）；超时由 worker 内按 `monitorTimeout` 判定并记为 `timeout`，pg-boss 的 `expireInSeconds` 只作兜底（`monitorTimeout + 30s`，未配置超时时取上限 24 小时，避免默认 15 分钟过期把正常执行的作业判死后重叠执行） |
-| worker | 每个 worker 角色进程对每条队列只 `work()` 一次，`localConcurrency: 8`（8 个轮询 worker 各取 1 条），执行期间自动续心跳；进程崩溃后作业在 60 秒内被判定失联并按重试策略处理 |
-| 手动执行 | `send()` 同 key 作业，本进程持有 worker 时 `notifyWorker()` 立刻取用（api 角色无本地 worker，由 worker 进程按轮询间隔领取）；该任务已有排队作业时本次触发与之合并，只返回提示 |
-| 进程角色 | 迁移步骤安装 pg-boss schema、准备共享队列并应用系统调度默认配置。API 与 Worker 装配同一份目录并验证队列。API 负责投递和调度管理；Worker 绑定共享消费者和账本扫描。节点亲和任务由资源所在进程执行。节点心跳记录角色，节点 ID 为 `hostname:pid` |
-| 调度对账 | 持有对账权的 Worker 同步启用任务与 schedule。仍有作业的未声明共享队列保留并告警，部署时显式退役。节点亲和队列按心跳回收，系统任务 `scheduler-node-queue-gc` 每十分钟补做回收与对账。已有队列策略与声明冲突时迁移报错，保留队列内容 |
+| 重试 / 超时 | 作业级参数显式下发，不依赖队列默认值：业务任务按自身 `retryLimit` / `retryDelay` / `retryBackoff`（含 `retryLimit: 0`），系统任务固定 `retryLimit: 0`（幂等扫描，等下一周期）；超时由 worker 内按 `monitorTimeout` 判定并记为 `timeout`，pg-boss 的 `expireInSeconds` 只作兜底（`monitorTimeout + 30s`，未配置超时时取 pg-boss 上限 14 天，避免默认 15 分钟过期把正常执行的作业判死后重叠执行） |
+| worker | 每个 worker 角色进程对每条队列只 `work()` 一次，`localConcurrency: 8`（8 个轮询 worker 各取 1 条），`burstWhenBatchFull: true`，执行期间自动续心跳；进程崩溃后作业约 1~2 分钟内被判定失联并按重试策略处理 |
+| 手动执行 | `send()` 同 key 作业，本进程持有 worker 时 `notifyWorker()` 立刻取用；队列 `notify: true` + LISTEN/NOTIFY 会让任意进程（含 API 角色）写入的作业毫秒级唤醒 Worker，轮询仍作为兜底；该任务已有排队作业时本次触发与之合并，只返回提示 |
+| 进程角色 | 迁移步骤安装 pg-boss schema、准备共享队列与支撑队列（含死信队列）并应用系统调度默认配置。API 与 Worker 装配同一份目录并校验队列策略、分区、通知与死信声明。API 负责投递和调度管理；Worker 绑定共享消费者和账本扫描。节点亲和任务由资源所在进程执行。节点心跳记录角色，节点 ID 为 `hostname:pid` |
+| 调度对账 | 持有对账权的 Worker 同步启用任务与 schedule。仍有作业的未声明共享队列保留并告警，部署时显式退役。节点亲和队列按心跳回收，系统任务 `scheduler-node-queue-gc` 每十分钟补做回收与对账。已有队列策略或分区配置与声明冲突时迁移报错，保留队列内容；`partition` 不可热改，需重建队列后再迁移 |
 
-**Cron 表达式精度**：pg-boss 每 30 秒评估一次 schedule，只支持分钟级。管理端保存的 6 段表达式（含秒位）
-在注册到 pg-boss 与计算「下次执行 / 未按计划执行」时统一经 `toMinuteCron()` 去掉秒位
-（`packages/shared/src/platform/cron-expression.ts`），秒位非 0 的任务会在列表中提示「秒位不生效」。
-需要秒级节奏的工作应交给任务中心或专用 worker，定时任务只负责分钟级触发。
+**Cron / 规则表达式与补齐策略**：管理端支持 5/6 段 Cron 与 RFC 5545 RRULE（`FREQ=` 或 `DTSTART/RRULE` 行），并可按任务选择 `schedulePrecision: minute | second` 与 `missedPolicy: skip | once`。
+分钟级（默认）注册到 pg-boss 前通过 `schedulerExpression()` 去掉 6 段表达式的秒位；秒级保留 6 段表达式并设置 `precision: 'second'`，按秒触发；RRULE 原样注册并由 pg-boss 按规则求值。校验与下次执行预览统一走 pg-boss 的 `previewSchedule()`（未初始化调度器时测试回退 cron-parser），列表的 `nextRunAt`、统计概览与「未按计划执行」检测使用同一时区与表达式口径。
+`missedPolicy: once` 用于补跑停机 / 部署期间错过的最近一次触发（pg-boss 只发一条，不区分迟到）；默认 `skip` 等下一周期。系统周期任务 `data-retention`、`license-inspection`、`tenant-expiry-check` 已显式开启 `once`，其余扫描型任务保持默认跳过；RRULE 任务暂不参与「未按计划执行」推导。
 
 ### 调度器健康
 
@@ -80,8 +79,21 @@ Worker 对账时将失联节点的 `running` 记录关闭为失败。
 | `bamPending` / `bamFailed` | `boss.getBamStatus()` 后台异步迁移（大索引重建等）计数；失败进 `bam_failed` 警告 |
 | `scheduleMissing` / `scheduleOrphans` | 只读对账 `cron_jobs` 与 `getSchedules('cron-jobs')`：启用却无 schedule 的任务、有 schedule 却已停用 / 不存在的 key |
 
-运维警告（`boss.on('warning')`，含 `queue_backlog` / `xmin_horizon` / `index_bloat` 等）同时开启 `persistWarnings`
+运维警告（`boss.on('warning')`，含 `queue_backlog` / `queue_paused` / `listen_notify_unavailable` / `xmin_horizon` / `index_bloat` 等）同时开启 `persistWarnings`
 落到 `pgboss.warning` 表保留 7 天，各节点最近 20 条随心跳写入 `system_scheduler_nodes.metadata`，概览合并所有在线节点展示。
+实例启用 `useListenNotify`（监听连接计入连接预算 `listen: 2`）与 `persistQueueStats`（队列统计保留 7 天），并设置 `instanceName` 区分 api / worker；
+`GET /api/system-scheduler/runtime` 返回队列运行时快照（暂停态、死信、通知、分区、`readyOldestSeconds`、等待 / 执行 P95、吞吐增量）、pg-boss 实例注册表与持久化警告。
+
+队列运维接口位于 `/api/system-scheduler/queues/{name}`：
+
+| 方法与路径 | 权限 | 说明 |
+| --- | --- | --- |
+| `POST /api/system-scheduler/queues/{name}/pause` | `system:scheduler:run` | 暂停领取新作业；进行中作业继续完成，生产端仍可继续入队 |
+| `POST /api/system-scheduler/queues/{name}/resume` | `system:scheduler:run` | 恢复领取并唤醒本队列 Worker |
+| `POST /api/system-scheduler/queues/{name}/redrive` | `system:scheduler:run` | 重放死信队列（`limit` 默认 1000，可指定 `sourceName`）；仅网盘渲染直连队列配置死信队列 `drive-renditions-dlq` |
+| `GET /api/system-scheduler/queues/{name}/failed-jobs` | `system:scheduler:view` | 使用 `findJobs(where, orderBy)` 查询队列失败作业（按完成时间倒序） |
+
+作业监控页的队列表展示暂停、NOTIFY、独立分区、延迟分位与死信数量，并提供暂停 / 恢复 / 重放按钮。
 
 ## Handler Registry
 
@@ -190,13 +202,13 @@ Worker 对账时将失联节点的 `running` 记录关闭为失败。
 
 | name | 标题 | 模块 | 载体 |
 | --- | --- | --- | --- |
-| `async-tasks.interactive` / `.batch` / `.maintenance` | 异步任务执行 Worker（三车道） | 任务中心 | 普通队列，本地并发默认 4/2/1 |
+| `async-tasks.interactive` / `.batch` / `.maintenance` | 异步任务执行 Worker（三车道） | 任务中心 | 独立分区、`notify: true`、完成态保留 1 天，本地并发默认 4/2/1，租户组并发默认 4/2/1（`ASYNC_TASK_GROUP_CONCURRENCY_*`） |
 | `domain-event-outbox` | 领域事件派发 | 平台 | 账本执行池，4 槽、2 秒轮询 |
 | `domain-event-outbox-analytics` | 权威事件分析 | 平台 | 账本执行池，1 槽、2 秒轮询 |
 | `workflow-ledger` | 工作流推进 Worker | 工作流 | 账本执行池，4 槽、2 秒轮询 |
 | `workflow-ledger-outbound` | 工作流事件与外呼 Worker | 工作流 | 账本执行池，4 槽、2 秒轮询 |
 | `app-webhook-deliveries` | 应用 Webhook 投递 | 开放平台 | 账本执行池，10 槽、2 秒轮询 |
-| `drive-renditions` | 网盘渲染产物 | 企业网盘 | 普通队列 |
+| `drive-renditions` | 网盘渲染产物 | 企业网盘 | `retryLimit: 3`、`heartbeatSeconds: 60`、死信队列 `drive-renditions-dlq`，失败后可运维重放 |
 
 工作流执行池共享 `workflow_jobs` 账本，按类型分别领取到期记录；分池、优先级公平领取、轮次 / 租约与重试回执见[作业执行与恢复](../workflow/jobs.md)。
 `workflow-jobs-drain` 每分钟回收失效租约并补投唤醒，不执行业务 handler。
