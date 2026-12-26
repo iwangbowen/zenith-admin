@@ -12,7 +12,7 @@ const PHONE_REGEX = /^1[3-9]\d{9}$/;
 
 export default function LoginPage() {
   const navigate = useMemberNavigate();
-  const { login } = useMemberAuth();
+  const { login, verifyCaptcha } = useMemberAuth();
   const { counting, send } = useSmsCode('login');
   const [tab, setTab] = useState<'password' | 'sms'>('password');
   const [loading, setLoading] = useState(false);
@@ -24,14 +24,46 @@ export default function LoginPage() {
   const [captcha, setCaptcha] = useState<LoginCaptchaChallenge | null>(null);
   const [captchaCode, setCaptchaCode] = useState('');
   const [sliderAnswer, setSliderAnswer] = useState<SliderCaptchaResult | null>(null);
+  const [sliderToken, setSliderToken] = useState<string | null>(null);
+  const [verifyingSlider, setVerifyingSlider] = useState(false);
+
+  const handleSliderRelease = async (result: SliderCaptchaResult) => {
+    if (!captcha || captcha.provider !== 'slider' || verifyingSlider) return;
+    const captchaId = captcha.captchaId;
+    setSliderToken(null);
+    setVerifyingSlider(true);
+    try {
+      const verified = await verifyCaptcha({
+        captchaId,
+        captchaOffset: result.offset,
+        captchaDurationMs: result.durationMs,
+      });
+      if (verified.verified) {
+        setSliderToken(verified.captchaToken);
+        return;
+      }
+      setCaptcha({ captchaRequired: true, ...verified.challenge, message: verified.message });
+      setCaptchaCode('');
+      setSliderAnswer(null);
+      setSliderToken(null);
+      Toast.warning(verified.message);
+    } catch {
+      setSliderAnswer(null);
+      setSliderToken(null);
+      Toast.error('验证码校验失败，请重试');
+    } finally {
+      setVerifyingSlider(false);
+    }
+  };
 
   const handleLogin = async () => {
+    if (verifyingSlider) return;
     if (tab === 'password') {
       if (!account || !password) {
         Toast.warning('请输入账号和密码');
         return;
       }
-      if (captcha?.provider === 'slider' && !sliderAnswer) {
+      if (captcha?.provider === 'slider' && !sliderToken && !sliderAnswer) {
         Toast.warning('请拖动滑块完成验证');
         return;
       }
@@ -51,12 +83,16 @@ export default function LoginPage() {
             account,
             password,
             ...(captcha
-              ? captcha.provider === 'slider' && sliderAnswer
-                ? {
-                    captchaId: captcha.captchaId,
-                    captchaOffset: sliderAnswer.offset,
-                    captchaDurationMs: sliderAnswer.durationMs,
-                  }
+              ? captcha.provider === 'slider'
+                ? sliderToken
+                  ? { captchaId: captcha.captchaId, captchaToken: sliderToken }
+                  : sliderAnswer
+                    ? {
+                        captchaId: captcha.captchaId,
+                        captchaOffset: sliderAnswer.offset,
+                        captchaDurationMs: sliderAnswer.durationMs,
+                      }
+                    : { captchaId: captcha.captchaId, captchaCode }
                 : { captchaId: captcha.captchaId, captchaCode }
               : {}),
           }
@@ -68,6 +104,7 @@ export default function LoginPage() {
         setCaptcha(res.data);
         setCaptchaCode('');
         setSliderAnswer(null);
+        setSliderToken(null);
         Toast.warning(res.data.message);
         return;
       }
@@ -78,6 +115,7 @@ export default function LoginPage() {
         setCaptcha(null);
         setCaptchaCode('');
         setSliderAnswer(null);
+        setSliderToken(null);
       }
       Toast.error(res.message || '登录失败');
     }
@@ -131,7 +169,9 @@ export default function LoginPage() {
                 value={captchaCode}
                 onChange={setCaptchaCode}
                 onSliderChange={setSliderAnswer}
-                disabled={loading}
+                onSliderRelease={(result) => void handleSliderRelease(result)}
+                sliderVerified={Boolean(sliderToken)}
+                disabled={loading || verifyingSlider}
                 onEnterPress={handleLogin}
               />
             )}

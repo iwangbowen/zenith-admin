@@ -167,6 +167,7 @@ export interface LoginInput {
   captchaCode?: string;
   captchaOffset?: number;
   captchaDurationMs?: number;
+  captchaToken?: string;
   tenantCode?: string;
   ip: string;
   ua: string;

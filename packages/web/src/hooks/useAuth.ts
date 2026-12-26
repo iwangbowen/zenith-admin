@@ -14,6 +14,8 @@ export interface LoginOptions {
   captchaOffset?: number;
   /** 滑块验证码耗时（毫秒） */
   captchaDurationMs?: number;
+  /** 滑块松手预校验通过后的一次性凭证 */
+  captchaToken?: string;
 }
 
 export interface SwitchAccountResult {

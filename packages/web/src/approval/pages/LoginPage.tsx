@@ -22,6 +22,8 @@ export default function LoginPage({ returnTo: returnToParam }: Readonly<{ return
   const [challenge, setChallenge] = useState<Exclude<LoginResult, { token: unknown }> | null>(null);
   const [code, setCode] = useState('');
   const [sliderAnswer, setSliderAnswer] = useState<SliderCaptchaResult | null>(null);
+  const [sliderToken, setSliderToken] = useState<string | null>(null);
+  const [verifyingSlider, setVerifyingSlider] = useState(false);
   const captchaQuery = usePublicCaptcha({ client: approvalRequest, skipAuth: true, silent: true });
   const captchaEnabled = captchaQuery.data?.enabled ?? false;
   const initialCaptcha: LoginCaptchaChallenge | null =
@@ -40,10 +42,12 @@ export default function LoginPage({ returnTo: returnToParam }: Readonly<{ return
 
   useEffect(() => {
     setSliderAnswer(null);
+    setSliderToken(null);
   }, [activeCaptcha?.captchaId]);
 
   const refreshCaptcha = () => {
     setSliderAnswer(null);
+    setSliderToken(null);
     if (captchaEnabled) void captchaQuery.refetch();
   };
 
@@ -55,6 +59,38 @@ export default function LoginPage({ returnTo: returnToParam }: Readonly<{ return
       setChallenge(result);
       setCode('');
       setSliderAnswer(null);
+      setSliderToken(null);
+    }
+  };
+
+  const handleSliderRelease = async (result: SliderCaptchaResult) => {
+    if (!activeCaptcha || activeCaptcha.provider !== 'slider' || verifyingSlider) return;
+    const captchaId = activeCaptcha.captchaId;
+    setSliderToken(null);
+    setVerifyingSlider(true);
+    const options = { client: approvalRequest, skipAuth: true, silent: true };
+    try {
+      const verified = await api(
+        authContract.verifyCaptcha,
+        { body: { captchaId, captchaOffset: result.offset, captchaDurationMs: result.durationMs } },
+        options,
+      );
+      if (verified.verified) {
+        setSliderToken(verified.captchaToken);
+        setChallenge((current) => (current && 'captchaRequired' in current ? { ...current, message: '' } : current));
+        return;
+      }
+      setChallenge({ captchaRequired: true, ...verified.challenge, message: verified.message });
+      setCode('');
+      setSliderAnswer(null);
+      setSliderToken(null);
+    } catch (err) {
+      setSliderAnswer(null);
+      setSliderToken(null);
+      Toast.error((err instanceof ApiError && err.message) || '验证码校验失败，请重试');
+      refreshCaptcha();
+    } finally {
+      setVerifyingSlider(false);
     }
   };
 
@@ -64,7 +100,7 @@ export default function LoginPage({ returnTo: returnToParam }: Readonly<{ return
   }, [navigate, returnTo]);
 
   const submit = async () => {
-    if (!formApi.current || submitting) return;
+    if (!formApi.current || submitting || verifyingSlider) return;
     let values: { username: string; password: string };
     try {
       values = (await formApi.current.validate()) as { username: string; password: string };
@@ -72,7 +108,7 @@ export default function LoginPage({ returnTo: returnToParam }: Readonly<{ return
       return;
     }
     if (activeCaptcha) {
-      if (captchaProvider === 'slider' && !sliderAnswer) {
+      if (captchaProvider === 'slider' && !sliderToken && !sliderAnswer) {
         Toast.warning('请拖动滑块完成验证');
         return;
       }
@@ -104,12 +140,16 @@ export default function LoginPage({ returnTo: returnToParam }: Readonly<{ return
                 ...values,
                 os: await getPreciseOs(),
                 ...(activeCaptcha
-                  ? activeCaptcha.provider === 'slider' && sliderAnswer
-                    ? {
-                        captchaId: activeCaptcha.captchaId,
-                        captchaOffset: sliderAnswer.offset,
-                        captchaDurationMs: sliderAnswer.durationMs,
-                      }
+                  ? activeCaptcha.provider === 'slider'
+                    ? sliderToken
+                      ? { captchaId: activeCaptcha.captchaId, captchaToken: sliderToken }
+                      : sliderAnswer
+                        ? {
+                            captchaId: activeCaptcha.captchaId,
+                            captchaOffset: sliderAnswer.offset,
+                            captchaDurationMs: sliderAnswer.durationMs,
+                          }
+                        : { captchaId: activeCaptcha.captchaId, captchaCode: code }
                     : { captchaId: activeCaptcha.captchaId, captchaCode: code }
                   : {}),
               },
@@ -167,8 +207,10 @@ export default function LoginPage({ returnTo: returnToParam }: Readonly<{ return
                 <SliderCaptcha
                   key={activeCaptcha.captchaId}
                   slider={activeCaptcha.slider}
-                  disabled={submitting}
+                  disabled={submitting || verifyingSlider}
+                  verified={Boolean(sliderToken)}
                   onChange={setSliderAnswer}
+                  onRelease={(result) => void handleSliderRelease(result)}
                   onRefresh={captchaEnabled ? refreshCaptcha : undefined}
                 />
               ) : (
@@ -203,6 +245,7 @@ export default function LoginPage({ returnTo: returnToParam }: Readonly<{ return
           size="large"
           block
           loading={submitting}
+          disabled={verifyingSlider}
           style={{ marginTop: 12, height: 44 }}
           onClick={() => void submit()}
         >

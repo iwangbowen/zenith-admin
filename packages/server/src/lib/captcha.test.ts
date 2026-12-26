@@ -6,7 +6,14 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import redis from './redis';
-import { generateCaptcha, verifyCaptcha, resolveCaptchaComplexity, resolveCaptchaProvider } from './captcha';
+import {
+  generateCaptcha,
+  hasCaptchaAnswer,
+  verifyCaptcha,
+  verifySliderCaptchaAndIssueToken,
+  resolveCaptchaComplexity,
+  resolveCaptchaProvider,
+} from './captcha';
 
 const state = vi.hoisted(() => ({ store: new Map<string, string>() }));
 
@@ -166,6 +173,68 @@ describe('captcha', () => {
     expect(await verifyCaptcha({ captchaId, captchaCode: '' })).toBe(false);
     expect(await verifyCaptcha({ captchaId })).toBe(false);
     expect(redisMock.getdel).not.toHaveBeenCalled();
+  });
+
+  it('滑块松手预校验签发绑定 captchaId 的一次性凭证，凭证可登录一次', async () => {
+    const { captchaId } = await generateCaptcha('slider', 'medium');
+    const stored = storedSliderTarget();
+
+    const token = await verifySliderCaptchaAndIssueToken({
+      captchaId,
+      captchaOffset: stored.targetX,
+      captchaDurationMs: 600,
+    });
+    expect(token).toBeTruthy();
+    const [proofKey, proofTtl, proofValue] = redisMock.setex.mock.calls.at(-1) ?? [];
+    expect(proofKey).toBe(`zenith:captcha:proof:${token}`);
+    expect(proofTtl).toBe(5 * 60);
+    expect(proofValue).toBe(captchaId);
+    expect(hasCaptchaAnswer({ captchaId, captchaToken: token })).toBe(true);
+    // 凭证与签发时的 captchaId 绑定，换了挑战 id 不能复用
+    expect(await verifyCaptcha({ captchaId: 'other-id', captchaToken: token })).toBe(false);
+
+    const second = await generateCaptcha('slider', 'medium');
+    const secondTarget = storedSliderTarget();
+    const secondToken = await verifySliderCaptchaAndIssueToken({
+      captchaId: second.captchaId,
+      captchaOffset: secondTarget.targetX,
+      captchaDurationMs: 600,
+    });
+    expect(secondToken).toBeTruthy();
+    expect(await verifyCaptcha({ captchaId: second.captchaId, captchaToken: secondToken })).toBe(true);
+    expect(await verifyCaptcha({ captchaId: second.captchaId, captchaToken: secondToken })).toBe(false);
+  });
+
+  it('滑块预校验偏移错误不签发凭证，且原挑战已消费', async () => {
+    const { captchaId } = await generateCaptcha('slider', 'medium');
+    const stored = storedSliderTarget();
+    expect(
+      await verifySliderCaptchaAndIssueToken({
+        captchaId,
+        captchaOffset: stored.targetX + stored.tolerance + 1,
+        captchaDurationMs: 600,
+      }),
+    ).toBeNull();
+    // 仅生成挑战时写入一次 setex，失败不应再写凭证
+    expect(redisMock.setex).toHaveBeenCalledTimes(1);
+    expect(
+      await verifySliderCaptchaAndIssueToken({
+        captchaId,
+        captchaOffset: stored.targetX,
+        captchaDurationMs: 600,
+      }),
+    ).toBeNull();
+  });
+
+  it('算术题挑战不能通过滑块预校验签发凭证', async () => {
+    const { captchaId } = await generateCaptcha('math');
+    expect(
+      await verifySliderCaptchaAndIssueToken({
+        captchaId,
+        captchaOffset: 120,
+        captchaDurationMs: 600,
+      }),
+    ).toBeNull();
   });
 
   it('Redis 损坏或不可用时按校验失败处理，不向登录链路抛异常', async () => {

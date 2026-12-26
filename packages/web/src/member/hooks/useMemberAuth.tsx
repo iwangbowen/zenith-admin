@@ -7,7 +7,8 @@ import {
   type MemberLoginResult,
   type MemberLoginResponse,
 } from '@zenith/shared/member';
-import { apiRaw } from '@/lib/contract-query';
+import { authContract, type CaptchaVerifyResult } from '@zenith/shared/identity';
+import { api, apiRaw } from '@/lib/contract-query';
 import { getPreciseOs } from '@/utils/client-os';
 import { trackerPrepareLogout } from '@/lib/tracker-boot';
 import { memberRequest } from '../utils/member-request';
@@ -32,6 +33,11 @@ export function getMemberAuthSnapshot(): MemberAuthState {
 
 interface MemberAuthContextValue extends MemberAuthState {
   login: (params: MemberLoginParams) => Promise<ApiResponse<MemberLoginResponse>>;
+  verifyCaptcha: (params: {
+    captchaId: string;
+    captchaOffset: number;
+    captchaDurationMs: number;
+  }) => Promise<CaptchaVerifyResult>;
   register: (params: MemberRegisterParams) => Promise<ApiResponse<MemberLoginResult>>;
   logout: () => void;
   refresh: () => Promise<void>;
@@ -107,6 +113,12 @@ export function MemberAuthProvider({ children }: Readonly<{ children: ReactNode 
     [applyLoginResult],
   );
 
+  const verifyCaptcha = useCallback(
+    (params: { captchaId: string; captchaOffset: number; captchaDurationMs: number }) =>
+      api(authContract.verifyCaptcha, { body: params }, { client: memberRequest, silent: true, skipAuth: true }),
+    [],
+  );
+
   const register = useCallback(
     async (params: MemberRegisterParams) => {
       const res = await apiRaw(
@@ -140,8 +152,8 @@ export function MemberAuthProvider({ children }: Readonly<{ children: ReactNode 
 
   // 稳定引用：避免 Provider 每次渲染都生成新 value 导致所有消费组件级联重渲染
   const value = useMemo(
-    () => ({ ...state, login, register, logout, refresh: fetchMember, updateMember }),
-    [state, login, register, logout, fetchMember, updateMember],
+    () => ({ ...state, login, verifyCaptcha, register, logout, refresh: fetchMember, updateMember }),
+    [state, login, verifyCaptcha, register, logout, fetchMember, updateMember],
   );
 
   return <MemberAuthContext.Provider value={value}>{children}</MemberAuthContext.Provider>;

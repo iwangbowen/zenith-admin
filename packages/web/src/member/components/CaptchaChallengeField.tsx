@@ -7,6 +7,8 @@ interface CaptchaChallengeFieldProps {
   value: string;
   onChange: (value: string) => void;
   onSliderChange: (value: SliderCaptchaResult) => void;
+  onSliderRelease?: (value: SliderCaptchaResult) => void;
+  sliderVerified?: boolean;
   disabled?: boolean;
   onEnterPress?: () => void;
 }
@@ -20,6 +22,8 @@ export function CaptchaChallengeField({
   value,
   onChange,
   onSliderChange,
+  onSliderRelease,
+  sliderVerified = false,
   disabled = false,
   onEnterPress,
 }: Readonly<CaptchaChallengeFieldProps>) {
@@ -31,7 +35,9 @@ export function CaptchaChallengeField({
           key={challenge.captchaId}
           slider={challenge.slider}
           disabled={disabled}
+          verified={sliderVerified}
           onChange={onSliderChange}
+          onRelease={onSliderRelease}
         />
       </div>
     );

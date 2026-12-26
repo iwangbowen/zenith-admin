@@ -23,6 +23,7 @@ import {
   SESSION_CLIENT_KINDS,
 } from '../constants';
 import {
+  captchaVerifySchema,
   changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
@@ -53,6 +54,22 @@ export const captchaSchema = z
   .meta({ id: 'Captcha' });
 
 export type Captcha = z.infer<typeof captchaSchema>;
+
+export const captchaVerifyResultSchema = z
+  .discriminatedUnion('verified', [
+    z.object({
+      verified: z.literal(true),
+      captchaToken: z.string().meta({ description: '一次性验证通过凭证，随登录请求提交' }),
+    }),
+    z.object({
+      verified: z.literal(false),
+      challenge: captchaChallengeSchema,
+      message: z.string(),
+    }),
+  ])
+  .meta({ id: 'CaptchaVerifyResult' });
+
+export type CaptchaVerifyResult = z.infer<typeof captchaVerifyResultSchema>;
 
 export const authTokensSchema = z
   .object({
@@ -286,6 +303,13 @@ export const authContract = defineContract(
   '/api/auth',
   {
     captcha: op.get('/captcha', { response: captchaSchema, summary: '获取验证码', public: true }),
+    verifyCaptcha: op.post('/captcha/verify', {
+      command: { type: 'identity.auth.verify-captcha', execution: 'sync', idempotency: 'protocol' },
+      body: captchaVerifySchema,
+      response: captchaVerifyResultSchema,
+      summary: '校验图形验证码',
+      public: true,
+    }),
     login: op.post('/login', {
       command: { type: 'identity.auth.login', execution: 'sync', idempotency: 'protocol' },
       body: loginSchema,

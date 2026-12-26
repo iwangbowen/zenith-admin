@@ -148,6 +148,7 @@ import { resetAdminSubjectCache, authMiddleware } from '../../middleware/auth';
 import { dispatchInvalidation } from '../../lib/invalidation-bus';
 import { isSuperAdmin } from '../../lib/permissions';
 import { getSettings } from '../../lib/settings';
+import redis from '../../lib/redis';
 import { SETTINGS_MODULES } from '@zenith/shared/settings';
 
 const dbMock = vi.mocked(db);
@@ -274,6 +275,55 @@ describe('GET /api/auth/captcha', () => {
     expect(body.data.slider.pieceImage).toMatch(/^data:image\/png;base64,/);
     expect(body.data.slider).not.toHaveProperty('targetX');
     expect(body.data.slider).not.toHaveProperty('tolerance');
+  });
+});
+
+describe('POST /api/auth/captcha/verify', () => {
+  const post = (payload: unknown) => ({
+    method: 'POST' as const,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  it('滑块偏移正确时签发一次性凭证并禁用缓存', async () => {
+    vi.mocked(redis.getdel).mockResolvedValueOnce(
+      JSON.stringify({ provider: 'slider', targetX: 120, tolerance: 6, issuedAt: Date.now() }),
+    );
+    const app = buildApp();
+    const res = await app.request(
+      '/api/auth/captcha/verify',
+      post({ captchaId: 'slider-1', captchaOffset: 122, captchaDurationMs: 500 }),
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(body.data.verified).toBe(true);
+    expect(body.data.captchaToken).toBeTruthy();
+    expect(redis.setex).toHaveBeenCalledWith(expect.stringContaining('captcha:proof:'), 5 * 60, 'slider-1');
+  });
+
+  it('偏移错误时返回 verified:false 与新挑战', async () => {
+    vi.mocked(redis.getdel).mockResolvedValueOnce(
+      JSON.stringify({ provider: 'slider', targetX: 120, tolerance: 6, issuedAt: Date.now() }),
+    );
+    const app = buildApp();
+    const res = await app.request(
+      '/api/auth/captcha/verify',
+      post({ captchaId: 'slider-1', captchaOffset: 200, captchaDurationMs: 500 }),
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data).toMatchObject({ verified: false, message: '验证码错误或已过期' });
+    expect(body.data.challenge).toMatchObject({ provider: 'math', slider: null });
+    expect(body.data.challenge.svg).toContain('<svg');
+  });
+
+  it('缺少验证码答案时参数校验失败', async () => {
+    const app = buildApp();
+    const res = await app.request('/api/auth/captcha/verify', post({ captchaId: 'slider-1' }));
+    expect(res.status).toBe(400);
   });
 });
 

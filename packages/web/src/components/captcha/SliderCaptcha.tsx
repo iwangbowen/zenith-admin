@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Check, RefreshCw } from 'lucide-react';
 import type { SliderCaptchaPayload } from '@zenith/shared/core';
 import { clampSliderOffset, sliderOffsetFromDelta, stepSliderOffset } from './slider-utils';
 import './SliderCaptcha.css';
@@ -12,19 +12,29 @@ export interface SliderCaptchaResult {
 interface SliderCaptchaProps {
   readonly slider: SliderCaptchaPayload;
   readonly disabled?: boolean;
+  readonly verified?: boolean;
   readonly onChange: (result: SliderCaptchaResult) => void;
+  readonly onRelease?: (result: SliderCaptchaResult) => void;
   readonly onRefresh?: () => void;
 }
 
 const HANDLE_SIZE = 44;
 
-export default function SliderCaptcha({ slider, disabled = false, onChange, onRefresh }: SliderCaptchaProps) {
+export default function SliderCaptcha({
+  slider,
+  disabled = false,
+  verified = false,
+  onChange,
+  onRelease,
+  onRefresh,
+}: SliderCaptchaProps) {
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const offsetRef = useRef(0);
   const dragRef = useRef<{ pointerId: number; startX: number; startOffset: number } | null>(null);
   const startedAtRef = useRef(Date.now());
+  const locked = disabled || verified;
 
   useEffect(() => {
     offsetRef.current = 0;
@@ -41,12 +51,14 @@ export default function SliderCaptcha({ slider, disabled = false, onChange, onRe
     return clamped;
   };
 
-  const commit = (nextOffset: number) => {
-    onChange({ offset: nextOffset, durationMs: Math.max(0, Date.now() - startedAtRef.current) });
+  const commit = (nextOffset: number, release = false) => {
+    const result = { offset: nextOffset, durationMs: Math.max(0, Date.now() - startedAtRef.current) };
+    onChange(result);
+    if (release) onRelease?.(result);
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
-    if (disabled) return;
+    if (locked) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture?.(event.pointerId);
     dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startOffset: offsetRef.current };
@@ -55,7 +67,7 @@ export default function SliderCaptcha({ slider, disabled = false, onChange, onRe
 
   const handlePointerMove = (event: PointerEvent<HTMLButtonElement>) => {
     const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId || disabled) return;
+    if (!drag || drag.pointerId !== event.pointerId || locked) return;
     const renderedWidth = stageRef.current?.clientWidth ?? slider.width;
     const next = sliderOffsetFromDelta(
       drag.startOffset,
@@ -73,11 +85,17 @@ export default function SliderCaptcha({ slider, disabled = false, onChange, onRe
     dragRef.current = null;
     setDragging(false);
     const committed = updateOffset(offsetRef.current);
-    commit(committed);
+    commit(committed, true);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (disabled) return;
+    if (locked) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      const committed = updateOffset(offsetRef.current);
+      commit(committed, true);
+      return;
+    }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
     event.preventDefault();
     let next = offsetRef.current;
@@ -96,7 +114,10 @@ export default function SliderCaptcha({ slider, disabled = false, onChange, onRe
   const pieceWidth = `${(slider.pieceSize / slider.width) * 100}%`;
 
   return (
-    <div className="zx-slider-captcha" style={{ maxWidth: slider.width }}>
+    <div
+      className={`zx-slider-captcha${verified ? ' zx-slider-captcha--verified' : ''}`}
+      style={{ maxWidth: slider.width }}
+    >
       <div
         ref={stageRef}
         className="zx-slider-captcha__stage"
@@ -132,19 +153,26 @@ export default function SliderCaptcha({ slider, disabled = false, onChange, onRe
             width: HANDLE_SIZE,
             left: `calc(${ratio * 100}% - ${(ratio * HANDLE_SIZE).toFixed(2)}px)`,
           }}
-          disabled={disabled}
+          disabled={locked}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={finishDrag}
           onPointerCancel={finishDrag}
           onKeyDown={handleKeyDown}
           role="slider"
-          aria-label="拖动滑块完成拼图"
+          aria-label={verified ? '验证通过' : '拖动滑块完成拼图'}
           aria-valuemin={0}
           aria-valuemax={slider.width - slider.pieceSize}
           aria-valuenow={offset}
+          aria-valuetext={verified ? '验证通过' : undefined}
         >
-          <span className="zx-slider-captcha__handle-icon">→</span>
+          {verified ? (
+            <Check size={18} aria-hidden="true" />
+          ) : (
+            <span className="zx-slider-captcha__handle-icon" aria-hidden="true">
+              →
+            </span>
+          )}
         </button>
       </div>
     </div>

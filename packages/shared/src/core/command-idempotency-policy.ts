@@ -127,6 +127,7 @@ export const COMMAND_IDEMPOTENCY_OPT_OUT_ALLOWLIST: Readonly<Record<string, Comm
   'identity.auth.reset-password': 'auth-protocol',
   'identity.auth.resolve-session-conflict': 'auth-protocol',
   'identity.auth.switch-tenant': 'auth-protocol',
+  'identity.auth.verify-captcha': 'auth-protocol',
   'identity.auth.verify-password': 'read-only-query',
   'identity.auth.verify-totp-setup': 'auth-protocol',
   'identity.impersonation.end': 'state-idempotent',

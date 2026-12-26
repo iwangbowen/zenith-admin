@@ -1,7 +1,12 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { authContract } from '@zenith/shared/identity';
 import { authRateLimit, captchaRateLimit, sensitiveRateLimit } from '../../middleware/rate-limit';
-import { generateCaptcha, resolveCaptchaComplexity, resolveCaptchaProvider } from '../../lib/captcha';
+import {
+  generateCaptcha,
+  resolveCaptchaComplexity,
+  resolveCaptchaProvider,
+  verifySliderCaptchaAndIssueToken,
+} from '../../lib/captcha';
 import { getSettings } from '../../lib/settings';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
@@ -61,6 +66,21 @@ const captchaRoute = defineContractRoute(authContract.captcha, {
     }
     const result = await generateCaptcha(provider, resolveCaptchaComplexity(captchaComplexity));
     return c.json(okBody({ enabled: true, ...result }), 200);
+  },
+});
+
+const verifyCaptchaRoute = defineContractRoute(authContract.verifyCaptcha, {
+  middleware: [captchaRateLimit] as const,
+  handler: async (c) => {
+    c.header('Cache-Control', 'no-store');
+    const token = await verifySliderCaptchaAndIssueToken(c.req.valid('json'));
+    if (token) return c.json(okBody({ verified: true, captchaToken: token }), 200);
+    const { captchaComplexity, captchaProvider } = await getSettings('auth');
+    const challenge = await generateCaptcha(
+      resolveCaptchaProvider(captchaProvider),
+      resolveCaptchaComplexity(captchaComplexity),
+    );
+    return c.json(okBody({ verified: false, challenge, message: '验证码错误或已过期' }, '验证码错误或已过期'), 200);
   },
 });
 
@@ -273,6 +293,7 @@ const deleteTrustedDeviceRoute = defineContractRoute(authContract.removeTrustedD
 auth.openapiRoutes([
   ...signatureRoutes,
   captchaRoute,
+  verifyCaptchaRoute,
   loginRoute,
   registerRoute,
   refreshRoute,

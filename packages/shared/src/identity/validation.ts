@@ -32,6 +32,7 @@ export const loginSchema = z.object({
   captchaCode: z.string().optional(),
   captchaOffset: z.number().int().min(0).max(1000).optional(),
   captchaDurationMs: z.number().int().min(0).max(600000).optional(),
+  captchaToken: z.string().max(128).optional(),
   tenantCode: z.string().max(50).optional(),
   deviceInfo: loginDeviceInfoSchema.optional(),
   deviceId: z.string().max(128).optional(),
@@ -39,6 +40,17 @@ export const loginSchema = z.object({
   // 客户端自报的展示用浏览器 / OS（精确到 Win11 等 UA 冻结的系统），仅展示，不参与鉴权
   ...reportedClientSchema.shape,
 });
+
+export const captchaVerifySchema = z
+  .object({
+    captchaId: z.string().min(1).max(128),
+    captchaCode: z.string().max(64).optional(),
+    captchaOffset: z.number().int().min(0).max(1000).optional(),
+    captchaDurationMs: z.number().int().min(0).max(600000).optional(),
+  })
+  .refine((value) => Boolean(value.captchaCode?.trim()) || value.captchaOffset !== undefined, {
+    message: '请提供验证码答案',
+  });
 
 export const registerSchema = z.object({
   username: z.string().min(2, '用户名至少2个字符').max(32),

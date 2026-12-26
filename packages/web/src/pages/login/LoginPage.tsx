@@ -4,7 +4,7 @@ import { Button, Divider, Spin, Toast, Typography } from '@douyinfe/semi-ui';
 import { User, Lock, Mail, AtSign, Building2, ShieldAlert, BriefcaseBusiness, Check, ChevronRight } from 'lucide-react';
 import dayjs from 'dayjs';
 import { MAX_STORED_ACCOUNTS } from '@zenith/shared/core';
-import { OAUTH_PROVIDER_LABELS, enterpriseAuthContract, oauthContract } from '@zenith/shared/identity';
+import { OAUTH_PROVIDER_LABELS, authContract, enterpriseAuthContract, oauthContract } from '@zenith/shared/identity';
 import type {
   RegisterInput,
   OAuthProviderType,
@@ -185,6 +185,8 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
   // 失败防护命中时服务端随响应下发验证码挑战（全局开关关闭也能用；账号永不被锁定）
   const [captchaChallenge, setCaptchaChallenge] = useState<LoginCaptchaChallenge | null>(null);
   const [sliderAnswer, setSliderAnswer] = useState<SliderCaptchaResult | null>(null);
+  const [sliderToken, setSliderToken] = useState<string | null>(null);
+  const [verifyingSlider, setVerifyingSlider] = useState(false);
   const initialCaptcha: LoginCaptchaChallenge | null =
     captchaEnabled && captchaQuery.data
       ? {
@@ -203,11 +205,13 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
   const effectiveCaptchaSvg = activeCaptcha?.svg ?? '';
   const fetchCaptcha = () => {
     setSliderAnswer(null);
+    setSliderToken(null);
     void captchaQuery.refetch();
   };
 
   useEffect(() => {
     setSliderAnswer(null);
+    setSliderToken(null);
   }, [effectiveCaptchaId]);
 
   const loginRules = useMemo<FieldRules<LoginFormValues>>(
@@ -224,6 +228,36 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
   );
   const loginForm = useLoginForm<LoginFormValues>(loginInitial, loginRules);
   const registerForm = useLoginForm<RegisterFormValues>(EMPTY_REGISTER, REGISTER_RULES);
+
+  const handleSliderRelease = async (result: SliderCaptchaResult) => {
+    if (!activeCaptcha || activeCaptcha.provider !== 'slider' || verifyingSlider) return;
+    const captchaId = activeCaptcha.captchaId;
+    setSliderToken(null);
+    setVerifyingSlider(true);
+    try {
+      const verified = await api(
+        authContract.verifyCaptcha,
+        { body: { captchaId, captchaOffset: result.offset, captchaDurationMs: result.durationMs } },
+        { silent: true },
+      );
+      if (verified.verified) {
+        setSliderToken(verified.captchaToken);
+        loginForm.setFormError(null);
+        return;
+      }
+      setCaptchaChallenge({ captchaRequired: true, ...verified.challenge, message: verified.message });
+      setSliderAnswer(null);
+      setSliderToken(null);
+      loginForm.setFormError(verified.message);
+    } catch (err) {
+      setSliderAnswer(null);
+      setSliderToken(null);
+      loginForm.setFormError(err instanceof ApiError ? err.message : '验证码校验失败，请重试');
+      fetchCaptcha();
+    } finally {
+      setVerifyingSlider(false);
+    }
+  };
 
   // 被动下线（过期/他端注销/管理员强退/被挤下线）落地登录页时说明原因，避免被当成系统故障：
   // 带机读原因的（被挤下线 / 改密 / 强退）用常驻横幅并预填账号，其余保留轻提示。sessionStorage 标记读一次即清，用 ref 防重入
@@ -256,16 +290,20 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
   const oauthProviders = oauthProvidersQuery.data ?? [];
 
   const handleLogin = async (values: LoginFormValues) => {
-    if (retrySeconds > 0) return;
+    if (retrySeconds > 0 || verifyingSlider) return;
     setLoading(true);
     try {
       const submitOptions =
-        captchaRequired && captchaProvider === 'slider' && sliderAnswer
-          ? {
-              ...(loginOptions ?? {}),
-              captchaOffset: sliderAnswer.offset,
-              captchaDurationMs: sliderAnswer.durationMs,
-            }
+        captchaRequired && captchaProvider === 'slider'
+          ? sliderToken
+            ? { ...(loginOptions ?? {}), captchaToken: sliderToken }
+            : sliderAnswer
+              ? {
+                  ...(loginOptions ?? {}),
+                  captchaOffset: sliderAnswer.offset,
+                  captchaDurationMs: sliderAnswer.durationMs,
+                }
+              : loginOptions
           : loginOptions;
       const res = await onLogin(
         values.username,
@@ -308,6 +346,7 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
     if (isLoginCaptchaChallenge(data)) {
       setCaptchaChallenge(data);
       setSliderAnswer(null);
+      setSliderToken(null);
       loginForm.setValue('captchaCode', '');
       loginForm.setFormError(data.message);
       return true;
@@ -336,9 +375,10 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
 
   const handleLoginSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (verifyingSlider) return;
     const values = loginForm.validate();
     if (!values) return;
-    if (captchaRequired && captchaProvider === 'slider' && !sliderAnswer) {
+    if (captchaRequired && captchaProvider === 'slider' && !sliderToken && !sliderAnswer) {
       loginForm.setFormError('请拖动滑块完成验证');
       return;
     }
@@ -450,8 +490,10 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
           <SliderCaptcha
             key={activeCaptcha.captchaId}
             slider={activeCaptcha.slider}
-            disabled={loading}
+            disabled={loading || verifyingSlider}
+            verified={Boolean(sliderToken)}
             onChange={setSliderAnswer}
+            onRelease={(result) => void handleSliderRelease(result)}
             onRefresh={captchaEnabled ? fetchCaptcha : undefined}
           />
         ) : (
@@ -492,7 +534,7 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
         type="primary"
         theme="solid"
         loading={loading}
-        disabled={retrySeconds > 0 || (addAccountMode && !canAddAccount)}
+        disabled={retrySeconds > 0 || verifyingSlider || (addAccountMode && !canAddAccount)}
         block
         size="large"
         style={PRIMARY_BUTTON_STYLE}

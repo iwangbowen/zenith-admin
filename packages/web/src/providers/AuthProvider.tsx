@@ -482,6 +482,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
             captchaCode,
             ...(options?.captchaOffset !== undefined ? { captchaOffset: options.captchaOffset } : {}),
             ...(options?.captchaDurationMs !== undefined ? { captchaDurationMs: options.captchaDurationMs } : {}),
+            ...(options?.captchaToken !== undefined ? { captchaToken: options.captchaToken } : {}),
             tenantCode,
             deviceInfo: collectDeviceInfo(),
             deviceId: getDeviceId(),

@@ -237,6 +237,8 @@ describe('认证契约：声明与运行时行为必须一致', () => {
     // 10 分钟 HMAC 令牌，令牌绑定 storageConfigId + objectKey + 下载/预览语义。
     // 命令状态查询 1 个匿名端点（GET /api/commands/{id}）：按凭证自动解析作用域，无凭证仅可凭不可猜测的
     // commandId 读取 public scope（公开支付链接）命令；管理端 / 会员 / 开放平台命令仍需各自凭证。
+    // 登录滑块预校验 1 个匿名端点（POST /api/auth/captcha/verify）：一次性消费挑战并签发绑定 captchaId 的
+    // 短期凭证，受 captchaRateLimit 约束；失败返回新挑战与随机目标，无法针对同一挑战爆破。
     const publicOps = operations.filter((op) => op.isDeclaredPublic);
     // CMS telemetry validates a signed published-page context and stable event IDs before anonymous ingest.
     // Observability v2 adds the public live/startup/readiness probes.
@@ -247,7 +249,7 @@ describe('认证契约：声明与运行时行为必须一致', () => {
       '/api/member/marketing/campaigns',
       '/api/member/marketing/campaigns/{id}',
     ]);
-    expect(publicOps.length - publicMarketingOps.length).toBeLessThanOrEqual(86);
+    expect(publicOps.length - publicMarketingOps.length).toBeLessThanOrEqual(87);
   });
 });
 

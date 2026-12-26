@@ -72,10 +72,17 @@ vi.mock('../../lib/login-captcha-challenge', () => ({
 }));
 vi.mock('../../lib/captcha', () => ({
   verifyCaptcha: vi.fn().mockResolvedValue(false),
-  hasCaptchaAnswer: (input: { captchaId?: string; captchaCode?: string; captchaOffset?: number }) =>
+  hasCaptchaAnswer: (input: {
+    captchaId?: string;
+    captchaCode?: string;
+    captchaOffset?: number;
+    captchaToken?: string;
+  }) =>
     Boolean(
       input.captchaId?.trim() &&
-      (input.captchaCode?.trim() || (typeof input.captchaOffset === 'number' && Number.isInteger(input.captchaOffset))),
+      (input.captchaCode?.trim() ||
+        input.captchaToken?.trim() ||
+        (typeof input.captchaOffset === 'number' && Number.isInteger(input.captchaOffset))),
     ),
 }));
 
@@ -300,6 +307,21 @@ describe('loginMember - 账号密码', () => {
         captchaOffset: 128,
         captchaDurationMs: 420,
       }),
+    );
+  });
+
+  it('滑块预校验凭证随登录提交并校验', async () => {
+    vi.mocked(checkMemberLoginGuard).mockResolvedValueOnce(true);
+    vi.mocked(verifyCaptcha).mockResolvedValueOnce(true);
+    dbMock.select.mockReturnValueOnce(createChain([makeMember()]));
+    const result = await loginMember({
+      ...input,
+      captchaId: 'slider-id',
+      captchaToken: 'proof-token-1',
+    });
+    expect(result).toMatchObject({ member: { id: 1 } });
+    expect(verifyCaptcha).toHaveBeenCalledWith(
+      expect.objectContaining({ captchaId: 'slider-id', captchaToken: 'proof-token-1' }),
     );
   });
 

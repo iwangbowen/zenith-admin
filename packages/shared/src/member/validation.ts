@@ -67,6 +67,7 @@ export const memberLoginSchema = z
     captchaCode: z.string().optional(),
     captchaOffset: z.number().int().min(0).max(1000).optional(),
     captchaDurationMs: z.number().int().min(0).max(600000).optional(),
+    captchaToken: z.string().max(128).optional(),
     // 客户端自报的展示用浏览器 / OS（精确到 Win11 等 UA 冻结的系统），仅展示，不参与鉴权
     ...reportedClientSchema.shape,
   })

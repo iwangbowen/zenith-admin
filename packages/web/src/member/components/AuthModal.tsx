@@ -23,7 +23,7 @@ interface AuthModalProps {
 export function AuthModal({ visible, onClose, onSuccess, defaultTab = 'login', returnTo }: Readonly<AuthModalProps>) {
   const navigate = useMemberNavigate();
   const location = usePageLocation();
-  const { login, register } = useMemberAuth();
+  const { login, verifyCaptcha, register } = useMemberAuth();
   const [mode, setMode] = useState<'login' | 'register'>(defaultTab);
   const [loginType, setLoginType] = useState<'password' | 'sms'>('password');
   const loginSms = useSmsCode('login');
@@ -43,6 +43,8 @@ export function AuthModal({ visible, onClose, onSuccess, defaultTab = 'login', r
   const [captcha, setCaptcha] = useState<LoginCaptchaChallenge | null>(null);
   const [captchaCode, setCaptchaCode] = useState('');
   const [sliderAnswer, setSliderAnswer] = useState<SliderCaptchaResult | null>(null);
+  const [sliderToken, setSliderToken] = useState<string | null>(null);
+  const [verifyingSlider, setVerifyingSlider] = useState(false);
   // 邀请码：支持从邀请链接 #/?invite=XXXX 预填
   const [inviteCode, setInviteCode] = useState(
     () =>
@@ -55,13 +57,43 @@ export function AuthModal({ visible, onClose, onSuccess, defaultTab = 'login', r
     if (visible) setMode(defaultTab);
   }, [visible, defaultTab]);
 
+  const handleSliderRelease = async (result: SliderCaptchaResult) => {
+    if (!captcha || captcha.provider !== 'slider' || verifyingSlider) return;
+    const captchaId = captcha.captchaId;
+    setSliderToken(null);
+    setVerifyingSlider(true);
+    try {
+      const verified = await verifyCaptcha({
+        captchaId,
+        captchaOffset: result.offset,
+        captchaDurationMs: result.durationMs,
+      });
+      if (verified.verified) {
+        setSliderToken(verified.captchaToken);
+        return;
+      }
+      setCaptcha({ captchaRequired: true, ...verified.challenge, message: verified.message });
+      setCaptchaCode('');
+      setSliderAnswer(null);
+      setSliderToken(null);
+      Toast.warning(verified.message);
+    } catch {
+      setSliderAnswer(null);
+      setSliderToken(null);
+      Toast.error('验证码校验失败，请重试');
+    } finally {
+      setVerifyingSlider(false);
+    }
+  };
+
   const handleLogin = async () => {
+    if (verifyingSlider) return;
     if (loginType === 'password') {
       if (!account || !password) {
         Toast.warning('请输入账号和密码');
         return;
       }
-      if (captcha?.provider === 'slider' && !sliderAnswer) {
+      if (captcha?.provider === 'slider' && !sliderToken && !sliderAnswer) {
         Toast.warning('请拖动滑块完成验证');
         return;
       }
@@ -81,12 +113,16 @@ export function AuthModal({ visible, onClose, onSuccess, defaultTab = 'login', r
             account,
             password,
             ...(captcha
-              ? captcha.provider === 'slider' && sliderAnswer
-                ? {
-                    captchaId: captcha.captchaId,
-                    captchaOffset: sliderAnswer.offset,
-                    captchaDurationMs: sliderAnswer.durationMs,
-                  }
+              ? captcha.provider === 'slider'
+                ? sliderToken
+                  ? { captchaId: captcha.captchaId, captchaToken: sliderToken }
+                  : sliderAnswer
+                    ? {
+                        captchaId: captcha.captchaId,
+                        captchaOffset: sliderAnswer.offset,
+                        captchaDurationMs: sliderAnswer.durationMs,
+                      }
+                    : { captchaId: captcha.captchaId, captchaCode }
                 : { captchaId: captcha.captchaId, captchaCode }
               : {}),
           }
@@ -98,6 +134,7 @@ export function AuthModal({ visible, onClose, onSuccess, defaultTab = 'login', r
         setCaptcha(res.data);
         setCaptchaCode('');
         setSliderAnswer(null);
+        setSliderToken(null);
         Toast.warning(res.data.message);
         return;
       }
@@ -108,6 +145,7 @@ export function AuthModal({ visible, onClose, onSuccess, defaultTab = 'login', r
         setCaptcha(null);
         setCaptchaCode('');
         setSliderAnswer(null);
+        setSliderToken(null);
       }
       Toast.error(res.message || '登录失败');
     }
@@ -211,7 +249,9 @@ export function AuthModal({ visible, onClose, onSuccess, defaultTab = 'login', r
                     value={captchaCode}
                     onChange={setCaptchaCode}
                     onSliderChange={setSliderAnswer}
-                    disabled={loading}
+                    onSliderRelease={(result) => void handleSliderRelease(result)}
+                    sliderVerified={Boolean(sliderToken)}
+                    disabled={loading || verifyingSlider}
                     onEnterPress={handleLogin}
                   />
                 )}

@@ -126,9 +126,10 @@
   - `math`：`svg-captcha` 算术表达式 SVG；
   - `slider`：服务端使用 `sharp` 生成带缺口背景图与拼图块（PNG data URL），同时返回画布尺寸、拼图块尺寸与纵向位置；正确横向偏移 `targetX` 和容错像素只存在 Redis；
   - 关闭时返回 `enabled: false`，其余挑战字段为空。
+- `POST /api/auth/captcha/verify`（受 `captchaRateLimit` 限流，`Cache-Control: no-store`）用于滑块松手预校验：一次性消费挑战，校验通过签发绑定 `captchaId` 的 5 分钟一次性登录凭证（`captcha:proof:{token}`，登录时 `GETDEL` 消费）；校验失败返回新挑战与错误文案，前端立即回弹滑块并刷新拼图。
 - 验证码挑战（答案或滑块目标位置/容错/签发时间）序列化后存 Redis `{keyPrefix}captcha:{captchaId}`，TTL 5 分钟；校验统一使用 `GETDEL` 一次性消费，算术题忽略大小写与首尾空格，滑块校验偏移误差并拒绝过短耗时；缺失、损坏、过期或 Redis 异常均 fail-closed。
-- 登录请求携带 `captchaId` + `captchaCode`（算术题）或 `captchaOffset` / `captchaDurationMs`（滑块）；全局开启时在账号/租户校验前校验，失败返回 400。
-- 管理后台、移动审批与会员密码登录共用 `SliderCaptcha` 组件：拖动拼图或键盘方向键调整横向位置，提交最终偏移和耗时；移动审批会与管理端一样预加载 `/api/auth/captcha`。
+- 登录请求携带 `captchaId` + `captchaCode`（算术题）、`captchaOffset` / `captchaDurationMs`（滑块直接提交兜底）或 `captchaToken`（滑块预校验凭证）；全局开启时在账号/租户校验前校验，失败返回 400。
+- 管理后台、移动审批与会员密码登录共用 `SliderCaptcha` 组件：拖拽时手柄与拼图块实时跟随指针（无过渡延迟），松手自动触发预校验；通过后显示绿色成功态并锁定，点击登录提交一次性凭证；失败时回到起点、刷新验证码并展示错误提示；键盘用方向键调整，`Enter` / 空格触发校验。移动审批会与管理端一样预加载 `/api/auth/captcha`。
 - 会员密码登录没有全局开关，仅在失败防线命中时返回验证码挑战；会员短信验证码登录不受影响。失败防护挑战同样按 `auth.captchaProvider` 返回对应验证码类型。具体阈值与治理见[登录失败防护](#登录失败防护不锁定账号)。
 
 ### 会话存储与吊销原因
@@ -152,7 +153,7 @@
 
 登录失败按**账号 × 来源 IP** 计数（`lib/login-challenge-guard.ts`，管理员键前缀 `login_*`、会员 `member:login_*`），达到 `loginChallenge` 阈值后要求**验证码**而不是锁定账号：
 
-- **单来源超阈值**：只让失败的那个来源过验证码（响应与 MFA 挑战同构：200 + `{ captchaRequired: true, provider, captchaId, svg, slider, message }`，客户端展示对应验证码后带 `captchaId` 及 `captchaCode` 或 `captchaOffset` / `captchaDurationMs` 重新提交），真正的用户从自己的出口登录不受影响。
+- **单来源超阈值**：只让失败的那个来源过验证码（响应与 MFA 挑战同构：200 + `{ captchaRequired: true, provider, captchaId, svg, slider, message }`，客户端展示对应验证码后带 `captchaId` 及 `captchaCode`、`captchaOffset` / `captchaDurationMs` 或预校验换取的一次性 `captchaToken` 重新提交），真正的用户从自己的出口登录不受影响。
 - **多来源超阈值**：窗口内失败来源 IP 数达到 `sourceLimit`（疑似分布式猜解）时整个账号都需验证码，但凭**正确密码 + 验证码**始终能登录——攻击者无法用他人的用户名把真正的用户关在门外。
 - **永不锁定**：不再写 `login_lock` 类键，也不存在 423「账号已被锁定」；所有状态带窗口 TTL，窗口内不再失败即自动恢复。
 - **企业 LDAP 例外**：该路径没有验证码环节，只对失败的那个来源做节流（429），目录账号不受其它来源影响。

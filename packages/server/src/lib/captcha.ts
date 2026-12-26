@@ -14,9 +14,13 @@ import { createSliderCaptcha } from './captcha-slider';
  */
 
 const CAPTCHA_PREFIX = `${config.redis.keyPrefix}captcha:`;
+const CAPTCHA_PROOF_PREFIX = `${CAPTCHA_PREFIX}proof:`;
 
 /** 验证码有效期（秒） */
 export const CAPTCHA_TTL_SECONDS = 5 * 60;
+
+/** 验证通过凭证有效期（秒），登录时一次性消费 */
+export const CAPTCHA_PROOF_TTL_SECONDS = 5 * 60;
 
 /** 滑动拼图最短提交耗时，防止脚本瞬时提交 */
 const SLIDER_MIN_DURATION_MS = 120;
@@ -143,38 +147,66 @@ export interface VerifyCaptchaInput {
   readonly captchaCode?: string | null;
   readonly captchaOffset?: number | null;
   readonly captchaDurationMs?: number | null;
+  readonly captchaToken?: string | null;
 }
 
 export function hasCaptchaAnswer(input: VerifyCaptchaInput): boolean {
   const hasId = typeof input.captchaId === 'string' && input.captchaId.trim().length > 0;
   const hasCode = typeof input.captchaCode === 'string' && input.captchaCode.trim().length > 0;
   const hasOffset = typeof input.captchaOffset === 'number' && Number.isInteger(input.captchaOffset);
-  return hasId && (hasCode || hasOffset);
+  const hasToken = typeof input.captchaToken === 'string' && input.captchaToken.trim().length > 0;
+  return hasId && (hasCode || hasOffset || hasToken);
 }
 
-/** 校验验证码（一次性消费）：算术题比对答案，滑块比对横向偏移与最小耗时 */
-export async function verifyCaptcha(input: VerifyCaptchaInput | string, legacyCode?: string): Promise<boolean> {
-  const normalized: VerifyCaptchaInput =
-    typeof input === 'string' ? { captchaId: input, captchaCode: legacyCode } : input;
-  const captchaId = normalized.captchaId?.trim();
-  const code = typeof normalized.captchaCode === 'string' ? normalized.captchaCode.trim() : '';
-  const offset = typeof normalized.captchaOffset === 'number' ? normalized.captchaOffset : null;
-  if (!captchaId || (!code && offset === null)) return false;
+interface ConsumeChallengeResult {
+  readonly ok: boolean;
+  readonly provider: CaptchaProvider | null;
+}
+
+async function consumeChallenge(input: VerifyCaptchaInput): Promise<ConsumeChallengeResult> {
+  const captchaId = input.captchaId?.trim();
+  const code = typeof input.captchaCode === 'string' ? input.captchaCode.trim() : '';
+  const offset = typeof input.captchaOffset === 'number' ? input.captchaOffset : null;
+  if (!captchaId || (!code && offset === null)) return { ok: false, provider: null };
 
   const expected = await redis.getdel(`${CAPTCHA_PREFIX}${captchaId}`).catch(() => null);
   const stored = parseStored(expected);
-  if (!stored) return false;
+  if (!stored) return { ok: false, provider: null };
 
   if (stored.provider === 'math') {
-    if (!code) return false;
-    return stored.answer.toLowerCase() === code.toLowerCase();
+    if (!code) return { ok: false, provider: 'math' };
+    return { ok: stored.answer.toLowerCase() === code.toLowerCase(), provider: 'math' };
   }
 
-  if (offset === null || !Number.isInteger(offset)) return false;
-  if (Math.abs(offset - stored.targetX) > stored.tolerance) return false;
-  if (typeof normalized.captchaDurationMs === 'number') {
-    if (normalized.captchaDurationMs < SLIDER_MIN_DURATION_MS) return false;
-    if (normalized.captchaDurationMs > CAPTCHA_TTL_SECONDS * 1000 + 10_000) return false;
+  if (offset === null || !Number.isInteger(offset)) return { ok: false, provider: 'slider' };
+  if (Math.abs(offset - stored.targetX) > stored.tolerance) return { ok: false, provider: 'slider' };
+  if (typeof input.captchaDurationMs === 'number') {
+    if (input.captchaDurationMs < SLIDER_MIN_DURATION_MS) return { ok: false, provider: 'slider' };
+    if (input.captchaDurationMs > CAPTCHA_TTL_SECONDS * 1000 + 10_000) return { ok: false, provider: 'slider' };
   }
-  return true;
+  return { ok: true, provider: 'slider' };
+}
+
+/** 校验验证码（一次性消费）：支持直接答案或滑块验证后签发的一次性凭证 */
+export async function verifyCaptcha(input: VerifyCaptchaInput | string, legacyCode?: string): Promise<boolean> {
+  const normalized: VerifyCaptchaInput =
+    typeof input === 'string' ? { captchaId: input, captchaCode: legacyCode } : input;
+  const token = typeof normalized.captchaToken === 'string' ? normalized.captchaToken.trim() : '';
+  if (token) {
+    const captchaId = normalized.captchaId?.trim();
+    if (!captchaId) return false;
+    const boundCaptchaId = await redis.getdel(`${CAPTCHA_PROOF_PREFIX}${token}`).catch(() => null);
+    return boundCaptchaId === captchaId;
+  }
+  return (await consumeChallenge(normalized)).ok;
+}
+
+/** 滑块松手预校验：校验通过后签发绑定 captchaId 的一次性登录凭证 */
+export async function verifySliderCaptchaAndIssueToken(input: VerifyCaptchaInput): Promise<string | null> {
+  const outcome = await consumeChallenge(input);
+  const captchaId = input.captchaId?.trim();
+  if (!outcome.ok || outcome.provider !== 'slider' || !captchaId) return null;
+  const token = crypto.randomUUID();
+  await redis.setex(`${CAPTCHA_PROOF_PREFIX}${token}`, CAPTCHA_PROOF_TTL_SECONDS, captchaId);
+  return token;
 }

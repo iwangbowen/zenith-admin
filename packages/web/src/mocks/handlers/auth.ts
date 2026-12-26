@@ -79,6 +79,13 @@ export const authHandlers = [
   mock(authContract.captcha, ({ ok }) => {
     return ok({ enabled: false, provider: 'math', captchaId: '', svg: '', slider: null });
   }),
+  mock(authContract.verifyCaptcha, ({ ok }) => {
+    return ok({
+      verified: false as const,
+      challenge: { provider: 'math' as const, captchaId: '', svg: '', slider: null },
+      message: '演示模式未启用验证码',
+    });
+  }),
 
   // 登录：Demo 模式按身份安全设置演示拒绝模式——名额已满时返回冲突票据，确认后 resolveSessionConflict 签发
   mock(authContract.login, ({ body, ok }) => {

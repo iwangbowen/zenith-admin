@@ -27,7 +27,6 @@
   height: auto;
   pointer-events: none;
   filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.4));
-  transition: left 0.04s linear;
 }
 
 .zx-slider-captcha__refresh {
@@ -93,6 +92,17 @@
 .zx-slider-captcha__handle:disabled {
   cursor: not-allowed;
   opacity: 0.7;
+}
+
+.zx-slider-captcha--verified .zx-slider-captcha__fill {
+  background: color-mix(in srgb, var(--semi-color-success) 16%, transparent);
+}
+
+.zx-slider-captcha--verified .zx-slider-captcha__handle,
+.zx-slider-captcha--verified .zx-slider-captcha__handle:disabled {
+  color: var(--semi-color-success);
+  cursor: default;
+  opacity: 1;
 }
 
 .zx-slider-captcha__handle-icon {

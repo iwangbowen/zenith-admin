@@ -40,6 +40,7 @@ JWT 签名有效不等于主体仍然有效：认证中间件（`middleware/auth
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | `GET` | `/api/auth/captcha` | 获取当前配置的登录图形验证码（算术题或滑块，受 `captchaRateLimit` 限流，禁用缓存） |
+| `POST` | `/api/auth/captcha/verify` | 滑块松手预校验：消费挑战并签发绑定 `captchaId` 的一次性登录凭证；失败返回新挑战（受 `captchaRateLimit` 限流，禁用缓存） |
 | `POST` | `/api/auth/login` | 用户名或手机号 + 密码登录，可携带验证码、租户编码、设备信息、设备 ID、可信设备标记 |
 | `POST` | `/api/auth/refresh` | 一次性消费 refresh 授权并**轮换**：返回新 `jti` 的 access token 与 refresh token，旧 `jti` 立即吊销；被盗的 refresh token 最多只能用一次 |
 | `POST` | `/api/auth/logout` | 吊销当前 `jti`（access token 拉黑、refresh 授权删除、会话移除） |
@@ -90,7 +91,7 @@ License 门控在 `feature`。`defineContractRoute` 据此装配 `authMiddleware
 - `risk.enabled`、`risk.newDeviceAction` 控制新设备风险动作；
 - `loginChallenge.maxAttemptsPerSource` / `loginChallenge.sourceLimit` / `loginChallenge.windowMinutes` / `loginChallenge.alert.*` 与 `password.*` 控制登录失败防护、突增告警与密码策略，按用户所属租户解析，未覆盖时继承平台值；
 - 登录失败**按账号 × 来源 IP 计数**（`lib/login-challenge-guard.ts`）：达阈值只要求验证码，永不锁定账号——否则任何知道用户名的人都能用失败请求把真正的用户关在门外。失败来源 IP 数达到 `sourceLimit` 时升级为账号级验证码（应对分布式猜解），凭正确密码 + 验证码仍可登录；企业 LDAP 路径无验证码环节，只对失败的那个来源做节流；
-- 登录图形验证码由平台级 `auth` 设置控制：`captchaEnabled` 总开关、`captchaProvider`（`math` 算术题 / `slider` 自研滑动拼图）、`captchaComplexity`；滑块图片由服务端 `sharp` 生成，正确偏移与容错仅存 Redis（5 分钟 TTL、`GETDEL` 一次性消费），状态查询与错误均 fail-closed；
+- 登录图形验证码由平台级 `auth` 设置控制：`captchaEnabled` 总开关、`captchaProvider`（`math` 算术题 / `slider` 自研滑动拼图）、`captchaComplexity`；滑块图片由服务端 `sharp` 生成，正确偏移与容错仅存 Redis（5 分钟 TTL、`GETDEL` 一次性消费），滑块松手通过 `POST /api/auth/captcha/verify` 预校验并签发绑定 `captchaId` 的一次性登录凭证，状态查询与错误均 fail-closed；
 - 登录失败**突增告警**：窗口内失败来源 IP 数或账号失败总量达到 `loginChallenge.alert` 阈值时，守卫返回一次 `bursts`，由 `services/identity/login-burst-alerts.service.ts` 通知身份安全策略管理员 / 登录风险查看者 / 平台超管（事件 `identity.login.burst_alert`，绕过免打扰）。接收人由权限码解析（`system:identity-security:manage` / `system:login-risk:list`）并叠加 `super_admin` 角色，范围经 `inheritedTenantCondition` 限定（租户告警同时送达平台超管）；去重由守卫的 `SET NX` 标记与 `notify` 的 dedupeKey 双重保证，同一账号同一原因每窗口一条；
 - MFA 因子表为 `user_mfa_factors`，可信设备表为 `user_trusted_devices`；
 - 登录风险事件写入 `login_risk_events`，查看要求独立的 `system:login-risk:list` 权限；列表与总数都按 `tenantCondition` 限定当前租户视角，不因策略继承而共享平台或其他租户的事件。
