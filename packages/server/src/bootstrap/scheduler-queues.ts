@@ -2,10 +2,15 @@ import { config } from '../config';
 import type { AppWebhookDeliveryRow } from '../db/schema';
 import type { ClaimedDelivery } from '../lib/domain-events/engine';
 import logger from '../lib/logger';
-import { registerSystemLedgerWorker, registerSystemQueueWorker } from '../lib/pg-boss-scheduler';
+import {
+  registerSystemLedgerWorker,
+  registerSystemQueueWorker,
+  declareSchedulerSupportQueue,
+} from '../lib/pg-boss-scheduler';
 import {
   APP_WEBHOOK_QUEUE,
   COMMAND_EFFECT_QUEUE,
+  DRIVE_RENDITION_DLQ_QUEUE,
   DRIVE_RENDITION_QUEUE,
   EVENT_OUTBOX_QUEUE,
 } from '../lib/pg-boss-scheduler/queue-names';
@@ -16,6 +21,14 @@ import { WORKFLOW_DELAY_JOB_QUEUE, WORKFLOW_JOB_QUEUE, WORKFLOW_OUTBOUND_JOB_QUE
 import type { RenditionJob } from '../services/drive/drive-renditions.service';
 
 export function declareSchedulerQueues(): void {
+  declareSchedulerSupportQueue(DRIVE_RENDITION_DLQ_QUEUE, {
+    policy: 'standard',
+    retryLimit: 0,
+    // 死信无消费者，失败副本停留在 created 状态；保留 30 天供人工排查 / 重放
+    retentionSeconds: 60 * 60 * 24 * 30,
+    deleteAfterSeconds: 60 * 60 * 24 * 7,
+    warningQueueSize: 200,
+  });
   for (const lane of ['business', 'analytics'] as const) {
     const batchSize = 16;
     registerSystemLedgerWorker<ClaimedDelivery[]>({
@@ -95,7 +108,17 @@ export function declareSchedulerQueues(): void {
     name: DRIVE_RENDITION_QUEUE,
     title: '网盘渲染产物',
     module: '企业网盘',
-    queueOptions: { retryLimit: 3, retryDelay: 30, expireInSeconds: 300 },
+    queueOptions: {
+      retryLimit: 3,
+      retryDelay: 30,
+      expireInSeconds: 300,
+      heartbeatSeconds: 60,
+      retentionSeconds: 60 * 60 * 24 * 7,
+      deleteAfterSeconds: 60 * 60 * 24,
+      warningQueueSize: 200,
+      notify: true,
+      deadLetter: DRIVE_RENDITION_DLQ_QUEUE,
+    },
     handler: async (item) => (await import('../services/drive/drive-renditions.service')).processDriveRendition(item),
   });
   for (const lane of ASYNC_TASK_LANES) {
@@ -109,8 +132,16 @@ export function declareSchedulerQueues(): void {
         const { runAsyncTask } = await import('../lib/task-center/runner');
         return runAsyncTask(taskId, dispatchToken);
       },
-      queueOptions: { retentionSeconds: 60 * 60 * 24 * 7 },
+      queueOptions: {
+        partition: true,
+        retentionSeconds: 60 * 60 * 24 * 7,
+        deleteAfterSeconds: 60 * 60 * 24,
+        warningQueueSize: 200,
+        notify: true,
+      },
       localConcurrency: config.taskCenter.laneConcurrency[lane],
+      groupConcurrency: config.taskCenter.laneGroupConcurrency[lane],
+      burstWhenBatchFull: true,
     });
   }
 }

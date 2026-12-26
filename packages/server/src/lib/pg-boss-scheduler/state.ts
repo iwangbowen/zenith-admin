@@ -139,6 +139,10 @@ export interface SystemQueueWorkerRegistration<T extends object> {
   queueOptions?: Omit<Queue, 'name'>;
   /** 本进程并发执行数（pg-boss localConcurrency）；未设置 = pg-boss 默认 1。仅执行角色生效 */
   localConcurrency?: number;
+  /** 跨节点租户组并发上限（pg-boss groupConcurrency）；作业按 group 分组时生效 */
+  groupConcurrency?: number;
+  /** 一次取满后立即继续拉取直到取空（burstWhenBatchFull） */
+  burstWhenBatchFull?: boolean;
   /**
    * 在任何角色都激活本地 worker（默认只有 worker 角色执行）。
    * 仅限绑定本进程资源的队列（节点亲和的任务中心队列）；普通业务队列不得设置，否则 api 又回到执行作业的老路。
@@ -163,6 +167,8 @@ const DEFAULT_SYSTEM_TASK_POLICY: SystemSchedulerTaskPolicy = {
 export const systemRecurringJobs = new Map<string, SystemRecurringJobInfo>();
 export const systemRecurringJobHandlers = new Map<string, () => Promise<unknown>>();
 export const systemQueueWorkers = new Map<string, SystemQueueWorkerInfo>();
+/** 无 Worker 但需要随调度目录预置的队列（如死信队列）；不进入系统任务页面 */
+export const supportQueues = new Map<string, Omit<Queue, 'name'> | undefined>();
 export const ledgerWorkers = new Map<string, ReturnType<typeof createLedgerWorker>>();
 export let schedulerHeartbeatTimer: NodeJS.Timeout | null = null;
 export const schedulerStartedAt = new Date();

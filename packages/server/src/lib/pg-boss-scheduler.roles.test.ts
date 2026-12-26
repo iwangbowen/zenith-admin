@@ -23,8 +23,8 @@ const fake = vi.hoisted(() => {
       ctorOptions.push(options);
     }
     on = record('on');
-    start = async () => {
-      record('start')();
+    start = async (...args: unknown[]) => {
+      record('start')(...args);
     };
     stop = async (...args: unknown[]) => {
       record('stop')(...args);
@@ -59,6 +59,7 @@ const fake = vi.hoisted(() => {
             {
               name: 'cron-jobs',
               policy: 'stately',
+              notify: true,
               queuedCount: 0,
               deferredCount: 0,
               readyCount: 0,
@@ -197,7 +198,7 @@ async function declareAll(s: Scheduler): Promise<void> {
     cronExpression: '*/5 * * * *',
     run: async () => 'ok',
   });
-  fake.extraQueues.push({ name: s.SYSTEM_RECURRING_QUEUE, policy: 'stately' }, { name: 'demo-queue' });
+  fake.extraQueues.push({ name: s.SYSTEM_RECURRING_QUEUE, policy: 'stately', notify: true }, { name: 'demo-queue' });
   await s.prepareSchedulerCatalog();
   await s.bindSchedulerWorkers();
 }
@@ -223,7 +224,23 @@ describe('api 角色（只发不执行）', () => {
       run: async () => 'ok',
     });
     await s.provisionSchedulerCatalog();
-    expect(fake.ctorOptions[0]).toMatchObject({ migrate: true, supervise: false, schedule: false });
+    expect(fake.ctorOptions[0]).toMatchObject({
+      migrate: true,
+      supervise: false,
+      schedule: false,
+      instanceName: 'api',
+      useListenNotify: true,
+      persistQueueStats: true,
+      queueStatRetentionDays: 7,
+      openTelemetry: { propagateContext: true },
+    });
+    expect(fake.calls.start?.[0]?.[0]).toEqual({ attempts: 5 });
+    expect(fake.calls.createQueue[0]?.[1]).toMatchObject({
+      policy: 'stately',
+      notify: true,
+      deleteAfterSeconds: 86_400,
+      warningQueueSize: 200,
+    });
     expect(fake.calls.createQueue.map(([name]) => name)).toEqual([
       s.CRON_JOBS_QUEUE,
       s.SYSTEM_RECURRING_QUEUE,
@@ -277,7 +294,7 @@ describe('api 角色（只发不执行）', () => {
   it('手动触发只投递，不因缺少本地 worker 而调用 notifyWorker', async () => {
     const s = await loadScheduler('api');
     await s.connectScheduler();
-    fake.extraQueues.push({ name: s.SYSTEM_RECURRING_QUEUE, policy: 'stately' });
+    fake.extraQueues.push({ name: s.SYSTEM_RECURRING_QUEUE, policy: 'stately', notify: true });
     // runSystemRecurringJobNow 需要 allowManualRun 与策略；这里只验证 send 路径不抛
     await s.registerSystemRecurringJob({
       name: 'manual-job',
@@ -303,7 +320,7 @@ describe('api 角色（只发不执行）', () => {
       forceLocal: true,
       handler: async () => undefined,
     });
-    fake.extraQueues.push({ name: s.SYSTEM_RECURRING_QUEUE, policy: 'stately' }, { name: 'local-only' });
+    fake.extraQueues.push({ name: s.SYSTEM_RECURRING_QUEUE, policy: 'stately', notify: true }, { name: 'local-only' });
     expect(fake.calls.work).toBeUndefined();
     await s.prepareSchedulerCatalog();
     await s.bindSchedulerWorkers();
@@ -326,9 +343,18 @@ describe('worker 角色（执行）', () => {
   it('pg-boss 开启 supervise 与 cron monitor，两条调度队列与系统队列都注册轮询 worker', async () => {
     const s = await loadScheduler('worker');
     await declareAll(s);
-    expect(fake.ctorOptions[0]).toMatchObject({ supervise: true, schedule: true, max: 6 });
+    expect(fake.ctorOptions[0]).toMatchObject({
+      supervise: true,
+      schedule: true,
+      max: 6,
+      instanceName: 'worker',
+      useListenNotify: true,
+    });
     const worked = (fake.calls.work ?? []).map(([name]) => name);
     expect(worked).toEqual(expect.arrayContaining([s.CRON_JOBS_QUEUE, s.SYSTEM_RECURRING_QUEUE, 'demo-queue']));
+    for (const [, options] of fake.calls.work ?? []) {
+      expect(options).toMatchObject({ burstWhenBatchFull: true });
+    }
     expect(s.schedulerExecutesJobs()).toBe(true);
     await expect(s.purgeOrphanSystemTasks()).resolves.toBeUndefined();
   });
@@ -452,7 +478,7 @@ describe('ensureLocalNodeQueue（节点队列被误删后的自愈）', () => {
 
     // getQueue 缺省返回 null（不存在）→ 重建
     await expect(s.ensureLocalNodeQueue(name)).resolves.toBe(true);
-    expect(fake.calls.createQueue).toEqual([[name, { retentionSeconds: 60 }]]);
+    expect(fake.calls.createQueue).toEqual([[name, { notify: true, retentionSeconds: 60 }]]);
     // 非本进程的队列不处理
     await expect(s.ensureLocalNodeQueue('async-tasks/node/other_1')).resolves.toBe(false);
   });

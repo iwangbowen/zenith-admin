@@ -3,7 +3,7 @@
  * 启动时与 PG_MAX_CONNECTIONS 对照（单进程口径；多副本部署需再乘副本数）。
  *
  * 计入范围：业务池（postgres-js）、pg-boss 池（api 只发 2 / worker 显式上限）、
- * Mastra 存储+向量+observability 配额、LISTEN/NOTIFY 独立连接（1）。
+ * Mastra 存储+向量+observability 配额、LISTEN/NOTIFY 独立连接（缓存失效 1 + pg-boss listener 1 = 2）。
  * Mastra 池只在首次 AI/Studio 请求时懒创建，预算按全量计入，避免上线后才发现超限。
  */
 import { config } from '../config';
@@ -51,7 +51,7 @@ export function currentProcessDbBudget(): DbConnectionBudget {
       mastraStorage: database.mastraStorageMaxConnections,
       mastraVector: database.mastraVectorMaxConnections,
       mastraObservability: database.mastraObservabilityMaxConnections,
-      listen: 1,
+      listen: 2,
     },
     database.pgMaxConnections,
   );

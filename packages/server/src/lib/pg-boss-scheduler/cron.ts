@@ -533,6 +533,7 @@ export async function connectScheduler(provision = false): Promise<void> {
     connectionString: config.databaseUrl,
     schema: 'pgboss',
     migrate: provision,
+    instanceName: config.roles.label,
     // api 角色只投递不执行：关闭维护（过期 / 归档 / 心跳判死）与 cron monitor，两者都由 worker 承担；
     // schedule() / unschedule() 是纯 SQL 写入，不受 schedule 开关影响，后台改启停仍可在 api 上生效
     supervise: executes,
@@ -541,9 +542,16 @@ export async function connectScheduler(provision = false): Promise<void> {
     // 连接池上限显式声明（禁止依赖 pg-boss 默认）：只发不执行的实例 send/schedule 都是单条 SQL；
     // 执行端取 PGBOSS_WORKER_MAX_CONNECTIONS，纳入 lib/db-budget.ts 的总量校验
     max: executes ? config.database.pgbossWorkerMaxConnections : 2,
+    // 低延迟唤醒：监听连接额外占 1 条连接（已计入 db-budget 的 listen=2，另一个供缓存失效广播）
+    useListenNotify: true,
     // 运维警告落到 pgboss 自己的表里保留 7 天，多实例可回溯；实时信号仍走 warning 事件
     persistWarnings: true,
     warningRetentionDays: 7,
+    // 队列深度 / 等待与执行耗时直方图落 queue_stats（按天分区，仅 worker 维护阶段写入）
+    persistQueueStats: true,
+    queueStatRetentionDays: 7,
+    // 让跨进程异步链路延续生产者 trace（无有效 OTel SDK 时为 no-op）
+    openTelemetry: { propagateContext: true },
   });
 
   createdBoss.on('error', (err: unknown) => logger.error('pg-boss error:', err));
@@ -560,10 +568,14 @@ export async function connectScheduler(provision = false): Promise<void> {
       logger.info(`pg-boss BAM ${event.name} ${event.status}${event.table ? ` (${event.table})` : ''}`);
     }
   });
+  createdBoss.on('listening', (event) => {
+    if (event.attempts > 1) logger.info('pg-boss LISTEN/NOTIFY listener reconnected', event);
+  });
 
   logger.info(`pg-boss: starting (${executes ? 'executes jobs' : 'send-only'})...`);
   try {
-    await createdBoss.start();
+    // 生产编排下数据库可能晚于进程就绪；pg-boss 自带指数退避重试，开发环境保持快速失败
+    await createdBoss.start({ attempts: config.isDevelopment ? 1 : 5 });
   } catch (error) {
     await createdBoss.stop({ graceful: false }).catch(() => undefined);
     throw error;

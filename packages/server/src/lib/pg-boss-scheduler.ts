@@ -63,18 +63,28 @@ export {
   getQueueBacklog,
   getQueueDepthSnapshot,
   getQueueDepths,
+  getSchedulerInstances,
+  getSchedulerQueueRuntime,
+  getSchedulerQueueStats,
+  getSchedulerWarnings,
   getSystemQueueMetrics,
   isQueueNotFoundError,
   isSchedulerNodeAlive,
   nodeQueueName,
+  pauseSchedulerQueue,
+  previewRedriveSchedulerQueue,
   reconcileSchedulerQueues,
+  redriveSchedulerQueue,
   registerLocalNodeQueueWorker,
+  resumeSchedulerQueue,
+  findSchedulerJobs,
 } from './pg-boss-scheduler/queues';
-export type { QueueDepth, QueueDepthSnapshot } from './pg-boss-scheduler/queues';
+export type { QueueDepth, QueueDepthSnapshot, SchedulerQueueRuntime } from './pg-boss-scheduler/queues';
 
 // ─── 系统周期任务与系统队列（system-recurring）────────────────────────────────
 export {
   bindSchedulerWorkers,
+  declareSchedulerSupportQueue,
   deleteSystemJob,
   getSystemJobState,
   prepareSchedulerCatalog,

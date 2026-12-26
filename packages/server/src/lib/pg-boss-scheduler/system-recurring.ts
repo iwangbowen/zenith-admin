@@ -3,7 +3,7 @@
  */
 import { and, eq, notInArray } from 'drizzle-orm';
 import { isDeepStrictEqual } from 'node:util';
-import type { JobWithMetadata, Queue, SendOptions } from 'pg-boss';
+import type { JobWithMetadata, Queue, SendOptions, UpdateQueueOptions } from 'pg-boss';
 import { toMinuteCron } from '@zenith/shared/platform';
 import { db } from '../../db';
 import { withSystemDbScope } from '../../db/scope';
@@ -34,6 +34,7 @@ import {
   schedulerNodeHostname,
   schedulerNodeId,
   schedulerNodePid,
+  supportQueues,
   systemQueueWorkers,
   systemRecurringJobHandlers,
   systemRecurringJobs,
@@ -114,7 +115,21 @@ let catalogPrepared = false;
 
 function assertCatalogMutable(name: string): void {
   if (catalogSealed) throw new Error(`调度目录已冻结：${name}`);
-  if (systemRecurringJobs.has(name) || systemQueueWorkers.has(name)) throw new Error(`重复的调度任务：${name}`);
+  if (systemRecurringJobs.has(name) || systemQueueWorkers.has(name) || supportQueues.has(name))
+    throw new Error(`重复的调度任务：${name}`);
+}
+
+/** 声明随目录预置、不注册 Worker 的支撑队列（如死信队列）。 */
+export function declareSchedulerSupportQueue(name: string, options?: Omit<Queue, 'name'>): void {
+  assertCatalogMutable(name);
+  supportQueues.set(name, options);
+}
+
+/** 提取可热更新的队列选项；policy / partition 创建后不可修改。 */
+function queueUpdateOptions(options: Omit<Queue, 'name'> | undefined): UpdateQueueOptions {
+  if (!options) return {};
+  const { policy: _policy, partition: _partition, ...rest } = options;
+  return Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined)) as UpdateQueueOptions;
 }
 
 export function registerSystemRecurringJob(registration: SystemRecurringJobRegistration): void {
@@ -200,12 +215,20 @@ export async function provisionSchedulerCatalog(): Promise<void> {
   const boss = getBoss();
   await provisionScheduledQueue(CRON_JOBS_QUEUE);
   await provisionScheduledQueue(SYSTEM_RECURRING_QUEUE);
-  for (const [name, options] of queueOptions) {
+  for (const [name, options] of [...supportQueues, ...queueOptions]) {
     const existing = await boss.getQueue(name);
     if (existing && options?.policy && existing.policy !== options.policy) {
       throw new Error(`pg-boss 队列 ${name} 的策略为 ${existing.policy}，预期 ${options.policy}`);
     }
-    await boss.createQueue(name, options);
+    if (existing && Boolean(existing.partition) !== Boolean(options?.partition)) {
+      throw new Error(`pg-boss 队列 ${name} 的分区配置与声明不一致，partition 不可变更，请重建队列`);
+    }
+    if (!existing) {
+      await boss.createQueue(name, options);
+      continue;
+    }
+    const updates = queueUpdateOptions(options);
+    if (Object.keys(updates).length > 0) await boss.updateQueue(name, updates);
   }
   await refreshCatalogPolicies(true);
   await applyRecurringSchedules();
@@ -216,12 +239,24 @@ export async function prepareSchedulerCatalog(): Promise<void> {
   catalogSealed = true;
   const actual = new Map((await getBoss().getQueues()).map((queue) => [queue.name, queue]));
   const scheduled = [CRON_JOBS_QUEUE, SYSTEM_RECURRING_QUEUE] as const;
-  const missing = [...scheduled, ...queueOptions.keys()].filter((name) => !actual.has(name));
-  const mismatched = scheduled.filter(
-    (name) => actual.has(name) && actual.get(name)?.policy !== SCHEDULED_QUEUE_POLICY,
-  );
+  const declared = new Map<string, { policy?: string; partition?: boolean; notify?: boolean; deadLetter?: string }>();
+  for (const name of scheduled) declared.set(name, { policy: SCHEDULED_QUEUE_POLICY, notify: true });
+  for (const [name, options] of supportQueues) declared.set(name, options ?? {});
+  for (const [name, options] of queueOptions) declared.set(name, options ?? {});
+  const missing = [...declared.keys()].filter((name) => !actual.has(name));
+  const mismatched = [...declared.entries()].flatMap(([name, expected]) => {
+    const queue = actual.get(name);
+    if (!queue) return [];
+    const issues: string[] = [];
+    if (expected.policy && queue.policy !== expected.policy) issues.push(`policy=${queue.policy}`);
+    if (Boolean(queue.partition) !== Boolean(expected.partition)) issues.push(`partition=${Boolean(queue.partition)}`);
+    if (Boolean(queue.notify) !== Boolean(expected.notify)) issues.push(`notify=${Boolean(queue.notify)}`);
+    if ((queue.deadLetter ?? null) !== (expected.deadLetter ?? null))
+      issues.push(`deadLetter=${queue.deadLetter ?? 'null'}`);
+    return issues.length ? [`${name}(${issues.join(',')})`] : [];
+  });
   if (missing.length || mismatched.length) {
-    throw new Error(`调度队列尚未完成迁移：${[...missing, ...mismatched].join(', ')}`);
+    throw new Error(`调度队列尚未完成迁移：${[...missing, ...mismatched].join(', ')}。请先执行 pnpm run db:migrate`);
   }
   await refreshCatalogPolicies();
   catalogPrepared = true;
@@ -356,7 +391,11 @@ export function registerSystemQueueWorker<T extends object>(registration: System
     if (!schedulerExecutesJobs() && !registration.forceLocal) return;
     await getBoss().work<T>(
       info.name,
-      registration.localConcurrency ? { localConcurrency: registration.localConcurrency } : {},
+      {
+        ...(registration.localConcurrency ? { localConcurrency: registration.localConcurrency } : {}),
+        ...(registration.groupConcurrency ? { groupConcurrency: registration.groupConcurrency } : {}),
+        burstWhenBatchFull: registration.burstWhenBatchFull ?? true,
+      },
       async (jobs) => {
         for (const job of jobs) {
           if (registration.lightweight) {
@@ -381,7 +420,14 @@ export function registerSystemLedgerWorker<T>(
     handler: async () => {
       ledgerWorkers.get(registration.name)?.wake();
     },
-    queueOptions: { policy: 'short', retryLimit: 0, retentionSeconds: 60 },
+    queueOptions: {
+      policy: 'short',
+      retryLimit: 0,
+      retentionSeconds: 60,
+      deleteAfterSeconds: 300,
+      warningQueueSize: 200,
+      notify: true,
+    },
   });
   ledgerBindings.set(registration.name, () => {
     if (!schedulerExecutesJobs()) return;

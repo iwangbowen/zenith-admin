@@ -2,7 +2,23 @@
  * 调度队列基础设施：stately 调度队列、节点亲和队列、队列深度快照、死节点队列回收与队列对账。
  */
 import { and, eq, gte, sql, type SQL } from 'drizzle-orm';
-import type { JobWithMetadata, Queue, QueueOptions, SendOptions } from 'pg-boss';
+import type {
+  FindJobsOptions,
+  GetWarningsOptions,
+  Instance,
+  JobWithMetadata,
+  ListOptions,
+  PersistedWarning,
+  Queue,
+  QueueResult,
+  QueueStats,
+  QueueStatsOptions,
+  RedriveOptions,
+  RedrivePreview,
+  RedrivePreviewOptions,
+  SendOptions,
+  UpdateQueueOptions,
+} from 'pg-boss';
 import { CRON_HEALTH_RULES } from '@zenith/shared/platform';
 import { db } from '../../db';
 import { systemSchedulerNodes } from '../../db/schema';
@@ -15,6 +31,7 @@ import {
   getBoss,
   getBossOrNull,
   schedulerExecutesJobs,
+  supportQueues,
   systemQueueWorkers,
   systemRecurringJobs,
   type SystemSchedulerQueueMetrics,
@@ -33,14 +50,15 @@ export const SCHEDULED_QUEUE_POLICY = 'stately';
 const SCHEDULED_WORKER_LOCAL_CONCURRENCY = 8;
 /** worker 崩溃后多久判定该次执行失联并按重试策略处理（文档建议 ≥ monitorIntervalSeconds） */
 const SCHEDULED_QUEUE_HEARTBEAT_SECONDS = 60;
-/** pg-boss 允许的 expireInSeconds 上限 */
-const MAX_EXPIRE_SECONDS = 86_400;
-const SCHEDULED_QUEUE_OPTIONS: Omit<Queue, 'name' | 'policy' | 'partition' | 'deadLetter'> = {
+/** pg-boss 允许的 expireInSeconds 上限（14 天） */
+const MAX_EXPIRE_SECONDS = 1_209_600;
+export const SCHEDULED_QUEUE_OPTIONS: Omit<Queue, 'name' | 'policy' | 'partition' | 'deadLetter'> = {
   heartbeatSeconds: SCHEDULED_QUEUE_HEARTBEAT_SECONDS,
   // 排队作业最多保留 7 天；执行记录以 cron_job_logs / system_scheduler_runs 为准，pg-boss 侧完成的作业 1 天后清理
   retentionSeconds: 60 * 60 * 24 * 7,
   deleteAfterSeconds: 60 * 60 * 24,
   warningQueueSize: 200,
+  notify: true,
 };
 
 export const scheduledQueueWorkerIds = new Map<string, string>();
@@ -72,9 +90,13 @@ export async function ensureScheduledWorker<T extends object>(
   if (!schedulerExecutesJobs()) return null;
   const existing = scheduledQueueWorkerIds.get(name);
   if (existing) return existing;
-  const workerId = await getBoss().work<T, void, { includeMetadata: true; localConcurrency: number }>(
+  const workerId = await getBoss().work<
+    T,
+    void,
+    { includeMetadata: true; localConcurrency: number; burstWhenBatchFull: true }
+  >(
     name,
-    { includeMetadata: true, localConcurrency: SCHEDULED_WORKER_LOCAL_CONCURRENCY },
+    { includeMetadata: true, localConcurrency: SCHEDULED_WORKER_LOCAL_CONCURRENCY, burstWhenBatchFull: true },
     // batchSize 为 1，每次回调只有一条作业
     async (jobs) => withSystemDbScope(`scheduled-worker:${name}`, () => handler(jobs[0])),
   );
@@ -128,9 +150,9 @@ export async function pruneSchedules(queue: string, declaredKeys: ReadonlySet<st
   return orphans;
 }
 
-/** 代码声明的队列集合：两条调度队列 + 已注册的系统队列 worker */
+/** 代码声明的队列集合：两条调度队列 + 支撑队列 + 已注册的系统队列 worker */
 function declaredQueueNames(): Set<string> {
-  return new Set([CRON_JOBS_QUEUE, SYSTEM_RECURRING_QUEUE, ...systemQueueWorkers.keys()]);
+  return new Set([CRON_JOBS_QUEUE, SYSTEM_RECURRING_QUEUE, ...supportQueues.keys(), ...systemQueueWorkers.keys()]);
 }
 
 // ─── 节点亲和队列：只由创建它的进程消费 ──────────────────────────────────────
@@ -287,7 +309,7 @@ export async function getQueueBacklog(): Promise<number | null> {
   return snapshot.queues.reduce((sum, d) => sum + d.ready, 0);
 }
 
-export const localNodeQueueOptions = new Map<string, Omit<QueueOptions, 'name'> | undefined>();
+export const localNodeQueueOptions = new Map<string, Omit<Queue, 'name'> | undefined>();
 
 /**
  * 注册本进程独有的节点亲和队列并立即消费——无论角色。这是 api 角色唯一允许执行作业的地方：
@@ -296,17 +318,34 @@ export const localNodeQueueOptions = new Map<string, Omit<QueueOptions, 'name'> 
 export async function registerLocalNodeQueueWorker<T extends object>(
   base: string,
   handler: (data: T) => Promise<void>,
-  queueOptions?: Omit<QueueOptions, 'name'>,
+  queueOptions?: Omit<Queue, 'name'>,
 ): Promise<string> {
   const b = getBoss();
   const name = nodeQueueName(base);
   if (localNodeQueues.has(name)) return name;
-  await b.createQueue(name, queueOptions);
-  await b.work<T>(name, async (jobs) => {
+  const resolvedOptions = { notify: true, ...queueOptions };
+  const existing = await b.getQueue(name);
+  await b.createQueue(name, resolvedOptions);
+  if (existing) {
+    const updateOptions: UpdateQueueOptions = {
+      ...(resolvedOptions.notify !== undefined ? { notify: resolvedOptions.notify } : {}),
+      ...(resolvedOptions.expireInSeconds !== undefined ? { expireInSeconds: resolvedOptions.expireInSeconds } : {}),
+      ...(resolvedOptions.retentionSeconds !== undefined ? { retentionSeconds: resolvedOptions.retentionSeconds } : {}),
+      ...(resolvedOptions.deleteAfterSeconds !== undefined
+        ? { deleteAfterSeconds: resolvedOptions.deleteAfterSeconds }
+        : {}),
+      ...(resolvedOptions.retryLimit !== undefined ? { retryLimit: resolvedOptions.retryLimit } : {}),
+      ...(resolvedOptions.retryDelay !== undefined ? { retryDelay: resolvedOptions.retryDelay } : {}),
+      ...(resolvedOptions.retryBackoff !== undefined ? { retryBackoff: resolvedOptions.retryBackoff } : {}),
+      ...(resolvedOptions.warningQueueSize !== undefined ? { warningQueueSize: resolvedOptions.warningQueueSize } : {}),
+    };
+    await b.updateQueue(name, updateOptions);
+  }
+  await b.work<T>(name, { burstWhenBatchFull: true }, async (jobs) => {
     for (const job of jobs) await withSystemDbScope(`local-node-queue:${name}`, () => handler(job.data));
   });
   localNodeQueues.add(name);
-  localNodeQueueOptions.set(name, queueOptions);
+  localNodeQueueOptions.set(name, resolvedOptions);
   logger.info(`pg-boss: local node queue "${name}" registered`);
   return name;
 }
@@ -469,4 +508,120 @@ export async function getSystemQueueMetrics(names: string[]): Promise<Record<str
     if (row.state === 'completed') metrics.completedCount += count;
   }
   return result;
+}
+
+// ─── 队列运行时观测与运维（12.40+ 队列暂停 / 死信重放 / 统计 / 实例）──────────────────
+
+export interface SchedulerQueueRuntime {
+  name: string;
+  paused: boolean;
+  pausedOn: string | null;
+  deadLetter: string | null;
+  partition: boolean;
+  notify: boolean;
+  queued: number;
+  ready: number;
+  deferred: number;
+  active: number;
+  failed: number;
+  total: number;
+  createdDelta: number;
+  completedDelta: number;
+  failedDelta: number;
+  deltaSeconds: number | null;
+  readyOldestSeconds: number | null;
+  waitP95Seconds: number | null;
+  runP95Seconds: number | null;
+  createdOn: string | null;
+  updatedOn: string | null;
+}
+
+let percentileLoader: Promise<((bins: number[] | null | undefined, p: number) => number | null) | null> | null = null;
+
+function loadPercentileHelper(): Promise<((bins: number[] | null | undefined, p: number) => number | null) | null> {
+  percentileLoader ??= import('pg-boss')
+    .then((module) =>
+      typeof module.percentile === 'function'
+        ? (bins: number[] | null | undefined, p: number) => module.percentile(bins ?? null, p)
+        : null,
+    )
+    .catch(() => null);
+  return percentileLoader;
+}
+
+function mapSchedulerQueueRuntime(
+  queue: QueueResult,
+  percentile: ((bins: number[] | null | undefined, p: number) => number | null) | null,
+): SchedulerQueueRuntime {
+  return {
+    name: queue.name,
+    paused: Boolean(queue.paused),
+    pausedOn: queue.pausedOn ? queue.pausedOn.toISOString() : null,
+    deadLetter: queue.deadLetter ?? null,
+    partition: Boolean(queue.partition),
+    notify: Boolean(queue.notify),
+    queued: queue.queuedCount ?? 0,
+    ready: queue.readyCount ?? Math.max((queue.queuedCount ?? 0) - (queue.deferredCount ?? 0), 0),
+    deferred: queue.deferredCount ?? 0,
+    active: queue.activeCount ?? 0,
+    failed: queue.failedCount ?? 0,
+    total: queue.totalCount ?? 0,
+    createdDelta: queue.createdDelta ?? 0,
+    completedDelta: queue.completedDelta ?? 0,
+    failedDelta: queue.failedDelta ?? 0,
+    deltaSeconds: queue.deltaSeconds ?? null,
+    readyOldestSeconds: queue.readyOldestSeconds ?? null,
+    waitP95Seconds: percentile ? percentile(queue.waitBins, 95) : null,
+    runP95Seconds: percentile ? percentile(queue.runBins, 95) : null,
+    createdOn: queue.createdOn ? queue.createdOn.toISOString() : null,
+    updatedOn: queue.updatedOn ? queue.updatedOn.toISOString() : null,
+  };
+}
+
+/** 当前 pg-boss 队列的运行时快照（含暂停态、死信配置、持久化统计与 95 分位延迟）。 */
+export async function getSchedulerQueueRuntime(names?: string[]): Promise<SchedulerQueueRuntime[]> {
+  const boss = getBoss();
+  const [queues, percentile] = await Promise.all([boss.getQueues(names), loadPercentileHelper()]);
+  return queues
+    .map((queue) => mapSchedulerQueueRuntime(queue, percentile))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function getSchedulerQueueStats(name: string, options?: QueueStatsOptions): Promise<QueueStats[]> {
+  return getBoss().getQueueStats(name, options);
+}
+
+export async function getSchedulerWarnings(options?: GetWarningsOptions): Promise<PersistedWarning[]> {
+  return getBoss().getWarnings(options);
+}
+
+export async function getSchedulerInstances(options?: ListOptions): Promise<Instance[]> {
+  return getBoss().getInstances(options);
+}
+
+export async function pauseSchedulerQueue(name: string): Promise<void> {
+  await getBoss().pauseQueue(name);
+}
+
+export async function resumeSchedulerQueue(name: string): Promise<void> {
+  await getBoss().resumeQueue(name);
+}
+
+export async function redriveSchedulerQueue(name: string, options?: RedriveOptions): Promise<number> {
+  return getBoss().redrive(name, options);
+}
+
+export async function previewRedriveSchedulerQueue(
+  name: string,
+  options?: RedrivePreviewOptions,
+): Promise<RedrivePreview> {
+  return getBoss().previewRedrive(name, options);
+}
+
+/** 使用 12.43 的 findJobs(where/orderBy) 做服务端筛选排序，避免拉全量再过滤。 */
+export async function findSchedulerJobs<T = object>(
+  name: string,
+  options?: FindJobsOptions,
+): Promise<JobWithMetadata<T>[]> {
+  return getBoss().findJobs<T>(name, options);
 }

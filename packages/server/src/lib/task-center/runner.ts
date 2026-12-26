@@ -955,7 +955,11 @@ export async function startNodeTaskWorker(): Promise<void> {
       async ({ taskId, dispatchToken }) => {
         if (dispatchToken) await runAsyncTask(taskId, dispatchToken);
       },
-      { retentionSeconds: 60 * 60 * 24 },
+      {
+        retentionSeconds: 60 * 60 * 24,
+        deleteAfterSeconds: 60 * 60,
+        warningQueueSize: 200,
+      },
     );
   }
 }

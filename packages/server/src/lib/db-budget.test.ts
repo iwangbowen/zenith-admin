@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { computeDbConnectionBudget } from './db-budget';
 
-const base = { business: 20, pgboss: 6, mastraStorage: 10, mastraVector: 5, mastraObservability: 20, listen: 1 };
+const base = { business: 20, pgboss: 6, mastraStorage: 10, mastraVector: 5, mastraObservability: 20, listen: 2 };
 
 describe('computeDbConnectionBudget', () => {
   it('汇总六类连接池（全量计入 Mastra 懒池）', () => {
     const budget = computeDbConnectionBudget(base, 100);
-    expect(budget.total).toBe(62);
+    expect(budget.total).toBe(63);
     expect(budget.level).toBe('ok');
   });
 

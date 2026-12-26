@@ -114,6 +114,10 @@ const envSchema = z
     ASYNC_TASK_CONCURRENCY_INTERACTIVE: z.coerce.number().int().positive().default(4),
     ASYNC_TASK_CONCURRENCY_BATCH: z.coerce.number().int().positive().default(2),
     ASYNC_TASK_CONCURRENCY_MAINTENANCE: z.coerce.number().int().positive().default(1),
+    /** 任务中心各车道 pg-boss 租户组并发（跨节点全局上限）：默认与本地并发一致，多租户可调低防单租户占满 */
+    ASYNC_TASK_GROUP_CONCURRENCY_INTERACTIVE: z.coerce.number().int().positive().default(4),
+    ASYNC_TASK_GROUP_CONCURRENCY_BATCH: z.coerce.number().int().positive().default(2),
+    ASYNC_TASK_GROUP_CONCURRENCY_MAINTENANCE: z.coerce.number().int().positive().default(1),
     /** Mastra 主存储池上限（与 `lib/mastra/index.ts` 的 PostgresStoreVNext `max` 对齐，单一来源） */
     MASTRA_STORAGE_MAX_CONNECTIONS: z.coerce.number().int().positive().default(10),
     /** Mastra 向量池上限（与 `lib/mastra/index.ts` 的 PgVector `max` 对齐，单一来源） */
@@ -506,6 +510,11 @@ export const config = {
       interactive: env.ASYNC_TASK_CONCURRENCY_INTERACTIVE,
       batch: env.ASYNC_TASK_CONCURRENCY_BATCH,
       maintenance: env.ASYNC_TASK_CONCURRENCY_MAINTENANCE,
+    } as const,
+    laneGroupConcurrency: {
+      interactive: env.ASYNC_TASK_GROUP_CONCURRENCY_INTERACTIVE,
+      batch: env.ASYNC_TASK_GROUP_CONCURRENCY_BATCH,
+      maintenance: env.ASYNC_TASK_GROUP_CONCURRENCY_MAINTENANCE,
     } as const,
   },
   /** 是否公开 OpenAPI 文档端点（开发/测试恒公开；其余环境默认关闭，需 OPENAPI_PUBLIC=true 显式开启） */
