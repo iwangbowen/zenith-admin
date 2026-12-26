@@ -277,6 +277,46 @@ describe('GET /api/auth/captcha', () => {
   });
 });
 
+describe('POST /api/auth/login - 全局滑动验证码', () => {
+  const post = (payload: unknown) => ({
+    method: 'POST' as const,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const CREDENTIALS = { username: 'alice', password: 'secret123' };
+
+  it('开启后缺少滑块验证码 → 400 请输入验证码', async () => {
+    vi.mocked(getSettings).mockResolvedValueOnce({
+      ...SETTINGS_MODULES.auth.schema.parse({}),
+      captchaEnabled: true,
+      captchaProvider: 'slider',
+    });
+    const app = buildApp();
+    const res = await app.request('/api/auth/login', post(CREDENTIALS));
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.message).toBe('请输入验证码');
+  });
+
+  it('滑块偏移错误 → 400 验证码错误或已过期', async () => {
+    vi.mocked(getSettings).mockResolvedValueOnce({
+      ...SETTINGS_MODULES.auth.schema.parse({}),
+      captchaEnabled: true,
+      captchaProvider: 'slider',
+    });
+    const app = buildApp();
+    const res = await app.request(
+      '/api/auth/login',
+      post({ ...CREDENTIALS, captchaId: 'slider-1', captchaOffset: 120, captchaDurationMs: 500 }),
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.message).toBe('验证码错误或已过期');
+  });
+});
+
 describe('POST /api/auth/login - 失败防护', () => {
   const post = (payload: unknown) => ({
     method: 'POST' as const,

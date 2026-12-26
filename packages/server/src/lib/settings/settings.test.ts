@@ -164,6 +164,7 @@ describe('getSettings', () => {
     const first = await getSettings('auth');
     expect(first).toEqual({
       captchaEnabled: false,
+      captchaProvider: 'math',
       captchaComplexity: 'medium',
       allowRegistration: false,
       forgotPasswordEnabled: false,

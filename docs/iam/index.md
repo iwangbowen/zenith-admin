@@ -114,6 +114,23 @@
 
 `/api/auth/refresh` 一次性消费 Redis 中的 refresh 授权，重新校验用户状态、租户状态与租户到期时间后**轮换**签发新 `jti` 的 access token 与 refresh token（旧 `jti` 立即吊销，在线会话迁移到新 `jti`）。登出、强制下线、修改 / 重置密码都会撤销 refresh 授权，未过期的 refresh token 随之失效；客户端须用响应中的新 refresh token 覆盖本地保存。
 
+### 登录图形验证码
+
+管理后台与移动审批登录使用同一套自研图形验证码（不依赖第三方服务），由全局开关与失败防线共同控制：
+
+- 运行时设置模块 `auth`（平台作用域，管理页「系统设置 → 登录与注册」）：
+  - `captchaEnabled`：登录验证码总开关，默认 `false`；
+  - `captchaProvider`：`math`（算术验证码，默认）或 `slider`（滑动拼图）；
+  - `captchaComplexity`：`low` / `medium` / `high`，同时作用于算术题干扰强度与滑块拼图尺寸/容错/干扰强度。
+- `GET /api/auth/captcha`（`lib/captcha.ts`，受 `captchaRateLimit` 限流，`Cache-Control: no-store`）按配置返回 `{ enabled, provider, captchaId, svg, slider }`：
+  - `math`：`svg-captcha` 算术表达式 SVG；
+  - `slider`：服务端使用 `sharp` 生成带缺口背景图与拼图块（PNG data URL），同时返回画布尺寸、拼图块尺寸与纵向位置；正确横向偏移 `targetX` 和容错像素只存在 Redis；
+  - 关闭时返回 `enabled: false`，其余挑战字段为空。
+- 验证码挑战（答案或滑块目标位置/容错/签发时间）序列化后存 Redis `{keyPrefix}captcha:{captchaId}`，TTL 5 分钟；校验统一使用 `GETDEL` 一次性消费，算术题忽略大小写与首尾空格，滑块校验偏移误差并拒绝过短耗时；缺失、损坏、过期或 Redis 异常均 fail-closed。
+- 登录请求携带 `captchaId` + `captchaCode`（算术题）或 `captchaOffset` / `captchaDurationMs`（滑块）；全局开启时在账号/租户校验前校验，失败返回 400。
+- 管理后台、移动审批与会员密码登录共用 `SliderCaptcha` 组件：拖动拼图或键盘方向键调整横向位置，提交最终偏移和耗时；移动审批会与管理端一样预加载 `/api/auth/captcha`。
+- 会员密码登录没有全局开关，仅在失败防线命中时返回验证码挑战；会员短信验证码登录不受影响。失败防护挑战同样按 `auth.captchaProvider` 返回对应验证码类型。具体阈值与治理见[登录失败防护](#登录失败防护不锁定账号)。
+
 ### 会话存储与吊销原因
 
 会话由 `jti` 标识，Redis 中对应四类 key（`lib/redis-session-store.ts`，管理员 / 会员各自实例化）：`session:{jti}` 在线会话（滑动 TTL 8h）、`refresh:{jti}` refresh 授权（30d）、`blacklist:{jti}` 吊销标记（2h，与 access token 同寿命）、`user-sessions:{userId}` 该用户全部在线 `jti` 的 SET 索引。登录期并发限制、我的设备、改密 / 按用户强退都按索引 O(k) 取会话，不再全量 SCAN；索引成员随会话过期自然失效并在读取时懒清理，`touch` 回写与 api 角色启动时的一次 SCAN 会把索引外的会话补挂进来。
@@ -135,12 +152,12 @@
 
 登录失败按**账号 × 来源 IP** 计数（`lib/login-challenge-guard.ts`，管理员键前缀 `login_*`、会员 `member:login_*`），达到 `loginChallenge` 阈值后要求**验证码**而不是锁定账号：
 
-- **单来源超阈值**：只让失败的那个来源过验证码（响应与 MFA 挑战同构：200 + `{ captchaRequired: true, captchaId, svg, message }`，客户端展示验证码后带 `captchaId` / `captchaCode` 重新提交），真正的用户从自己的出口登录不受影响。
+- **单来源超阈值**：只让失败的那个来源过验证码（响应与 MFA 挑战同构：200 + `{ captchaRequired: true, provider, captchaId, svg, slider, message }`，客户端展示对应验证码后带 `captchaId` 及 `captchaCode` 或 `captchaOffset` / `captchaDurationMs` 重新提交），真正的用户从自己的出口登录不受影响。
 - **多来源超阈值**：窗口内失败来源 IP 数达到 `sourceLimit`（疑似分布式猜解）时整个账号都需验证码，但凭**正确密码 + 验证码**始终能登录——攻击者无法用他人的用户名把真正的用户关在门外。
 - **永不锁定**：不再写 `login_lock` 类键，也不存在 423「账号已被锁定」；所有状态带窗口 TTL，窗口内不再失败即自动恢复。
 - **企业 LDAP 例外**：该路径没有验证码环节，只对失败的那个来源做节流（429），目录账号不受其它来源影响。
 - **治理入口**：用户列表对处于防护中的账号显示「需验证码」标记，管理员可用行操作的「清除登录验证码要求」（`POST /api/users/{id}/unlock`）清掉全部来源的计数与要求。
-- **验证码存储**：`lib/captcha.ts` 的答案存 Redis（5 分钟 TTL，`GETDEL` 一次性消费），多 api 节点任一节点都能校验；到期的键由 TTL 自然消失。
+- **验证码存储**：`lib/captcha.ts` 将算术题答案或滑块目标位置/容错以 JSON 存 Redis（5 分钟 TTL，`GETDEL` 一次性消费），多 api 节点任一节点都能校验；到期的键由 TTL 自然消失。
 - **突增告警**：窗口内失败来源 IP 数或账号失败总量达到 `loginChallenge.alert` 阈值时，立即通知安全管理员（`identity.login.burst_alert`，接收人 = 身份安全策略管理员 / 登录风险查看者 / 平台超管）。判定与去重都在守卫里完成——`login_failures:{账号}` 记账号级失败总量，`login_burst:{账号}:{原因}` 用 `SET NX` 抢占，因此**同一账号同一原因每个窗口只告警一次**，攻击进行中就能在站内信 / 邮件看到；管理员清除防护状态（`POST /api/users/{id}/unlock`）后，同一窗口内再次触发仍会告警。会员登录同源（深链指向会员登录日志），阈值同样按租户生效。
 
 ### 多账号切换
