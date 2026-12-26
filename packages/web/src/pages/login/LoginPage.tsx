@@ -132,15 +132,24 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
   } = useAuth();
   const [resumingId, setResumingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  const [pendingRedirect, setPendingRedirect] = useState<string | null>(null);
   const [tab, setTab] = useState<'login' | 'register'>('login');
   const [retrySeconds, setRetrySeconds] = useState(0);
 
-  // 登录成功后的统一跳转：落地首页时打标记，供 HomeEntry 按偏好 homePath 二次跳转；只允许站内路径
+  // 登录成功后先记录落地地址，等认证状态写入 Router context 再导航：
+  // 若在登录接口返回的同一异步尾里立即跳转，受保护路由仍读到旧的匿名上下文，
+  // 会先跳回 /login?redirect=... 闪一下登录页，待状态更新后才再次跳回首页。
   const navigateAfterLogin = (target: string) => {
-    const safeTarget = resolveSafeInternalPath(target);
+    setPendingRedirect(target);
+  };
+
+  useEffect(() => {
+    if (pendingRedirect === null || authStatus !== 'authenticated') return;
+    setPendingRedirect(null);
+    const safeTarget = resolveSafeInternalPath(pendingRedirect);
     if (safeTarget === '/') markPostLoginHome();
     void navigate({ href: safeTarget, replace: true }).catch(() => {});
-  };
+  }, [authStatus, navigate, pendingRedirect]);
 
   useEffect(() => {
     if (retrySeconds <= 0) return;
