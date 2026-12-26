@@ -4,6 +4,34 @@
 
 ---
 
+## v4.17.0 - 2026-12-26
+
+### Changed
+
+#### 命令内核（Command Kernel）
+
+- 重建 `commands` / `command_results` / `command_effects` 命令账本：命令表增加显式 `scope_mode`、`operation_key`，移除无用调度列；结果快照与副作用 payload 使用 AES-256-GCM 二进制信封并按命令 / effect 上下文绑定 AAD。
+- 同步命令失败整体回滚且不占用幂等键；同步处理与 durable 受理均通过 PostgreSQL `statement_timeout` / `transaction_timeout` 强制事务总预算。
+- Durable Worker 增加租约续期心跳、Handler 执行超时、过期租约收割、失败 effect 兄弟终止与命令行锁定 finalizer；finalizer 失败不重跑已成功副作用。
+- Effect 默认不自动重试，仅显式 `idempotent` 策略按指数退避重试；支付渠道下单、退款、转账、分账撤销与支付链接下单使用确定性 effect 幂等键。
+
+#### 路由与幂等门禁
+
+- 自动 durable 路由统一改为显式 `defineAutoDurableContractRoute` / `defineDurableContractRoute`，支持通过 `prepare` 在受理事务内完成存在性校验与审计前快照；`defineContractRoute` 拒绝 durable 操作。
+- `natural` / `protocol` 命令必须具备语义理由或登记在白名单；multipart 理由受限，durable 禁止 `natural` / `protocol` 与 multipart；公开聊天 Webhook 改为标准 `required` 同步命令。
+- 前端统一意图幂等键生命周期：瞬态失败保留原键，成功、冲突或终态失败清理 / 轮换；durable 命令使用 `zenith:commands:v2` 多记录恢复账本，管理端 / 会员 / 审批入口挂载 `CommandRecoveryProvider`，恢复轮询收敛为 30 秒。
+- 同步更新写命令与幂等规范文档及 Zenith Skill。
+
+### Fixed
+
+- 修复命令状态查询结果未按原契约操作脱敏、缺少契约映射时未 fail-closed、密文损坏或解密失败时静默返回空结果的问题。
+- 修复公开支付链接页面与支付 / 流程 / 营销页面在失败后手动清空或错误复用幂等键导致的重复提交或重试失效问题。
+- 修复任务中心 `async_tasks` 残留触发命令外键及旧命令表结构问题，异步任务按自身业务幂等键与 `dedupe_key` 执行去重。
+
+### 数据库说明
+
+- 本版本新增迁移 `0004_command_kernel_v2.sql`，重建 `commands` / `command_results` / `command_effects` 及命令枚举，调整 `payment_cashier_sessions.command_id` 唯一索引并移除 `async_tasks.command_id`。已有环境升级需执行 `pnpm run db:migrate`。
+
 ## v4.16.0 - 2026-12-26
 
 ### Fixed
