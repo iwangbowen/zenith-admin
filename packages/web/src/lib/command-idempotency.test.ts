@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { defineContract, op } from '@zenith/shared/core';
 import {
-  clearIntentIdempotencyKey,
   operationRequiresIdempotencyKey,
   resolveIntentIdempotencyKey,
+  settleIntentIdempotencyKey,
   withIntentIdempotencyKey,
   type IntentKeyState,
 } from './command-idempotency';
@@ -36,8 +36,19 @@ describe('command idempotency frontend helpers', () => {
     const changed = resolveIntentIdempotencyKey(contract.create, { body: { name: 'b' } }, state);
     expect(changed).not.toBe(first);
 
-    clearIntentIdempotencyKey(state);
-    expect(resolveIntentIdempotencyKey(contract.create, { body: { name: 'b' } }, state)).not.toBe(changed);
+    // 425/429/503/504/网络失败保留原键
+    for (const code of [-1, 425, 429, 503, 504]) {
+      settleIntentIdempotencyKey(state, code);
+      expect(state.current?.key).toBe(changed);
+    }
+    // 409 冲突、成功和终态 durable 失败清理，下一次生成新键
+    settleIntentIdempotencyKey(state, 409);
+    expect(state.current).toBeNull();
+    const afterConflict = resolveIntentIdempotencyKey(contract.create, { body: { name: 'b' } }, state);
+    expect(afterConflict).not.toBe(changed);
+    settleIntentIdempotencyKey(state, 500, { terminalCommand: true });
+    expect(state.current).toBeNull();
+    expect(resolveIntentIdempotencyKey(contract.create, { body: { name: 'b' } }, state)).not.toBe(afterConflict);
   });
 
   it('keeps caller-provided keys and skips operations without required command', () => {

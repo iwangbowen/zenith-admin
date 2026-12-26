@@ -71,6 +71,57 @@ export function clearIntentIdempotencyKey(state: IntentKeyState): void {
   state.current = null;
 }
 
+/**
+ * 响应后意图键生命周期：
+ * - 成功、409 冲突、durable 终态失败：清理/轮换，下一次显式重试获得新键；
+ * - 425 / 429 / 503 / 504 / 网络错误：保留原键，重试继续回放同一命令；
+ * - 其他 4xx 校验失败：保留到输入签名变化或显式重试，避免原地自动换键重跑。
+ */
+export function shouldResetIntentIdempotencyKey(code: number, options: { terminalCommand?: boolean } = {}): boolean {
+  if (options.terminalCommand) return true;
+  if (code === 0) return true;
+  // 425/429/503/504 和网络失败（-1）保留原键等待同一命令回放；
+  // 其他业务/HTTP 终态错误（含 409、4xx 校验、终态 500）清理，下一次显式提交旋转出新键。
+  return !isTransientCommandCode(code);
+}
+
+export function settleIntentIdempotencyKey(
+  state: IntentKeyState,
+  code: number,
+  options: { terminalCommand?: boolean } = {},
+): void {
+  if (shouldResetIntentIdempotencyKey(code, options)) clearIntentIdempotencyKey(state);
+}
+
+export function isTransientCommandCode(code: number): boolean {
+  return code === -1 || code === 408 || code === 425 || code === 429 || code === 503 || code === 504;
+}
+
+const MAX_DIRECT_INTENT_STATES = 64;
+const directIntentStates = new Map<string, IntentKeyState>();
+
+/** 无 hook 状态可复用（直接 `api()` / `apiRaw()` 写请求）时的进程级意图键槽。 */
+export function directIntentStateFor(scope: string): IntentKeyState {
+  const existing = directIntentStates.get(scope);
+  if (existing) {
+    directIntentStates.delete(scope);
+    directIntentStates.set(scope, existing);
+    return existing;
+  }
+  const state: IntentKeyState = { current: null };
+  directIntentStates.set(scope, state);
+  while (directIntentStates.size > MAX_DIRECT_INTENT_STATES) {
+    const oldest = directIntentStates.keys().next().value;
+    if (oldest === undefined) break;
+    directIntentStates.delete(oldest);
+  }
+  return state;
+}
+
+export function clearDirectIntentStatesForTest(): void {
+  directIntentStates.clear();
+}
+
 /** 把意图 key 合并进请求选项；已有的 Idempotency-Key 优先保留。 */
 export function withIntentIdempotencyKey<T extends { headers?: HeadersInit }>(
   options: T | undefined,

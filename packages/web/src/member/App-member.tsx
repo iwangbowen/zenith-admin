@@ -6,6 +6,8 @@ import { RouteErrorFallback } from '@/router/route-fallbacks';
 import { MemberAuthProvider, useMemberAuth } from './hooks/useMemberAuth';
 import { memberQueryClient } from './lib/member-query';
 import { memberRouter } from './router';
+import { CommandRecoveryProvider } from '@/components/CommandRecoveryProvider';
+import { memberRequest } from './utils/member-request';
 
 function MemberRouterHost() {
   const { member, loading } = useMemberAuth();
@@ -26,7 +28,9 @@ export default function MemberApp() {
       <CatchBoundary getResetKey={() => 'member'} errorComponent={RouteErrorFallback}>
         <MaintenanceBoundary>
           <MemberAuthProvider>
-            <MemberRouterHost />
+            <CommandRecoveryProvider clientKey="member" client={memberRequest}>
+              <MemberRouterHost />
+            </CommandRecoveryProvider>
           </MemberAuthProvider>
         </MaintenanceBoundary>
       </CatchBoundary>

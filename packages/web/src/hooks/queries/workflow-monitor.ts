@@ -449,11 +449,7 @@ export function useWorkflowHandover() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ body }: InputOf<typeof workflowTaskContract.handover>) =>
-      api(
-        workflowTaskContract.handover,
-        { body },
-        { headers: { 'Idempotency-Key': `workflow-handover-${body.fromUserId}-${body.toUserId}` } },
-      ),
+      api(workflowTaskContract.handover, { body }),
     onSuccess: (_result, { body }) => {
       invalidateInstanceRuntime(qc);
       if (body.disableDelegations) void qc.invalidateQueries({ queryKey: workflowDelegationKeys.lists });

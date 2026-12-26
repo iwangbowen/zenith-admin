@@ -86,9 +86,7 @@ export function runWorkflowBatchApprove(
   body: BodyOf<typeof workflowTaskContract.batchApprove>,
   options: ApiCallOptions = {},
 ) {
-  const headers = new Headers(options.headers);
-  if (!headers.has('Idempotency-Key')) headers.set('Idempotency-Key', `workflow-batch-approve-${crypto.randomUUID()}`);
-  return api(workflowTaskContract.batchApprove, { body }, { ...options, headers });
+  return api(workflowTaskContract.batchApprove, { body }, options);
 }
 
 /** H5：幂等请求头按确认意图生成，契约未声明 headers 段。 */
@@ -108,11 +106,7 @@ export function useBatchRejectWorkflowTasks() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ body }: InputOf<typeof workflowTaskContract.batchReject>) =>
-      api(
-        workflowTaskContract.batchReject,
-        { body },
-        { headers: { 'Idempotency-Key': `workflow-batch-reject-${body.taskIds.join('-')}` } },
-      ),
+      api(workflowTaskContract.batchReject, { body }),
     onSuccess: (res) => {
       removeSucceededFromPendingCaches(qc, res);
       invalidateAfterTaskAction(qc);
@@ -193,10 +187,7 @@ export function runWorkflowTaskAction(vars: WorkflowTaskActionVariables, options
  */
 export function useWorkflowTaskAction() {
   return useMutation({
-    mutationFn: (vars: WorkflowTaskActionVariables) =>
-      runWorkflowTaskAction(vars, {
-        headers: { 'Idempotency-Key': `workflow-${vars.action}-${vars.taskId}-${crypto.randomUUID()}` },
-      }),
+    mutationFn: (vars: WorkflowTaskActionVariables) => runWorkflowTaskAction(vars),
   });
 }
 
@@ -204,10 +195,7 @@ export function useWorkflowTaskAction() {
 export function useReduceWorkflowSignGroup() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: InputOf<typeof workflowTaskContract.reduceSign>) =>
-      api(workflowTaskContract.reduceSign, input, {
-        headers: { 'Idempotency-Key': `workflow-reduce-group-${crypto.randomUUID()}` },
-      }),
+    mutationFn: (input: InputOf<typeof workflowTaskContract.reduceSign>) => api(workflowTaskContract.reduceSign, input),
     onSuccess: (result) => invalidateAfterTaskAction(qc, result.instance.id),
   });
 }

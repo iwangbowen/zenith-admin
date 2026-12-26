@@ -357,7 +357,6 @@ export default function MyApplicationsPage() {
     setApplyVisible(true);
   };
 
-  const launchSubmitNonceRef = useRef<string>('');
   const handleSubmitApply = async () => {
     if (!selectedDef) {
       Toast.error('请先选择流程');
@@ -366,9 +365,8 @@ export default function MyApplicationsPage() {
     const result = await launchFormRef.current?.collectFormData({ requireInitiatorApprovers: true });
     if (!result) return;
     const { values, formData } = result;
-    if (!launchSubmitNonceRef.current) launchSubmitNonceRef.current = crypto.randomUUID();
     await submitMutation.mutateAsync({
-      headers: { 'idempotency-key': `workflow-launch-${launchSubmitNonceRef.current}` },
+      headers: {},
       body: {
         definitionId: selectedDef.id,
         title: values.title,
@@ -378,7 +376,6 @@ export default function MyApplicationsPage() {
         selectedInitiatorApprovers: result.selectedInitiatorApprovers,
       },
     });
-    launchSubmitNonceRef.current = '';
     Toast.success('申请已提交');
     closeApply();
   };

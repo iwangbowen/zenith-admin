@@ -5,6 +5,8 @@ import { RouteErrorFallback } from '@/router/route-fallbacks';
 import { approvalQueryClient } from './lib/query-client';
 import { approvalSessionScope, subscribeApprovalSession } from './lib/session';
 import { approvalRouter } from './router';
+import { CommandRecoveryProvider } from '@/components/CommandRecoveryProvider';
+import { approvalRequest } from './lib/approval-request';
 
 function ApprovalRouterHost() {
   const scope = useSyncExternalStore(subscribeApprovalSession, approvalSessionScope);
@@ -23,7 +25,9 @@ export default function ApprovalApp() {
   return (
     <QueryClientProvider client={approvalQueryClient}>
       <CatchBoundary getResetKey={() => 'approval'} errorComponent={RouteErrorFallback}>
-        <ApprovalRouterHost />
+        <CommandRecoveryProvider clientKey="approval" client={approvalRequest}>
+          <ApprovalRouterHost />
+        </CommandRecoveryProvider>
       </CatchBoundary>
     </QueryClientProvider>
   );

@@ -33,13 +33,26 @@ import { request, type RequestOptions } from '@/utils/request';
 import { LOOKUP_STALE_TIME, toQueryString, unwrap } from '@/lib/query';
 import {
   clearIntentIdempotencyKey,
+  directIntentStateFor,
   hasIdempotencyKeyHeader,
+  isTransientCommandCode,
   operationRequiresIdempotencyKey,
   resolveIntentIdempotencyKey,
+  settleIntentIdempotencyKey,
   withIntentIdempotencyKey,
   type IntentKeyState,
 } from '@/lib/command-idempotency';
-import { commandScopeOf, forgetCommandId, rememberCommandId } from '@/lib/command-status';
+import {
+  commandAccountKey,
+  commandOperationKeyOf,
+  isCommandTerminalFailure,
+  markCommandTerminalFailure,
+  removeCommandRecord,
+  rememberCommandRecord,
+  type CommandClientKey,
+} from '@/lib/command-status';
+import { memberRequest } from '@/member/utils/member-request';
+import { approvalRequest } from '@/approval/lib/approval-request';
 
 /**
  * 契约驱动的数据访问层。
@@ -125,9 +138,17 @@ export async function apiRaw<Op extends AnyOperation>(
   }
   const { client = request, ...baseOptions } = rawOptions ?? {};
   let requestOptions = withContractHeaders(baseOptions, (rawInput as LooseInput)?.headers);
+  const clientKey = resolveCommandClientKey(client, requestOptions);
+  const accountKey = commandAccountKey(clientKey);
+  let directIntentState: IntentKeyState | null = null;
   if (operationRequiresIdempotencyKey(op) && !hasIdempotencyKeyHeader(requestOptions.headers)) {
-    requestOptions = withIntentIdempotencyKey(requestOptions, crypto.randomUUID()) ?? requestOptions;
+    directIntentState = directIntentStateFor(`${clientKey}:${accountKey}:${op.command?.type ?? op.name}`);
+    const key = resolveIntentIdempotencyKey(op, rawInput as never, directIntentState);
+    requestOptions = withIntentIdempotencyKey(requestOptions, key) ?? requestOptions;
   }
+  const settleDirect = (code: number, terminalCommand = false) => {
+    if (directIntentState) settleIntentIdempotencyKey(directIntentState, code, { terminalCommand });
+  };
   const url = urlOf(op, ...([rawInput] as unknown as UrlInputArgs<Op>));
   const body = (rawInput as LooseInput)?.body;
   const response =
@@ -136,14 +157,35 @@ export async function apiRaw<Op extends AnyOperation>(
       : await client[op.method]<OutputOf<Op>>(url, body, requestOptions);
   if (op.command?.execution === 'durable' && response.code === 0 && isCommandAccepted(response.data as unknown)) {
     const accepted = response.data as unknown as CommandAccepted;
-    const scope = commandScopeOf(op);
-    if (scope) rememberCommandId(scope, accepted.commandId);
+    rememberCommandRecord({
+      commandId: accepted.commandId,
+      commandType: op.command.type,
+      operationKey: commandOperationKeyOf(op),
+      clientKey,
+      accountKey,
+      createdAt: Date.now(),
+    });
     const settled = await awaitDurableCommand<OutputOf<Op>>(accepted, client, requestOptions);
-    // 504 表示等待超时而非终态，保留 sessionStorage 中的 commandId 供刷新后恢复。
-    if (scope && settled.code !== 504) forgetCommandId(scope);
+    const terminal =
+      isCommandTerminalFailure(settled) ||
+      (settled.code !== 0 && settled.code !== 504 && !isTransientCommandCode(settled.code));
+    if (settled.code === 0 || terminal) removeCommandRecord(accepted.commandId);
+    settleDirect(settled.code, terminal);
     return settled;
   }
+  settleDirect(response.code);
   return response;
+}
+
+export function resolveCommandClientKey(
+  client: ApiClient | undefined,
+  options: RequestOptions | undefined,
+): CommandClientKey {
+  if (options?.skipAuth) return 'public';
+  const effective = client ?? request;
+  if (effective === memberRequest) return 'member';
+  if (effective === approvalRequest) return 'approval';
+  return 'admin';
 }
 
 function abortableDelay(ms: number, signal?: AbortSignal): Promise<void> {
@@ -165,11 +207,12 @@ function abortableDelay(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 const DURABLE_COMMAND_POLL_MS = 500;
-const DURABLE_COMMAND_MAX_WAIT_MS = 180_000;
+const DURABLE_COMMAND_MAX_POLL_MS = 2000;
+const DURABLE_COMMAND_MAX_WAIT_MS = 30_000;
 
 /**
- * durable 提交返回 202 Accepted 后，有限轮询命令状态直到终态：
- * 成功返回与同步接口一致的 data，失败返回结构化 ApiResponse 错误，调用方接口保持不变。
+ * durable 提交返回 202 Accepted 后，有限轮询命令状态直到终态或较短等待超时；
+ * 超时返回 504 且保留恢复记录，由全局 CommandRecoveryProvider 继续跟踪并在终态刷新查询缓存。
  */
 async function awaitDurableCommand<T>(
   accepted: CommandAccepted,
@@ -178,9 +221,15 @@ async function awaitDurableCommand<T>(
 ): Promise<ApiResponse<T>> {
   const deadline = Date.now() + DURABLE_COMMAND_MAX_WAIT_MS;
   const statusUrl = fillPath(commandContract.detail.fullPath, { id: accepted.commandId });
+  let pollDelay = DURABLE_COMMAND_POLL_MS;
   for (;;) {
     const res = await client.get<CommandStatusView>(statusUrl, { ...options, silent: true });
     if (res.code !== 0) {
+      if (isTransientCommandCode(res.code) && Date.now() < deadline) {
+        await abortableDelay(pollDelay, options.signal ?? undefined);
+        pollDelay = Math.min(Math.round(pollDelay * 1.5), DURABLE_COMMAND_MAX_POLL_MS);
+        continue;
+      }
       return { code: res.code, message: res.message, data: null as unknown as T };
     }
     const status = res.data;
@@ -192,20 +241,21 @@ async function awaitDurableCommand<T>(
           data: status.result as T,
         };
       }
-      return {
+      return markCommandTerminalFailure({
         code: status.resultStatus && status.resultStatus >= 400 ? status.resultStatus : 500,
         message: status.error ?? status.message ?? '命令执行失败',
         data: null as unknown as T,
-      };
+      });
     }
     if (Date.now() >= deadline) {
       return {
         code: 504,
-        message: '命令仍在处理中，请稍后在命令状态中查看结果',
+        message: '命令仍在处理中，请稍后重试或刷新状态查看结果',
         data: null as unknown as T,
       };
     }
-    await abortableDelay(DURABLE_COMMAND_POLL_MS, options.signal ?? undefined);
+    await abortableDelay(pollDelay, options.signal ?? undefined);
+    pollDelay = Math.min(Math.round(pollDelay * 1.5), DURABLE_COMMAND_MAX_POLL_MS);
   }
 }
 
@@ -320,6 +370,21 @@ function pickContractInput(variables: unknown): LooseInput {
  * 用第二个类型参数扩展变量：`useApiMutation<typeof op, InputOf<typeof op> & { sources: NodeRef[] }>(op, { invalidate })`；
  * 额外字段只传给 `invalidate`，不参与请求。
  */
+async function executeIntentMutation<Op extends AnyOperation>(
+  op: Op,
+  input: LooseInput,
+  intentState: IntentKeyState,
+  requestOptions: ApiCallOptions | undefined,
+): Promise<OutputOf<Op>> {
+  const key = resolveIntentIdempotencyKey(op, input as never, intentState);
+  const effectiveOptions = withIntentIdempotencyKey(requestOptions, key);
+  const response = await apiRaw(op, ...([input, effectiveOptions] as unknown as [...InputArgs<Op>, ApiCallOptions?]));
+  settleIntentIdempotencyKey(intentState, response.code, {
+    terminalCommand: isCommandTerminalFailure(response),
+  });
+  return unwrap(response);
+}
+
 export function useApiMutation<Op extends AnyOperation, TVariables extends InputOf<Op> = InputOf<Op>>(
   op: Op,
   options: ApiMutationOptions<Op, TVariables> = {},
@@ -328,12 +393,8 @@ export function useApiMutation<Op extends AnyOperation, TVariables extends Input
   const { invalidate, requestOptions, onSuccess, ...rest } = options;
   const intentKey = useRef<IntentKeyState>({ current: null });
   return useMutation<OutputOf<Op>, Error, TVariables>({
-    mutationFn: (variables) => {
-      const input = pickContractInput(variables);
-      const key = resolveIntentIdempotencyKey(op, input as never, intentKey.current);
-      const effectiveOptions = withIntentIdempotencyKey(requestOptions, key);
-      return api(op, ...([input, effectiveOptions] as unknown as [...InputArgs<Op>, ApiCallOptions?]));
-    },
+    mutationFn: (variables) =>
+      executeIntentMutation(op, pickContractInput(variables), intentKey.current, requestOptions),
     onSuccess: (output, variables, onMutateResult, context) => {
       clearIntentIdempotencyKey(intentKey.current);
       invalidate?.(qc, output, variables);
@@ -414,26 +475,10 @@ export function useSaveMutation<
     mutationFn: ({ id, values }) => {
       if (id === undefined) {
         if (!createOp) throw new Error(`契约 ${updateOp?.basePath} 未声明 create 操作`);
-        const input = { body: values };
-        const key = resolveIntentIdempotencyKey(createOp, input as never, intentKey.current);
-        return api(
-          createOp,
-          ...([input, withIntentIdempotencyKey(requestOptions, key)] as unknown as [
-            ...InputArgs<CreateOp>,
-            ApiCallOptions?,
-          ]),
-        );
+        return executeIntentMutation(createOp, { body: values }, intentKey.current, requestOptions);
       }
       if (!updateOp) throw new Error(`契约 ${createOp?.basePath} 未声明 update 操作`);
-      const input = { params: { id }, body: values };
-      const key = resolveIntentIdempotencyKey(updateOp, input as never, intentKey.current);
-      return api(
-        updateOp,
-        ...([input, withIntentIdempotencyKey(requestOptions, key)] as unknown as [
-          ...InputArgs<UpdateOp>,
-          ApiCallOptions?,
-        ]),
-      );
+      return executeIntentMutation(updateOp, { params: { id }, body: values }, intentKey.current, requestOptions);
     },
     onSuccess: (saved, vars, onMutateResult, context) => {
       clearIntentIdempotencyKey(intentKey.current);

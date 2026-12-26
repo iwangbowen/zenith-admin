@@ -138,7 +138,7 @@ interface ManualOrderRecord {
   payMethod: PaymentCashierMethod;
 }
 type CreateOrderPayload = BodyOf<typeof paymentOrderContract.createOrder>;
-type RefundPayload = CreateRefundInput & { idempotencyKey: string };
+type RefundPayload = CreateRefundInput;
 interface RefundFormValues {
   amountYuan: number;
   reason?: string;
@@ -187,7 +187,6 @@ export default function PaymentOrdersPage() {
   const [payResultMethod, setPayResultMethod] = useState<PaymentMethod | null>(null);
   const [selectedApplicationId, setSelectedApplicationId] = useState<number>();
   const latestRefundResult = useRef<PaymentRefundResult | null>(null);
-  const refundIdempotencyKey = useRef<string | null>(null);
 
   const selectedPaymentApp = paymentApps.find((app) => app.id === selectedApplicationId);
   const {
@@ -225,12 +224,8 @@ export default function PaymentOrdersPage() {
   const payStatusQuery = usePaymentOrderByNo(payResult?.orderNo, !!payResult?.orderNo);
   const refundSaveMutation = {
     mutateAsync: async ({ values }: { id?: number; values: RefundPayload }) => {
-      const { idempotencyKey, ...body } = values;
       latestRefundResult.current = null;
-      latestRefundResult.current = await createRefundMutation.mutateAsync({
-        headers: { 'idempotency-key': idempotencyKey },
-        body,
-      });
+      latestRefundResult.current = await createRefundMutation.mutateAsync({ body: values });
       return { id: 0 } as PaymentOrder;
     },
     isPending: createRefundMutation.isPending,
@@ -240,15 +235,10 @@ export default function PaymentOrdersPage() {
     toValues: (order) => ({ amountYuan: (order.amount - refundedAmount) / 100 }),
     beforeSave: (values, { editing }) => {
       if (!editing) abortSubmit('validation');
-      if (!refundIdempotencyKey.current) {
-        Toast.error('退款请求标识已失效，请关闭弹窗后重新发起');
-        abortSubmit('validation');
-      }
       return {
         orderNo: editing.orderNo,
         refundAmount: Math.round(values.amountYuan * 100),
         reason: values.reason?.trim(),
-        idempotencyKey: refundIdempotencyKey.current,
       };
     },
     successMessage: () => null,
@@ -261,7 +251,6 @@ export default function PaymentOrdersPage() {
       else if (result?.status === 'unknown') Toast.warning('退款结果待确认，系统将继续查单');
       else if (result?.status === 'failed') Toast.error('退款渠道执行失败，请在退款记录查看原因');
       else Toast.success('退款申请已创建');
-      refundIdempotencyKey.current = null;
     },
   });
   const openRefundEdit = refundModal.openEdit;
@@ -326,7 +315,6 @@ export default function PaymentOrdersPage() {
       return;
     }
     setRefundedAmount(locked);
-    refundIdempotencyKey.current = crypto.randomUUID();
     openRefundEdit(refundCheckTarget);
     setRefundCheckTarget(null);
   }, [canViewRefunds, refundCheckQuery.data, refundCheckQuery.isFetching, refundCheckTarget, openRefundEdit]);
@@ -772,7 +760,6 @@ export default function PaymentOrdersPage() {
         {...refundModal.modalProps}
         title="发起退款"
         onCancel={() => {
-          refundIdempotencyKey.current = null;
           refundModal.close();
         }}
         okButtonProps={{ ...refundModal.modalProps.okButtonProps, type: 'danger' }}

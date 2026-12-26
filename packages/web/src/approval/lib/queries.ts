@@ -249,11 +249,7 @@ export type ApprovalTaskActionVariables = WorkflowTaskActionVariables;
 export function useTaskAction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (vars: ApprovalTaskActionVariables) =>
-      runWorkflowTaskAction(vars, {
-        ...client,
-        headers: { 'Idempotency-Key': `approval-${vars.action}-${vars.taskId}-${crypto.randomUUID()}` },
-      }),
+    mutationFn: (vars: ApprovalTaskActionVariables) => runWorkflowTaskAction(vars, client),
     onSuccess: () => qc.invalidateQueries({ queryKey: approvalKeys.all }),
   });
 }

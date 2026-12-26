@@ -3,7 +3,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button, Space, Spin, Tag } from '@douyinfe/semi-ui';
 import { MARKETING_CAMPAIGN_TYPE_LABELS, MARKETING_PRIZE_TYPE_LABELS } from '@zenith/shared/marketing';
 import { formatDateTime } from '@/utils/date';
-import { ApiError } from '@/lib/query';
 import { useMemberAuth } from '../../hooks/useMemberAuth';
 import {
   invalidateMemberAward,
@@ -32,7 +31,6 @@ function CampaignContent({ id }: Readonly<{ id: number }>) {
   const campaign = campaignQuery.data;
   const records = recordsQuery.data;
   const pendingAwards = useRef<Set<number>>(new Set());
-  const drawIntent = useRef<string | null>(null);
 
   useEffect(() => {
     if (!records) return;
@@ -63,15 +61,9 @@ function CampaignContent({ id }: Readonly<{ id: number }>) {
   const saved = recent && records?.find((record) => record.id === recent.participationId);
   const canDraw = campaign.active && campaign.eligible !== false && campaign.remainingTimes !== 0;
   const handleDraw = async () => {
-    drawIntent.current ??= crypto.randomUUID();
     try {
-      await draw.mutateAsync({ params: { id }, headers: { 'idempotency-key': drawIntent.current } });
-      drawIntent.current = null;
-    } catch (error) {
-      // 请求结果不明确时保留请求标识，重试可回放同一次参与。
-      if (error instanceof ApiError && error.code >= 400 && error.code < 500 && error.code !== 429) {
-        drawIntent.current = null;
-      }
+      await draw.mutateAsync({ params: { id }, headers: {} });
+    } catch {
       void campaignQuery.refetch();
       void recordsQuery.refetch();
     }

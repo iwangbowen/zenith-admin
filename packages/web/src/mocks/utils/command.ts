@@ -7,6 +7,7 @@ import {
   serializeCanonicalCommandInput,
   type AnyOperation,
   type CommandRequestInput,
+  type CommandStatus,
 } from '@zenith/shared/core';
 import type { CommandAccepted, CommandStatusView } from '@zenith/shared/platform';
 
@@ -21,7 +22,7 @@ interface DurableCommandRecord {
   readonly id: string;
   readonly commandType: string;
   readonly canonical: string;
-  status: 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+  status: CommandStatus;
   resultStatus: number | null;
   message: string | null;
   result: unknown;

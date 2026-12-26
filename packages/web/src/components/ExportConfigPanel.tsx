@@ -57,7 +57,6 @@ export default function ExportConfigPanel({
   const [watermark, setWatermark] = useState(initial.watermark);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const requestKeys = useRef(new Map<string, string>());
   const [presetName, setPresetName] = useState('');
   const [cron, setCron] = useState('');
   const [shared, setShared] = useState(false);
@@ -125,10 +124,7 @@ export default function ExportConfigPanel({
     setBusy(true);
     setError(null);
     try {
-      const key = JSON.stringify(spec);
-      const requestKey = requestKeys.current.get(key) ?? crypto.randomUUID();
-      requestKeys.current.set(key, requestKey);
-      await runner.runExport({ ...spec, idempotencyKey: requestKey });
+      await runner.runExport({ ...spec });
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : '导出失败');

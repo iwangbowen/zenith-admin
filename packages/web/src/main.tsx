@@ -11,6 +11,8 @@ import App from './App';
 import { queryClient } from './lib/query';
 import { prefetchAdminShell } from './lib/shell-prefetch';
 import { AuthProvider } from './providers/AuthProvider';
+import { CommandRecoveryProvider } from './components/CommandRecoveryProvider';
+import { request } from './utils/request';
 import './styles/global.css';
 
 async function bootstrap() {
@@ -24,7 +26,9 @@ async function bootstrap() {
   createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <App />
+        <CommandRecoveryProvider clientKey="admin" client={request}>
+          <App />
+        </CommandRecoveryProvider>
       </AuthProvider>
     </QueryClientProvider>,
   );

@@ -165,7 +165,6 @@ export default function PaymentSharingPage() {
   });
   const [reverseTarget, setReverseTarget] = useState<PaymentSharingOrder | null>(null);
   const [reverseReason, setReverseReason] = useState('');
-  const [reverseIdempotencyKey, setReverseIdempotencyKey] = useState('');
   const [orderDetailId, setOrderDetailId] = useTabScopedSelection<number>(activeTab, 'orders');
   const [receiverDetailId, setReceiverDetailId] = useTabScopedSelection<number>(activeTab, 'receivers');
   const [reversalDetailId, setReversalDetailId] = useTabScopedSelection<number>(activeTab, 'reversals');
@@ -268,18 +267,16 @@ export default function PaymentSharingPage() {
   function openReverse(order: PaymentSharingOrder) {
     setReverseTarget(order);
     setReverseReason('');
-    setReverseIdempotencyKey(crypto.randomUUID());
   }
 
   function closeReverse() {
     if (reverseOrderMutation.isPending) return;
     setReverseTarget(null);
     setReverseReason('');
-    setReverseIdempotencyKey('');
   }
 
   function submitReverse() {
-    if (!reverseTarget || !reverseIdempotencyKey) return;
+    if (!reverseTarget) return;
     const reason = reverseReason.trim();
     if (!reason) {
       Toast.warning('请填写冲正原因');
@@ -291,13 +288,11 @@ export default function PaymentSharingPage() {
       onOk: async () => {
         await reverseOrderMutation.mutateAsync({
           params: { id: reverseTarget.id },
-          headers: { 'idempotency-key': reverseIdempotencyKey },
           body: { reason },
         });
         Toast.success('冲正已受理');
         setReverseTarget(null);
         setReverseReason('');
-        setReverseIdempotencyKey('');
         setActiveTab('reversals');
       },
     });

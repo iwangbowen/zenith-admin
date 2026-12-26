@@ -104,7 +104,6 @@ export default function PaymentTransfersPage() {
   const { hasPermission } = usePermission();
   const canCreate = hasPermission('payment:transfer:create');
   const latestTransfer = useRef<PaymentTransfer | null>(null);
-  const transferIdempotencyKey = useRef<string | null>(null);
   const [selectedAppId, setSelectedAppId] = useState<number | null>(null);
   const [approveTarget, setApproveTarget] = useState<PaymentTransfer | null>(null);
   const [approveRemark, setApproveRemark] = useState('');
@@ -149,13 +148,8 @@ export default function PaymentTransfersPage() {
   const transferSaveMutation = {
     // 幂等键按一次表单提交意图生成：校验失败重试沿用同一个键，成功后清空，下一笔转账换新键
     mutateAsync: async ({ values }: { id?: number; values: CreatePaymentTransferInput }) => {
-      const idempotencyKey = transferIdempotencyKey.current ?? (transferIdempotencyKey.current = crypto.randomUUID());
-      const transfer = await createMutation.mutateAsync({
-        headers: { 'idempotency-key': idempotencyKey },
-        body: values,
-      });
+      const transfer = await createMutation.mutateAsync({ body: values });
       latestTransfer.current = transfer;
-      transferIdempotencyKey.current = null;
       return transfer;
     },
     isPending: createMutation.isPending,
@@ -361,7 +355,6 @@ export default function PaymentTransfersPage() {
               icon={<SendHorizontal size={14} />}
               onClick={() => {
                 setSelectedAppId(null);
-                transferIdempotencyKey.current = crypto.randomUUID();
                 transferModal.openCreate();
               }}
             >
@@ -400,7 +393,6 @@ export default function PaymentTransfersPage() {
         width={660}
         onCancel={() => {
           if (createMutation.isPending) return;
-          transferIdempotencyKey.current = null;
           transferModal.modalProps.onCancel?.();
         }}
         header={

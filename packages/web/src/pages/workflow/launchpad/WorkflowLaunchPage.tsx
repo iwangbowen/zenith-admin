@@ -45,7 +45,6 @@ export default function WorkflowLaunchPage() {
       state: toHistoryState(remainingState),
     });
   }, [defId, location.hash, location.pathname, location.search, location.state, navigate]);
-  const submitNonceRef = useRef<string>('');
   // 深链发起页从「已发布定义」取数：与发起工作台同源，仅需发起权限
   //（管理端定义详情接口要求 workflow:definition:list，普通发起人无权限会 403）
   const definitionsQuery = usePublishedWorkflowDefinitions({ enabled: Number.isFinite(defId) });
@@ -70,11 +69,10 @@ export default function WorkflowLaunchPage() {
     });
     if (!result) return;
     const { values, formData } = result;
-    if (!asDraft && !submitNonceRef.current) submitNonceRef.current = crypto.randomUUID();
     let res: Awaited<ReturnType<typeof submitMutation.mutateAsync>>;
     try {
       res = await (asDraft ? saveDraftMutation : submitMutation).mutateAsync({
-        headers: asDraft ? {} : { 'idempotency-key': `workflow-launch-${submitNonceRef.current}` },
+        headers: {},
         body: {
           definitionId: def.id,
           title: values.title,
@@ -89,7 +87,6 @@ export default function WorkflowLaunchPage() {
       if (error instanceof ApiError) return;
       throw error;
     }
-    if (!asDraft) submitNonceRef.current = '';
     Toast.success(asDraft ? '草稿已保存' : '申请已提交');
     const newId = res.id;
     setSnapshot(undefined);

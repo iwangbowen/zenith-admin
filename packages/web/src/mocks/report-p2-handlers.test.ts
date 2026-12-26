@@ -56,7 +56,7 @@ async function call<T>(method: string, path: string, body?: unknown, rawBody?: s
     const deadline = Date.now() + 2000;
     for (;;) {
       const status = getMockCommandStatus(commandId);
-      if (status && (status.status === 'succeeded' || status.status === 'failed' || status.status === 'cancelled')) {
+      if (status && (status.status === 'succeeded' || status.status === 'failed')) {
         return {
           code: status.status === 'succeeded' ? 0 : (status.resultStatus ?? 500),
           message: status.message ?? status.error ?? 'success',

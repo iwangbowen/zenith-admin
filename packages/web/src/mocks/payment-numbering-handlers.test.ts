@@ -100,7 +100,7 @@ async function waitForCommand(commandId: string) {
       }),
     );
     const status = result?.body.data;
-    if (status && ['succeeded', 'failed', 'cancelled'].includes(status.status)) return status;
+    if (status && ['succeeded', 'failed'].includes(status.status)) return status;
     if (Date.now() >= deadline) throw new Error(`命令 ${commandId} 未在超时内结束`);
     await new Promise((resolve) => setTimeout(resolve, 5));
   }

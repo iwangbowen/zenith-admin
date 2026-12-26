@@ -111,3 +111,14 @@ export const request = new Request({
   // 同一份后台产物既跑浏览器也被 Electron 承载：按预加载桥接判定终端类型，供会话展示与按终端并发限制
   clientKind: () => (globalThis.window?.electronAPI?.isElectron ? 'desktop' : 'web'),
 });
+
+/** 匿名公开客户端：不携带任何管理员 / 会员凭证，用于公开命令状态恢复。 */
+export const publicRequest = new Request({
+  baseUrl: config.apiBaseUrl,
+  tokenKey: '__zenith_public_token__',
+  refreshTokenKey: '__zenith_public_refresh_token__',
+  refreshPath: authContract.refresh.fullPath,
+  loginUrl: () => `${import.meta.env.BASE_URL.replace(/\/$/, '') || ''}/login`,
+  unauthorizedFallbackMessage: '未授权',
+  handleMaintenance: false,
+});
