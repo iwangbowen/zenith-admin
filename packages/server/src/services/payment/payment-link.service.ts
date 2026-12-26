@@ -380,6 +380,7 @@ export async function payByLink(
   token: string,
   input: PayByLinkInput,
   commandId: string,
+  idempotencyKey = `command:${commandId}`,
 ): Promise<PaymentCashierSession> {
   let row = await getLinkRowByToken(token);
   if (row.maxUses != null && row.reservedCount > 0) {
@@ -433,7 +434,7 @@ export async function payByLink(
       clientIp: input.clientIp,
       tenantId: row.tenantId,
       applicationId: row.appId,
-      allocationKey: `command:${commandId}`,
+      allocationKey: idempotencyKey,
       idempotencyKey: `cashier:${session.sessionToken}`,
       returnUrl: session.returnUrl,
     });

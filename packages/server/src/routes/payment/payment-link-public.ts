@@ -53,6 +53,8 @@ const payRoute = defineDurableContractRoute(paymentLinkPublicContract.pay, {
         {
           effectKey: 'pay',
           effectType: 'payment.link.pay',
+          retryPolicy: 'idempotent',
+          maxAttempts: 3,
           payload: {
             token,
             input: { ...body, clientIp: getClientIp(c) },

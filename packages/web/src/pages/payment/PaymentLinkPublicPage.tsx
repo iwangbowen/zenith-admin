@@ -79,7 +79,6 @@ export default function PaymentLinkPublicPage() {
   const sessionToken = sessionParam?.trim() || undefined;
   // useEditModal 例外：公开支付页的付款信息表单（提交后进入收银台），非后台实体新增 / 编辑
   const formApi = useRef<FormApi | null>(null);
-  const payIdempotencyKey = useRef<string | null>(null);
   const linkQuery = usePublicPaymentLink(token);
   const payMutation = usePayPublicPaymentLink();
   useRecoverableCommand(paymentLinkPublicContract.pay, { requestOptions: { skipAuth: true, silent: true } });
@@ -158,17 +157,14 @@ export default function PaymentLinkPublicPage() {
       return;
     }
 
-    payIdempotencyKey.current ??= crypto.randomUUID();
     try {
       const res = await payMutation.mutateAsync({
         params: { token },
-        headers: { 'idempotency-key': payIdempotencyKey.current },
         body: {
           amount: link.amount == null ? amount : undefined,
           payMethod: link.payMethod == null ? enumValueOf(PAYMENT_LINK_PAY_METHODS, payMethod) : undefined,
         },
       });
-      payIdempotencyKey.current = null;
       void navigate({
         search: (prev) => ({ ...prev, session: res.sessionToken }),
         replace: true,
@@ -179,7 +175,6 @@ export default function PaymentLinkPublicPage() {
         window.location.href = res.payParams.payUrl;
       }
     } catch (err) {
-      payIdempotencyKey.current = null;
       Toast.error(err instanceof Error ? err.message : '下单失败');
     }
   }

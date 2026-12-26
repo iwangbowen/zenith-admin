@@ -53,10 +53,10 @@ export function registerPaymentOpsCommandEffects(): void {
     return { data: result };
   });
 
-  registerCommandEffectHandler('member.vip.purchase', async ({ commandId, payload }) => {
+  registerCommandEffectHandler('member.vip.purchase', async ({ idempotencyKey, payload }) => {
     const p = payload as ActorPayload & { input: Parameters<typeof purchaseVip>[0]; clientIp?: string };
     const result = await runWithStoredCommandActor(actorOf(payload), () =>
-      purchaseVip(p.input, p.clientIp, `command:${commandId}`),
+      purchaseVip(p.input, p.clientIp, idempotencyKey),
     );
     return {
       data: result,
@@ -64,14 +64,14 @@ export function registerPaymentOpsCommandEffects(): void {
     } satisfies CommandEffectResult;
   });
 
-  registerCommandEffectHandler('member.self.recharge', async ({ commandId, payload }) => {
+  registerCommandEffectHandler('member.self.recharge', async ({ idempotencyKey, payload }) => {
     const p = payload as ActorPayload & {
       memberId: number;
       input: Parameters<typeof rechargeWallet>[1];
       clientIp?: string;
     };
     const result = await runWithStoredCommandActor(actorOf(payload), () =>
-      rechargeWallet(p.memberId, p.input, p.clientIp, { allocationKey: `command:${commandId}` }),
+      rechargeWallet(p.memberId, p.input, p.clientIp, { allocationKey: idempotencyKey }),
     );
     return { data: result };
   });
@@ -157,7 +157,7 @@ export function registerPaymentOpsCommandEffects(): void {
     return { data: result, resourceRef: { type: 'biz_pay_demo', id: p.id } };
   });
 
-  registerCommandEffectHandler('open.payment.intent.create', async ({ commandId, payload }) => {
+  registerCommandEffectHandler('open.payment.intent.create', async ({ idempotencyKey, payload }) => {
     const p = payload as {
       principal: OpenPaymentPrincipal;
       data: Parameters<typeof createOpenPaymentIntent>[0]['data'];
@@ -167,7 +167,7 @@ export function registerPaymentOpsCommandEffects(): void {
       principal: p.principal,
       data: p.data,
       clientIp: p.clientIp,
-      allocationKey: `command:${commandId}`,
+      allocationKey: idempotencyKey,
     });
     return {
       data: result,
@@ -175,7 +175,7 @@ export function registerPaymentOpsCommandEffects(): void {
     };
   });
 
-  registerCommandEffectHandler('open.payment.refund.create', async ({ commandId, payload }) => {
+  registerCommandEffectHandler('open.payment.refund.create', async ({ idempotencyKey, payload }) => {
     const p = payload as {
       principal: OpenPaymentPrincipal;
       data: Parameters<typeof createOpenPaymentRefund>[0]['data'];
@@ -183,7 +183,7 @@ export function registerPaymentOpsCommandEffects(): void {
     const result = await createOpenPaymentRefund({
       principal: p.principal,
       data: p.data,
-      allocationKey: `command:${commandId}`,
+      allocationKey: idempotencyKey,
     });
     return {
       data: result,
@@ -191,9 +191,9 @@ export function registerPaymentOpsCommandEffects(): void {
     };
   });
 
-  registerCommandEffectHandler('payment.link.pay', async ({ commandId, payload }) => {
+  registerCommandEffectHandler('payment.link.pay', async ({ commandId, idempotencyKey, payload }) => {
     const p = payload as { token: string; input: PayByLinkInput };
-    const result = await payByLink(p.token, p.input, commandId);
+    const result = await payByLink(p.token, p.input, commandId, idempotencyKey);
     return { data: result, resourceRef: { type: 'payment.link_session', id: result.sessionToken } };
   });
 }
